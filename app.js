@@ -79,14 +79,15 @@ async function render() {
     main.append(panel);
     main.setAttribute('aria-busy', 'true');
     try {
-      const [mount] = await Promise.all([track.loader(), styleFor(id)]);
+      const [mount] = await Promise.all([track.loader(), styleFor(track.style || id)]);
       if (serial !== generation) return;
       dispose = mount(panel, {
         setHeaderActions: (actions) => {
           if (serial === generation) document.querySelector('academy-header').setGameActions(actions);
         },
         showCrew: (slot, moment, eventKey) => {
-          if (serial === generation) globalThis.AstroCrew.show(slot, 'skills', moment, eventKey);
+          if (serial === generation)
+            globalThis.AstroCrew.show(slot, track.area || 'skills', moment, eventKey);
         },
         load: () => load(track.storage),
         save: (v) => save(track.storage, v),

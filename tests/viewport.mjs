@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { checkBeginnerEntry } from './morse-entry.mjs';
 import { checkCrew } from './crew-experience.mjs';
+import { checkResearch } from './research-play.mjs';
 
 const root = new URL('../', import.meta.url);
 const types = {
@@ -45,6 +46,11 @@ try {
   ];
   const routes = [
     ['#home', '.st-grid'],
+    ['#area/thinking', '.st-grid'],
+    ['#analogies', '.rq-launch'],
+    ['#context', '.rq-launch'],
+    ['#quant', '.rq-launch'],
+    ['#expedition', '.rq-launch'],
     ['#area/skills', '.st-grid'],
     ['#area/classroom', '.st-coming'],
     ['#area/english', '.st-coming'],
@@ -156,15 +162,16 @@ try {
           await next.click();
         }
         assert.equal(shown.size, await page.locator('.st-card').count());
-        assert.ok(shown.has('./math.html'));
+        assert.ok(shown.has('#area/thinking'));
       }
     }
     console.log('Verified single-screen routes at ' + width + ' × ' + height);
   }
-  for (const alias of ['#area/thinking', '#area/thinking/math', '#area/thinking/math/reasoning']) {
+  for (const alias of ['#area/thinking/math/reasoning']) {
     await page.goto(base + alias);
     await page.waitForURL((url) => url.pathname.endsWith('/math.html'));
   }
+  await checkResearch(browser, base);
   await checkCrew(browser, base);
   console.log('Verified four guides, spaced guest visits, quiet mode, reduced motion and brand chapter');
   await checkBeginnerEntry(browser, base);

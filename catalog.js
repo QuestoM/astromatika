@@ -1,3 +1,4 @@
+import { research, researchTracks } from './research-tracks.js';
 // Stable IDs are used in links. Only playable destinations have a game entry.
 export const areas = [
   {
@@ -6,11 +7,13 @@ export const areas = [
     art: 'area-thinking.webp',
     tint: '#79559d',
     pale: '#f0e8f8',
-    description: 'חידות של דפוסים, מספרים והיגיון.',
+    description: 'מילים, מספרים וחידות בין כוכבים.',
     subjects: [
       {
         id: 'math',
         title: 'מתמטיקה',
+        description: 'כוכבי המספרים ומחסן המשלחות.',
+        art: 'supply-depot.webp',
         topics: [
           {
             id: 'reasoning',
@@ -52,6 +55,17 @@ export const areas = [
               },
             ],
           },
+          researchTopic('word-problems', 'quant'),
+        ],
+      },
+      {
+        id: 'verbal',
+        title: 'חשיבה מילולית',
+        description: 'פענוח מילים וקשרים בין זוגות.',
+        art: 'word-archive.webp',
+        topics: [
+          researchTopic('word-relations', 'analogies'),
+          researchTopic('word-detectives', 'context'),
         ],
       },
     ],
@@ -130,6 +144,7 @@ export const areas = [
 
 const count = (value, max) => (Number.isInteger(value) ? Math.max(0, Math.min(value, max)) : 0);
 export const tracks = {
+  ...researchTracks(),
   math: {
     title: 'מתמטיקה',
     href: './math.html',
@@ -221,4 +236,14 @@ export function catalogRoute(parts) {
   if ((subjectId && !subject) || (topicId && !topic)) return null;
   const node = topic || subject || area;
   return { area, subject, topic, node, destination: catalogDestination(node) };
+}
+
+function researchTopic(id, track) {
+  const game = research[track];
+  return {
+    id,
+    title: game.subject,
+    description: game.intro,
+    games: [{ id: track, title: game.title, description: game.intro, art: game.art, track }],
+  };
 }

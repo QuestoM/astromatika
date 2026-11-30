@@ -120,6 +120,12 @@ export function home() {
   );
 }
 export function gamePath(id) {
+  if (id === 'expedition')
+    return (
+      '<nav class="st-crumbs" aria-label="נתיב באקדמיה"><a href="#area/thinking">' +
+      icon('right') +
+      'אתגרי חשיבה</a><span aria-hidden="true">/</span><b>מסע חקר משולב</b></nav>'
+    );
   for (const area of areas)
     for (const subject of area.subjects)
       for (const topic of subject.topics) {
@@ -216,7 +222,12 @@ export function areaView({ area, subject, topic, node }) {
       host: area.id,
       description: node !== area ? node.description : '',
       cover: area.art,
-      action: subject || topic ? back : '',
+      action:
+        subject || topic
+          ? back
+          : area.id === 'thinking'
+            ? launch('#expedition', 'מסע משולב · 20 חידות', 'expedition')
+            : '',
     }) +
     deck('בחירת משימה', cards) +
     '</div>'

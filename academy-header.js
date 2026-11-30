@@ -107,7 +107,12 @@
       this.setContext(this.getAttribute('context') || 'home');
     }
     setGameActions(actions) {
-      if (!['typing', 'morse'].includes(this.dataset.context)) return;
+      if (
+        !['typing', 'morse', 'analogies', 'context', 'quant', 'expedition'].includes(
+          this.dataset.context,
+        )
+      )
+        return;
       const valid = Array.isArray(actions)
         ? actions.filter((a) => typeof a?.label === 'string' && typeof a.run === 'function')
         : [];
@@ -162,11 +167,20 @@
       if (context === 'math') {
         title = 'כלי המתמטיקה';
         actions = [
+          link('מפת אתגרי החשיבה', './#area/thinking'),
           button('האתגר היומי במתמטיקה', 'daily'),
           button('ההישגים שלי', 'badges'),
           button('סימולציה', 'exam'),
           button('יומן המתמטיקה', 'math-pilot'),
         ];
+      } else if (['thinking', 'analogies', 'context', 'quant', 'expedition'].includes(context)) {
+        title = 'כלי החקר של קפלר';
+        actions = [
+          link('מפת אתגרי החשיבה', this.local + '#area/thinking'),
+          link('יומן הטיסה', this.local + '#log'),
+        ];
+        if (context !== 'expedition')
+          actions.unshift(link('מסע משולב · 20 חידות', this.local + '#expedition', 'expedition'));
       } else if (context === 'skills') {
         title = 'מעבדת המיומנויות';
         actions = [morse, typing];

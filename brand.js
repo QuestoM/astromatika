@@ -181,5 +181,5 @@ const html =
   '<footer class="station-wrap station-footer"><a href="https://github.com/QuestoM/astromatika/blob/main/BRAND_BOOK.md">מסמך המקור</a><a href="https://github.com/QuestoM/astromatika/blob/main/LEARNING_DESIGN.md">אפיון הלמידה</a></footer>' +
   '<noscript><a href="https://github.com/QuestoM/astromatika/blob/main/BRAND_BOOK.md">לקריאת ספר המותג המלא</a></noscript>' +
   templates +
-  '<script type="module" src="./book-reader.js?v=3"></script></body></html>\n';
+  '<script type="module" src="./book-reader.js?v=7"></script></body></html>\n';
 writeFileSync(new URL('./brand.html', import.meta.url), html);

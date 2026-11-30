@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { domains, research, researchKey } from '../research-tracks.js';
+import { questionIndex, presented } from '../research-engine.js';
+
+export async function checkResearch(browser, base) {
+  const banks = Object.fromEntries(
+    await Promise.all(domains.map(async (id) => [id, await research[id].load()])),
+  );
+  const index = questionIndex(banks);
+  const p = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  const read = () => p.evaluate((key) => JSON.parse(localStorage.getItem(key)), researchKey);
+  const act = (name) => p.locator('[data-rq="' + name + '"]');
+  async function openAnswer(value) {
+    if (await act('choices').isVisible()) await act('choices').click();
+    const button = p.locator('[data-choice="' + value + '"]');
+    for (let i = 0; i < 4 && !(await button.isVisible()); i++) {
+      const forward = act('choices-next');
+      assert.ok(
+        (await forward.isVisible()) && (await forward.isEnabled()),
+        'The answer must be reachable',
+      );
+      await forward.click();
+    }
+    return button;
+  }
+  try {
+    await p.goto(base + '#home');
+    await p.locator('.st-card[href="#area/thinking"]').click();
+    await p.locator('.st-card[href="#area/thinking/verbal"]').click();
+    await p.locator('.st-card[href="#analogies"]').click();
+    await act('start').click();
+    await act('try').click();
+    await p.locator('.rq-play').waitFor();
+    const initial = (await read()).runs.analogies.current;
+    await p.locator('academy-header [data-nav=home]').click();
+    await p.goto(base + '#context');
+    await act('start').click();
+    await act('try').click();
+    await p.locator('.rq-play').waitFor();
+    await p.goto(base + '#analogies');
+    await p.locator('.rq-play').waitFor();
+    assert.deepEqual((await read()).runs.analogies.current, initial);
+    const wrong = (presented(index, initial).answer + 1) % 4;
+    await (await openAnswer(wrong)).click();
+    await act('next').waitFor();
+    await p.reload();
+    await act('next').waitFor();
+    assert.equal((await read()).runs.analogies.results.length, 1);
+    await act('next').click();
+
+    const encountered = new Set();
+    let firstRound;
+    for (let round = 0; round < 2; round++) {
+      await p.goto(base + '#area/thinking');
+      await p.locator('.st-jump[href="#expedition"]').click();
+      await act('start').click();
+      for (let turn = 0; turn < 20; turn++) {
+        await p.waitForFunction(
+          ({ key, turn }) => {
+            const r = JSON.parse(localStorage.getItem(key))?.runs?.expedition;
+            return r?.index === turn && r.current.phase === 'question';
+          },
+          { key: researchKey, turn },
+        );
+        await p.locator('.rq-play').waitFor();
+        const run = (await read()).runs.expedition,
+          c = run.current,
+          q = presented(index, c);
+        assert.ok(!encountered.has(q.key));
+        encountered.add(q.key);
+        assert.equal(run.index, turn);
+        await p.setViewportSize(
+          turn % 3 === 0
+            ? { width: 320, height: 480 }
+            : turn % 3 === 1
+              ? { width: 568, height: 320 }
+              : { width: 1280, height: 650 },
+        );
+        await p.evaluate(
+          () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+        );
+        if (turn === 1) {
+          await p.locator('.ac-trigger').click();
+          await p.getByRole('button', { name: 'רמז מקפלר', exact: true }).click();
+          await act('close').click();
+          assert.equal((await read()).runs.expedition.current.hinted, true);
+        }
+        const chosen = turn === 2 ? (q.answer + 1) % 4 : q.answer;
+        const answer = await openAnswer(chosen);
+        const hit = await answer.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+        });
+        assert.ok(hit, 'Visible and clickable answer ' + q.id);
+        if (turn % 5 === 0) await p.keyboard.press(String(c.order.indexOf(chosen) + 1));
+        else await answer.click();
+        await act('next').waitFor();
+        const saved = (await read()).runs.expedition.current;
+        assert.equal(saved.correct, chosen === q.answer);
+        assert.equal(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0);
+        await act('next').click();
+      }
+      await act('review').waitFor();
+      const last = (await read()).last.expedition;
+      assert.equal(last.clean, 18);
+      assert.equal(last.results.length, 20);
+      if (!round) firstRound = last.results.map((r) => r.key);
+      else assert.ok(last.results.every((r) => !firstRound.includes(r.key)));
+      await act('review').click();
+      for (let i = 0; i < 19; i++) await act('review-next').click();
+      await act('close').click();
+    }
+    await p.goto(base + '#log');
+    await p.locator('.st-card[data-track=expedition]').waitFor({ state: 'attached' });
+    assert.match(await p.locator('.st-card[data-track=expedition]').textContent(), /18 מתוך 20/);
+    assert.deepEqual(errors, []);
+    console.log(
+      'Verified academy navigation, saved focused runs, two mixed flights (40 distinct items), hint scoring, keyboard, solution notebook and journal.',
+    );
+  } finally {
+    await p.close();
+  }
+}
