@@ -310,13 +310,12 @@ export function mountResearch(root, api, mode, banks) {
         button('close', 'חזרה לחידה', 'rq-primary'),
       );
     } else if (view === 'welcome' || (!run && !last)) {
-      head = progressHeader(mode, meta.subject);
       body =
         '<section class="rq-launch" style="--cover:url(' +
         art(mode) +
-        ')"><div class="rq-launch-copy"><h2>' +
+        ')"><div class="rq-launch-copy"><h1>' +
         escape(meta.title) +
-        '</h2>' +
+        '</h1>' +
         para(meta.intro) +
         button('start', mode === 'expedition' ? 'למסע · 20 חידות' : 'לסיבוב · 5 חידות', 'rq-primary') +
         '</div><div class="rq-welcome-crew"></div></section>';
@@ -409,7 +408,7 @@ export function mountResearch(root, api, mode, banks) {
     if (focus) {
       const target = [
         qsel('.rq-document h2'),
-        qsel('.rq-launch h2'),
+        qsel('.rq-launch :is(h1,h2)'),
         qsel('.rq-visible'),
         qsel('.rq-choice:not([hidden])'),
         qsel('.rq-head h1'),

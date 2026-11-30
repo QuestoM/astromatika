@@ -120,11 +120,11 @@ export function home() {
   );
 }
 export function gamePath(id) {
-  if (id === 'expedition')
+  if (tracks[id]?.style === 'research')
     return (
       '<nav class="st-crumbs" aria-label="נתיב באקדמיה"><a href="#area/thinking">' +
       icon('right') +
-      'אתגרי חשיבה</a><span aria-hidden="true">/</span><b>מסע חקר משולב</b></nav>'
+      'למפת אתגרי החשיבה</a></nav>'
     );
   for (const area of areas)
     for (const subject of area.subjects)

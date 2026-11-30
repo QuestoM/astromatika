@@ -30,7 +30,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    link.href = './' + id + '.css?v=6';
+    link.href = './' + id + '.css?v=' + (id === 'research' ? 2 : 6);
     styles.set(id, ready);
     document.head.append(link);
   }

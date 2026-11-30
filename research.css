@@ -92,7 +92,7 @@
   width: 54%;
   min-width: 0;
 }
-.rq-launch h2 {
+.rq-launch :is(h1, h2) {
   font-size: clamp(29px, min(5.2cqw, 9cqh), 68px);
   line-height: 1.06;
   letter-spacing: -0.055em;
@@ -418,7 +418,7 @@
     font-size: 14px;
     margin: 9px 0 13px;
   }
-  .rq-launch h2 {
+  .rq-launch :is(h1, h2) {
     font-size: clamp(27px, 6cqw, 42px);
   }
   .rq-welcome-crew {
@@ -671,4 +671,8 @@
 }
 .rq-play[data-domain='analogies'] .rq-choice {
   padding-block: clamp(6px, 1.55cqh, 14px);
+}
+
+.rq-app:has(> .rq-launch:first-child) {
+  grid-template-rows: minmax(0, 1fr);
 }

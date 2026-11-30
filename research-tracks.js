@@ -5,8 +5,6 @@ export const research = {
     subject: 'קשרים בין מילים',
     art: 'analogy-observatory.webp',
     intro: 'גלי מה מחבר שתי מילים, ובחרי זוג עם אותו קשר.',
-    action: 'למצפה הקשרים',
-    imageLabel: 'שתי עדשות',
     color: '#77559a',
     load: async () => {
       const m = await import('./bank-analogies.js');
@@ -18,8 +16,6 @@ export const research = {
     subject: 'מילים מתוך הקשר',
     art: 'word-archive.webp',
     intro: 'מילה משונה הגיעה לארכיון. איזה משפט יעזור לפענח אותה?',
-    action: 'לארכיון המילים',
-    imageLabel: 'מברק מהארכיון',
     color: '#246d70',
     load: async () => {
       const m = await import('./bank-context.js');
@@ -31,8 +27,6 @@ export const research = {
     subject: 'בעיות מילוליות',
     art: 'supply-depot.webp',
     intro: 'המשלחת מחכה לתשובה. גלי אילו נתונים צריך ואיך לחבר ביניהם.',
-    action: 'למחסן המשלחות',
-    imageLabel: 'יומן המשלחת',
     color: '#965b31',
     load: async () => {
       const m = await import('./bank-quant.js');
@@ -43,9 +37,7 @@ export const research = {
     title: 'מסע חקר משולב',
     subject: 'מסע חקר משולב',
     art: 'research-voyage.webp',
-    intro: '20 חידות משלוש התחנות של קפלר. אפשר לעצור ולחזור גם באמצע.',
-    action: 'למסע של 20 חידות',
-    imageLabel: 'מפת המסע',
+    intro: 'פענחי מילים, חברי זוגות והכיני ציוד למשלחת. אפשר לעצור ולחזור.',
     color: '#435e82',
   },
 };
