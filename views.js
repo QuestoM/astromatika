@@ -256,7 +256,7 @@ export function fitDeck(main) {
       height = grid.clientHeight;
     if (!width || !height) return;
     const gap = parseFloat(getComputedStyle(grid).gap) || 0;
-    const minWidth = width < 640 ? 145 : 205;
+    const minWidth = width < 640 ? 138 : 205;
     const cols = Math.max(1, Math.min(4, items.length, Math.floor((width + gap) / (minWidth + gap))));
     const rows = Math.max(
       1,
