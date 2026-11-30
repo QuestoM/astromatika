@@ -1,0 +1,47 @@
+// Stable IDs are used in links. Only playable destinations have a game entry.
+export const areas = [
+  {id:'thinking', title:'אתגרי חשיבה', art:'world-violet.webp', tint:'#79559d', pale:'#f0e8f8',
+    description:'חידות של דפוסים, מספרים והיגיון.', subjects:[
+      {id:'math',title:'מתמטיקה',topics:[
+        {id:'reasoning',title:'חשיבה מתמטית',description:'ארבעה כוכבים לחקירה. בכל כוכב מחכה סוג אחר של חידה.',games:[
+          {id:'sequences',title:'כוכב הסדרות',art:'world-violet.webp',description:'לגלות את החוק ולחזות את המספר הבא.',track:'math',world:0},
+          {id:'operators',title:'כוכב הפעולות',art:'world-mint.webp',description:'לפענח את הכללים של סימנים חדשים.',track:'math',world:1},
+          {id:'machines',title:'כוכב המכונות',art:'world-amber.webp',description:'לגלות מה המכונה עושה לכל מספר שנכנס.',track:'math',world:2},
+          {id:'routes',title:'כוכב המסלולים',art:'world-blue.webp',description:'לעקוב אחרי חצים ולמצוא את המספר החסר.',track:'math',world:3}
+        ]}
+      ]}
+    ]},
+  {id:'skills',title:'מעבדת מיומנויות',art:'radio.webp',tint:'#27776e',pale:'#e1f2ec',
+    description:'לאמן את האוזניים ואת האצבעות.',subjects:[
+      {id:'communication',title:'תקשורת',topics:[{id:'hebrew-morse',title:'קוד מורס בעברית',description:'מהאות הראשון ועד מברק שלם.',games:[
+        {id:'radio',title:'תחנת הקשר',art:'radio.webp',description:'להקשיב לאותות ולשדר מברקים בעזרת מקש הרווח.',track:'morse'}
+      ]}]},
+      {id:'computing',title:'מחשבים',topics:[{id:'touch-typing',title:'הקלדה עיוורת בעברית',description:'ממיקום האצבעות ועד כתיבה רציפה.',games:[
+        {id:'cockpit',title:'תא הטייס',art:'keyboard.webp',description:'להקליד בעברית בעשר אצבעות, כשהמבט נשאר על המסך.',track:'typing'}
+      ]}]}
+    ]},
+  {id:'classroom',title:'מה לומדות בכיתה',art:'world-mint.webp',tint:'#376c81',pale:'#e2f0f4',
+    description:'המקצועות והנושאים של הכיתה.',empty:'כאן יופיעו המקצועות שנלמדים עכשיו בכיתה. לכל נושא תהיה מפה משלו עם משחקים לתרגול.',subjects:[]},
+  {id:'english',title:'אנגלית',art:'world-amber.webp',tint:'#895d26',pale:'#fbefd9',
+    description:'אזור ללימוד אנגלית, בהמשך.',empty:'כאן ייפתח אזור הלימוד באנגלית. המשחק הראשון יצטרף למפה בהמשך.',subjects:[]}
+];
+
+const count = (value, max) => Number.isInteger(value) ? Math.max(0, Math.min(value, max)) : 0;
+export const tracks = {
+  math: {
+    title:'מתמטיקה',href:'./math.html',storage:'astromatika.progress.v1',total:12,art:'world-violet.webp',
+    summary(s){const done=Object.keys(s.completed || {}).filter(k=>/^[0-3]-[0-2]$/.test(k)&&s.completed[k]).length;
+      return {done,label:done+' מתוך 12 שלבים',detail:s.xp>0?count(s.xp,1e9)+' נקודות ניסיון':'',resume:!!s.lastMission};}
+  },
+  morse: {
+    title:'קוד מורס',href:'#morse',storage:'astromatika.morse.v1',total:7,art:'radio.webp',loader:()=>import('./morse.js').then(m=>m.mountMorse),
+    summary(s){const passed=Array.isArray(s.completed)?new Set(s.completed.filter(i=>Number.isInteger(i)&&i>=0&&i<6)).size:0;
+      return {done:passed+Number(s.certified===true),label:passed+' מתוך 6 תחנות',detail:s.certified?'מבחן הקשר הושלם':'כולל מבחן קשר עצמאי',resume:!!s.run};}
+  },
+  typing: {
+    title:'הקלדה עיוורת',href:'#typing',storage:'astromatika.typing.v1',total:8,art:'keyboard.webp',loader:()=>import('./typing.js').then(m=>m.mountTyping),
+    summary(s){const done=count(s.completed,8);return {done,label:done+' מתוך 8 תחנות',detail:s.best>0?'שיא במבחן שעברת: '+count(s.best,1000)+' מילים בדקה':'',resume:!!s.run};}
+  }
+};
+export const gamesIn = area => area.subjects.flatMap(subject=>subject.topics.flatMap(topic=>topic.games));
+export const gameHref = game => Number.isInteger(game.world) ? './math.html?world='+game.world : tracks[game.track].href;
