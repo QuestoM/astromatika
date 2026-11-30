@@ -1,0 +1,824 @@
+#content.sc-main[data-view='game'] {
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  padding-block: clamp(3px, 1.1dvh, 14px);
+}
+.sc-host {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  container: science / size;
+}
+.sc-app {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  color: #253044;
+  --science: #24796e;
+  --pale: #dceee7;
+  --dark: #132e3a;
+  --gold: #ffbe82;
+}
+.sc-app[data-world='astronomy'] {
+  --science: #615593;
+  --pale: #ece8f8;
+  --dark: #202641;
+}
+.sc-app * {
+  box-sizing: border-box;
+}
+.sc-app :is(h1, h2, p) {
+  margin: 0;
+}
+.sc-app :is(button, select, input) {
+  font: inherit;
+}
+.sc-app button,
+.sc-app select {
+  cursor: pointer;
+}
+.sc-app :is(button, .sc-link) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  border: 1px solid #d2ccd9;
+  border-radius: 9px;
+  padding: 7px 12px;
+  background: #fffdfa;
+  color: #453d55;
+  text-decoration: none;
+  font-weight: 590;
+  line-height: 1.25;
+}
+.sc-app :is(button, .sc-link):hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+.sc-app :is(button, .sc-link).sc-primary {
+  background: var(--gold);
+  color: #392e34;
+  border-color: #edaa71;
+  box-shadow: 0 2px 0 #bd805b;
+}
+.sc-app button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.sc-app :is(a, button, input, select):focus-visible {
+  outline: 3px solid #9a71bc;
+  outline-offset: 2px;
+}
+.sc-map {
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(max-content, 0.83fr) minmax(0, 1.17fr);
+  gap: clamp(9px, 2.4cqh, 25px);
+}
+.sc-map-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  display: flex;
+  align-items: center;
+  border-radius: 21px;
+  color: white;
+  min-height: 0;
+  padding: clamp(16px, 3.7cqw, 52px);
+  background:
+    linear-gradient(270deg, #132736f7 6%, #132736d9 33%, #13273633 78%),
+    var(--sc-art) center 51% / cover no-repeat;
+}
+[data-world='astronomy'] .sc-map-hero {
+  background-image: linear-gradient(270deg, #18213cfa 5%, #1d2346dc 32%, #24233d20 78%), var(--sc-art);
+}
+.sc-map-hero > div:first-child {
+  max-width: 57%;
+}
+.sc-map-hero h1 {
+  font-size: clamp(30px, min(5.6cqw, 8.8cqh), 78px);
+  line-height: 1.04;
+  letter-spacing: -0.055em;
+}
+.sc-map-hero p {
+  font-size: clamp(14px, 1.45cqw, 20px);
+  line-height: 1.43;
+  margin: 9px 0 16px;
+  color: #f9f4ea;
+}
+.sc-crew {
+  position: absolute;
+  inset: 0 auto 0 2%;
+  width: 40%;
+}
+.sc-crew .crew-appearance {
+  height: 100%;
+  position: relative;
+  justify-content: center;
+}
+.sc-crew .crew-appearance .crew-face {
+  position: absolute;
+  width: 100%;
+  height: 98%;
+  inset: auto auto 0;
+  object-position: center bottom;
+}
+.sc-crew .crew-copy {
+  position: absolute;
+  inset: auto 1% 5% auto;
+  background: #fff7e8;
+  color: #343044;
+  border-radius: 11px 11px 2px 11px;
+  max-width: 95%;
+  padding: 5px 10px;
+  z-index: 2;
+  box-shadow: 0 3px 12px #12213733;
+}
+.sc-crew .crew-appearance .crew-home-face {
+  width: 62%;
+  height: 85%;
+  inset: auto auto 0 0;
+  object-position: center bottom;
+}
+.sc-crew .crew-appearance[data-visit='guest'] .crew-face {
+  width: 55%;
+  height: 73%;
+  inset: auto 0 0 auto;
+}
+.sc-index {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.4cqh, 16px);
+  min-height: 0;
+}
+.sc-index-head,
+.sc-map-pages {
+  display: flex;
+  align-items: center;
+  gap: clamp(7px, 1.5cqw, 20px);
+}
+.sc-index-head h2 {
+  font-size: clamp(19px, 2.3cqw, 32px);
+  letter-spacing: -0.04em;
+}
+.sc-index-head select {
+  background: white;
+  border: 1px solid #d9d2e0;
+  border-radius: 8px;
+  padding: 5px 8px;
+  color: var(--science);
+  font-size: 14px;
+  max-width: 40%;
+}
+.sc-map-pages {
+  margin-inline-start: auto;
+  font-size: 12px;
+  gap: 4px;
+}
+.sc-map-pages button {
+  padding: 4px 8px;
+  min-height: 25px;
+}
+.sc-cards {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr));
+  gap: clamp(6px, 1.2cqw, 16px);
+  flex: 1;
+  min-height: 0;
+}
+.sc-card {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  text-decoration: none;
+  color: #24253c;
+  border: 1px solid #d7d4df;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 2px 5px #24213c0a;
+}
+.sc-card:hover {
+  border-color: var(--science);
+}
+.sc-mini {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: linear-gradient(135deg, #15273f, #1d3d4c);
+}
+.sc-mini canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sc-card > div:last-child {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  padding: clamp(7px, 1.3cqh, 15px) 12px;
+}
+.sc-card strong {
+  font-size: clamp(15px, 1.6cqw, 22px);
+  line-height: 1.14;
+  letter-spacing: -0.025em;
+}
+.sc-card small {
+  color: #686476;
+  font-size: 12px;
+}
+.sc-card b {
+  position: absolute;
+  inset-inline-end: 10px;
+  top: 8px;
+  color: #a76a27;
+}
+.sc-card[hidden],
+.sc-pages[hidden],
+.sc-map-pages[hidden] {
+  display: none;
+}
+.sc-station-head {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1.4cqw, 16px);
+  padding: 6px 1px 9px;
+  flex: none;
+  min-width: 0;
+}
+.sc-station-head h1 {
+  font-size: clamp(18px, 2.2cqw, 31px);
+  line-height: 1.16;
+  letter-spacing: -0.047em;
+}
+.sc-station-head > a {
+  font-size: 13px;
+  color: #685577;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sc-phase {
+  margin-inline-start: auto;
+  color: var(--science);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.sc-bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  gap: clamp(7px, 1.3cqw, 19px);
+  flex: 1;
+  min-height: 0;
+}
+.sc-display {
+  display: flex;
+  flex-direction: column;
+  background: var(--dark);
+  border-radius: 18px;
+  overflow: clip;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  color: white;
+  border: 1px solid #213446;
+}
+.sc-view {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  overflow: clip;
+  background:
+    linear-gradient(0deg, #15283ce8, #13293dcc),
+    var(--sc-ambient) center/cover;
+}
+.sc-instrument {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.sc-app .sc-enlarge {
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 5px;
+  background: #162737d9;
+  color: #fff;
+  border-color: #b7c6c655;
+  padding: 3px 7px;
+  min-height: 25px;
+  font-size: 18px;
+  line-height: 1;
+}
+.sc-sensor {
+  min-height: 47px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 13px;
+  padding: 8px 14px;
+  border-top: 1px solid #b5c4c645;
+  background: #172c37;
+}
+[data-world='astronomy'] .sc-sensor {
+  background: #232941;
+}
+.sc-sensor b {
+  font-size: 12px;
+  color: #acd9ca;
+  white-space: nowrap;
+}
+.sc-reading {
+  font-size: clamp(13px, 1.39cqw, 19px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+.sc-scrub {
+  font-size: 12px;
+  color: #e2e0df;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 14px 10px;
+}
+.sc-scrub input {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--gold);
+}
+.sc-panel {
+  background: #fffdf8;
+  border: 1px solid #ded8df;
+  border-radius: 17px;
+  padding: clamp(12px, 2.5cqw, 34px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: clamp(5px, 1.7cqh, 19px);
+  min-height: 0;
+  min-width: 0;
+}
+.sc-panel > h2 {
+  font-size: clamp(22px, min(3cqw, 6cqh), 41px);
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+}
+.sc-paper {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+}
+.sc-sheet {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  padding: 3px 4px;
+  display: flow-root;
+  font-size: clamp(15px, 1.32cqw, 19px);
+  line-height: 1.52;
+}
+.sc-sheet > * {
+  margin: 0;
+}
+.sc-sheet > * + * {
+  margin-top: 0.8em;
+}
+.sc-measure {
+  visibility: hidden;
+  pointer-events: none;
+}
+.sc-panel:has(.sc-pages[hidden]) {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.sc-pages,
+.sc-actions,
+.sc-compare,
+.sc-control > div,
+.sc-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sc-pages {
+  justify-content: space-between;
+  color: #625569;
+  font-size: 12px;
+}
+.sc-pages button {
+  font-size: 12px;
+  padding: 4px 8px;
+  min-height: 25px;
+}
+.sc-actions {
+  flex-wrap: wrap;
+  align-content: flex-end;
+}
+.sc-actions:empty {
+  display: none;
+}
+.sc-actions > * {
+  font-size: clamp(13px, 1.2cqw, 17px);
+}
+.sc-control {
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1px solid #e4dcda;
+  background: #f5f1e9;
+}
+.sc-control > div,
+.sc-select {
+  justify-content: space-between;
+}
+.sc-control label {
+  font-weight: 600;
+  font-size: 14px;
+}
+.sc-control output {
+  font-size: 14px;
+  color: var(--science);
+  font-variant-numeric: tabular-nums;
+}
+.sc-control input {
+  display: block;
+  width: 100%;
+  accent-color: var(--science);
+  margin: 8px 0 2px;
+}
+.sc-control select {
+  max-width: 61%;
+  background: white;
+  border: 1px solid #d3cadb;
+  border-radius: 6px;
+  color: #3c3949;
+  padding: 4px;
+  font-size: 14px;
+}
+.sc-compare {
+  align-items: flex-start;
+  padding: 6px;
+  border-inline-start: 3px solid var(--science);
+  background: var(--pale);
+  border-radius: 5px;
+}
+.sc-compare button {
+  padding: 3px 7px;
+  min-height: 25px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.sc-compare button[aria-pressed='true'] {
+  background: var(--science);
+  color: #fff;
+}
+.sc-compare span {
+  line-height: 1.4;
+}
+.sc-earned {
+  color: #39715e;
+  font-weight: 650;
+}
+.sc-notes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+  gap: clamp(8px, 1.5cqw, 20px);
+  flex: 1;
+  min-height: 0;
+}
+.sc-note-image {
+  border-radius: 17px;
+  background: var(--sc-art) center/cover;
+}
+.sc-fact-text {
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid #d8bc81;
+}
+.sc-source {
+  display: inline-block;
+  font-size: 0.83em;
+  color: #644e81;
+  text-underline-offset: 3px;
+}
+.sc-theater {
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+}
+.sc-theater > .sc-panel {
+  display: none;
+}
+@container science (max-width:760px) {
+  .sc-map {
+    grid-template-rows: minmax(max-content, 0.72fr) minmax(0, 1.28fr);
+  }
+  .sc-map-hero {
+    padding: 15px;
+  }
+  .sc-map-hero p {
+    font-size: 14px;
+    margin: 5px 0 10px;
+  }
+  .sc-index-head h2 {
+    font-size: 20px;
+  }
+  .sc-index-head select {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .sc-card small {
+    font-size: 11px;
+  }
+  .sc-crew .crew-copy span {
+    font-size: 12px;
+  }
+  .sc-crew .crew-copy b {
+    font-size: 11px;
+  }
+  .sc-bench {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  }
+  .sc-panel {
+    padding: 10px 13px;
+    border-radius: 13px;
+    gap: 5px;
+  }
+  .sc-panel > h2 {
+    font-size: 21px;
+  }
+  .sc-sheet {
+    font-size: 15px;
+    line-height: 1.42;
+  }
+  .sc-sheet > * + * {
+    margin-top: 0.45em;
+  }
+  .sc-sensor {
+    min-height: 29px;
+    padding: 4px 8px;
+    gap: 3px 7px;
+  }
+  .sc-reading {
+    font-size: 13px;
+  }
+  .sc-scrub {
+    padding: 2px 8px;
+    font-size: 10px;
+  }
+  .sc-control {
+    padding: 5px 7px;
+  }
+  .sc-control input {
+    margin: 4px 0;
+  }
+  .sc-notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sc-note-image {
+    display: none;
+  }
+  .sc-station-head {
+    padding: 3px 0 6px;
+  }
+  .sc-actions {
+    gap: 5px;
+  }
+  .sc-app .sc-actions :is(button, a) {
+    min-height: 29px;
+    padding: 5px 8px;
+  }
+}
+@container science (max-height:380px) and (min-aspect-ratio:1.3) {
+  .sc-map {
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 9px;
+  }
+  .sc-map-hero {
+    padding: 10px;
+    align-items: flex-end;
+  }
+  .sc-map-hero > div:first-child {
+    max-width: 100%;
+    position: relative;
+    z-index: 1;
+  }
+  .sc-map-hero h1 {
+    font-size: 22px;
+  }
+  .sc-map-hero p {
+    display: none;
+  }
+  .sc-map-hero .sc-link {
+    margin-top: 4px;
+    font-size: 12px;
+    min-height: 25px;
+    padding: 4px 7px;
+  }
+  .sc-map-hero .sc-crew {
+    inset: 0 0 auto;
+    width: 100%;
+    height: 60%;
+  }
+  .sc-crew .crew-copy {
+    padding: 2px 5px;
+  }
+  .sc-crew .crew-copy span {
+    display: none;
+  }
+  .sc-index-head {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .sc-index-head h2 {
+    font-size: 16px;
+  }
+  .sc-map-pages button {
+    padding: 1px 4px;
+    min-height: 21px;
+  }
+  .sc-bench {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .sc-panel {
+    padding: 6px 8px;
+    gap: 3px;
+  }
+  .sc-panel > h2 {
+    font-size: 17px;
+  }
+  .sc-station-head h1 {
+    font-size: 16px;
+  }
+  .sc-sheet,
+  .sc-control label,
+  .sc-control select {
+    font-size: 13px;
+  }
+  .sc-actions button {
+    font-size: 12px;
+  }
+  .sc-sensor b {
+    display: none;
+  }
+  .sc-reading {
+    font-size: 11px;
+  }
+  .sc-control {
+    padding: 3px 6px;
+  }
+  .sc-notes {
+    grid-template-columns: minmax(0, 0.55fr) minmax(0, 1.45fr);
+  }
+  .sc-note-image {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-app * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+.sc-pages > span,
+.sc-map-pages > span {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.sc-map-hero .sc-link:not(.sc-primary) {
+  color: white;
+  background: #182e41b8;
+  border-color: #ffffff77;
+}
+@container science (max-width:560px) and (max-height:560px) and (max-aspect-ratio:1.29) {
+  .sc-app[data-phase='predict'] .sc-bench:not(.sc-theater) {
+    grid-template-rows: minmax(80px, 33%) minmax(0, 1fr);
+  }
+  .sc-app[data-phase='predict'] .sc-actions {
+    gap: 4px;
+  }
+  .sc-app[data-phase='predict'] .sc-actions button {
+    font-size: 13px;
+  }
+  .sc-map-hero .sc-link {
+    font-size: 12px;
+    min-height: 25px;
+    padding: 4px 7px;
+  }
+}
+.sc-capture {
+  position: absolute;
+  inset: 5px 5px auto auto;
+}
+.sc-app .sc-capture button {
+  padding: 3px 7px;
+  min-height: 25px;
+  border-color: #a3b6b566;
+  color: #fff;
+  background: #112c3ce8;
+  font-size: 12px;
+}
+.sc-duet {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.sc-duet-cards {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.sc-duet-card {
+  background: var(--dark);
+  color: white;
+  display: grid;
+  min-height: 0;
+  margin: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border-radius: 15px;
+  overflow: clip;
+}
+.sc-duet-card > div {
+  min-height: 0;
+  position: relative;
+  background:
+    linear-gradient(0deg, #15283cde, #15283cef),
+    var(--sc-ambient) center/cover;
+}
+.sc-duet-card canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.sc-duet-card figcaption,
+.sc-duet-card output {
+  padding: 8px 12px;
+  font-size: clamp(13px, 1.4cqw, 18px);
+  line-height: 1.35;
+}
+.sc-duet-card b {
+  color: #ffd497;
+}
+.sc-duet-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sc-duet-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+.sc-duet-controls input {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--science);
+}
+.sc-duet-controls span {
+  white-space: nowrap;
+}
+@container science (max-aspect-ratio:1) {
+  .sc-duet-cards {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .sc-duet-controls label span {
+    display: none;
+  }
+}
+.sc-app .sc-thrust {
+  position: absolute;
+  bottom: 7px;
+  inset-inline-start: 8px;
+  padding: 5px 12px;
+  background: #ffca85;
+  color: #302938;
+  border-color: #ecb577;
+  box-shadow: 0 2px 0 #8d6647;
+  font-size: 14px;
+  touch-action: none;
+  user-select: none;
+}
+.sc-app .sc-thrust[aria-pressed='true'] {
+  background: #fff1bc;
+  box-shadow: inset 0 0 0 2px #aa7333;
+}
+@container science (max-height:380px) {
+  .sc-app .sc-thrust {
+    font-size: 12px;
+    padding: 3px 7px;
+    min-height: 22px;
+    bottom: 3px;
+  }
+}

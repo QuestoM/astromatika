@@ -92,7 +92,7 @@ export function home() {
   const lastId = load(lastKey).track;
   const last = Object.hasOwn(tracks, lastId) && tracks[lastId];
   const action = last
-    ? launch(last.href, 'המשיכי ב' + last.title, lastId)
+    ? launch(last.resumeHref?.(load(last.storage)) || last.href, 'המשיכי ב' + last.title, lastId)
     : launch('./math.html?mode=daily', 'לאתגר היומי', 'math');
   const cards = areas.map((a) => {
     const n = gamesIn(a).length;
@@ -101,7 +101,7 @@ export function home() {
       title: a.title,
       cover: a.art,
       host: a.id,
-      label: n ? countGames(n) : 'משחקים בהמשך',
+      label: a.featureCount || (n ? countGames(n) : 'משחקים בהמשך'),
       href,
       track: href === tracks.math.href ? 'math' : null,
       tint: a.tint,
@@ -120,6 +120,7 @@ export function home() {
   );
 }
 export function gamePath(id) {
+  if (tracks[id]?.style === 'science') return '';
   if (tracks[id]?.style === 'research')
     return (
       '<nav class="st-crumbs" aria-label="נתיב באקדמיה"><a href="#area/thinking">' +
@@ -235,13 +236,14 @@ export function areaView({ area, subject, topic, node }) {
 }
 export function logbook() {
   const cards = Object.entries(tracks).map(([id, t]) => {
-    const s = t.summary(load(t.storage));
+    const saved = load(t.storage),
+      s = t.summary(saved);
     return card({
       title: t.title,
       cover: t.art,
       description: s.journal || (s.resume ? 'יש לך משימה שמורה' : s.detail || ''),
       label: s.label,
-      href: t.href,
+      href: t.resumeHref?.(saved) || t.href,
       track: id,
       tint: '#7353a0',
       pale: '#efe9f7',
@@ -272,8 +274,12 @@ export function fitDeck(main) {
       height = grid.clientHeight;
     if (!width || !height) return;
     const gap = parseFloat(getComputedStyle(grid).gap) || 0;
-    const minWidth = width < 640 ? 138 : 205;
-    const cols = Math.max(1, Math.min(4, items.length, Math.floor((width + gap) / (minWidth + gap))));
+    const fullAcademy = width >= 1040 && grid.querySelector('.st-cast-portrait');
+    const minWidth = fullAcademy ? 160 : width < 640 ? 138 : 205;
+    const cols = Math.max(
+      1,
+      Math.min(fullAcademy ? 6 : 4, items.length, Math.floor((width + gap) / (minWidth + gap))),
+    );
     const rows = Math.max(
       1,
       Math.min(

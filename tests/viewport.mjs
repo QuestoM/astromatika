@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { checkBeginnerEntry } from './morse-entry.mjs';
 import { checkCrew } from './crew-experience.mjs';
+import { checkScience } from './science-play.mjs';
 import { checkResearch } from './research-play.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -46,6 +47,8 @@ try {
   ];
   const routes = [
     ['#home', '.st-grid'],
+    ['#physics', '.sc-map'],
+    ['#astronomy', '.sc-map'],
     ['#area/thinking', '.st-grid'],
     ['#analogies', '.rq-launch'],
     ['#context', '.rq-launch'],
@@ -171,9 +174,10 @@ try {
     await page.goto(base + alias);
     await page.waitForURL((url) => url.pathname.endsWith('/math.html'));
   }
+  await checkScience(browser, base);
   await checkResearch(browser, base);
   await checkCrew(browser, base);
-  console.log('Verified four guides, spaced guest visits, quiet mode, reduced motion and brand chapter');
+  console.log('Verified six guides, spaced guest visits, quiet mode, reduced motion and brand chapter');
   await checkBeginnerEntry(browser, base);
   console.log('Verified beginner coaching, independent credit, refresh and earlier Morse drafts');
   assert.deepEqual(errors, []);

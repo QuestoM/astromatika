@@ -1,0 +1,1259 @@
+import { science } from './science-tracks.js';
+import { ideas, relatedInstruments } from './science-ideas.js';
+import {
+  initialScience,
+  sceneRecord,
+  defaults,
+  settings,
+  snap,
+  scenario,
+  prepared,
+  beginMission,
+  commitPrediction,
+  finishComparison,
+} from './science-engine.js';
+import { paginateBlocks } from './page-fragments.js';
+import { extraDiscoveries } from './science-discoveries.js';
+
+const esc = (value) =>
+  String(value ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+const labelValue = (control, value) =>
+  control.format
+    ? control.format(value)
+    : (control.options?.find((o) => o.value === value)?.label ??
+      [value, control.unit].filter((x) => x !== undefined).join(' '));
+const btn = (act, txt, primary = false, attrs = '') =>
+  '<button type="button" data-sc="' +
+  act +
+  '" ' +
+  (primary ? 'class="sc-primary" ' : '') +
+  attrs +
+  '>' +
+  esc(txt) +
+  '</button>';
+const link = (href, txt, primary = false) =>
+  '<a class="sc-link' + (primary ? ' sc-primary' : '') + '" href="' + href + '">' + esc(txt) + '</a>';
+const p = (content) => '<p>' + esc(content) + '</p>';
+const measured = (text) =>
+  String(text).replace(/[-−+]?\d+(?:[.,:/]\d+)*(?:%|°)?/g, (n) => '\u2066' + n + '\u2069');
+const factSource = (f) =>
+  '<a class="sc-source" href="' +
+  esc(f.url) +
+  '" target="_blank" rel="noopener noreferrer">' +
+  esc(f.source) +
+  ' ↗</a>';
+const sourceBlock = (f) => '<div class="sc-fact-text">' + p(f.text) + factSource(f) + '</div>';
+
+export function mountScience(root, api, area, scenes) {
+  const meta = science[area],
+    byId = new Map(scenes.map((s) => [s.id, s]));
+  const path = api.path || [],
+    scene = byId.get(path[0]),
+    mission = path[1] === 'mission';
+  let book = path[0] === 'notebook',
+    overlay = '',
+    groupIndex = 0,
+    mapPage = 0,
+    bookIndex = 0,
+    readPage = 0,
+    side = 'b',
+    large = false;
+  let store = initialScience(api.load()),
+    rec = sceneRecord(scene && store.scenes[scene.id]);
+  let disposed = false,
+    frame = 0,
+    layoutFrame = 0,
+    saveTimer = 0,
+    playing = false,
+    prevClock = null,
+    t = 0,
+    lastText = -1,
+    audio = null,
+    heard = false;
+  let freeParams = scene ? settings(scene, rec.free?.params) : {};
+  let hand = null;
+  let sound = false,
+    currentPanelKey = '',
+    compareT = 0,
+    comparePair = null,
+    compareFrame = 0,
+    compareClock = null,
+    comparePlaying = false;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)'),
+    abort = new AbortController(),
+    opt = { signal: abort.signal };
+  const $ = (s) => root.querySelector(s),
+    active = () => (mission && scene ? rec.run : null);
+  const route = (id = '', guided = false) =>
+    '#' + area + (id ? '/' + id : '') + (guided ? '/mission' : '');
+  root.classList.add('sc-host');
+  root.dataset.science = area;
+  const currentRecord = (id) => sceneRecord(store.scenes[id]);
+  const allIds = meta.groups.flatMap((g) => g.ids);
+  const groupFor = (id) =>
+    Math.max(
+      0,
+      meta.groups.findIndex((g) => g.ids.includes(id)),
+    );
+  const previousPath = () =>
+    byId.has(store.last) ? route(store.last, store.lastMode === 'mission') : route(meta.first);
+  if (scene) {
+    if (mission) {
+      beginMission(scene, rec);
+      t = Math.min(scene.duration, Math.max(0, rec.run.t || 0));
+    } else {
+      t = Math.min(scene.duration, Math.max(0, rec.free?.t || 0));
+      if (rec.run && ['tune', 'predict'].includes(rec.run.phase)) rec.run.helped = true;
+    }
+    persist();
+  } else groupIndex = groupFor(store.last);
+  function persist() {
+    if (!scene) return;
+    if (mission && rec.run) rec.run.t = t;
+    else rec.free = { params: { ...freeParams }, t };
+    const fresh = initialScience(api.load());
+    const other = fresh.scenes[scene.id];
+    if (other?.revision && rec.revision && other.revision > rec.revision) {
+      // A newer move in another tab owns this scene. Never overwrite its result with stale playback.
+      store = fresh;
+      rec = sceneRecord(other);
+      rec.revision = other.revision;
+      if (mission) {
+        beginMission(scene, rec);
+        t = rec.run.t || 0;
+      } else {
+        freeParams = settings(scene, rec.free?.params);
+        t = rec.free?.t || 0;
+      }
+      return;
+    }
+    rec.revision = Math.max(Date.now(), (rec.revision || 0) + 1);
+    fresh.scenes[scene.id] = rec;
+    fresh.last = scene.id;
+    fresh.lastMode = mission ? 'mission' : 'free';
+    store = fresh;
+    api.save(fresh);
+  }
+  function deferSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(persist, 180);
+  }
+  function holdValue() {
+    const control = scene.controls.find((c) => c.id === scene.holdControl);
+    return snap(control, (performance.now() - hand.started) / 1000);
+  }
+  function indicateThrust() {
+    const id = scene.holdControl,
+      v = freeParams[id];
+    const input = $('[data-param="' + id + '"]'),
+      out = $('[data-value="' + id + '"]');
+    const display = labelValue(
+      scene.controls.find((c) => c.id === id),
+      v,
+    );
+    if (input) {
+      input.value = v;
+      input.setAttribute('aria-valuetext', display);
+    }
+    if (out) out.textContent = measured(display);
+    const compare = $('[data-sc="compare-free"]');
+    if (compare) compare.disabled = !canCompareFree();
+  }
+  function releaseHand(key) {
+    if (!hand || hand.key !== key) return;
+    freeParams[scene.holdControl] = holdValue();
+    hand = null;
+    indicateThrust();
+    const thrust = $('[data-hand]');
+    if (thrust) thrust.setAttribute('aria-pressed', 'false');
+    if (reduced.matches) t = scene.duration;
+    paint(true);
+    persist();
+  }
+  function beginHand(key) {
+    if (hand || mission || !scene.holdControl || overlay) return;
+    stop();
+    hand = { key, started: performance.now() };
+    freeParams[scene.holdControl] = 0;
+    t = 0;
+    indicateThrust();
+    const thrust = $('[data-hand]');
+    if (thrust) thrust.setAttribute('aria-pressed', 'true');
+    paint(true);
+    if (!reduced.matches) {
+      playing = true;
+      prevClock = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+    const pb = $('[data-sc="play"]');
+    if (pb) pb.textContent = freePlayLabel();
+  }
+  function stop(save = false) {
+    if (hand) releaseHand(hand.key);
+    playing = false;
+    prevClock = null;
+    cancelAnimationFrame(frame);
+    if (save) persist();
+  }
+  function valuesForFrame() {
+    if (!mission) return freeParams;
+    const r = rec.run,
+      { a, b } = scenario(scene, r);
+    if (r.phase === 'observe' || r.phase === 'predict') return a;
+    if (r.phase === 'tune') return a;
+    if (r.phase === 'result' && side === 'a') return a;
+    return b;
+  }
+  function frameTime() {
+    if (!mission) return t;
+    const r = rec.run;
+    if (r.phase === 'tune') return scene.duration;
+    if (r.phase === 'predict' || r.phase === 'result') return scene.duration;
+    return t;
+  }
+  // Letterbox in world coordinates; input uses the identical transform in reverse.
+  function draw(canvas, s, params, at, sharedScale) {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(rect.width * dpr)),
+      h = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const k = Math.min(w / 800, h / 400, (sharedScale ?? Infinity) * dpr);
+    ctx.save();
+    ctx.translate((w - 800 * k) / 2, (h - 400 * k) / 2);
+    ctx.scale(k, k);
+    ctx.beginPath();
+    ctx.rect(0, 0, 800, 400);
+    ctx.clip();
+    s.draw(ctx, params, at);
+    ctx.restore();
+  }
+  function paint(force = false) {
+    const c = $('.sc-instrument');
+    if (!scene || !c) return;
+    const vals = valuesForFrame(),
+      at = frameTime();
+    draw(c, scene, vals, at);
+    if (force || Math.abs(at - lastText) > 0.12) {
+      lastText = at;
+      const reading = measured(scene.readout(vals, at));
+      const out = $('.sc-reading');
+      if (out) out.textContent = reading;
+      c.setAttribute('aria-label', scene.title + '. ' + reading);
+      const scrub = $('[data-scrub]');
+      if (scrub) scrub.value = String(Math.round((at / scene.duration) * 100));
+    }
+  }
+  function receiverCue(before, after) {
+    if (!sound || !audio || heard || !scene.audioArrival) return;
+    const arrival = scene.audioArrival(valuesForFrame());
+    if (arrival === null) return;
+    if (before <= arrival && after >= arrival) {
+      heard = true;
+      const osc = audio.createOscillator(),
+        g = audio.createGain(),
+        now = audio.currentTime;
+      osc.frequency.value = 460;
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(0.055, now + 0.009);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+      osc.connect(g).connect(audio.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+      osc.onended = () => {
+        osc.disconnect();
+        g.disconnect();
+      };
+    }
+  }
+  function ended() {
+    stop();
+    if (mission) {
+      if (rec.run.phase === 'observe') {
+        rec.run.phase = 'tune';
+        rec.run.params = { ...scenario(scene, rec.run).a };
+        t = scene.duration;
+      } else if (rec.run.phase === 'reveal') {
+        rec.run.t = t;
+        finishComparison(scene, rec);
+        side = 'b';
+      }
+    }
+    persist();
+    render(true);
+  }
+  function tick(now) {
+    if (disposed || !playing) return;
+    if (prevClock === null) prevClock = now;
+    const before = t;
+    t = Math.min(scene.duration, t + (now - prevClock) / 1000);
+    prevClock = now;
+    if (hand) {
+      freeParams[scene.holdControl] = holdValue();
+      indicateThrust();
+    }
+    receiverCue(before, t);
+    paint(t === scene.duration);
+    if (t >= scene.duration) {
+      ended();
+      return;
+    }
+    frame = requestAnimationFrame(tick);
+  }
+  function freePlayLabel() {
+    if (playing) return 'השהיה';
+    if (reduced.matches) return t >= scene.duration ? 'לתמונת ההתחלה' : 'לתמונת הסיום';
+    return t >= scene.duration ? 'שוב מההתחלה' : 'הפעילי את המכשיר';
+  }
+  function play() {
+    if (playing) {
+      stop(true);
+      render();
+      $('[data-sc="play"]')?.focus({ preventScroll: true });
+      return;
+    }
+    if (reduced.matches) {
+      if (!mission && t >= scene.duration) {
+        t = 0;
+        paint(true);
+        persist();
+        render();
+        $('[data-sc="play"]')?.focus({ preventScroll: true });
+        return;
+      }
+      t = scene.duration;
+      paint(true);
+      ended();
+      return;
+    }
+    if (t >= scene.duration) t = 0;
+    playing = true;
+    prevClock = null;
+    heard = false;
+    render(false);
+    $('[data-sc="play"]')?.focus({ preventScroll: true });
+    frame = requestAnimationFrame(tick);
+  }
+  function controlMarkup(c, value) {
+    const label = '<label for="sc-param-' + c.id + '">' + esc(c.label) + '</label>';
+    if (c.options)
+      return (
+        '<div class="sc-control sc-select">' +
+        label +
+        '<select id="sc-param-' +
+        c.id +
+        '" data-param="' +
+        c.id +
+        '">' +
+        c.options
+          .map(
+            (o) =>
+              '<option value="' +
+              o.value +
+              '" ' +
+              (o.value === value ? 'selected' : '') +
+              '>' +
+              esc(o.label) +
+              '</option>',
+          )
+          .join('') +
+        '</select></div>'
+      );
+    return (
+      '<div class="sc-control"><div>' +
+      label +
+      '<output data-value="' +
+      c.id +
+      '" for="sc-param-' +
+      c.id +
+      '">' +
+      esc(measured(labelValue(c, value))) +
+      '</output></div>' +
+      '<input id="sc-param-' +
+      c.id +
+      '" type="range" dir="ltr" aria-valuetext="' +
+      esc(labelValue(c, value)) +
+      '" data-param="' +
+      c.id +
+      '" min="' +
+      c.min +
+      '" max="' +
+      c.max +
+      '" step="' +
+      (mission ? c.missionStep || c.step : c.step) +
+      '" value="' +
+      value +
+      '"></div>'
+    );
+  }
+  function updateParams(patch) {
+    const r = active();
+    if (r && r.phase !== 'tune') return;
+    if (!r && scene.originControl && scene.originControl in patch) {
+      stop();
+      t = 0;
+      const b = $('[data-sc="play"]');
+      if (b) b.textContent = 'הפעילי את המכשיר';
+    }
+    const allowed = r ? scenario(scene, r).changed : scene.controls;
+    const values = r ? r.params : freeParams;
+    for (const c of allowed) {
+      if (!(c.id in patch)) continue;
+      values[c.id] = snap(c, patch[c.id]);
+      const inp = $('[data-param="' + c.id + '"]'),
+        out = $('[data-value="' + c.id + '"]');
+      if (inp) {
+        inp.value = String(values[c.id]);
+        inp.setAttribute('aria-valuetext', labelValue(c, values[c.id]));
+      }
+      if (out) out.textContent = measured(labelValue(c, values[c.id]));
+    }
+    const next = $('[data-sc="predict"]');
+    if (next) next.disabled = !prepared(scene, r);
+    const compare = $('[data-sc="compare-free"]');
+    if (compare) compare.disabled = !canCompareFree();
+    paint(true);
+    deferSave();
+  }
+  function atlas() {
+    const group = meta.groups[groupIndex],
+      last = byId.get(store.last);
+    return (
+      '<section class="sc-map"><header class="sc-map-hero" style="--sc-art:url(./assets/' +
+      meta.art +
+      ')"><div><h1>' +
+      meta.title +
+      '</h1>' +
+      p(meta.invitation) +
+      link(previousPath(), last ? 'המשיכי ב' + last.title : meta.primary, true) +
+      ' ' +
+      link(route('notebook'), 'יומן התגליות') +
+      '</div><div class="sc-crew"></div></header>' +
+      '<section class="sc-index" aria-label="בחירת מכשיר"><div class="sc-index-head"><h2>' +
+      (area === 'physics' ? 'שולחנות הניסוי' : 'מפת התצפיות') +
+      '</h2>' +
+      '<select data-group aria-label="בחירת נושא">' +
+      meta.groups
+        .map(
+          (g, i) =>
+            '<option value="' +
+            i +
+            '" ' +
+            (groupIndex === i ? 'selected' : '') +
+            '>' +
+            g.name +
+            '</option>',
+        )
+        .join('') +
+      '</select>' +
+      '<div class="sc-map-pages" hidden>' +
+      btn('map-prev', '→', false, 'aria-label="עמוד קודם"') +
+      '<span></span>' +
+      btn('map-next', '←', false, 'aria-label="עמוד הבא"') +
+      '</div></div>' +
+      '<div class="sc-cards">' +
+      group.ids
+        .map((id) => {
+          const s = byId.get(id),
+            r = currentRecord(id);
+          return (
+            '<a class="sc-card" href="' +
+            route(id) +
+            '"><div class="sc-mini"><canvas data-preview="' +
+            id +
+            '" aria-hidden="true"></canvas></div>' +
+            '<div><strong>' +
+            esc(s.title) +
+            '</strong><small>' +
+            esc(s.concept) +
+            '</small>' +
+            (r.mastered ? '<b aria-label="חותם חקר">✦</b>' : '') +
+            '</div></a>'
+          );
+        })
+        .join('') +
+      '</div></section></section>'
+    );
+  }
+  function mapLayout() {
+    const grid = $('.sc-cards');
+    if (!grid) return;
+    const nav = $('.sc-map-pages'),
+      cards = [...grid.children];
+    let cols = Math.min(
+      cards.length,
+      4,
+      Math.max(1, Math.floor((grid.clientWidth + 10) / (grid.clientWidth < 620 ? 138 : 180))),
+    );
+    const rows = Math.min(
+      Math.ceil(cards.length / cols),
+      Math.max(1, Math.floor((grid.clientHeight + 8) / (grid.clientWidth < 620 ? 100 : 118))),
+    );
+    if (rows > 1 && cards.length <= cols * rows) cols = Math.ceil(cards.length / rows);
+    const cap = cols * rows;
+    mapPage = Math.max(0, Math.min(mapPage, Math.ceil(cards.length / cap) - 1));
+    grid.style.setProperty('--cols', cols);
+    grid.style.setProperty('--rows', rows);
+    cards.forEach((card, i) => {
+      card.hidden = Math.floor(i / cap) !== mapPage;
+      const c = card.querySelector('canvas');
+      if (!card.hidden) {
+        const s = byId.get(c.dataset.preview);
+        draw(c, s, defaults(s), s.duration * 0.42);
+      }
+    });
+    nav.hidden = cards.length <= cap;
+    nav.querySelector('span').textContent = mapPage + 1 + ' / ' + Math.ceil(cards.length / cap);
+    nav.firstElementChild.disabled = !mapPage;
+    nav.lastElementChild.disabled = (mapPage + 1) * cap >= cards.length;
+  }
+  const pages = () =>
+    '<div class="sc-paper"><div class="sc-sheet sc-visible"></div><div class="sc-sheet sc-measure" aria-hidden="true" inert></div></div>' +
+    '<div class="sc-pages" hidden>' +
+    btn('read-prev', '→ הקודם') +
+    '<span aria-live="polite"></span>' +
+    btn('read-next', 'הבא ←') +
+    '</div>';
+  function fitPanel() {
+    const m = $('.sc-measure'),
+      v = $('.sc-visible'),
+      n = $('.sc-pages'),
+      tpl = $('template[data-content]');
+    if (!m?.clientHeight || !m.clientWidth || !tpl) return;
+    n.hidden = true;
+    let list = paginateBlocks(m, tpl.content.children);
+    if (list.length > 1) {
+      n.hidden = false;
+      list = paginateBlocks(m, tpl.content.children);
+    }
+    readPage = clampPage(readPage, list.length);
+    v.replaceChildren(...(list[readPage] || []).map((el) => el.cloneNode(true)));
+    n.querySelector('span').textContent = readPage + 1 + ' / ' + list.length;
+    n.firstElementChild.disabled = readPage === 0;
+    n.lastElementChild.disabled = readPage >= list.length - 1;
+    if (scene && !overlay && !book) {
+      const values = mission ? rec.run.params : freeParams;
+      for (const c of scene.controls) {
+        const inp = $('[data-param="' + c.id + '"]');
+        if (inp) {
+          inp.value = values[c.id];
+          inp.setAttribute('aria-valuetext', labelValue(c, values[c.id]));
+        }
+        const out = $('[data-value="' + c.id + '"]');
+        if (out) out.textContent = measured(labelValue(c, values[c.id]));
+      }
+    }
+  }
+  function clampPage(i, len) {
+    return Math.max(0, Math.min(i, len - 1));
+  }
+  function panel(title, content, action = '') {
+    return (
+      '<section class="sc-panel"><h2 tabindex="-1">' +
+      esc(title) +
+      '</h2>' +
+      pages() +
+      '<template data-content>' +
+      content +
+      '</template><div class="sc-actions">' +
+      action +
+      '</div></section>'
+    );
+  }
+  function stationHead(name) {
+    return (
+      '<header class="sc-station-head"><a href="' +
+      route('map') +
+      '" aria-label="חזרה למפת התחנות">⌁ <span>למפה</span></a><h1>' +
+      esc(name) +
+      '</h1>' +
+      (scene ? '<span class="sc-phase">' + (mission ? 'משימת חקר' : 'חקירה חופשית') + '</span>' : '') +
+      '</header>'
+    );
+  }
+  function canCompareFree() {
+    return rec.reference && scene.controls.some((c) => rec.reference[c.id] !== freeParams[c.id]);
+  }
+  function rememberReference() {
+    stop();
+    rec.reference = { ...freeParams };
+    persist();
+    render();
+    $('[data-param]')?.focus({ preventScroll: true });
+  }
+  function stopCompare() {
+    cancelAnimationFrame(compareFrame);
+    comparePlaying = false;
+    compareClock = null;
+  }
+  function openCompare() {
+    if (!scene) return;
+    if (mission) {
+      if (rec.run.phase !== 'result') return;
+      const { a, b } = scenario(scene, rec.run);
+      comparePair = [a, b];
+    } else {
+      if (!canCompareFree()) return;
+      comparePair = [settings(scene, rec.reference), { ...freeParams }];
+    }
+    stop(true);
+    compareT = scene.duration;
+    overlay = 'compare';
+    readPage = 0;
+    render(true);
+  }
+  function comparison() {
+    const cards = comparePair
+      .map((values, i) => {
+        const changes = scene.controls.filter((c) => comparePair[0][c.id] !== comparePair[1][c.id]);
+        return (
+          '<figure class="sc-duet-card"><figcaption><b>' +
+          (i ? 'מדידה ב׳' : 'מדידה א׳') +
+          '</b> ' +
+          changes.map((c) => esc(c.label) + ' · ' + esc(labelValue(c, values[c.id]))).join(' / ') +
+          '</figcaption>' +
+          '<div><canvas data-duet="' +
+          i +
+          '" role="img" aria-label="הדמיה השוואתית"></canvas></div><output data-duet-value="' +
+          i +
+          '"></output></figure>'
+        );
+      })
+      .join('');
+    return (
+      stationHead('השוואה בתנועה') +
+      '<section class="sc-duet"><div class="sc-duet-cards">' +
+      cards +
+      '</div><div class="sc-duet-controls">' +
+      btn(
+        'compare-play',
+        comparePlaying ? 'השהיה' : reduced.matches ? 'צעד משותף' : 'הרצה משותפת',
+        true,
+      ) +
+      '<label><span>זמן משותף</span><input type="range" dir="ltr" data-compare-time min="0" max="100" value="' +
+      Math.round((compareT / scene.duration) * 100) +
+      '" aria-label="זמן משותף לשתי המדידות"></label>' +
+      btn('close', 'חזרה') +
+      '</div></section>'
+    );
+  }
+  function paintCompare() {
+    if (overlay !== 'compare' || !comparePair) return;
+    const canvases = [...root.querySelectorAll('[data-duet]')];
+    for (const c of canvases) {
+      const i = Number(c.dataset.duet),
+        reading = measured(scene.readout(comparePair[i], compareT));
+      c.setAttribute('aria-label', reading);
+      $('[data-duet-value="' + i + '"]').textContent = reading;
+    }
+    const scale = Math.min(
+      ...canvases.map((c) => {
+        const b = c.getBoundingClientRect();
+        return Math.min(b.width / 800, b.height / 400);
+      }),
+    );
+    canvases.forEach((canvas, i) => draw(canvas, scene, comparePair[i], compareT, scale));
+    const slider = $('[data-compare-time]');
+    if (slider) slider.value = Math.round((compareT / scene.duration) * 100);
+  }
+  function toggleCompare() {
+    if (comparePlaying) {
+      stopCompare();
+      render();
+      $('[data-sc="compare-play"]')?.focus();
+      return;
+    }
+    if (reduced.matches) {
+      compareT =
+        compareT >= scene.duration ? 0 : Math.min(scene.duration, compareT + scene.duration / 4);
+      paintCompare();
+      return;
+    }
+    if (compareT >= scene.duration) compareT = 0;
+    comparePlaying = true;
+    compareClock = null;
+    const playButton = $('[data-sc="compare-play"]');
+    if (playButton) playButton.textContent = 'השהיה';
+    const advance = (now) => {
+      if (disposed || overlay !== 'compare' || !comparePlaying) return;
+      compareClock ??= now;
+      compareT = Math.min(scene.duration, compareT + (now - compareClock) / 1000);
+      compareClock = now;
+      paintCompare();
+      if (compareT < scene.duration) compareFrame = requestAnimationFrame(advance);
+      else {
+        stopCompare();
+        if (playButton) playButton.textContent = 'הרצה משותפת';
+      }
+    };
+    compareFrame = requestAnimationFrame(advance);
+  }
+  function instrument() {
+    const r = active(),
+      playable = !r || ['observe', 'reveal'].includes(r.phase);
+    const sensor = r
+      ? r.phase === 'result'
+        ? side === 'a'
+          ? 'מדידה א׳'
+          : 'מדידה ב׳'
+        : r.phase === 'reveal'
+          ? 'מדידה ב׳'
+          : 'מדידה א׳'
+      : 'קריאה מהמכשיר';
+    return (
+      '<div class="sc-display"><div class="sc-view"><canvas class="sc-instrument" role="img" aria-label="' +
+      esc(scene.title) +
+      '"></canvas>' +
+      (!r && scene.holdControl
+        ? '<button type="button" class="sc-thrust" data-hand aria-label="החזיקי לדחיפה בעכבר או במקש הרווח, ושחררי לגלישה" aria-pressed="false">החזיקי לדחיפה</button>'
+        : '') +
+      '<button type="button" class="sc-enlarge" data-sc="enlarge" aria-label="' +
+      (large ? 'חזרה למכשירים' : 'הגדלת התצוגה') +
+      '">' +
+      (large ? '↙' : '⛶') +
+      '</button></div>' +
+      '<div class="sc-sensor"><b>' +
+      sensor +
+      '</b><output class="sc-reading"></output></div>' +
+      (!r
+        ? '<label class="sc-scrub"><span>מהלך ההדמיה</span><input dir="ltr" type="range" data-scrub min="0" max="100" step="1" value="0" aria-label="מהלך ההדמיה באחוזים"></label>'
+        : '') +
+      (!r && !large
+        ? '<div class="sc-capture">' +
+          (rec.reference
+            ? btn('compare-free', 'השווי למצולם', false, canCompareFree() ? '' : 'disabled') +
+              btn('pin', '↻', false, 'aria-label="צילום מצב א׳ מחדש"')
+            : btn('pin', 'צלמי מצב א׳')) +
+          '</div>'
+        : '') +
+      (large && playable ? btn('play', r ? (playing ? 'השהיה' : 'הפעלה') : freePlayLabel(), true) : '') +
+      '</div>'
+    );
+  }
+  function missionPanel() {
+    const r = rec.run,
+      { challenge: c, a, b, changed } = scenario(scene, r);
+    if (r.phase === 'observe')
+      return panel(
+        r.guided ? 'ניסוי עם ' + meta.host : 'החקירה הבאה',
+        p('הפעילי את המכשיר וצפי במצב המוצא.') +
+          p(scene.controls.map((v) => v.label + ' · ' + labelValue(v, a[v.id])).join('  |  ')),
+        btn('play', playing ? 'השהיה' : r.t > 0 ? 'המשך המדידה' : 'הפעילי מדידה א׳', true),
+      );
+    if (r.phase === 'tune')
+      return panel(
+        'שינוי אחד בניסוי',
+        p(c.task) + changed.map((v) => controlMarkup(v, r.params[v.id])).join(''),
+        btn('predict', 'לתחזית שלי', true, prepared(scene, r) ? '' : 'disabled'),
+      );
+    if (r.phase === 'predict')
+      return panel(
+        c.predict,
+        r.guided ? p(c.hint) : '',
+        c.choices.map((choice, i) => btn('answer', choice, false, 'data-choice="' + i + '"')).join(''),
+      );
+    if (r.phase === 'reveal')
+      return panel(
+        'נבדוק מה קורה',
+        p(c.predict) + p('התחזית שלך · ' + c.choices[r.answer]),
+        btn('play', playing ? 'השהיה' : 'הפעילי מדידה ב׳', true),
+      );
+    const correct = r.answer === c.answer;
+    return panel(
+      correct ? 'התחזית התאימה!' : 'מה הראו המדידות?',
+      '<div class="sc-compare">' +
+        btn('side-a', 'א׳', false, 'aria-label="להציג מדידה א" aria-pressed="' + (side === 'a') + '"') +
+        '<span>' +
+        esc(measured(scene.readout(a, scene.duration))) +
+        '</span></div>' +
+        '<div class="sc-compare">' +
+        btn('side-b', 'ב׳', false, 'aria-label="להציג מדידה ב" aria-pressed="' + (side === 'b') + '"') +
+        '<span>' +
+        esc(measured(scene.readout(b, scene.duration))) +
+        '</span></div>' +
+        btn('compare', 'השוואה בתנועה') +
+        p(c.why) +
+        (rec.mastered ? '<p class="sc-earned">✦ חותם חקר הושג בתחנה</p>' : ''),
+      btn('next', 'חקירה חדשה', true) + btn('fact', 'תגלית מהעולם'),
+    );
+  }
+  function bench() {
+    const body = mission
+      ? missionPanel()
+      : panel(
+          'נסי בעצמך',
+          p(scene.intro) + scene.controls.map((c) => controlMarkup(c, freeParams[c.id])).join(''),
+          btn('play', freePlayLabel(), !scene.holdControl) +
+            link(route(scene.id, true), rec.run ? 'להמשך החקירה' : 'למשימת חקר'),
+        );
+    return (
+      stationHead(scene.title) +
+      '<div class="sc-bench' +
+      (large ? ' sc-theater' : '') +
+      '">' +
+      instrument() +
+      body +
+      '</div>'
+    );
+  }
+  function note() {
+    const journal = book || overlay === 'book';
+    const which = journal ? byId.get(allIds[bookIndex]) : scene;
+    const r = journal ? currentRecord(which.id) : rec;
+    let title = which.title,
+      contents = '';
+    if (overlay === 'hint') {
+      title = 'רמז לחקירה';
+      contents = p(scenario(scene, rec.run).challenge.hint);
+    } else if (overlay === 'model') {
+      title = 'איך פועל הדגם?';
+      contents =
+        p(ideas[which.id]) + '<h3>מה המודל מניח?</h3>' + p(which.modelNote) + factSource(which.fact);
+    } else {
+      contents =
+        (journal
+          ? p(r.discoveries ? 'השוואות שביצעת · ' + r.discoveries : 'התצפית הזאת עוד מחכה לך.')
+          : '') + sourceBlock(which.fact);
+      if (r.mastered && extraDiscoveries[which.id])
+        contents +=
+          '<h3>' +
+          esc(extraDiscoveries[which.id].title) +
+          '</h3>' +
+          sourceBlock(extraDiscoveries[which.id]);
+      const related = relatedInstruments[which.id];
+      if (related)
+        contents +=
+          '<div><a class="sc-source" href="' + related.href + '">' + esc(related.label) + ' ←</a></div>';
+      if (journal && r.mastered) contents += '<p class="sc-earned">✦ חותם חקר</p>';
+    }
+    const actions = journal
+      ? (bookIndex ? btn('note-prev', '→ הקודמת') : '') +
+        (bookIndex < allIds.length - 1 ? btn('note-next', 'הבאה ←') : '') +
+        link(route(which.id), 'למכשיר', true)
+      : btn('close', 'חזרה לניסוי', true) +
+        (overlay === 'fact' ? link(route('notebook'), 'ליומן התגליות') : '');
+    return (
+      stationHead(journal ? 'יומן התגליות' : 'מחברת המעבדה') +
+      '<div class="sc-notes" style="--sc-art:url(./assets/' +
+      meta.art +
+      ')"><div class="sc-note-image"></div>' +
+      panel(title, contents, actions) +
+      '</div>'
+    );
+  }
+  function headerActions() {
+    const actions = [];
+    if (scene && !overlay) {
+      if (mission && rec.run.phase === 'result')
+        actions.push({ label: 'השוואה בתנועה', run: openCompare });
+      if (mission && ['tune', 'predict'].includes(rec.run.phase))
+        actions.push({ label: 'רמז למשימה', run: () => openNote('hint') });
+      actions.push(
+        { label: 'תגלית ומקור מדעי', run: () => openNote('fact') },
+        { label: 'איך פועל הדגם?', run: () => openNote('model') },
+      );
+      if (mission)
+        actions.push({
+          label: 'חקירה חופשית',
+          run: () => {
+            if (['tune', 'predict'].includes(rec.run.phase)) {
+              rec.run.helped = true;
+              persist();
+            }
+            location.hash = route(scene.id);
+          },
+        });
+      if (scene.audioArrival)
+        actions.push({
+          label: sound ? 'כיבוי צליל הקליטה' : 'הפעלת צליל קליטה',
+          run: () => {
+            try {
+              if (!sound) {
+                audio ??= new (window.AudioContext || window.webkitAudioContext)();
+                audio.resume().catch(() => {});
+              }
+            } catch {
+              return;
+            }
+            sound = !sound;
+            headerActions();
+          },
+        });
+    } else if (overlay) actions.push({ label: 'חזרה לניסוי', run: () => openNote('') });
+    if (!book && !scene)
+      actions.push({
+        label: 'יומן התגליות',
+        run: () => {
+          if (scene) openNote('book');
+          else location.hash = route('notebook');
+        },
+      });
+    api.setHeaderActions?.(actions);
+  }
+  function openNote(which) {
+    stop();
+    stopCompare();
+    if (mission && which && ['tune', 'predict'].includes(rec.run.phase)) rec.run.helped = true;
+    if (which === 'book' && scene) bookIndex = allIds.indexOf(scene.id);
+    persist();
+    overlay = which;
+    large = false;
+    readPage = 0;
+    render(true);
+  }
+  function render(focus = false) {
+    if (disposed) return;
+    const key = [scene?.id, active()?.phase, overlay, bookIndex].join('|');
+    if (key !== currentPanelKey) {
+      readPage = 0;
+      currentPanelKey = key;
+    }
+    let body;
+    if (overlay === 'compare') body = comparison();
+    else if (book || overlay) body = note();
+    else if (scene) body = bench();
+    else if (path[0] && path[0] !== 'map')
+      body =
+        stationHead(meta.title) +
+        panel('המכשיר לא נמצא', p('בחרי תחנה מהמפה.'), link(route('map'), 'למפה', true));
+    else body = atlas();
+    root.innerHTML =
+      '<section class="sc-app" data-phase="' +
+      (active()?.phase || 'free') +
+      '" data-world="' +
+      area +
+      '" style="--sc-ambient:url(./assets/' +
+      (area === 'physics' ? 'mechanics-bench' : 'sky-gallery') +
+      '.webp)">' +
+      body +
+      '</section>';
+    const crew = $('.sc-crew');
+    if (crew) api.showCrew?.(crew, 'welcome', area + '-entry');
+    headerActions();
+    layout();
+    if (focus) {
+      const node = $('.sc-panel h2') || $('.sc-map h1');
+      if (node) {
+        node.tabIndex = -1;
+        node.focus({ preventScroll: true });
+      }
+    }
+  }
+  function layout() {
+    if (disposed) return;
+    if (overlay === 'compare') {
+      paintCompare();
+      return;
+    }
+    if ($('.sc-map')) mapLayout();
+    else {
+      fitPanel();
+      paint(true);
+    }
+  }
+  function scheduleLayout() {
+    cancelAnimationFrame(layoutFrame);
+    layoutFrame = requestAnimationFrame(layout);
+  }
+  function continueMission() {
+    rec.run = null;
+    beginMission(scene, rec);
+    t = 0;
+    side = 'b';
+    persist();
+    render(true);
+  }
+  root.addEventListener(
+    'click',
+    (e) => {
+      const b = e.target.closest('[data-sc]');
+      if (!b || b.disabled) return;
+      switch (b.dataset.sc) {
+        case 'play':
+          play();
+          break;
+        case 'pin':
+          rememberReference();
+          break;
+        case 'compare-free':
+        case 'compare':
+          openCompare();
+          break;
+        case 'compare-play':
+          toggleCompare();
+          break;
+        case 'map-prev':
+          mapPage--;
+          mapLayout();
+          break;
+        case 'map-next':
+          mapPage++;
+          mapLayout();
+          break;
+        case 'read-prev':
+        case 'read-next':
+          readPage += b.dataset.sc === 'read-next' ? 1 : -1;
+          fitPanel();
+          break;
+        case 'enlarge':
+          large = !large;
+          render();
+          $('[data-sc="enlarge"]')?.focus({ preventScroll: true });
+          break;
+        case 'predict':
+          if (mission && prepared(scene, rec.run)) {
+            rec.run.phase = 'predict';
+            persist();
+            render(true);
+          }
+          break;
+        case 'answer':
+          if (mission && commitPrediction(scene, rec.run, Number(b.dataset.choice))) {
+            t = 0;
+            persist();
+            render(true);
+            play();
+          }
+          break;
+        case 'next':
+          continueMission();
+          break;
+        case 'side-a':
+        case 'side-b':
+          side = b.dataset.sc === 'side-a' ? 'a' : 'b';
+          render();
+          $('[data-sc="side-' + side + '"]')?.focus();
+          break;
+        case 'close':
+          openNote('');
+          break;
+        case 'fact':
+          openNote('fact');
+          break;
+        case 'note-prev':
+        case 'note-next':
+          bookIndex += b.dataset.sc === 'note-next' ? 1 : -1;
+          readPage = 0;
+          render(true);
+          break;
+      }
+    },
+    opt,
+  );
+  root.addEventListener(
+    'input',
+    (e) => {
+      if (e.target.hasAttribute('data-compare-time')) {
+        stopCompare();
+        compareT = (Number(e.target.value) * scene.duration) / 100;
+        paintCompare();
+        const control = $('[data-sc="compare-play"]');
+        if (control) control.textContent = reduced.matches ? 'צעד משותף' : 'הרצה משותפת';
+      }
+      if (e.target.dataset.param) {
+        updateParams({ [e.target.dataset.param]: e.target.value });
+      }
+      if (e.target.hasAttribute('data-scrub')) {
+        stop();
+        t = (scene.duration * Number(e.target.value)) / 100;
+        paint(true);
+        deferSave();
+        const b = $('[data-sc="play"]');
+        if (b) b.textContent = freePlayLabel();
+      }
+    },
+    opt,
+  );
+  root.addEventListener(
+    'change',
+    (e) => {
+      if (e.target.hasAttribute('data-group')) {
+        groupIndex = Number(e.target.value);
+        mapPage = 0;
+        render();
+        $('[data-group]')?.focus();
+      } else if (e.target.dataset.param) {
+        updateParams({ [e.target.dataset.param]: e.target.value });
+        persist();
+      }
+    },
+    opt,
+  );
+  function gesture(e) {
+    const c = e.target,
+      r = active();
+    if (!scene?.gesture || overlay || !c.matches('.sc-instrument') || (r && r.phase !== 'tune')) return;
+    const box = c.getBoundingClientRect(),
+      k = Math.min(box.width / 800, box.height / 400);
+    const x = (e.clientX - box.x - (box.width - 800 * k) / 2) / (800 * k),
+      y = (e.clientY - box.y - (box.height - 400 * k) / 2) / (400 * k);
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    const patch = scene.gesture(x, y, r ? r.params : freeParams) || {};
+    if (Object.keys(patch).length) updateParams(patch);
+  }
+  root.addEventListener(
+    'pointerdown',
+    (e) => {
+      const target = e.target;
+      if (
+        !scene?.holdControl ||
+        mission ||
+        overlay ||
+        !e.isPrimary ||
+        e.button !== 0 ||
+        !target.matches('[data-hand],.sc-instrument')
+      )
+        return;
+      e.preventDefault();
+      $('[data-hand]')?.focus({ preventScroll: true });
+      target.setPointerCapture(e.pointerId);
+      beginHand(e.pointerId);
+    },
+    opt,
+  );
+  root.addEventListener('pointerup', (e) => releaseHand(e.pointerId), opt);
+  root.addEventListener(
+    'pointercancel',
+    (e) => {
+      if (hand?.key === e.pointerId) stop(true);
+    },
+    opt,
+  );
+  root.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.target.matches('[data-hand]') && ['Space', 'Enter'].includes(e.code)) {
+        e.preventDefault();
+        if (!e.repeat) beginHand('key');
+      }
+    },
+    opt,
+  );
+  window.addEventListener(
+    'keyup',
+    (e) => {
+      if (hand?.key === 'key' && ['Space', 'Enter'].includes(e.code)) {
+        e.preventDefault();
+        releaseHand('key');
+      }
+    },
+    opt,
+  );
+  root.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.isPrimary && e.button === 0 && e.target.matches('.sc-instrument') && scene?.gesture) {
+        e.target.setPointerCapture(e.pointerId);
+        gesture(e);
+      }
+    },
+    opt,
+  );
+  root.addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.buttons === 1 && e.target.hasPointerCapture?.(e.pointerId)) gesture(e);
+    },
+    opt,
+  );
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Escape' && !e.target.closest('academy-header') && (overlay || large)) {
+        e.preventDefault();
+        if (overlay) openNote('');
+        else {
+          large = false;
+          render(true);
+        }
+      }
+    },
+    opt,
+  );
+  const suspend = () => {
+    if (hand) {
+      stop(true);
+      render();
+    }
+    if (comparePlaying) {
+      stopCompare();
+      render();
+    }
+    if (playing) {
+      stop(true);
+      render();
+    } else if (scene) persist();
+  };
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) suspend();
+    },
+    opt,
+  );
+  window.addEventListener('pagehide', suspend, opt);
+  window.addEventListener(
+    'blur',
+    () => {
+      if (hand) {
+        stop(true);
+        render();
+      }
+    },
+    opt,
+  );
+  window.addEventListener(
+    'storage',
+    (event) => {
+      if (event.key !== 'astromatika.' + area + '.v1') return;
+      const fresh = initialScience(api.load());
+      store = fresh;
+      if (scene && fresh.scenes[scene.id]?.revision > rec.revision) {
+        stop();
+        stopCompare();
+        overlay = '';
+        large = false;
+        rec = sceneRecord(fresh.scenes[scene.id]);
+        if (mission) {
+          beginMission(scene, rec);
+          t = rec.run.t;
+        } else {
+          freeParams = settings(scene, rec.free?.params);
+          t = rec.free?.t || 0;
+        }
+      }
+      if (!playing) render();
+    },
+    opt,
+  );
+  const observer = new ResizeObserver(scheduleLayout);
+  observer.observe(root);
+  document.fonts.ready.then(() => {
+    if (!disposed) scheduleLayout();
+  });
+  render();
+  return () => {
+    stop();
+    stopCompare();
+    cancelAnimationFrame(layoutFrame);
+    clearTimeout(saveTimer);
+    if (scene) persist();
+    disposed = true;
+    abort.abort();
+    observer.disconnect();
+    audio?.close().catch(() => {});
+    api.setHeaderActions?.([]);
+    root.classList.remove('sc-host');
+  };
+}

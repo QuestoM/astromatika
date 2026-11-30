@@ -1,3 +1,4 @@
+import { scienceAreas, scienceTracks } from './science-tracks.js';
 import { research, researchTracks } from './research-tracks.js';
 // Stable IDs are used in links. Only playable destinations have a game entry.
 export const areas = [
@@ -120,6 +121,7 @@ export const areas = [
       },
     ],
   },
+  ...scienceAreas,
   {
     id: 'classroom',
     title: 'מה לומדות בכיתה',
@@ -145,6 +147,7 @@ export const areas = [
 const count = (value, max) => (Number.isInteger(value) ? Math.max(0, Math.min(value, max)) : 0);
 export const tracks = {
   ...researchTracks(),
+  ...scienceTracks,
   math: {
     title: 'מתמטיקה',
     href: './math.html',

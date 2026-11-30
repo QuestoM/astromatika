@@ -56,16 +56,21 @@ async function render() {
     return;
   }
   main.dataset.view = track ? 'game' : 'map';
+  main.classList.toggle('sc-main', track?.style === 'science');
   document.body.classList.toggle('playing', !!track);
   const title = track?.title || area?.node.title || (id === 'log' ? 'יומן הטיסה' : 'מפת האקדמיה');
   document.title = 'אסטרו־מתיקה · ' + title;
   const headerContext = area ? hash.split('/')[1] : id;
   const lastTrack = load(lastKey).track;
   const saved = Object.hasOwn(tracks, lastTrack) ? tracks[lastTrack] : null;
-  const resume = saved?.summary(load(saved.storage)).resume
+  const savedState = saved ? load(saved.storage) : {};
+  const resume = saved?.summary(savedState).resume
     ? {
         label: 'המשיכי במשימה השמורה · ' + saved.title,
-        href: lastTrack === 'math' ? './math.html?mode=resume' : saved.href,
+        href:
+          lastTrack === 'math'
+            ? './math.html?mode=resume'
+            : saved.resumeHref?.(savedState) || saved.href,
         track: lastTrack,
       }
     : null;
@@ -82,6 +87,7 @@ async function render() {
       const [mount] = await Promise.all([track.loader(), styleFor(track.style || id)]);
       if (serial !== generation) return;
       dispose = mount(panel, {
+        path: hash.split('/').slice(1),
         setHeaderActions: (actions) => {
           if (serial === generation) document.querySelector('academy-header').setGameActions(actions);
         },
@@ -132,7 +138,7 @@ document.addEventListener('click', (e) => {
 window.addEventListener('hashchange', render);
 window.addEventListener('stationstorageerror', updateNote);
 function refreshOverview() {
-  if (!Object.hasOwn(tracks, current)) render();
+  if (!Object.hasOwn(tracks, current.split('/')[0])) render();
 }
 window.addEventListener('storage', refreshOverview);
 window.addEventListener('pageshow', (e) => {

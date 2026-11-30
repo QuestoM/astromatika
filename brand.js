@@ -18,10 +18,9 @@ const inline = (text) =>
       return section ? '<a href="#' + section[1] + '">' + label + '</a>' : full;
     })
     .replace(/\[([^\]]+)\]\((\.\/[\w./-]+)\)/g, (_, label, path) => {
-      const url =
-        path === './LEARNING_DESIGN.md'
-          ? 'https://github.com/QuestoM/astromatika/blob/main/LEARNING_DESIGN.md'
-          : path;
+      const url = ['./LEARNING_DESIGN.md', './SCIENCE_DESIGN.md'].includes(path)
+        ? 'https://github.com/QuestoM/astromatika/blob/main/' + path.slice(2)
+        : path;
       return '<a href="' + url + '">' + label + '</a>';
     });
 const ids = {
@@ -30,6 +29,7 @@ const ids = {
   'קול שפונה לחוקרת': 'voice',
   'צבע, כתב ומידות': 'palette',
   'איור, סמל וכלי משחק': 'art',
+  'המחשה מדעית': 'science',
   'מסך אחד בכל רגע': 'screen',
   'התנהגות הממשק': 'interaction',
   'תרגול לפי שליטה': 'mastery',
@@ -42,6 +42,7 @@ const art = {
   voice: 'area-classroom',
   palette: 'world-violet',
   art: 'area-english',
+  science: 'astronomy-dome',
   screen: 'area-skills',
   interaction: 'keyboard',
   mastery: 'area-classroom',
@@ -78,7 +79,9 @@ for (let i = 0; i < lines.length; i++) {
     i--;
     for (const [label, ...cells] of rows.slice(2)) {
       const colors =
-        chapter.id === 'palette' ? [...new Set(cells.join(' ').match(/#[0-9A-Fa-f]{6}/g) || [])] : [];
+        chapter.id === 'palette'
+          ? [...new Set(cells.join(' ').match(/#[0-9A-Fa-f]{6}/g) || [])]
+          : [];
       const chips = colors
         .map((c) => '<i aria-hidden="true" class="swatch" style="background:' + c + '"></i>')
         .join('');
@@ -107,37 +110,75 @@ const plate = (items) =>
   items
     .map(
       ([href, cover, label]) =>
-        '<a href="' + href + '"><img alt="" src="./assets/' + cover + '.webp"><b>' + label + '</b></a>',
+        '<a href="' +
+        href +
+        '"><img alt="" src="./assets/' +
+        cover +
+        '.webp"><b>' +
+        label +
+        '</b></a>',
     )
     .join('') +
   '</div>';
 const get = (id) => chapters.find((c) => c.id === id);
+// Separate plate rows can paginate intact on short and narrow screens.
+function pairs(items, render) {
+  const rows = [];
+  for (let first = 0; first < items.length; first += 2) {
+    rows.push(render(items.slice(first, first + 2)));
+  }
+  return rows;
+}
 get('map').blocks.push(
-  plate(areas.map((a) => [catalogDestination(a) || './#area/' + a.id, a.art.slice(0, -5), a.title])),
+  ...pairs(
+    areas.map((a) => {
+      const destination = catalogDestination(a) || '#area/' + a.id;
+      return [
+        destination.startsWith('#') ? './' + destination : destination,
+        a.art.slice(0, -5),
+        a.title,
+      ];
+    }),
+    plate,
+  ),
 );
 const crew = [
   ['kepler', 'פרופסור קפלר', './math.html'],
   ['roni', 'רוני', './#area/skills'],
   ['luma', 'לומה', './#area/classroom'],
   ['pip', 'פיפ', './#area/english'],
+  ['nitza', 'ניצה', './#physics'],
+  ['lyra', 'לירה', './#astronomy'],
 ];
 get('crew').blocks.splice(
   1,
   0,
-  '<div class="book-plates">' +
-    crew
-      .map(
-        ([id, name, href]) =>
-          '<a href="' +
-          href +
-          '"><img alt="" style="object-fit:contain;background:#f2edf6" src="./assets/crew-' +
-          id +
-          '.webp"><b>' +
-          name +
-          '</b></a>',
-      )
-      .join('') +
-    '</div>',
+  ...pairs(
+    crew,
+    (row) =>
+      '<div class="book-plates">' +
+      row
+        .map(
+          ([id, name, href]) =>
+            '<a href="' +
+            href +
+            '"><img alt="" style="object-fit:contain;background:#f2edf6" src="./assets/crew-' +
+            id +
+            '.webp"><b>' +
+            name +
+            '</b></a>',
+        )
+        .join('') +
+      '</div>',
+  ),
+);
+get('science').blocks.splice(
+  1,
+  0,
+  plate([
+    ['./#physics', 'physics-lab', 'למעבדה של ניצה'],
+    ['./#astronomy', 'astronomy-dome', 'למצפה של לירה'],
+  ]),
 );
 get('art').blocks.unshift(
   plate([

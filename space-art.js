@@ -1,0 +1,82 @@
+// Scientific drawings share an 800 × 400 logical instrument window.
+export function sky(ctx, top = '#14263e', bottom = '#253853') {
+  const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+  gradient.addColorStop(0, top);
+  gradient.addColorStop(1, bottom);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 800, 400);
+  ctx.save();
+  for (let i = 0; i < 52; i++) {
+    const x = (23 + i * 167) % 800,
+      y = (13 + i * i * 17) % 374;
+    ctx.fillStyle = i % 4 ? '#eadcc554' : '#fff2d69a';
+    ctx.fillRect(x, y, i % 5 ? 1.5 : 2.5, i % 5 ? 1.5 : 2.5);
+  }
+  ctx.restore();
+}
+export function orb(ctx, x, y, r, color) {
+  if (!(r > 0)) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.clip();
+  const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.45, 0, x, y, r * 1.05);
+  g.addColorStop(0, '#ffffff42');
+  g.addColorStop(0.48, '#ffffff00');
+  g.addColorStop(1, '#09132e6b');
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  ctx.restore();
+}
+export function line(ctx, x1, y1, x2, y2, color = '#d4c9b9', width = 2) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  ctx.restore();
+}
+export function arrow(ctx, x1, y1, x2, y2, color = '#ffc078', width = 3) {
+  const angle = Math.atan2(y2 - y1, x2 - x1),
+    size = Math.min(12, Math.hypot(x2 - x1, y2 - y1) * 0.4);
+  line(ctx, x1, y1, x2, y2, color, width);
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - size * Math.cos(angle - 0.5), y2 - size * Math.sin(angle - 0.5));
+  ctx.lineTo(x2 - size * Math.cos(angle + 0.5), y2 - size * Math.sin(angle + 0.5));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+export function text(ctx, string, x, y, color = '#fff', size = 20, align = 'center') {
+  ctx.save();
+  ctx.font = '550 ' + size + 'px Rubik, Arial, sans-serif';
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.direction = /[א-ת]/.test(String(string)) ? 'rtl' : 'ltr';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(string), x, y);
+  ctx.restore();
+}
+export function roundBox(ctx, x, y, w, h, r, fill, stroke) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, Math.min(Math.abs(w) / 2, Math.abs(h) / 2, r));
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  ctx.restore();
+}

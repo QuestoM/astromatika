@@ -108,9 +108,16 @@
     }
     setGameActions(actions) {
       if (
-        !['typing', 'morse', 'analogies', 'context', 'quant', 'expedition'].includes(
-          this.dataset.context,
-        )
+        ![
+          'typing',
+          'morse',
+          'analogies',
+          'context',
+          'quant',
+          'expedition',
+          'physics',
+          'astronomy',
+        ].includes(this.dataset.context)
       )
         return;
       const valid = Array.isArray(actions)
@@ -181,6 +188,9 @@
         ];
         if (context !== 'expedition')
           actions.unshift(link('מסע משולב · 20 חידות', this.local + '#expedition', 'expedition'));
+      } else if (context === 'physics' || context === 'astronomy') {
+        title = context === 'physics' ? 'כלי המעבדה' : 'כלי המצפה';
+        actions = [link('יומן הטיסה', this.local + '#log')];
       } else if (context === 'skills') {
         title = 'מעבדת המיומנויות';
         actions = [morse, typing];

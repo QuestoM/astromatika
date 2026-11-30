@@ -15,7 +15,14 @@ export async function checkCrew(browser, base) {
     });
     assert.deepEqual(
       new Set(sources),
-      new Set(['crew-kepler.webp', 'crew-roni.webp', 'crew-luma.webp', 'crew-pip.webp']),
+      new Set([
+        'crew-kepler.webp',
+        'crew-roni.webp',
+        'crew-luma.webp',
+        'crew-pip.webp',
+        'crew-nitza.webp',
+        'crew-lyra.webp',
+      ]),
     );
     const meet = async (area) => {
       await page.goto(base + '#area/' + area);
@@ -61,7 +68,7 @@ export async function checkCrew(browser, base) {
       await page
         .locator('template[data-chapter="crew"]')
         .evaluate((t) => t.content.querySelectorAll('img[src*="crew-"]').length),
-      4,
+      6,
     );
   } finally {
     await page.close();

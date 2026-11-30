@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import { science } from '../science-tracks.js';
+import { defaults, scenario } from '../science-engine.js';
+
+const unisolate = (text) => text.replace(/[\u2066-\u2069]/g, '');
+
+// Exercise real routes, controls, persisted attempts and both comparison frames.
+export async function checkScience(browser, base) {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 720 },
+    reducedMotion: 'reduce',
+  });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const action = (name) => page.locator('[data-sc="' + name + '"]:visible').first();
+  const record = (area, id) =>
+    page.evaluate(
+      ({ area, id }) => JSON.parse(localStorage.getItem('astromatika.' + area + '.v1')).scenes[id],
+      { area, id },
+    );
+  async function panelControl(selector) {
+    const field = page.locator('.sc-visible ' + selector + ':visible').first();
+    for (let i = 0; i < 32; i++) {
+      if (await field.isVisible()) return field;
+      const next = action('read-next');
+      assert.ok((await next.isVisible()) && (await next.isEnabled()), 'Missing page for ' + selector);
+      await next.click();
+    }
+    throw new Error('Control pager failed to converge: ' + selector);
+  }
+  async function openTool(label) {
+    await page.locator('academy-header .ac-trigger').click();
+    await page.getByRole('button', { name: label, exact: true }).click();
+  }
+  async function fits() {
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    });
+    const problems = await page.evaluate(() => {
+      const bad = [],
+        root = document.querySelector('.sc-app');
+      if (
+        document.documentElement.scrollHeight > innerHeight + 1 ||
+        document.documentElement.scrollWidth > innerWidth + 1
+      )
+        bad.push('document scroll');
+      for (const el of root.querySelectorAll(
+        'button:not(:disabled),a,input,select,canvas[role="img"]',
+      )) {
+        if (el.closest('[inert],template') || getComputedStyle(el).visibility === 'hidden') continue;
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)
+          bad.push(el.tagName + ' outside');
+        if (
+          el.matches('button,a,input,select') &&
+          !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+        )
+          bad.push(el.tagName + ' covered');
+      }
+      return bad;
+    });
+    assert.deepEqual(problems, []);
+  }
+  async function setControl(control, value) {
+    const el = await panelControl('[data-param="' + control.id + '"]');
+    if (control.options) await el.selectOption(String(value));
+    else {
+      await el.focus();
+      await page.keyboard.press('Home');
+      for (let i = 0; i < Math.round((value - control.min) / control.step); i++)
+        await page.keyboard.press('ArrowRight');
+    }
+    assert.equal(await el.inputValue(), String(value));
+  }
+  async function compareAt(scene, a, b) {
+    await page.locator('[data-duet="0"]').waitFor();
+    const scrub = page.locator('[data-compare-time]');
+    await scrub.focus();
+    await page.keyboard.press('Home');
+    assert.equal(await scrub.inputValue(), '0');
+    await action('compare-play').click();
+    assert.equal(await scrub.inputValue(), '25');
+    for (const [i, params] of [a, b].entries()) {
+      const observed = unisolate(await page.locator('[data-duet-value="' + i + '"]').innerText());
+      assert.equal(observed, scene.readout(params, scene.duration / 4));
+    }
+  }
+  try {
+    const physics = await science.physics.load();
+    const inertia = physics.find((s) => s.id === science.physics.first);
+    const physicsUrl = base + '#physics';
+    await page.goto(physicsUrl);
+    await page.locator('.sc-map-hero a[href="#physics/' + inertia.id + '"]').click();
+    await page.locator('.sc-instrument').waitFor();
+    await action('pin').click();
+    assert.equal(await action('compare-free').isDisabled(), true);
+    const control = inertia.controls[0],
+      a = defaults(inertia),
+      b = { ...a, [control.id]: control.max };
+    await setControl(control, control.max);
+    await action('compare-free').click();
+    await compareAt(inertia, a, b);
+    await page.setViewportSize({ width: 568, height: 320 });
+    await fits();
+    await action('close').click();
+    let entry = await record('physics', inertia.id);
+    assert.deepEqual(entry.reference, a);
+    assert.equal(entry.discoveries, 0, 'free comparisons do not earn a mission result');
+    await openTool('תגלית ומקור מדעי');
+    assert.equal(await (await panelControl('.sc-source')).getAttribute('href'), inertia.fact.url);
+    await page.keyboard.press('Escape');
+
+    const astro = await science.astronomy.load();
+    const moon = astro.find((s) => s.id === science.astronomy.first);
+    await page.goto(base + '#astronomy');
+    await page.locator('.sc-map-hero a[href="#astronomy/' + moon.id + '"]').click();
+    await page.locator('a[href="#astronomy/' + moon.id + '/mission"]:visible').click();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const steps = ['guided', 'wrong', 'repair', 'hint', 'repair', 'clean', 'clean'];
+    for (const [i, step] of steps.entries()) {
+      await action('play').click();
+      entry = await record('astronomy', moon.id);
+      assert.equal(entry.run.phase, 'tune');
+      const model = scenario(moon, entry.run);
+      if (step === 'hint') {
+        await openTool('רמז למשימה');
+        await action('close').click();
+      }
+      for (const c of model.changed) await setControl(c, model.b[c.id]);
+      assert.equal(
+        unisolate(await page.locator('.sc-reading').innerText()),
+        moon.readout(model.a, moon.duration),
+      );
+      await action('predict').click();
+      const answer =
+        step === 'wrong'
+          ? (model.challenge.answer + 1) % model.challenge.choices.length
+          : model.challenge.answer;
+      if (i === 0) {
+        const forecast = (await record('astronomy', moon.id)).run;
+        await page.reload();
+        await action('answer').waitFor();
+        const restored = (await record('astronomy', moon.id)).run;
+        assert.deepEqual(
+          [restored.id, restored.index, restored.phase, restored.params],
+          [forecast.id, forecast.index, 'predict', model.b],
+        );
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+      await page.locator('[data-sc="answer"][data-choice="' + answer + '"]').click();
+      if (i === 0) {
+        await action('play').click();
+        const pending = (await record('astronomy', moon.id)).run;
+        assert.equal(pending.phase, 'reveal');
+        assert.equal(pending.answer, answer);
+        await page.reload();
+        await action('play').waitFor();
+        const restored = (await record('astronomy', moon.id)).run;
+        assert.equal(restored.id, pending.id);
+        assert.equal(restored.answer, answer);
+        assert.equal(restored.t, pending.t);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await action('play').click();
+      }
+      await action('next').waitFor();
+      entry = await record('astronomy', moon.id);
+      assert.equal(entry.run.phase, 'result');
+      assert.equal(entry.discoveries, i + 1);
+      assert.equal(entry.history.at(-1).correct, step !== 'wrong');
+      assert.equal(entry.history.at(-1).assisted, !['wrong', 'clean'].includes(step));
+      const expectedClean = i < 5 ? 0 : i - 4;
+      assert.equal(new Set(entry.clean).size, expectedClean);
+      assert.equal(entry.mastered, expectedClean >= 2);
+      if (i === 0) {
+        await (await panelControl('[data-sc="compare"]')).click();
+        await compareAt(moon, model.a, model.b);
+        await page.setViewportSize({ width: 320, height: 480 });
+        await fits();
+        await action('close').click();
+        assert.equal((await record('astronomy', moon.id)).discoveries, i + 1, 'replay cannot re-score');
+        await page.setViewportSize({ width: 1280, height: 720 });
+      }
+      if (i + 1 < steps.length) await action('next').click();
+    }
+    await page.reload();
+    await action('next').waitFor();
+    assert.ok((await record('astronomy', moon.id)).mastered);
+    await page.goto(base + '#physics/inertia');
+    const hand = page.locator('[data-hand]');
+    await hand.focus();
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(500);
+    await page.keyboard.up('Space');
+    const held = (await record('physics', 'inertia')).free;
+    assert.ok(held.params.pulse > 0.2 && held.params.pulse < 1.6);
+    assert.equal(held.t, 5);
+    await page.reload();
+    await hand.waitFor();
+    assert.equal(
+      Number(await page.locator('.sc-visible [data-param=pulse]').inputValue()),
+      held.params.pulse,
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
