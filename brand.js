@@ -13,7 +13,16 @@ const inline = (text) =>
     .replace(/&lt;bdi dir=&quot;ltr&quot;&gt;(.*?)&lt;\/bdi&gt;/g, '<bdi dir="ltr">$1</bdi>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/`([^`]+)`/g, '<code dir="ltr">$1</code>')
-    .replace(/\[([^\]]+)\]\((\.\/[\w./-]+)\)/g, '<a href="$2">$1</a>');
+    .replace(/\[([^\]]+)\]\(#([^\s)]+)\)/g, (full, label, anchor) => {
+      const section = Object.entries(ids).find(([title]) => title.replaceAll(' ', '-') === anchor);
+      return section ? '<a href="#' + section[1] + '">' + label + '</a>' : full;
+    })
+    .replace(/\[([^\]]+)\]\((\.\/[\w./-]+)\)/g, (_, label, path) => {
+      const url = path === './LEARNING_DESIGN.md'
+        ? 'https://github.com/QuestoM/astromatika/blob/main/LEARNING_DESIGN.md'
+        : path;
+      return '<a href="' + url + '">' + label + '</a>';
+    });
 const ids = {
   'המפה ושמות המקומות': 'map',
   'קול שפונה לחוקרת': 'voice',
@@ -21,6 +30,7 @@ const ids = {
   'איור, סמל וכלי משחק': 'art',
   'מסך אחד בכל רגע': 'screen',
   'התנהגות הממשק': 'interaction',
+  'תרגול לפי שליטה': 'mastery',
   'תכנון שמוביל ליכולת עצמאית': 'learning',
 };
 const art = {
@@ -31,6 +41,7 @@ const art = {
   art: 'area-english',
   screen: 'area-skills',
   interaction: 'keyboard',
+  mastery: 'area-classroom',
   learning: 'radio',
 };
 const chapters = [{ id: 'intro', title: 'ספר המותג של האקדמיה', blocks: [] }];

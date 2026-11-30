@@ -1,3 +1,5 @@
+import { hasMastered, recordAttempt } from './mastery.js';
+
 // A trial counts only after an independent correct response. Coaching rehearsals are recorded separately.
 export const foundationPhases = [
   { id: 'short', name: 'אור קצר', kind: 'send', patterns: ['short'], goal: 3 },
@@ -93,9 +95,7 @@ function initialRecord(v) {
   const history = Object.fromEntries(
     foundationPhases.map((p) => [p.id, progressFor(source.history, p)]),
   );
-  const step = foundationPhases.findIndex((p) =>
-    p.patterns.some((k) => history[p.id].counts[k] < p.goal),
-  );
+  const step = foundationPhases.findIndex((p) => !hasMastered(p.patterns, history[p.id].counts, p.goal));
   const idx = step < 0 ? foundationPhases.length - 1 : step,
     p = foundationPhases[idx];
   const target =
@@ -540,8 +540,8 @@ export function mountMorseIntro(root, api) {
     message = why;
     state.coach = true;
     record().evidence.errors++;
-    // One earlier confirmation of this exact pattern must now be verified again.
-    record().counts[state.target] = Math.max(0, record().counts[state.target] - 1);
+    const r = record();
+    r.counts = recordAttempt(r.counts, state.target, 'incorrect', phase().goal);
     save();
     render(true);
   }
@@ -550,14 +550,14 @@ export function mountMorseIntro(root, api) {
       r = record(),
       last = state.target,
       coached = state.coach;
+    r.counts = recordAttempt(r.counts, last, coached ? 'guided-correct' : 'independent-correct', p.goal);
     if (coached) {
       r.evidence.coached++;
       if (!r.modelled.includes(last)) r.modelled.push(last);
     } else {
-      r.counts[last]++;
       r.evidence[channel]++;
     }
-    const complete = p.patterns.every((k) => r.counts[k] >= p.goal);
+    const complete = hasMastered(p.patterns, r.counts, p.goal);
     if (complete && state.step === foundationPhases.length - 1) {
       cancel();
       state.finished = true;

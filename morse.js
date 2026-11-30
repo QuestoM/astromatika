@@ -1,3 +1,5 @@
+import { reviewPriority } from './mastery.js';
+
 // The 1937 Hebrew alphabet, in transmission order (first pulse on the left).
 // https://www.amutakesher.org.il/_Uploads/dbsAttachedFiles/mors2018.pdf
 export const MORSE = Object.freeze({
@@ -158,12 +160,7 @@ export function makeStationQueue(index, evidence = {}) {
         .map((c) => c.letters)
         .join(''),
     );
-    const need = (letter, kind) => {
-      const r = evidence[letter]?.[kind];
-      if (!r?.attempts) return 1;
-      const misses = r.attempts - r.clean;
-      return misses > 0 ? 2 + misses / (r.attempts + 1) : 1 / (r.attempts + 1);
-    };
+    const need = (letter, kind) => reviewPriority(evidence[letter]?.[kind]);
     const oldRx = [...oldLetters].sort((a, b) => need(b, 'receive') - need(a, 'receive'))[0];
     const oldTx = [...oldLetters].sort(
       (a, b) => need(b, 'send') - need(a, 'send') || Number(a === oldRx) - Number(b === oldRx),
@@ -487,7 +484,7 @@ export function mountMorse(root, api) {
       else goto(previous === 'intro' ? 'intro' : 'lobby');
     }
     try {
-      const { mountMorseIntro } = await import('./morse-intro.js?v=4');
+      const { mountMorseIntro } = await import('./morse-intro.js?v=5');
       if (gone || serial !== introSerial) return;
       introCleanup = mountMorseIntro(root, {
         load: () => state.foundation,

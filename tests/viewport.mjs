@@ -52,6 +52,7 @@ try {
     ['#morse', '.station-module button'],
     ['#typing', '[data-ty]'],
     ['brand.html#screen', '#book-page > *'],
+    ['brand.html#mastery', '#book-page > *'],
   ];
   async function settled() {
     await page.evaluate(async () => {
@@ -66,6 +67,10 @@ try {
       await page.goto(base + path);
       await page.locator(selector).first().waitFor({ state: 'attached' });
       await settled();
+      if (path === 'brand.html#mastery') {
+        assert.equal(await page.locator('#book-index').inputValue(), 'mastery');
+        assert.equal(new URL(page.url()).hash.split('/')[0], '#mastery');
+      }
       const header = page.locator('academy-header');
       assert.equal(await header.count(), 1, 'One academy masthead on ' + path);
       const landmarks = await header.evaluate((el) =>
