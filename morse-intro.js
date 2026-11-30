@@ -450,6 +450,15 @@ export function mountMorseIntro(root, api) {
       '</div>' +
       picture() +
       '</div></section>';
+    const prompt = q('.mi-instruction');
+    const context = q('.mi-kicker');
+    if (prompt && context) {
+      prompt.id = 'mi-current-instruction';
+      context.id = 'mi-current-context';
+      for (const control of root.querySelectorAll('.mi-actions button')) {
+        control.setAttribute('aria-describedby', context.id + ' ' + prompt.id);
+      }
+    }
     if (focus) (q('.mi-actions button') || q('.mi-title'))?.focus({ preventScroll: true });
   }
   function demoParts(wire) {
