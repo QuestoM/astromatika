@@ -132,8 +132,8 @@ const templates = chapters
   .join('\n');
 const html =
   '<!doctype html>\n<!-- Generated from BRAND_BOOK.md using node brand.js. -->\n' +
-  '<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#16233e"><title>ספר המותג · אסטרו־מתיקה</title><link rel="icon" href="./assets/orbit.svg"><link rel="stylesheet" href="./station.css?v=2"><link rel="stylesheet" href="./brand.css?v=2"></head><body class="book-shell">' +
-  '<header class="station-mast"><div class="station-wrap station-bar"><a class="station-brand" href="./#home"><span><img src="./assets/brand.svg" alt=""></span>אסטרו־מתיקה</a><a class="book-home" href="./#home">חזרה לאקדמיה ←</a></div></header>' +
+  '<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#16233e"><title>ספר המותג · אסטרו־מתיקה</title><link rel="icon" href="./assets/orbit.svg"><link rel="stylesheet" href="./station.css?v=3"><link rel="stylesheet" href="./brand.css?v=3"><link rel="stylesheet" href="./academy-header.css?v=3"><script src="./academy-header.js?v=3"></script></head><body class="book-shell">' +
+  '<academy-header context="book"></academy-header>' +
   '<main class="station-wrap book-main"><aside class="book-cover" aria-hidden="true"><span>ספר המותג</span></aside><section class="book-reader" aria-label="קורא ספר המותג"><div class="book-nav"><label for="book-index">בחירת פרק</label><select id="book-index">' +
   options +
   '</select></div><h1 tabindex="-1" id="book-title">' +
@@ -143,5 +143,5 @@ const html =
   '<footer class="station-wrap station-footer"><a href="https://github.com/QuestoM/astromatika/blob/main/BRAND_BOOK.md">מסמך המקור</a><a href="https://github.com/QuestoM/astromatika/blob/main/LEARNING_DESIGN.md">אפיון הלמידה</a></footer>' +
   '<noscript><a href="https://github.com/QuestoM/astromatika/blob/main/BRAND_BOOK.md">לקריאת ספר המותג המלא</a></noscript>' +
   templates +
-  '<script type="module" src="./book-reader.js"></script></body></html>\n';
+  '<script type="module" src="./book-reader.js?v=3"></script></body></html>\n';
 writeFileSync(new URL('./brand.html', import.meta.url), html);

@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+
+const saveKey = 'astromatika.morse.v1';
+const read = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), saveKey);
+
+// Drive the learner's actual timed key. The storage reads below only verify what the visible exercise saved.
+export async function checkBeginnerEntry(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 700 }, reducedMotion: 'reduce' });
+  try {
+    await page.goto(base + '#morse');
+    const start = page.locator('[data-mi="start"]');
+    await start.waitFor();
+    const copy = await page.locator('main').innerText();
+    assert.match(copy, /מורס/);
+    assert.doesNotMatch(copy, /615 Hz|בונה סימנים|מפתח מתוזמן/);
+    await start.click();
+    const key = page.locator('[data-mi="key"]');
+    const press = async (duration) => {
+      await key.waitFor();
+      await key.focus();
+      await page.keyboard.press('Space', { delay: duration });
+    };
+    await press(640);
+    await page.locator('[data-mi="coach"]').waitFor();
+    let saved = await read(page);
+    assert.equal(saved.foundation.step, 0);
+    assert.equal(saved.foundation.history.short.counts.short, 0);
+    assert.ok(saved.foundation.history.short.evidence.errors > 0);
+    await page.locator('[data-mi="coach"]').click();
+    await press(100);
+    saved = await read(page);
+    assert.ok(saved.foundation.history.short.evidence.coached > 0);
+    assert.equal(saved.foundation.history.short.counts.short, 0);
+    await press(100);
+    assert.equal((await read(page)).foundation.history.short.counts.short, 1);
+    await page.reload();
+    await key.waitFor();
+    assert.equal((await read(page)).foundation.history.short.counts.short, 1);
+    await press(100);
+    await press(100);
+    saved = await read(page);
+    assert.equal(saved.foundation.history.short.counts.short, 3);
+    assert.equal(saved.foundation.step, 1);
+    assert.equal(saved.foundation.completed, false);
+    assert.equal(saved.run, null);
+    await page.locator('academy-header [data-nav="log"]').click();
+    assert.match(await page.locator('.st-card[data-track="morse"]').innerText(), /אימון היסודות/);
+  } finally {
+    await page.close();
+  }
+
+  const returning = await browser.newPage();
+  try {
+    const run = {
+      course: 0,
+      queue: [
+        { kind: 'tx', target: 'נ' },
+        { kind: 'rx', target: 'ת' },
+      ],
+      total: 10,
+      done: 8,
+      rx: 4,
+      tx: 4,
+      mistakes: 1,
+      channel: 'both',
+      speed: 8,
+    };
+    await returning.goto(base + '#home');
+    await returning.evaluate(
+      ({ key, run }) =>
+        localStorage.setItem(key, JSON.stringify({ completed: [], run, practiceKeys: 'symbols' })),
+      { key: saveKey, run },
+    );
+    await returning.goto(base + '#morse');
+    await returning.locator('[data-mi="start"]').waitFor();
+    await returning.locator('[data-mi="exit"]').click();
+    await returning.locator('[data-m="legacy"]').click();
+    assert.equal((await read(returning)).run.queue[0].target, 'נ');
+    assert.equal((await read(returning)).run.done, 8);
+    await returning.locator('[data-m="foundation"]').waitFor();
+  } finally {
+    await returning.close();
+  }
+}

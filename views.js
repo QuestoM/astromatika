@@ -222,7 +222,8 @@ export function logbook() {
     return card({
       title: t.title,
       cover: t.art,
-      description: s.resume ? 'יש לך משימה שמורה' : s.detail || 'אפשר לחזור למשחק בכל עת.',
+      description:
+        s.journal || (s.resume ? 'יש לך משימה שמורה' : s.detail || 'אפשר לחזור למשחק בכל עת.'),
       label: s.label,
       href: t.href,
       track: id,

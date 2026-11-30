@@ -120,6 +120,79 @@ const html = (text) =>
   );
 const two = (n) => String(n).padStart(2, '0');
 
+// A station introduces a pair before any recall. The queue itself is the saved lesson plan.
+export function makeStationQueue(index, evidence = {}) {
+  const course = courses[index];
+  if (!course) throw new RangeError('Unknown Morse station');
+  const queue = [],
+    letters = [...course.letters];
+  for (let offset = 0; offset < letters.length; offset += 2) {
+    const pair = letters.slice(offset, offset + 2);
+    const peerOf = (target) => pair.find((letter) => letter !== target);
+    for (const target of pair) {
+      queue.push(
+        { kind: 'model', target },
+        { kind: 'echo', target, method: 'symbols' },
+        { kind: 'echo', target, method: 'key' },
+      );
+    }
+    // Start with the earlier letter, after its partner's model and rehearsals.
+    // Alternate across both rounds so a clean build cannot just repeat the previous answer.
+    for (const method of ['symbols', 'key']) {
+      for (const target of pair) queue.push({ kind: 'mix', target, peer: peerOf(target), method });
+    }
+    const choices = order(pair);
+    for (const target of choices)
+      queue.push({ kind: 'choice', target, peer: peerOf(target), choices: order(pair).join('') });
+    const directions = new Map(pair.map((letter) => [letter, order(['rx', 'tx'])]));
+    // Place a different target between a revealed choice and a free response about that same letter.
+    for (let round = 0; round < 2; round++) {
+      for (const target of choices)
+        queue.push({ kind: directions.get(target)[round], target, peer: peerOf(target) });
+    }
+  }
+  if (index > 0) {
+    const oldLetters = order(
+      courses
+        .slice(0, index)
+        .map((c) => c.letters)
+        .join(''),
+    );
+    const need = (letter, kind) => {
+      const r = evidence[letter]?.[kind];
+      if (!r?.attempts) return 1;
+      const misses = r.attempts - r.clean;
+      return misses > 0 ? 2 + misses / (r.attempts + 1) : 1 / (r.attempts + 1);
+    };
+    const oldRx = [...oldLetters].sort((a, b) => need(b, 'receive') - need(a, 'receive'))[0];
+    const oldTx = [...oldLetters].sort(
+      (a, b) => need(b, 'send') - need(a, 'send') || Number(a === oldRx) - Number(b === oldRx),
+    )[0];
+    queue.push(
+      { kind: 'rx', target: oldRx, peer: letters[0] },
+      { kind: 'tx', target: oldTx, peer: letters[1] },
+    );
+  }
+  const example = ['תא תא', 'מי שם', 'אור ירד', 'יש טל', 'יש קול', 'זמן מסע'][index];
+  for (const kind of ['model', 'echo'])
+    queue.push({ kind, target: example, focus: 'spacing', method: 'symbols' });
+  // Rehearse real timing between graphemes as well as explicit separator buttons.
+  queue.push({ kind: 'echo', target: example, focus: 'spacing', method: 'key' });
+  const words = order(
+    course.words.filter((w) => !example.split(' ').map(normalize).includes(normalize(w))),
+  );
+  queue.push(
+    { kind: 'rx', target: words[0], peer: letters[0] },
+    { kind: 'tx', target: words[1], peer: letters[1] },
+  );
+  if (index === 5)
+    queue.push(
+      { kind: 'rx', target: 'יש זמן', peer: 'ז' },
+      { kind: 'tx', target: 'סלע קטן', peer: 'ס' },
+    );
+  return queue;
+}
+
 export function mountMorse(root, api) {
   root.classList.add('ms-host');
   const raw = api.load() || {};
@@ -128,6 +201,11 @@ export function mountMorse(root, api) {
     : [];
   const state = {
     completed,
+    foundation: raw.foundation || {},
+    evidence: raw.evidence || {},
+    accessMethod: ['key', 'symbols'].includes(raw.accessMethod) ? raw.accessMethod : 'auto',
+    legacyRun: raw.legacyRun || null,
+    pausedCourse: raw.pausedCourse || null,
     certified: Boolean(raw.certified),
     credential: raw.credential || '',
     speed: speeds[raw.speed] ? raw.speed : 8,
@@ -137,7 +215,7 @@ export function mountMorse(root, api) {
   };
   const isTask = (item) =>
     item &&
-    ['rx', 'tx'].includes(item.kind) &&
+    ['rx', 'tx', 'model', 'echo', 'mix', 'choice'].includes(item.kind) &&
     typeof item.target === 'string' &&
     /^[א-ת ]{1,30}$/.test(item.target);
   if (
@@ -152,6 +230,8 @@ export function mountMorse(root, api) {
       !Number.isFinite(state.run.done))
   )
     state.run = null;
+  let introCleanup = null,
+    introSerial = 0;
   let page = 'lobby',
     selected = state.run?.course ?? courses.findIndex((_, i) => !state.completed.includes(i));
   if (selected < 0) selected = 6;
@@ -300,7 +380,8 @@ export function mountMorse(root, api) {
     const u = unit(),
       lead = 35,
       origin = ctx?.currentTime || 0;
-    let at = 0;
+    let at = 0,
+      markIndex = 0;
     playing = true;
     if (marksQuestion) played = false;
     root.querySelectorAll('.ms-screen').forEach((el) => el.setAttribute('data-playing', 'true'));
@@ -312,8 +393,18 @@ export function mountMorse(root, api) {
         [...symbols].forEach((symbol, s) => {
           const dur = u * (symbol === '-' ? 3 : 1);
           if (ctx) nodes.push(tone(ctx, origin + (at + lead) / 1000, dur / 1000).osc);
-          timer(() => lamp(true), lead + at);
-          timer(() => lamp(false), lead + at + dur);
+          const mark = root.querySelector('[data-show-index="' + markIndex++ + '"]');
+          timer(() => {
+            lamp(true);
+            mark?.classList.add('ms-on');
+          }, lead + at);
+          timer(
+            () => {
+              lamp(false);
+              mark?.classList.remove('ms-on');
+            },
+            lead + at + dur,
+          );
           at += dur + (s + 1 < symbols.length ? u : 0);
         });
         if (l + 1 < word.length) at += u * 3;
@@ -328,9 +419,18 @@ export function mountMorse(root, api) {
           played = true;
           if (document.activeElement?.matches('[data-m="play"], .ms-view-title'))
             $('#ms-answer')?.focus({ preventScroll: true });
+          root.querySelectorAll('[data-m="model-next"], [data-m="pick"]').forEach((el) => {
+            el.disabled = false;
+          });
         }
         root.querySelectorAll('[data-playing]').forEach((el) => el.removeAttribute('data-playing'));
-        status(marksQuestion ? 'סוף שידור. מה התקבל בתחנה?' : 'סוף שידור');
+        status(
+          marksQuestion && current()?.kind === 'model'
+            ? 'עכשיו תורך לחקות את המקצב.'
+            : marksQuestion
+              ? 'סוף שידור. מה התקבל בתחנה?'
+              : 'סוף שידור',
+        );
       },
       at + lead + 5,
     );
@@ -340,6 +440,9 @@ export function mountMorse(root, api) {
     clearDraft();
   }
   function goto(next) {
+    introSerial++;
+    introCleanup?.();
+    introCleanup = null;
     resetView();
     page = next;
     tool = '';
@@ -350,18 +453,76 @@ export function mountMorse(root, api) {
     const anchor = $('.ms-view-title');
     anchor?.focus({ preventScroll: true });
   }
+  const hasClassic = () => state.run && state.run.course < 6 && state.run.planVersion !== 2;
+  const available = (i) =>
+    i === 6
+      ? state.completed.length === 6
+      : state.completed.includes(i) ||
+        state.run?.course === i ||
+        courses.slice(0, i).every((_, j) => state.completed.includes(j));
+  function selectGuidedRun() {
+    if (hasClassic()) {
+      state.legacyRun = state.run;
+      state.run = state.pausedCourse;
+      state.pausedCourse = null;
+      save();
+    }
+    selected = state.run?.course ?? courses.findIndex((_, i) => !state.completed.includes(i));
+    if (selected < 0) selected = 6;
+    if (state.run) begin();
+    else goto('intro');
+  }
+  async function openFoundation(after) {
+    const previous = page;
+    if (page === 'task' && !feedback && ['mix', 'choice', 'rx', 'tx'].includes(current()?.kind)) {
+      state.run.assisted = true;
+      save();
+    }
+    goto('foundation');
+    const serial = introSerial;
+    function leave(done) {
+      if (gone || serial !== introSerial) return;
+      if (done && after === 'guided') selectGuidedRun();
+      else if (previous === 'task') begin();
+      else goto(previous === 'intro' ? 'intro' : 'lobby');
+    }
+    try {
+      const { mountMorseIntro } = await import('./morse-intro.js');
+      if (gone || serial !== introSerial) return;
+      introCleanup = mountMorseIntro(root, {
+        load: () => state.foundation,
+        save: (v) => {
+          state.foundation = v;
+          save();
+        },
+        done: () => leave(true),
+        exit: () => leave(false),
+      });
+    } catch (err) {
+      if (gone || serial !== introSerial) return;
+      console.error('Morse introduction did not load', err);
+      root.innerHTML =
+        '<div class="ms-app"><section class="ms-sheet">' +
+        heading('המבוא לא נטען') +
+        button('foundation', 'ניסיון נוסף', 'ms-primary') +
+        button('lobby', 'חזרה לתחנה', 'ms-secondary') +
+        '</section></div>';
+    }
+  }
   function readout(text = 'ממתין לשידור') {
     return (
       '<div class="ms-screen"><div class="ms-screen-top"><span><i class="ms-led" aria-hidden="true"></i> ' +
       text +
-      '</span><bdi>615 Hz</bdi></div><div aria-hidden="true" class="ms-wave">' +
+      '</span>' +
+      (page === 'lab' ? '<bdi>615 Hz</bdi>' : '') +
+      '</div><div aria-hidden="true" class="ms-wave">' +
       [
         2, 2, 2, 5, 11, 23, 10, 3, 2, 2, 8, 15, 30, 15, 6, 2, 2, 2, 4, 10, 24, 11, 4, 2, 2, 6, 17, 38,
         18, 5, 2, 2, 2, 7, 15, 8, 3, 2, 2, 2,
       ]
         .map((h) => '<i style="--h:' + h + 'px"></i>')
         .join('') +
-      '</div><div class="ms-screen-foot"><span>תחנת ממסר</span><bdi>ASTRO / CW</bdi></div></div>'
+      '</div></div>'
     );
   }
   function settings() {
@@ -450,6 +611,10 @@ export function mountMorse(root, api) {
       : page !== 'lobby'
         ? button(backPage, page === 'task' ? '→ שמירה ויציאה' : '→ חזרה', 'ms-mini')
         : '';
+    const tutor =
+      page === 'task' && !exam() && !feedback && !tool
+        ? button('foundation', 'איך מתחילים?', 'ms-mini')
+        : '';
     const utility =
       tool || (page === 'task' && (exam() || feedback))
         ? ''
@@ -459,6 +624,7 @@ export function mountMorse(root, api) {
       '<div class="ms-bar">' +
       back +
       '<span class="ms-call"><i class="ms-led"></i> נורת קשר</span><div class="ms-tools">' +
+      tutor +
       utility +
       '</div></div>'
     );
@@ -472,10 +638,23 @@ export function mountMorse(root, api) {
       '<p>אות חלש מגיע מקצה מערכת השמש. פענחי אותו באוזן ועני בקצות האצבעות.</p>' +
       button(
         'launch-main',
-        state.run ? 'המשך המשימה ←' : state.completed.length ? 'למשימה הבאה ←' : 'לשידור הראשון ←',
+        !state.foundation.completed && !state.completed.length && !exam()
+          ? 'ללימוד מההתחלה ←'
+          : hasClassic()
+            ? 'להתאמן בהדרגה ←'
+            : state.run
+              ? 'המשך המשימה ←'
+              : state.completed.length
+                ? 'למשימה הבאה ←'
+                : 'לשידור הראשון ←',
         'ms-primary',
         'data-course="' + next + '"',
       ) +
+      (hasClassic() || state.legacyRun
+        ? button('legacy', 'המשך המשימה השמורה', 'ms-subtle')
+        : state.foundation.completed || state.completed.length
+          ? button('foundation', 'חזרה ללימוד היסודות', 'ms-subtle')
+          : '') +
       '</div><div class="ms-hero-radio">' +
       readout('מקלט התחנה') +
       button('demo', '▷ שידור לדוגמה · האות א', 'ms-demo') +
@@ -523,7 +702,10 @@ export function mountMorse(root, api) {
               (state.completed.includes(i) ? '✓' : two(i + 1)) +
               '</b>',
             'ms-station',
-            'data-course="' + i + '"',
+            'data-course="' +
+              i +
+              '" ' +
+              (available(i) ? '' : 'disabled title="נפתחת אחרי התחנות הקודמות"'),
           ),
         )
         .join('') +
@@ -579,7 +761,26 @@ export function mountMorse(root, api) {
         'קצב וצליל',
         'הגדרות התחנה',
         settings() +
-          '<p>קצב איטי נותן יותר זמן לזהות כל אות. בערוץ אור בלבד עוקבים אחרי הנורה.</p>' +
+          (page === 'task' && !exam()
+            ? '<label class="ms-access">דרך השידור <select data-ms-setting="accessMethod">' +
+              [
+                ['auto', 'לפי התרגיל'],
+                ['symbols', 'כפתורי קצר וארוך'],
+                ['key', 'מפתח מתוזמן'],
+              ]
+                .map(
+                  ([v, t]) =>
+                    '<option value="' +
+                    v +
+                    '" ' +
+                    (v === state.accessMethod ? 'selected' : '') +
+                    '>' +
+                    t +
+                    '</option>',
+                )
+                .join('') +
+              '</select></label>'
+            : '<p>בערוץ אור בלבד עוקבים אחרי הנורה.</p>') +
           button('close-tool', 'חזרה לפעילות ←', 'ms-primary'),
         'מערכת קשר',
       );
@@ -647,33 +848,20 @@ export function mountMorse(root, api) {
   }
   function begin() {
     if (state.run?.course !== selected) {
+      if (hasClassic()) {
+        state.legacyRun = state.run;
+        state.run = null;
+      }
       let queue = [];
       if (selected === 6) {
         const r = order(examRx),
           t = order(examTx);
         queue = [task('rx', r[0]), task('tx', t[0]), task('rx', r[1]), task('tx', t[1])];
       } else {
-        const letters = [...courses[selected].letters],
-          lettersRx = order(letters),
-          lettersTx = order(letters);
-        for (let i = 0; i < letters.length; i++)
-          queue.push(task('rx', lettersRx[i]), task('tx', lettersTx[i]));
-        if (selected > 0) {
-          const old = order(
-            courses
-              .slice(0, selected)
-              .map((c) => c.letters)
-              .join(''),
-          );
-          queue.push(task('rx', old[0]), task('tx', old[1]));
-        }
-        const words = order(courses[selected].words);
-        queue.push(task('rx', words[0]), task('tx', words[1]));
-        if (selected === 5) {
-          queue.push(task('rx', 'יש זמן'), task('tx', 'סלע קטן'));
-        }
+        queue = makeStationQueue(selected, state.evidence);
       }
       state.run = {
+        planVersion: 2,
         course: selected,
         queue,
         total: queue.length,
@@ -695,6 +883,10 @@ export function mountMorse(root, api) {
     if (pending) showFeedback(pending.correct, pending.explanation, true);
   }
   function keyMethod() {
+    if (page === 'task' && !exam() && state.run?.planVersion === 2)
+      return state.accessMethod !== 'auto'
+        ? state.accessMethod
+        : current()?.method || state.practiceKeys;
     return page !== 'lab' && exam() ? 'key' : state.practiceKeys;
   }
   function conductor() {
@@ -716,33 +908,179 @@ export function mountMorse(root, api) {
   function composer() {
     const timed = keyMethod() === 'key',
       word = page === 'lab' || current().target.includes(' ');
-    const selector = page === 'task' && exam() ? '' : conductor();
+    const one = page === 'task' && current().target.length === 1;
+    const guided = page === 'task' && state.run?.planVersion === 2 && !exam();
+    const selector = page === 'task' && (exam() || guided) ? '' : conductor();
     const keys = timed
       ? '<button class="ms-key" data-m="key" type="button"><i></i>מפתח איתות <kbd>רווח</kbd></button>'
       : '<div class="ms-symbols">' +
-        button('dot', '· נקודה') +
-        button('dash', '━ קו') +
-        button('letter-gap', 'סוף אות') +
+        button('dot', '· קצר') +
+        button('dash', '━ ארוך') +
+        (one ? '' : button('letter-gap', 'סוף אות')) +
         (word ? button('word-gap', 'סוף מילה') : '') +
         '</div>';
     return (
       '<div class="ms-composer">' +
       selector +
       '<p class="ms-note">' +
-      (timed ? 'לחיצה קצרה לנקודה, ארוכה פי שלושה לקו.' : 'אפשר להקיש גם נקודה, מקף, רווח ולוכסן.') +
+      (timed
+        ? 'לחצי על רווח או על המפתח. קצר לנקודה, ארוך פי שלושה לקו.'
+        : one
+          ? 'בחרי קצר או ארוך לפי הסדר.'
+          : 'בין אותיות לחצי ״סוף אות״, ובין מילים ״סוף מילה״.') +
       '</p>' +
       '<div class="ms-telegraph">' +
       keys +
-      '<div class="ms-tape" dir="ltr" aria-label="האותות ששידרת"><bdi class="ms-draft">···</bdi></div></div>' +
+      '<div class="ms-tape" dir="ltr" aria-label="האותות ששידרת"><bdi class="ms-draft"></bdi></div></div>' +
       '<div class="ms-actions">' +
       button('submit', page === 'lab' ? 'פענוח השידור' : 'בדיקת השידור', 'ms-primary') +
       button('erase', 'מחיקה', 'ms-secondary') +
-      (page === 'task' && !exam() ? button('tool', 'רמז', 'ms-hint-button', 'data-tool="hint"') : '') +
+      (page === 'task' && !exam() && current().kind !== 'echo'
+        ? button('tool', 'רמז', 'ms-hint-button', 'data-tool="hint"')
+        : '') +
       '</div></div>'
     );
   }
+  function pulseWords(pattern) {
+    return [...pattern.replace(/\s*\/\s*/g, '/')]
+      .map((s) => (s === '.' ? 'קצר' : s === '-' ? 'ארוך' : s === '/' ? 'הפסקת מילה' : 'הפסקת אות'))
+      .join(' · ');
+  }
+  function motif(target) {
+    let at = 0;
+    return (
+      '<div class="ms-motif" aria-label="' +
+      html(pulseWords(wire(target))) +
+      '">' +
+      target
+        .trim()
+        .split(/\s+/)
+        .map(
+          (word) =>
+            '<div class="ms-motif-word">' +
+            [...word]
+              .map(
+                (letter) =>
+                  '<div class="ms-motif-letter"><b>' +
+                  letter +
+                  '</b><span dir="ltr">' +
+                  [...MORSE[normalize(letter)]]
+                    .map(
+                      (sign) =>
+                        '<i aria-hidden="true" data-show-index="' +
+                        at++ +
+                        '" class="' +
+                        (sign === '.' ? 'ms-dit' : 'ms-dah') +
+                        '"></i>',
+                    )
+                    .join('') +
+                  '</span></div>',
+              )
+              .join('') +
+            '</div>',
+        )
+        .join('<b class="ms-word-stop" aria-hidden="true">⋮</b>') +
+      '</div>'
+    );
+  }
+  function stepCaption(q) {
+    return (
+      (q.remedial ? 'חיזוק ממוקד · ' : '') +
+      stationName(selected) +
+      ' · ' +
+      Math.min(state.run.done + 1, state.run.total) +
+      ' מתוך ' +
+      state.run.total
+    );
+  }
+  function teaching(q) {
+    const tag = stepCaption(q),
+      spacing = q.focus === 'spacing' || q.target.length > 1;
+    if (q.kind === 'model') {
+      const description = spacing
+        ? 'כל מסגרת היא אות. בתוך אות מחכים פעימה אחת, בין אותיות שלוש, ובין מילים שבע. עקבי אחרי הסימנים בזמן השידור.'
+        : 'האות ' +
+          q.target +
+          ' נשמעת כך: ' +
+          pulseWords(MORSE[q.target]) +
+          '. עקבי אחרי הסימנים משמאל לימין.';
+      return stage(
+        spacing ? 'לשמוע את ההפסקות' : 'מכירות את ' + q.target,
+        tag,
+        motif(q.target) +
+          '<p>' +
+          description +
+          '</p><div class="ms-actions">' +
+          button('play', '▷ הדגמה', 'ms-sound') +
+          button('model-next', 'לתורי ←', 'ms-primary', played ? '' : 'disabled') +
+          '</div>' +
+          notice(),
+        'הדגמת מקצב',
+      );
+    }
+    if (q.kind === 'choice') {
+      return stage(
+        'איזו אות שמעת?',
+        tag,
+        '<p>שתי האותיות כבר מוכרות. הפעילי את השידור ואז בחרי את האות ששמעת.</p>' +
+          button('play', '▷ השמעת האות', 'ms-sound') +
+          '<div class="ms-pair">' +
+          [...(q.choices || q.target + q.peer)]
+            .map((l) =>
+              button('pick', l, 'ms-pick', 'data-letter="' + l + '" ' + (played ? '' : 'disabled')),
+            )
+            .join('') +
+          '</div>' +
+          notice(),
+        'זיהוי בין שתי אותיות',
+      );
+    }
+    if (q.kind === 'echo') {
+      const explanation =
+        q.method === 'key' ? 'כעת נסי לחקות את אותו הקצב במפתח.' : 'בני את הרצף לפי הדוגמה.';
+      return stage(
+        spacing ? 'שידור עם הפסקות' : 'חיקוי האות ' + q.target,
+        tag,
+        motif(q.target) +
+          '<div class="ms-echo-prompt"><span>' +
+          explanation +
+          '</span>' +
+          button('replay-model', '▷ הדגמה', 'ms-mini') +
+          '</div>' +
+          composer() +
+          notice(),
+        'תרגול מודרך',
+      );
+    }
+    return stage(
+      'שדרי ' + q.target,
+      tag,
+      '<p>הפעם נסי להיזכר במקצב בעצמך.</p>' + composer() + notice(),
+      'בנייה מהזיכרון',
+    );
+  }
+  function evidenceFor(letter) {
+    return (state.evidence[letter] ||= {
+      models: 0,
+      copies: 0,
+      mixed: 0,
+      choices: 0,
+      errors: 0,
+      receive: { attempts: 0, clean: 0 },
+      send: { attempts: 0, clean: 0 },
+    });
+  }
+  function advanceModel() {
+    if (page !== 'task' || current()?.kind !== 'model' || !played) return;
+    const q = state.run.queue.shift();
+    if (q.target.length === 1) evidenceFor(q.target).models++;
+    if (!q.remedial) state.run.done++;
+    save();
+    goto('task');
+  }
   function question() {
     if (feedback) return review();
+    if (['model', 'echo', 'mix', 'choice'].includes(current().kind)) return teaching(current());
     const q = current(),
       rx = q.kind === 'rx',
       seq = Math.min(state.run.done + 1, state.run.total);
@@ -777,7 +1115,13 @@ export function mountMorse(root, api) {
     return (
       '<div class="ms-feedback">' +
       stage(
-        earned ? 'המסר נקלט!' : feedback.correct ? 'המסר פוענח בעזרת רמז' : 'כדאי לכוון שוב',
+        earned
+          ? q.kind === 'echo'
+            ? 'החיקוי הצליח!'
+            : 'המסר נקלט!'
+          : feedback.correct
+            ? 'המסר פוענח בעזרת רמז'
+            : 'כדאי לכוון שוב',
         stationName(selected),
         '<p>' +
           html(state.run.pending?.explanation || '') +
@@ -785,7 +1129,13 @@ export function mountMorse(root, api) {
           (!feedback.correct && !exam() ? '<p>' + q.target + ' ' + code(wire(q.target)) + '</p>' : '') +
           button(
             'next',
-            state.run.queue.length === 1 && (earned || exam()) ? 'לתוצאות ←' : 'המשך ←',
+            state.run.queue.length === 1 && (earned || exam())
+              ? 'לתוצאות ←'
+              : !earned && !exam()
+                ? q.kind === 'echo' || q.remedial
+                  ? 'לנסות שוב ←'
+                  : 'לחיזוק ממוקד ←'
+                : 'המשך ←',
             'ms-primary',
           ),
         earned ? 'אישור קליטה' : 'משוב מהתחנה',
@@ -883,6 +1233,20 @@ export function mountMorse(root, api) {
     status(keyMethod() === 'key' ? rhythmError() : '');
   }
   function render() {
+    const actions =
+      page === 'foundation'
+        ? []
+        : page === 'lobby' && !tool
+          ? [
+              { label: 'קצב וצליל', run: () => root.querySelector('[data-tool="settings"]')?.click() },
+              { label: 'מדריך המורס', run: () => root.querySelector('[data-tool="guide"]')?.click() },
+            ]
+          : [{ label: page === 'task' ? 'שמירה לתחנה' : 'חזרה לתחנה', run: () => goto('lobby') }];
+    api.setHeaderActions?.(actions);
+    if (page === 'foundation') {
+      root.innerHTML = '<div class="ms-loading" role="status">טוענת את שיעור היסודות…</div>';
+      return;
+    }
     const views = { lobby, stations, atlas, intro: lessonIntro, task: question, lab, result: finished };
     root.innerHTML =
       '<div class="ms-app" dir="rtl" data-view="' +
@@ -905,15 +1269,24 @@ export function mountMorse(root, api) {
         ? glyphs(entry)
             .replace(/ \/ /g, ' / ')
             .replace(/ (?=[·━])/g, '  ')
-        : '···';
+        : 'השידור שלך';
       out.classList.toggle('ms-empty', !entry);
+      if (page === 'task' && current()?.kind === 'echo') {
+        const expected = wire(current().target).replace(/[^.-]/g, ''),
+          actual = entry.replace(/[^.-]/g, '');
+        const wrong = [...actual].findIndex((mark, i) => mark !== expected[i]);
+        root.querySelectorAll('[data-show-index]').forEach((mark, i) => {
+          mark.classList.toggle('ms-entered', i < actual.length && (wrong < 0 || i < wrong));
+          mark.classList.toggle('ms-missed', i === wrong);
+        });
+      }
     }
   }
   function uiKey() {
     return (
       !tool &&
       ((page === 'lab' && labMode === 'send') ||
-        (page === 'task' && current()?.kind === 'tx' && !feedback))
+        (page === 'task' && ['tx', 'echo', 'mix'].includes(current()?.kind) && !feedback))
     );
   }
   function startPress(source) {
@@ -926,7 +1299,8 @@ export function mountMorse(root, api) {
     const now = performance.now();
     if (previousUp !== null) {
       const gap = (now - previousUp) / unit();
-      entry += gap >= 5 ? ' / ' : gap >= 2 ? ' ' : '';
+      if (page !== 'task' || current().target.length > 1)
+        entry += gap >= 5 ? ' / ' : gap >= 2 ? ' ' : '';
       pulses.push({ gap });
     }
     downAt = now;
@@ -951,6 +1325,12 @@ export function mountMorse(root, api) {
   }
   function symbol(value) {
     if (!uiKey() || keyMethod() !== 'symbols' || entry.length >= 130) return;
+    if (
+      page === 'task' &&
+      ((value === ' ' && current().target.length === 1) ||
+        (value === ' / ' && !current().target.includes(' ')))
+    )
+      return;
     if (value === ' ' || value === ' / ') {
       if (!entry.trim() || entry.trim().endsWith('/')) return;
       entry = entry.trimEnd() + value;
@@ -978,6 +1358,14 @@ export function mountMorse(root, api) {
           ? 'הנקודה קצרה מדי. כדאי לתת לה פעימה אחת שלמה.'
           : 'הקו ארוך מדי. כדאי לשחרר אחרי שלוש פעימות.';
       if (p.gap != null && p.gap < 0.2) return 'כדאי להפריד בין סימנים בהפסקה של פעימה.';
+      if (
+        p.gap != null &&
+        page === 'task' &&
+        current().target.length === 1 &&
+        current().kind !== 'echo' &&
+        p.gap >= 2
+      )
+        return 'הסימנים נכונים, אבל באמצע האות הייתה הפסקה שנשמעה כמו סוף אות. השאירי רק פעימה אחת בין הסימנים.';
       if (p.gap != null && p.gap > 11) return 'ההפסקה ארוכה מדי. בין מילים נדרשת הפסקה של שבע פעימות.';
     }
     return '';
@@ -987,24 +1375,47 @@ export function mountMorse(root, api) {
     cancelPress();
     feedback = { correct, assisted };
     if (!restoring) {
-      state.run.pending = { correct, explanation };
+      state.run.pending = {
+        correct,
+        explanation,
+        mode: current().kind === 'rx' ? state.channel : keyMethod(),
+      };
       save();
     }
     render();
     $('.ms-feedback [data-m="next"]')?.focus({ preventScroll: true });
     status('');
   }
-  function submit() {
+  function difference(expected, actual) {
+    let i = 0;
+    while (i < Math.min(expected.length, actual.length) && actual[i] === expected[i]) i++;
+    const number = i + 1;
+    if (expected[i] === ' ' || expected[i] === '/' || actual[i] === ' ' || actual[i] === '/')
+      return 'בדקי את ההפסקה: שלוש פעימות בין אותיות ושבע בין מילים.';
+    if (actual[i] == null) return 'חסר סימן במקום ' + number + '.';
+    if (expected[i] == null) return 'נוסף סימן אחרי סוף הרצף.';
+    return (
+      'בסימן ' +
+      number +
+      ' שידרת ' +
+      (actual[i] === '.' ? 'קצר' : 'ארוך') +
+      ' במקום ' +
+      (expected[i] === '.' ? 'קצר' : 'ארוך') +
+      '.'
+    );
+  }
+  function submit(picked = '') {
     if (page !== 'task' || feedback || downAt !== null) return;
     const q = current(),
-      rx = q.kind === 'rx';
+      rx = q.kind === 'rx' || q.kind === 'choice';
     if (rx && !played) {
       status(
         playing ? 'השידור עדיין באוויר. כדאי להקשיב עד הסוף.' : 'הפעילי את השידור והאזיני עד הסוף.',
       );
       return;
     }
-    const answer = rx ? normalize($('#ms-answer').value) : entry.trim();
+    if (q.kind === 'model' || (q.kind === 'choice' && !picked)) return;
+    const answer = rx ? normalize(picked || $('#ms-answer').value) : entry.trim();
     if (!answer) {
       status(rx ? 'צריך לכתוב את מה שהתקבל.' : 'כדאי לשדר סימן לפני הבדיקה.');
       return;
@@ -1020,12 +1431,12 @@ export function mountMorse(root, api) {
           : rx
             ? 'פענחת את השידור במדויק.'
             : 'התחנה קיבלה את השידור שלך.'
-        : timing ||
-            (rx
-              ? 'התחנה שידרה ' + q.target + '.'
-              : 'התחנה פענחה ' +
-                (displayWords(decode(answer)) || 'רצף ריק') +
-                '. ריבוע מציין רצף שאינו אות עברית.'),
+        : rx
+          ? 'ענית ' + answer + '. התחנה שידרה ' + q.target + '.'
+          : 'התחנה פענחה ' +
+            (displayWords(decode(answer)) || 'רצף ריק') +
+            '. ' +
+            (matches ? timing : difference(wire(q.target), answer)),
     );
   }
   function next() {
@@ -1033,12 +1444,49 @@ export function mountMorse(root, api) {
     const run = state.run,
       q = run.queue.shift(),
       earned = feedback.correct && !feedback.assisted;
+    const responseMode = run.pending?.mode;
     delete run.pending;
     delete run.assisted;
-    if (earned) run[q.kind]++;
-    else run.mistakes++;
-    if (earned || exam()) run.done++;
-    else run.queue.push(q);
+    if (run.planVersion === 2 && !exam()) {
+      const rec = q.target.length === 1 ? evidenceFor(q.target) : null;
+      if (rec && !q.remedial) {
+        if (!earned) rec.errors++;
+        if (q.kind === 'rx' || q.kind === 'tx') {
+          const dir = rec[q.kind === 'rx' ? 'receive' : 'send'];
+          dir.attempts++;
+          if (earned) {
+            dir.clean++;
+            if (responseMode) dir[responseMode] = (dir[responseMode] || 0) + 1;
+          }
+        } else if (earned) rec[{ mix: 'mixed', echo: 'copies', choice: 'choices' }[q.kind]]++;
+      }
+      if (earned) {
+        if (!q.remedial) run.done++;
+        if (q.kind === 'rx' || q.kind === 'tx') run[q.kind]++;
+      } else {
+        run.mistakes++;
+        if (q.remedial && q.kind === 'mix') {
+          run.queue.unshift(
+            { kind: 'model', target: q.target, remedial: true },
+            { kind: 'echo', target: q.target, remedial: true, method: 'symbols' },
+          );
+        } else if (q.remedial || q.kind === 'echo') run.queue.unshift(q);
+        else {
+          const peer = q.peer || [...courses[run.course].letters].find((l) => l !== q.target);
+          run.queue.unshift(
+            { kind: 'model', target: q.target, remedial: true },
+            { kind: 'echo', target: q.target, method: 'symbols', remedial: true },
+            { kind: 'mix', target: peer, method: 'symbols', remedial: true },
+            q,
+          );
+        }
+      }
+    } else {
+      if (earned) run[q.kind]++;
+      else run.mistakes++;
+      if (earned || exam()) run.done++;
+      else run.queue.push(q);
+    }
     if (!run.queue.length) {
       const pass = run.course !== 6 || (run.rx === 2 && run.tx === 2);
       result = { pass, rx: run.rx, tx: run.tx, channel: run.channel };
@@ -1058,6 +1506,35 @@ export function mountMorse(root, api) {
     const btn = e.target.closest('[data-m]');
     if (!btn || !root.contains(btn) || btn.disabled) return;
     const a = btn.dataset.m;
+    if (a === 'foundation') {
+      openFoundation(page === 'lobby' ? 'guided' : 'return');
+      return;
+    }
+    if (a === 'model-next') {
+      advanceModel();
+      return;
+    }
+    if (a === 'replay-model') {
+      play(current().target);
+      return;
+    }
+    if (a === 'pick') {
+      submit(btn.dataset.letter);
+      return;
+    }
+    if (a === 'legacy') {
+      if (!hasClassic() && state.legacyRun) {
+        state.pausedCourse = state.run;
+        state.run = state.legacyRun;
+        state.legacyRun = null;
+        save();
+      }
+      if (hasClassic()) {
+        selected = state.run.course;
+        begin();
+      }
+      return;
+    }
     if (a === 'tool') {
       if ($('#ms-answer')) rxDraft = $('#ms-answer').value;
       if ($('#ms-lab-text')) labText = $('#ms-lab-text').value;
@@ -1096,11 +1573,25 @@ export function mountMorse(root, api) {
     }
     if (a === 'choose' || a === 'launch-main') {
       selected = Number(btn.dataset.course);
-      if (selected === 6 && state.completed.length < 6) return;
+      if (!available(selected)) return;
+      if (!state.foundation.completed && !state.completed.length && !exam()) {
+        openFoundation('guided');
+        return;
+      }
+      if (a === 'launch-main' && hasClassic()) {
+        selectGuidedRun();
+        return;
+      }
       if (a === 'launch-main' && state.run?.course === selected) begin();
       else goto('intro');
     }
-    if (a === 'start') begin();
+    if (a === 'start') {
+      if (hasClassic() && state.run.course === selected) {
+        selectGuidedRun();
+        return;
+      }
+      begin();
+    }
     if (a === 'demo') play('א');
     if (a === 'hear') play(btn.dataset.letter);
     if (a === 'play') play(current().target, true);
@@ -1161,6 +1652,7 @@ export function mountMorse(root, api) {
       cancelPress();
       if (prop === 'speed') state.speed = Number(e.target.value);
       if (prop === 'channel') state.channel = e.target.value;
+      if (prop === 'accessMethod') state.accessMethod = e.target.value;
       if (page === 'task' || page === 'lab') {
         if ($('#ms-lab-text')) labText = $('#ms-lab-text').value;
         entry = '';
@@ -1267,10 +1759,16 @@ export function mountMorse(root, api) {
     },
     options,
   );
-  render();
+  if (!state.foundation.completed && !state.completed.length && !state.certified && !exam())
+    openFoundation('guided');
+  else render();
   return () => {
     root.classList.remove('ms-host');
+    api.setHeaderActions?.([]);
     gone = true;
+    introSerial++;
+    introCleanup?.();
+    introCleanup = null;
     controller.abort();
     hardStop();
     cancelPress();

@@ -1,0 +1,543 @@
+.mi-host {
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
+  container: foundation / size;
+}
+.mi-shell {
+  --mi-night: #17243d;
+  --mi-muted: #615d70;
+  --mi-plum: #735195;
+  --mi-orange: #ffb282;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: #fffefd;
+  color: #25253b;
+  border: 1px solid #dcd7e5;
+  border-radius: 19px;
+  box-shadow: 0 4px 12px #28254409;
+  font-family: Rubik, Arial, sans-serif;
+  text-align: start;
+}
+.mi-shell *,
+.mi-shell *::before,
+.mi-shell *::after {
+  box-sizing: border-box;
+}
+.mi-shell :is(button, kbd) {
+  font: inherit;
+}
+.mi-shell :is(h1, p) {
+  margin: 0;
+}
+.mi-shell button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mi-shell button:focus-visible {
+  outline: 3px solid #8055ac;
+  outline-offset: 3px;
+}
+.mi-shell svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.mi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  padding: clamp(8px, 1.7cqh, 17px) clamp(12px, 2.4cqw, 32px);
+  border-radius: 18px 18px 0 0;
+  background: var(--mi-night);
+  color: white;
+}
+.mi-top strong,
+.mi-top > div,
+.mi-btn,
+.mi-key,
+.mi-tools,
+.mi-answers,
+.mi-planet-label,
+.mi-slot-row {
+  display: flex;
+  align-items: center;
+}
+.mi-top strong {
+  gap: 8px;
+  font-size: clamp(16px, 1.9cqw, 24px);
+}
+.mi-top > div {
+  gap: 7px;
+}
+.mi-btn {
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid #d5c9df;
+  background: white;
+  color: #4c3964;
+  border-radius: 9px;
+  padding: 8px 13px;
+  min-height: 38px;
+  font-weight: 595;
+  line-height: 1.22;
+}
+.mi-btn:hover {
+  background: #f6f0fa;
+}
+.mi-quiet {
+  color: #f2eafb;
+  background: #ffffff0e;
+  border-color: #ffffff42;
+  font-size: 13px;
+  padding: 6px 10px;
+  min-height: 32px;
+}
+.mi-quiet:hover {
+  background: #ffffff20;
+}
+.mi-primary,
+.mi-key {
+  background: var(--mi-orange);
+  color: #352941;
+  border: 1px solid #e3a073;
+  box-shadow: 0 3px #bf815a;
+  width: fit-content;
+  min-height: 43px;
+  padding: 10px 17px;
+  font-weight: 650;
+}
+.mi-primary:hover,
+.mi-key:hover {
+  background: #ffc59e;
+}
+.mi-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.87fr);
+}
+.mi-console {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: clamp(7px, 1.7cqh, 15px);
+  padding: clamp(15px, 3.4cqw, 55px);
+  min-width: 0;
+  min-height: 0;
+}
+.mi-kicker {
+  font-size: clamp(12px, 1.1cqw, 15px);
+  font-weight: 650;
+  color: var(--mi-plum);
+}
+.mi-title {
+  font-size: clamp(25px, 3.7cqw, 53px);
+  font-weight: 750;
+  letter-spacing: -0.05em;
+  line-height: 1.06;
+}
+.mi-instruction {
+  font-size: clamp(16px, 1.45cqw, 20px);
+  color: #494457;
+  line-height: 1.55;
+  max-width: 39em;
+}
+.mi-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+.mi-key {
+  border-radius: 11px;
+  gap: 12px;
+  user-select: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.mi-key i {
+  width: 13px;
+  height: 13px;
+  border: 2px solid #725345;
+  border-radius: 50%;
+  background: #fce8ca;
+}
+.mi-key[data-held],
+.mi-key:active {
+  background: #ffcba6;
+  box-shadow: inset 0 2px 2px #c3856166;
+  transform: translateY(2px);
+}
+.mi-key[data-held] i {
+  background: #9dffe6;
+  border-color: #4e7569;
+}
+.mi-key kbd {
+  display: inline-block;
+  background: #fff1d7;
+  border: 1px solid #c38e65;
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 12px;
+}
+.mi-answers,
+.mi-tools,
+.mi-slot-row {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.mi-choice {
+  background: #f3edf9;
+  font-size: clamp(15px, 1.6cqw, 21px);
+  padding: 8px 14px;
+  border-bottom-width: 3px;
+}
+.mi-choice:hover {
+  background: #e7dbf1;
+}
+.mi-slot-row {
+  direction: ltr;
+}
+.mi-slot-row span {
+  min-width: 37px;
+  padding: 3px 6px;
+  color: #6b6280;
+  border-radius: 6px;
+  border: 1px dashed #c1b4ce;
+  font-size: 13px;
+  text-align: center;
+}
+.mi-slot-row .mi-filled {
+  border: 1px solid #afd2c3;
+  color: #22583e;
+  background: #ddf2e7;
+}
+.mi-playing {
+  color: var(--mi-plum);
+  font-weight: 600;
+  padding-block: 7px;
+}
+.mi-tools {
+  gap: 6px 12px;
+}
+.mi-text {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #c8b6d6;
+  border-radius: 0;
+  min-height: 28px;
+  padding: 2px 0;
+  font-size: 13px;
+  color: #634586;
+}
+.mi-feedback {
+  min-height: 1.25em;
+  color: #5e4b69;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.mi-feedback:empty {
+  display: none;
+}
+.mi-progress {
+  width: min(100%, 320px);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  margin-top: clamp(1px, 1cqh, 8px);
+  font-size: 12px;
+  color: #675e72;
+}
+.mi-progress i {
+  grid-column: 1/-1;
+  height: 5px;
+  border-radius: 4px;
+  background: #ebe4f0;
+}
+.mi-progress b {
+  display: block;
+  height: 100%;
+  background: #9677ac;
+  border-radius: inherit;
+}
+.mi-sky {
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  border-end-end-radius: 18px;
+  background:
+    linear-gradient(180deg, #11283712 0%, #17243d30 52%, #17243dce 100%),
+    url('./assets/radio.webp') center / cover no-repeat;
+}
+.mi-planet-label {
+  position: absolute;
+  inset: clamp(10px, 2cqw, 26px) auto auto clamp(10px, 2cqw, 26px);
+  gap: 5px;
+  width: fit-content;
+  border-radius: 99px;
+  padding: 5px 10px;
+  background: #152842db;
+  color: #fff;
+  font-size: 12px;
+  border: 1px solid #ffffff59;
+}
+.mi-planet-label svg {
+  width: 16px;
+  height: 16px;
+}
+.mi-receiver {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  position: relative;
+}
+.mi-lamp {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: clamp(70px, 13cqw, 178px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #9d96a3, #393751 27%, #24334c 74%, #afb2a5);
+  box-shadow:
+    0 6px 18px #0316228a,
+    inset 0 0 0 2px #e5d9bc;
+}
+.mi-lamp i {
+  width: 76%;
+  height: 76%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #6d8c89, #416865 47%, #1d464a 85%);
+  border: 3px solid #284149;
+  box-shadow: inset 0 0 0 3px #829d9970;
+}
+.mi-lamp[data-on='true'] i {
+  background: radial-gradient(circle at 37% 31%, #fffee4, #ffdd93 48%, #ffb56b 86%);
+  box-shadow:
+    0 0 26px 8px #ffcf8477,
+    inset 0 0 0 3px #fff2cd;
+  border-color: #b8814b;
+}
+.mi-signal-caption {
+  border-radius: 6px;
+  background: #193140e8;
+  color: white;
+  font-size: 13px;
+  min-width: 66px;
+  min-height: 20px;
+  text-align: center;
+  line-height: 1.35;
+  padding: 2px 6px;
+}
+.mi-signal-caption:empty {
+  background: transparent;
+}
+@container foundation (max-width: 660px) and (min-height:410px) {
+  .mi-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(110px, 0.5fr);
+  }
+  .mi-console {
+    padding: clamp(12px, 4cqw, 23px);
+    gap: clamp(6px, 1.3cqh, 12px);
+  }
+  .mi-top {
+    padding: 8px;
+    gap: 4px;
+  }
+  .mi-top strong {
+    font-size: 15px;
+    gap: 4px;
+  }
+  .mi-top strong svg {
+    width: 16px;
+    height: 16px;
+  }
+  .mi-quiet {
+    font-size: 12px;
+    min-height: 30px;
+    padding: 4px 7px;
+  }
+  .mi-sky {
+    border-radius: 0 0 18px 18px;
+    background-position: center 50%;
+  }
+  .mi-planet-label {
+    inset: 7px auto auto 7px;
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+  .mi-lamp {
+    width: clamp(68px, 19cqw, 112px);
+  }
+  .mi-instruction {
+    line-height: 1.45;
+  }
+}
+@container foundation (max-height: 400px) {
+  .mi-console {
+    padding: 8px 12px;
+    gap: 4px;
+  }
+  .mi-top {
+    padding: 5px 10px;
+  }
+  .mi-top strong {
+    font-size: 16px;
+  }
+  .mi-quiet {
+    min-height: 28px;
+    font-size: 12px;
+    padding: 4px 7px;
+  }
+  .mi-title {
+    font-size: 23px;
+  }
+  .mi-instruction {
+    font-size: 14px;
+    line-height: 1.36;
+  }
+  .mi-kicker,
+  .mi-feedback,
+  .mi-progress {
+    font-size: 12px;
+  }
+  .mi-primary,
+  .mi-key,
+  .mi-choice {
+    padding: 6px 10px;
+    min-height: 32px;
+    font-size: 14px;
+  }
+  .mi-text {
+    font-size: 12px;
+    min-height: 23px;
+  }
+  .mi-actions {
+    gap: 4px;
+    margin-top: 1px;
+  }
+  .mi-slot-row span {
+    font-size: 11px;
+    padding: 1px 4px;
+  }
+}
+@container foundation (max-height: 259px) {
+  .mi-shell {
+    border-radius: 10px;
+  }
+  .mi-top {
+    border-radius: 9px 9px 0 0;
+    padding: 3px 7px;
+  }
+  .mi-top strong {
+    font-size: 14px;
+  }
+  .mi-top svg {
+    width: 15px;
+  }
+  .mi-console {
+    padding: 5px 9px;
+    gap: 2px;
+  }
+  .mi-kicker {
+    font-size: 10px;
+  }
+  .mi-title {
+    font-size: 19px;
+  }
+  .mi-instruction,
+  .mi-feedback {
+    font-size: 12px;
+    line-height: 1.24;
+  }
+  .mi-tools {
+    gap: 7px;
+  }
+  .mi-progress {
+    margin: 0;
+    font-size: 10px;
+    gap: 2px;
+  }
+  .mi-progress i {
+    height: 3px;
+  }
+  .mi-actions {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 5px;
+  }
+  .mi-sky {
+    border-end-end-radius: 9px;
+  }
+  .mi-planet-label {
+    font-size: 10px;
+    padding: 3px 5px;
+  }
+}
+@container foundation (max-width: 500px) and (max-height: 409px) {
+  .mi-layout {
+    grid-template-columns: minmax(0, 1fr) 26%;
+  }
+  .mi-top strong {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .mi-top strong svg,
+  .mi-planet-label {
+    display: none;
+  }
+  .mi-lamp {
+    width: clamp(40px, 15cqw, 65px);
+  }
+  .mi-signal-caption {
+    min-width: 0;
+  }
+  .mi-tools {
+    gap: 7px;
+  }
+  .mi-console {
+    padding-inline: 7px;
+  }
+  .mi-slot-row span {
+    min-width: 23px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mi-key[data-held] {
+    transform: none;
+  }
+}
+@container foundation (max-width: 355px) and (min-height: 410px) and (max-height: 570px) {
+  .mi-layout {
+    grid-template-rows: minmax(0, 1fr) 93px;
+  }
+  .mi-console {
+    padding: 9px 11px;
+    gap: 5px;
+  }
+  .mi-lamp {
+    width: 57px;
+  }
+  .mi-receiver {
+    gap: 3px;
+  }
+  .mi-progress {
+    margin-top: 2px;
+  }
+}

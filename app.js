@@ -30,7 +30,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    link.href = './' + id + '.css?v=2';
+    link.href = './' + id + '.css?v=3';
     styles.set(id, ready);
     document.head.append(link);
   }
@@ -59,11 +59,17 @@ async function render() {
   document.body.classList.toggle('playing', !!track);
   const title = track?.title || area?.node.title || (id === 'log' ? 'יומן הטיסה' : 'מפת האקדמיה');
   document.title = 'אסטרו־מתיקה · ' + title;
-  document.querySelectorAll('[data-nav]').forEach((a) => {
-    if (a.dataset.nav === (id === 'log' ? 'log' : 'home'))
-      a.setAttribute('aria-current', id === 'home' || id === 'log' ? 'page' : 'location');
-    else a.removeAttribute('aria-current');
-  });
+  const headerContext = area ? hash.split('/')[1] : id;
+  const lastTrack = load(lastKey).track;
+  const saved = Object.hasOwn(tracks, lastTrack) ? tracks[lastTrack] : null;
+  const resume = saved?.summary(load(saved.storage)).resume
+    ? {
+        label: 'המשיכי במשימה השמורה · ' + saved.title,
+        href: lastTrack === 'math' ? './math.html?mode=resume' : saved.href,
+        track: lastTrack,
+      }
+    : null;
+  document.querySelector('academy-header').setContext(headerContext, resume);
   main.removeAttribute('aria-busy');
   if (track) {
     save(lastKey, { track: id });
@@ -76,6 +82,10 @@ async function render() {
       const [mount] = await Promise.all([track.loader(), styleFor(id)]);
       if (serial !== generation) return;
       dispose = mount(panel, {
+        setHeaderActions: (actions) => {
+          if (serial === generation)
+            document.querySelector('academy-header').setGameActions(actions);
+        },
         load: () => load(track.storage),
         save: (v) => save(track.storage, v),
         home: () => {

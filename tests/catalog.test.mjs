@@ -66,3 +66,23 @@ test('a branch with a dedicated map or only one game has one playable destinatio
   const expanded = { subjects: [...areas[0].subjects, { id: 'new-subject', topics: [] }] };
   assert.equal(catalogDestination(expanded), null);
 });
+
+test('Morse journal distinguishes assisted practice from independent hearing and sending', () => {
+  const summary = tracks.morse.summary;
+  const beginner = summary({ foundation: { started: true, step: 2, completed: false } });
+  assert.equal(beginner.resume, true);
+  assert.equal(beginner.done, 0);
+  assert.match(beginner.label, /יסודות/);
+  assert.match(summary({ foundation: { started: true, completed: true } }).journal, /השלמת/);
+  const letters = summary({
+    evidence: {
+      ו: { copies: 5, receive: { clean: 2 }, send: { clean: 1 } },
+      ת: { mixed: 2, receive: { clean: 0 }, send: { clean: 2 } },
+      נ: { models: 1, copies: 2, errors: 5, receive: { clean: 0 } },
+    },
+  });
+  assert.match(letters.journal, /פענוח עצמאי · 1 מתוך 22/);
+  assert.match(letters.journal, /שידור עצמאי · 2 מתוך 22/);
+  assert.equal(letters.done, 0);
+  assert.equal(summary({ completed: [0, 1, 2, 3, 4, 5], certified: true }).done, 7);
+});

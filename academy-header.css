@@ -1,0 +1,262 @@
+/* Geometry belongs to the header. Page layout and game styles do not set its dimensions. */
+academy-header {
+  --ac-height: 54px;
+  display: block;
+  position: relative;
+  z-index: 5;
+  flex: none;
+  box-sizing: border-box;
+  height: var(--ac-height);
+  border-bottom: 1px solid #dedde8;
+  background: white;
+  color: #22263e;
+  font:
+    500 15px/1.25 Rubik,
+    Arial,
+    sans-serif;
+  direction: rtl;
+}
+academy-header *,
+academy-header *::before,
+academy-header *::after {
+  box-sizing: border-box;
+}
+.ac-bar {
+  width: min(1280px, calc(100% - clamp(24px, 7vw, 112px)));
+  height: 100%;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 3.5vw, 52px);
+  white-space: nowrap;
+}
+.ac-brand,
+.ac-nav,
+.ac-nav a,
+.ac-trigger,
+.ac-logo,
+.ac-menu button,
+.ac-menu a {
+  display: flex;
+  align-items: center;
+}
+.ac-brand,
+.ac-nav a,
+.ac-menu a {
+  color: inherit;
+  text-decoration: none;
+}
+.ac-brand {
+  gap: 8px;
+  font-size: 23px;
+  line-height: 1;
+  font-weight: 760;
+  letter-spacing: -1px;
+}
+.ac-logo {
+  justify-content: center;
+  width: 33px;
+  height: 33px;
+  background: #292e4b;
+  border-radius: 10px;
+  flex: none;
+}
+.ac-logo img {
+  display: block;
+  width: 30px;
+  height: 30px;
+}
+.ac-nav {
+  gap: 4px;
+}
+.ac-nav a {
+  justify-content: center;
+  gap: 6px;
+  min-height: 33px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 550;
+  color: #59576b;
+}
+.ac-nav a:hover,
+.ac-nav a[aria-current] {
+  color: #634585;
+  background: #f0ebf8;
+}
+.ac-nav svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.ac-tools {
+  position: relative;
+  margin-inline-start: auto;
+}
+.ac-trigger {
+  gap: 6px;
+  min-height: 34px;
+  padding: 2px 5px;
+  border: 1px solid #ddd6e7;
+  border-radius: 20px;
+  color: #554762;
+  background: white;
+  font:
+    600 13px/1.2 Rubik,
+    Arial,
+    sans-serif;
+  cursor: pointer;
+}
+.ac-trigger img {
+  display: block;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+}
+.ac-trigger svg {
+  width: 14px;
+  height: 14px;
+}
+.ac-trigger:hover,
+.ac-trigger[aria-expanded='true'] {
+  background: #f4f0f9;
+}
+.ac-trigger[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.ac-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 5px);
+  width: min(245px, calc(100vw - 24px));
+  padding: 8px;
+  border: 1px solid #dedde8;
+  border-radius: 13px;
+  background: white;
+  box-shadow: 0 9px 30px #24203927;
+  white-space: normal;
+}
+.ac-menu[hidden],
+.ac-short {
+  display: none;
+}
+.ac-menu h2 {
+  margin: 3px 7px 6px;
+  color: #665a77;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.ac-menu a,
+.ac-menu button {
+  width: 100%;
+  gap: 6px;
+  min-height: 35px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: white;
+  color: #29263c;
+  text-align: start;
+  font:
+    550 14px/1.3 Rubik,
+    Arial,
+    sans-serif;
+  cursor: pointer;
+}
+.ac-game-actions:not(:empty) {
+  margin-block-end: 3px;
+  padding-block-end: 3px;
+  border-bottom: 1px solid #e7e2ed;
+}
+.ac-menu a:hover,
+.ac-menu button:hover {
+  background: #f3eff8;
+}
+.ac-menu #xp {
+  margin-inline-start: auto;
+  border-radius: 12px;
+  padding: 3px 7px;
+  color: #624586;
+  background: #f0ebf8;
+  font-size: 11px;
+}
+academy-header :is(a, button):focus-visible {
+  outline: 3px solid #8857c3;
+  outline-offset: 2px;
+}
+@media (max-width: 700px) {
+  academy-header {
+    --ac-height: 46px;
+  }
+  .ac-bar {
+    width: calc(100% - 22px);
+    gap: 9px;
+  }
+  .ac-brand {
+    font-size: 20px;
+    gap: 6px;
+  }
+  .ac-logo {
+    width: 29px;
+    height: 29px;
+    border-radius: 8px;
+  }
+  .ac-logo img {
+    width: 26px;
+    height: 26px;
+  }
+  .ac-nav {
+    gap: 1px;
+  }
+  .ac-nav a {
+    gap: 4px;
+    padding: 4px 7px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 470px) {
+  .ac-wide {
+    display: none;
+  }
+  .ac-short {
+    display: inline;
+  }
+  .ac-brand {
+    font-size: 18px;
+  }
+  .ac-bar {
+    gap: 5px;
+  }
+  .ac-nav a {
+    padding: 4px 6px;
+    min-height: 30px;
+  }
+  .ac-nav svg {
+    width: 15px;
+    height: 15px;
+  }
+  .ac-trigger {
+    gap: 2px;
+    min-height: 31px;
+    padding: 1px 3px;
+  }
+  .ac-trigger img {
+    width: 25px;
+    height: 25px;
+  }
+}
+@media (max-height: 530px) and (min-aspect-ratio: 6/5) {
+  academy-header {
+    --ac-height: 40px;
+  }
+  .ac-trigger {
+    min-height: 30px;
+  }
+  .ac-menu a,
+  .ac-menu button {
+    min-height: 30px;
+    padding-block: 4px;
+  }
+}

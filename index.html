@@ -12,14 +12,16 @@
       content="האקדמיה של אסטרו־מתיקה. משחקים בעברית למתמטיקה, לקוד מורס ולהקלדה עיוורת, עם התקדמות שנשמרת בדפדפן."
     />
     <link rel="icon" href="./assets/orbit.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./station.css?v=2" />
+    <link rel="stylesheet" href="./station.css?v=3" />
+    <link rel="stylesheet" href="./academy-header.css?v=3" />
+    <script src="./academy-header.js?v=3"></script>
     <script type="importmap">
       {
         "imports": {
-          "./catalog.js": "./catalog.js?v=2",
-          "./views.js": "./views.js?v=2",
-          "./typing.js": "./typing.js?v=2",
-          "./morse.js": "./morse.js?v=2"
+          "./catalog.js": "./catalog.js?v=3",
+          "./views.js": "./views.js?v=3",
+          "./typing.js": "./typing.js?v=3",
+          "./morse.js": "./morse.js?v=3"
         }
       }
     </script>
@@ -27,26 +29,13 @@
   </head>
   <body class="academy-shell">
     <a class="skip-link" href="#content">דילוג לתוכן</a>
-    <header class="station-mast">
-      <div class="station-wrap station-bar">
-        <a class="station-brand" href="#home" aria-label="אסטרו־מתיקה, האקדמיה"
-          ><span><img src="./assets/brand.svg" alt="" /></span>אסטרו־מתיקה</a
-        >
-        <nav aria-label="ניווט ראשי">
-          <a href="#home" data-nav="home"><span data-icon="orbit"></span>מפת האקדמיה</a>
-          <a href="#log" data-nav="log"><span data-icon="book"></span>יומן הטיסה</a>
-        </nav>
-        <a class="pilot-link" href="#log" aria-label="פתיחת יומן הטיסה שלי"
-          ><img width="39" height="39" src="./assets/pilot.svg" alt=""
-        /></a>
-      </div>
-    </header>
+    <academy-header app-shell context="home"></academy-header>
     <main id="content" class="station-wrap" tabindex="-1"></main>
     <noscript>כדי לשחק יש להפעיל JavaScript בדפדפן.</noscript>
     <footer class="station-wrap station-footer">
       <a href="./brand.html" class="st-brand-guide">ספר המותג</a
       ><span id="save-note" role="status"></span>
     </footer>
-    <script type="module" src="./app.js?v=2"></script>
+    <script type="module" src="./app.js?v=3"></script>
   </body>
 </html>

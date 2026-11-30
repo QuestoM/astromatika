@@ -1190,3 +1190,167 @@
     padding: 4px 7px;
   }
 }
+.ms-subtle {
+  background: #1b2a45dd;
+  color: #ffe6d0;
+  border-color: #b7a6aa8c;
+  font-size: 13px;
+  min-height: 30px;
+  padding: 4px 10px;
+}
+.ms-subtle:hover:enabled {
+  background: #36465d;
+  color: #fff;
+}
+.ms-motif,
+.ms-motif-word,
+.ms-motif-letter > span,
+.ms-echo-prompt,
+.ms-pair,
+.ms-access {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ms-motif {
+  max-width: 100%;
+  min-width: 0;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.ms-motif-word {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.ms-motif-letter {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 8px;
+  color: #674986;
+  border: 1px solid #dfd2e9;
+  background: #f2ecf8;
+  border-radius: 9px;
+}
+.ms-motif-letter > b {
+  font-size: clamp(18px, 2.4cqw, 32px);
+  line-height: 1;
+}
+.ms-motif-letter > span {
+  gap: 3px;
+  min-height: 8px;
+}
+.ms-motif-letter i {
+  height: 7px;
+  border-radius: 5px;
+  background: #8d6da5;
+}
+.ms-motif-letter .ms-dit {
+  width: 7px;
+}
+.ms-motif-letter .ms-dah {
+  width: 21px;
+}
+.ms-motif-letter .ms-on {
+  background: #db702a;
+  box-shadow: 0 0 0 2px #e9a16f55;
+}
+.ms-word-stop {
+  font-size: 15px;
+  color: #7b7282;
+}
+.ms-echo-prompt {
+  font-size: 13px;
+  color: var(--ms-muted);
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ms-pair .ms-pick {
+  width: 60px;
+  font-size: 26px;
+  font-weight: 650;
+  color: var(--ms-purple);
+}
+.ms-access {
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.ms-access select {
+  font: inherit;
+  border-radius: 7px;
+  padding: 4px 6px;
+  border: 1px solid var(--ms-line);
+  color: var(--ms-ink);
+  background: white;
+}
+@container (max-height:360px) {
+  .ms-motif-letter {
+    gap: 2px;
+    padding: 3px 5px;
+  }
+  .ms-motif-letter > b {
+    font-size: 15px;
+  }
+  .ms-motif-letter i {
+    height: 5px;
+  }
+  .ms-motif-letter .ms-dit {
+    width: 5px;
+  }
+  .ms-motif-letter .ms-dah {
+    width: 15px;
+  }
+  .ms-motif-word {
+    gap: 2px;
+  }
+  .ms-echo-prompt {
+    font-size: 11px;
+  }
+  .ms-echo-prompt .ms-btn {
+    min-height: 22px;
+    font-size: 11px;
+  }
+  .ms-hero-copy .ms-subtle {
+    font-size: 11px;
+    min-height: 22px;
+    padding: 2px 5px;
+  }
+}
+@container (max-width:500px) {
+  .ms-bar .ms-tools {
+    gap: 2px;
+  }
+  .ms-bar .ms-tools .ms-btn {
+    font-size: 11px;
+    padding: 3px 6px;
+    min-height: 26px;
+  }
+  .ms-bar:has([data-m='foundation']) .ms-call {
+    font-size: 0;
+    gap: 0;
+  }
+  .ms-motif-word {
+    gap: 2px;
+  }
+  .ms-motif-letter {
+    padding: 3px 5px;
+  }
+}
+.ms-draft.ms-empty {
+  direction: rtl;
+  letter-spacing: 0;
+  font:
+    500 12px Rubik,
+    Arial,
+    sans-serif;
+  color: #777082;
+}
+.ms-motif-letter .ms-entered {
+  background: #34786a;
+}
+.ms-motif-letter .ms-missed {
+  background: #a64b47;
+  outline: 1px dashed #7a3533;
+  outline-offset: 2px;
+}

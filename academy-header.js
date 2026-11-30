@@ -1,0 +1,215 @@
+// Shared by the academy, standalone math and the brand book. A classic script also runs from file://.
+(() => {
+  const drawings = {
+    map: '<circle cx="12" cy="12" r="6.6"/><ellipse cx="12" cy="12" rx="10.8" ry="3.7" transform="rotate(-30 12 12)"/>',
+    log: '<path d="M5 4h13.5v16H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1ZM4 17h14M8 4v13M11 8h4"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
+  };
+  const icon = (name) =>
+    '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+    drawings[name] +
+    '</svg>';
+  const link = (label, href, track) => ({ label, href, track });
+  const button = (label, id) => ({ label, id });
+
+  class AcademyHeader extends HTMLElement {
+    connectedCallback() {
+      if (this.controller) return;
+      const local = this.hasAttribute('app-shell') ? '' : './';
+      this.local = local;
+      this.setAttribute('role', 'banner');
+      this.innerHTML =
+        '<div class="ac-bar"><a class="ac-brand" href="' +
+        local +
+        '#home" aria-label="אסטרו־מתיקה, מפת האקדמיה">' +
+        '<span class="ac-logo"><img src="./assets/brand.svg" width="30" height="30" alt=""></span><span>אסטרו־מתיקה</span></a>' +
+        '<nav class="ac-nav" aria-label="ניווט באקדמיה"><a href="' +
+        local +
+        '#home" data-nav="home" aria-label="מפת האקדמיה">' +
+        icon('map') +
+        '<span class="ac-wide">מפת האקדמיה</span><span class="ac-short">מפה</span></a>' +
+        '<a href="' +
+        local +
+        '#log" data-nav="log" aria-label="יומן הטיסה">' +
+        icon('log') +
+        '<span class="ac-wide">יומן הטיסה</span><span class="ac-short">יומן</span></a></nav>' +
+        '<div class="ac-tools"><button class="ac-trigger" type="button" aria-expanded="false" aria-controls="ac-tools-panel" aria-label="כלים ופעולות">' +
+        '<img src="./assets/pilot.svg" width="27" height="27" alt=""><span class="ac-wide">כלים</span>' +
+        icon('down') +
+        '</button>' +
+        '<nav class="ac-menu" id="ac-tools-panel" aria-label="פעולות נוספות" hidden><h2></h2><div class="ac-game-actions"></div><div class="ac-common-actions"></div></nav></div></div>';
+      this.trigger = this.querySelector('.ac-trigger');
+      this.menu = this.querySelector('.ac-menu');
+      this.controller = new AbortController();
+      const options = { signal: this.controller.signal };
+      this.trigger.addEventListener('click', () => this.toggle(this.menu.hidden), options);
+      this.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key === 'Escape' && !this.menu.hidden) {
+            event.preventDefault();
+            event.stopPropagation();
+            this.close(true);
+          } else if (event.key === 'ArrowDown' && event.target === this.trigger) {
+            event.preventDefault();
+            this.toggle(true);
+            this.menu.querySelector('a,button')?.focus();
+          } else if (
+            !this.menu.hidden &&
+            this.menu.contains(event.target) &&
+            ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)
+          ) {
+            event.preventDefault();
+            const entries = [...this.menu.querySelectorAll('a,button')],
+              i = entries.indexOf(event.target);
+            const target =
+              event.key === 'Home'
+                ? 0
+                : event.key === 'End'
+                  ? entries.length - 1
+                  : (i + (event.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length;
+            entries[target]?.focus();
+          }
+        },
+        options,
+      );
+      this.addEventListener(
+        'click',
+        (event) => {
+          // Return focus before opening the target dialog so that closing it restores a visible control.
+          if (this.menu.contains(event.target.closest('a,button'))) this.close(true);
+        },
+        { ...options, capture: true },
+      );
+      this.addEventListener(
+        'focusout',
+        (event) => {
+          if (event.relatedTarget && !this.contains(event.relatedTarget)) this.close(false);
+        },
+        options,
+      );
+      document.addEventListener(
+        'pointerdown',
+        (event) => {
+          if (!this.contains(event.target)) this.close(false);
+        },
+        options,
+      );
+      window.addEventListener('pagehide', () => this.close(false), options);
+      this.menu.addEventListener(
+        'click',
+        (event) => {
+          const item = event.target.closest('[data-game-action]');
+          if (item) this.gameActions?.[Number(item.dataset.gameAction)]?.run();
+        },
+        options,
+      );
+      this.setContext(this.getAttribute('context') || 'home');
+    }
+    setGameActions(actions) {
+      if (!['typing', 'morse'].includes(this.dataset.context)) return;
+      const valid = Array.isArray(actions)
+        ? actions.filter((a) => typeof a?.label === 'string' && typeof a.run === 'function')
+        : [];
+      const same =
+        valid.length === this.gameActions.length &&
+        valid.every((a, i) => a.label === this.gameActions[i].label);
+      this.gameActions = valid;
+      if (same) return;
+      const container = this.menu.querySelector('.ac-game-actions');
+      if (container.contains(document.activeElement)) this.close(true);
+      container.replaceChildren(
+        ...valid.map((action, i) => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.dataset.gameAction = String(i);
+          item.textContent = action.label;
+          return item;
+        }),
+      );
+    }
+    disconnectedCallback() {
+      this.controller?.abort();
+      this.controller = null;
+    }
+    toggle(open) {
+      this.menu.hidden = !open;
+      this.trigger.setAttribute('aria-expanded', String(open));
+    }
+    close(focusTrigger) {
+      if (this.menu.hidden) return;
+      if (focusTrigger) this.trigger.focus({ preventScroll: true });
+      this.toggle(false);
+    }
+    setContext(context, resume) {
+      this.close(false);
+      this.dataset.context = context;
+      this.gameActions = [];
+      this.menu.querySelector('.ac-game-actions').replaceChildren();
+      for (const anchor of this.querySelectorAll('[data-nav]')) {
+        if (anchor.dataset.nav === context) anchor.setAttribute('aria-current', 'page');
+        else anchor.removeAttribute('aria-current');
+      }
+      const daily = link('האתגר היומי במתמטיקה', './math.html?mode=daily', 'math');
+      const skills = link('מפת מעבדת המיומנויות', this.local + '#area/skills');
+      const morse = link('תחנת הקשר · מורס', this.local + '#morse', 'morse');
+      const typing = link('תא הטייס · הקלדה', this.local + '#typing', 'typing');
+      let title = 'כלי האקדמיה',
+        actions = [];
+      if (context === 'math') {
+        title = 'כלי המתמטיקה';
+        actions = [
+          button('האתגר היומי במתמטיקה', 'daily'),
+          button('ההישגים שלי', 'badges'),
+          button('סימולציה', 'exam'),
+          button('יומן המתמטיקה', 'math-pilot'),
+        ];
+      } else if (context === 'skills') {
+        title = 'מעבדת המיומנויות';
+        actions = [morse, typing];
+      } else if (context === 'morse' || context === 'typing') {
+        title = context === 'morse' ? 'תחנת הקשר' : 'תא הטייס';
+        actions = [link('ההתקדמות שלי', this.local + '#log'), skills];
+      } else if (context === 'book') {
+        title = 'ספר המותג';
+        actions = [
+          link('מסמך המקור', 'https://github.com/QuestoM/astromatika/blob/main/BRAND_BOOK.md'),
+          link(
+            'אפיון הלמידה',
+            'https://github.com/QuestoM/astromatika/blob/main/LEARNING_DESIGN.md',
+          ),
+        ];
+      } else {
+        actions = [daily, skills];
+      }
+      if (resume && ['home', 'log', 'skills'].includes(context)) {
+        const rest = actions.filter((a) => a.href !== resume.href);
+        actions = [resume, ...rest];
+      }
+      this.menu.querySelector('h2').textContent = title;
+      const menuItems = this.menu.querySelector('.ac-common-actions');
+      menuItems.replaceChildren(
+        ...actions.map((action) => {
+          const entry = document.createElement(action.href ? 'a' : 'button');
+          if (action.href) entry.href = action.href;
+          else {
+            entry.type = 'button';
+            entry.id = action.id;
+          }
+          if (action.track) entry.dataset.track = action.track;
+          entry.textContent = action.label;
+          if (action.id === 'math-pilot') {
+            entry.setAttribute('data-pilot', '');
+            const xp = document.createElement('bdi');
+            xp.id = 'xp';
+            xp.dir = 'ltr';
+            xp.textContent = '0 XP';
+            entry.append(xp);
+          }
+          return entry;
+        }),
+      );
+    }
+  }
+  customElements.define('academy-header', AcademyHeader);
+})();

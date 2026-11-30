@@ -505,10 +505,11 @@ export function mountTyping(root, api) {
   function topBar() {
     const subpage = page !== 'flight';
     const flight = screen === 'active' || screen === 'paused';
+    const assessment = flight && run?.mode === 'check';
     const actions = subpage
       ? button('back', 'חזרה לתא הטייס', false, 'arrow')
       : (flight ? '' : button('stations', 'תחנות', false, 'flag')) +
-        button('guide', 'הדרכה', false, 'aim');
+        (assessment ? '' : button('guide', 'הדרכה', false, 'aim'));
     return `<header class="ty-head"><div class="ty-heading"><span class="ty-emblem">${icon('keyboard')}</span>
       <div><h1>תא הטייס</h1><p>הקלדה עיוורת בעברית</p></div></div><div class="ty-tools">${actions}</div></header>`;
   }
@@ -573,6 +574,18 @@ export function mountTyping(root, api) {
             : `<div class="ty-room ty-${screen}${guided ? ' ty-guided' : ''}"><section class="ty-console">${sessionMarkup()}</section>
         ${guided ? mapPanel() : flightArt()}</div>`;
     root.innerHTML = `<section class="ty-lab" lang="he" dir="rtl"><div class="ty-frame">${topBar()}${room}</div></section>`;
+    const commands = [
+      ['pause', 'הפסקה ושמירת המקום'],
+      ['resume', 'המשיכי בהקלדה'],
+      ['stations', 'תחנות ההקלדה'],
+      ['guide', 'מדריך ההקלדה'],
+      ['back', 'חזרה לתא הטייס'],
+    ];
+    const available = commands.flatMap(([action, label]) => {
+      const control = q('[data-ty="' + action + '"]');
+      return control ? [{ label, run: () => control.click() }] : [];
+    });
+    api.setHeaderActions?.(available);
     if (page === 'flight' && screen === 'active') refresh();
     if (page === 'flight' && screen === 'ready') {
       for (const letter of stages[selected].letters) {
@@ -724,6 +737,7 @@ export function mountTyping(root, api) {
       const b = e.target.closest('[data-ty]');
       const action = b?.dataset.ty;
       if (action === 'stations' || action === 'guide' || action === 'map') {
+        if (run?.mode === 'check') return;
         if (screen === 'active') pause(false);
         page = action;
         stationPage = Math.floor(selected / 4);
@@ -784,6 +798,7 @@ export function mountTyping(root, api) {
   render();
   return () => {
     observer.disconnect();
+    api.setHeaderActions?.([]);
     root.classList.remove('ty-host');
     abort.abort();
     clearTimeout(flashTimer);

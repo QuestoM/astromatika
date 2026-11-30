@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { checkBeginnerEntry } from './morse-entry.mjs';
 
 const root = new URL('../', import.meta.url);
 const types = {
@@ -48,7 +49,7 @@ try {
     ['#area/english', '.st-coming'],
     ['#log', '.st-grid'],
     ['math.html', '#worlds'],
-    ['#morse', '[data-m]'],
+    ['#morse', '.station-module button'],
     ['#typing', '[data-ty]'],
     ['brand.html#screen', '#book-page > *'],
   ];
@@ -60,10 +61,34 @@ try {
   }
   for (const [width, height] of viewports) {
     await page.setViewportSize({ width, height });
+    let homeHeader;
     for (const [path, selector] of routes) {
       await page.goto(base + path);
       await page.locator(selector).first().waitFor({ state: 'attached' });
       await settled();
+      const header = page.locator('academy-header');
+      assert.equal(await header.count(), 1, 'One academy masthead on ' + path);
+      const landmarks = await header.evaluate((el) =>
+        ['.ac-bar', '.ac-brand', '.ac-nav', '.ac-trigger'].map((selector) => {
+          const box = el.querySelector(selector).getBoundingClientRect();
+          return [box.x, box.y, box.width, box.height].map(Math.round);
+        }),
+      );
+      homeHeader ??= landmarks;
+      assert.deepEqual(
+        landmarks,
+        homeHeader,
+        'Stable header geometry at ' + width + '×' + height + ' ' + path,
+      );
+      if (path === 'math.html' && (width === 390 || width === 1440)) {
+        const trigger = header.locator('.ac-trigger');
+        await trigger.click();
+        for (const id of ['daily', 'badges', 'exam'])
+          assert.ok(await header.locator('#' + id).isVisible());
+        await page.keyboard.press('Escape');
+        assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+        assert.equal(await trigger.evaluate((el) => document.activeElement === el), true);
+      }
       const result = await page.evaluate(() => {
         const doc = document.documentElement;
         const controls = [
@@ -133,6 +158,8 @@ try {
     await page.goto(base + alias);
     await page.waitForURL((url) => url.pathname.endsWith('/math.html'));
   }
+  await checkBeginnerEntry(browser, base);
+  console.log('Verified beginner coaching, independent credit, refresh and earlier Morse drafts');
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

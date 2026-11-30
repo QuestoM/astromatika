@@ -71,13 +71,13 @@ export const areas = [
           {
             id: 'hebrew-morse',
             title: 'קוד מורס בעברית',
-            description: 'מהאות הראשון ועד מברק שלם.',
+            description: 'מכירות צליל קצר וצליל ארוך, ובונות מהם אותיות.',
             games: [
               {
                 id: 'radio',
                 title: 'תחנת הקשר',
                 art: 'radio.webp',
-                description: 'להקשיב לאותות ולשדר מברקים בעזרת מקש הרווח.',
+                description: 'שמעי שני צלילים, נסי אותם בעצמך ולמדי לשלוח מילים.',
                 track: 'morse',
               },
             ],
@@ -159,11 +159,25 @@ export const tracks = {
       const passed = Array.isArray(s.completed)
         ? new Set(s.completed.filter((i) => Number.isInteger(i) && i >= 0 && i < 6)).size
         : 0;
+      const basics = s.foundation || {};
+      const inBasics = basics.started === true && basics.completed !== true;
+      const alphabet = [...'אבגדהוזחטיכלמנסעפצקרשת'];
+      const countIndependentLetters = (direction) =>
+        alphabet.filter((letter) => Number(s.evidence?.[letter]?.[direction]?.clean) > 0).length;
+      const heard = countIndependentLetters('receive'),
+        sent = countIndependentLetters('send');
+      let journal;
+      if (s.certified) journal = 'עברת את מבחן הקשר העצמאי.';
+      else if (inBasics) journal = 'אימון היסודות שמור. אפשר להמשיך מהמקום שעצרת.';
+      else if (heard || sent)
+        journal = 'פענוח עצמאי · ' + heard + ' מתוך 22 אותיות. שידור עצמאי · ' + sent + ' מתוך 22.';
+      else if (basics.completed) journal = 'השלמת את אימון היסודות של תחנת הקשר.';
       return {
         done: passed + Number(s.certified === true),
-        label: passed + ' מתוך 6 תחנות',
-        detail: s.certified ? 'מבחן הקשר הושלם' : 'כולל מבחן קשר עצמאי',
-        resume: !!s.run,
+        label: inBasics && !passed ? 'באימון היסודות' : passed + ' מתוך 6 תחנות',
+        detail: s.certified ? 'מבחן הקשר הושלם' : 'מתחילות בצליל קצר ובצליל ארוך.',
+        journal,
+        resume: !!s.run || inBasics,
       };
     },
   },
