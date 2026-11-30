@@ -2,17 +2,30 @@
 <html lang="he" dir="rtl">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1, interactive-widget=resizes-content"
+    />
     <meta name="theme-color" content="#16233e" />
     <meta
       name="description"
       content="האקדמיה של אסטרו־מתיקה. משחקים בעברית למתמטיקה, לקוד מורס ולהקלדה עיוורת, עם התקדמות שנשמרת בדפדפן."
     />
     <link rel="icon" href="./assets/orbit.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./station.css" />
+    <link rel="stylesheet" href="./station.css?v=2" />
+    <script type="importmap">
+      {
+        "imports": {
+          "./catalog.js": "./catalog.js?v=2",
+          "./views.js": "./views.js?v=2",
+          "./typing.js": "./typing.js?v=2",
+          "./morse.js": "./morse.js?v=2"
+        }
+      }
+    </script>
     <title>אסטרו־מתיקה · האקדמיה</title>
   </head>
-  <body>
+  <body class="academy-shell">
     <a class="skip-link" href="#content">דילוג לתוכן</a>
     <header class="station-mast">
       <div class="station-wrap station-bar">
@@ -34,6 +47,6 @@
       <a href="./brand.html" class="st-brand-guide">ספר המותג</a
       ><span id="save-note" role="status"></span>
     </footer>
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./app.js?v=2"></script>
   </body>
 </html>

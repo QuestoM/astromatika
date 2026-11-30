@@ -14,6 +14,7 @@ export const areas = [
         topics: [
           {
             id: 'reasoning',
+            map: './math.html',
             title: 'חשיבה מתמטית',
             description: 'ארבעה כוכבים לחקירה. בכל כוכב מחכה סוג אחר של חידה.',
             games: [
@@ -188,3 +189,22 @@ export const gamesIn = (area) =>
   area.subjects.flatMap((subject) => subject.topics.flatMap((topic) => topic.games));
 export const gameHref = (game) =>
   Number.isInteger(game.world) ? './math.html?world=' + game.world : tracks[game.track].href;
+
+// Collapse a branch with only one destination while retaining its curriculum path.
+export function catalogDestination(node) {
+  if (node.map) return node.map;
+  if (node.games) return node.games.length === 1 ? gameHref(node.games[0]) : null;
+  const children = node.subjects || node.topics || [];
+  return children.length === 1 ? catalogDestination(children[0]) : null;
+}
+export function catalogRoute(parts) {
+  const [, areaId, subjectId, topicId] = parts;
+  if (parts.length > 4) return null;
+  const area = areas.find((item) => item.id === areaId);
+  if (!area) return null;
+  const subject = area.subjects.find((item) => item.id === subjectId);
+  const topic = subject?.topics.find((item) => item.id === topicId);
+  if ((subjectId && !subject) || (topicId && !topic)) return null;
+  const node = topic || subject || area;
+  return { area, subject, topic, node, destination: catalogDestination(node) };
+}

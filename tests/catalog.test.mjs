@@ -54,3 +54,15 @@ test('Hebrew Morse assigns a unique signal to every basic letter in transmission
   );
   for (const signal of Object.values(MORSE)) assert.match(signal, /^[.-]{1,4}$/);
 });
+
+test('a branch with a dedicated map or only one game has one playable destination', async () => {
+  const { catalogRoute, catalogDestination } = await import('../catalog.js');
+  for (const alias of ['area/thinking', 'area/thinking/math', 'area/thinking/math/reasoning'])
+    assert.equal(catalogRoute(alias.split('/')).destination, './math.html');
+  assert.equal(catalogRoute('area/skills/communication/hebrew-morse'.split('/')).destination, '#morse');
+  assert.equal(catalogRoute('area/skills/computing'.split('/')).destination, '#typing');
+  assert.equal(catalogRoute('area/skills'.split('/')).destination, null);
+  assert.equal(catalogRoute('area/thinking/not-a-subject'.split('/')), null);
+  const expanded = { subjects: [...areas[0].subjects, { id: 'new-subject', topics: [] }] };
+  assert.equal(catalogDestination(expanded), null);
+});

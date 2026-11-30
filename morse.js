@@ -121,6 +121,7 @@ const html = (text) =>
 const two = (n) => String(n).padStart(2, '0');
 
 export function mountMorse(root, api) {
+  root.classList.add('ms-host');
   const raw = api.load() || {};
   const completed = Array.isArray(raw.completed)
     ? [...new Set(raw.completed.filter((i) => Number.isInteger(i) && courses[i]))]
@@ -172,6 +173,12 @@ export function mountMorse(root, api) {
   let playing = false,
     labText = 'שלום ירח',
     labMode = 'receive';
+  let tool = '',
+    atlasIndex = 0,
+    transcriptIndex = 0,
+    rxDraft = '',
+    labWire = '',
+    labRead = '';
   const $ = (selector) => root.querySelector(selector);
   const unit = () => speeds[state.speed];
   const exam = () => state.run?.course === 6;
@@ -335,10 +342,13 @@ export function mountMorse(root, api) {
   function goto(next) {
     resetView();
     page = next;
+    tool = '';
+    rxDraft = '';
+    labWire = '';
+    labRead = '';
     render();
     const anchor = $('.ms-view-title');
     anchor?.focus({ preventScroll: true });
-    root.scrollIntoView({ block: 'start', behavior: 'instant' });
   }
   function readout(text = 'ממתין לשידור') {
     return (
@@ -401,112 +411,238 @@ export function mountMorse(root, api) {
       '</div>'
     );
   }
-  function info() {
-    return '<details class="ms-guide"><summary>איך נשמע הקצב?</summary><p>נקודה נמשכת פעימה אחת, וקו נמשך שלוש פעימות. ההפסקה בין סימנים באותה אות אורכת פעימה, בין אותיות שלוש ובין מילים שבע. רצף הסימנים מוצג כאן משמאל לימין, לפי סדר השידור.</p><p>אותיות סופיות משודרות כמו האות הרגילה שלהן. למשל, ם נשמעת בדיוק כמו מ.</p><a href="https://stwww1.weizmann.ac.il/communication/?p=132" target="_blank" rel="noopener noreferrer">טבלת המורס העברי · מכון ויצמן למדע ↗</a></details>';
+  function heading(title, tag = '') {
+    return (
+      '<header class="ms-heading">' +
+      (tag ? '<span class="ms-eyebrow">' + tag + '</span>' : '') +
+      '<h1 class="ms-view-title" tabindex="-1">' +
+      title +
+      '</h1></header>'
+    );
+  }
+  function notice() {
+    return '<div class="ms-status" role="status"></div>';
+  }
+  function artwork(label) {
+    return (
+      '<div class="ms-art"><div class="ms-orbit" aria-hidden="true"><i></i></div>' +
+      '<div class="ms-meter">' +
+      readout(label) +
+      '</div>' +
+      notice() +
+      '</div>'
+    );
+  }
+  function stage(title, tag, content, artLabel) {
+    return (
+      '<div class="ms-stage">' +
+      artwork(artLabel) +
+      '<section class="ms-sheet">' +
+      heading(title, tag) +
+      content.replace(notice(), '') +
+      '</section></div>'
+    );
+  }
+  function toolbar() {
+    const backPage = page === 'intro' ? 'stations' : 'lobby';
+    const back = tool
+      ? button('close-tool', '→ חזרה', 'ms-mini')
+      : page !== 'lobby'
+        ? button(backPage, page === 'task' ? '→ שמירה ויציאה' : '→ חזרה', 'ms-mini')
+        : '';
+    const utility =
+      tool || (page === 'task' && (exam() || feedback))
+        ? ''
+        : button('tool', 'קצב וצליל', 'ms-mini', 'data-tool="settings"') +
+          button('tool', 'מדריך', 'ms-mini', 'data-tool="guide"');
+    return (
+      '<div class="ms-bar">' +
+      back +
+      '<span class="ms-call"><i class="ms-led"></i> נורת קשר</span><div class="ms-tools">' +
+      utility +
+      '</div></div>'
+    );
   }
   function lobby() {
-    const next = state.run
-      ? state.run.course
-      : (courses.findIndex((_, i) => !state.completed.includes(i)) + 7) % 7;
+    const pending = state.run?.course ?? courses.findIndex((_, i) => !state.completed.includes(i));
+    const next = pending < 0 ? 6 : pending;
     return (
-      '<section class="ms-hero"><div><span class="ms-kicker"><i></i> קוד מורס בעברית</span><h1 class="ms-view-title" tabindex="-1">תחנת הקשר</h1><p>אות חלש מגיע מקצה מערכת השמש. אפשר לפענח אותו באוזן, ולענות בקצות האצבעות.</p>' +
+      '<div class="ms-landing"><section class="ms-hero"><div class="ms-hero-copy">' +
+      heading('תחנת הקשר', 'קוד מורס בעברית') +
+      '<p>אות חלש מגיע מקצה מערכת השמש. פענחי אותו באוזן ועני בקצות האצבעות.</p>' +
       button(
         'launch-main',
         state.run ? 'המשך המשימה ←' : state.completed.length ? 'למשימה הבאה ←' : 'לשידור הראשון ←',
         'ms-primary',
         'data-course="' + next + '"',
       ) +
-      '</div><div class="ms-radio">' +
+      '</div><div class="ms-hero-radio">' +
       readout('מקלט התחנה') +
-      '<div class="ms-radio-bar">' +
-      button('demo', '▷ &nbsp; שידור לדוגמה', 'ms-demo') +
-      '<span>האות א &nbsp;' +
-      code('.-') +
-      '</span></div><span class="ms-status" role="status"></span></div></section>' +
-      '<section class="ms-map"><div class="ms-row-head"><div><h2>מסלול האיתות</h2><p>בכל תחנה תכירי אותיות חדשות, תפענחי שידור ותשיבי במורס.</p></div><b class="ms-count">' +
-      state.completed.length +
-      ' מתוך 6 תחנות</b></div>' +
-      '<div class="ms-stations">' +
-      courses
-        .map(
-          (c, i) =>
-            '<button type="button" class="ms-station ' +
-            (state.completed.includes(i) ? 'ms-cleared' : '') +
-            '" data-m="choose" data-course="' +
-            i +
-            '"><span class="ms-bubble" aria-hidden="true">' +
-            (state.completed.includes(i) ? '✓' : two(i + 1)) +
-            '</span><span><strong>' +
-            c.name +
-            '</strong><small>' +
-            [...c.letters].join(' · ') +
-            '</small></span><span class="ms-arr" aria-hidden="true">←</span></button>',
-        )
-        .join('') +
+      button('demo', '▷ שידור לדוגמה · האות א', 'ms-demo') +
       '</div>' +
-      '<div class="ms-exam-link"><div><strong>מבחן קשר עצמאי</strong><p>' +
-      (state.certified
-        ? 'הושלם · ' + html(state.credential)
-        : state.completed.length === 6
-          ? 'כל התחנות הושלמו. הגיע הזמן לקלוט ולשדר מברקים חדשים.'
-          : 'אחרי שש התחנות נפתחת משימת הסיום עם מברקים בני שתי מילים.') +
-      '</p></div>' +
-      button(
-        'choose',
-        'כניסה למבחן ←',
-        'ms-secondary',
-        'data-course="6" ' + (state.completed.length === 6 ? '' : 'disabled'),
-      ) +
-      '</div></section>' +
-      '<section class="ms-lab-link"><div><h2>קו פתוח</h2><p>איך נשמע השם שלך במורס? במעבדה אפשר להאזין לכל מילה בעברית ולבדוק מה משדר המפתח שלך.</p></div>' +
-      button('lab', 'למעבדת המורס ←', 'ms-secondary') +
+      notice() +
       '</section>' +
-      '<details class="ms-guide"><summary>אטלס המורס העברי · 22 אותיות</summary><p>לחיצה על אות משמיעה את הרצף שלה. הסימן שמשמאל משודר ראשון.</p>' +
-      dictionary(Object.keys(MORSE).join('')) +
-      readout('מקלט האטלס') +
-      '</details>' +
-      info() +
-      settings()
+      '<nav aria-label="חדרי תחנת הקשר" class="ms-dock">' +
+      dock('stations', 'מסלול האיתות', state.completed.length + ' מתוך 6 תחנות', 'violet') +
+      dock('atlas', 'אטלס האותיות', '22 אותיות עם צליל', 'mint') +
+      dock('lab', 'קו פתוח', 'מעבדת שידור חופשי', 'amber') +
+      '</nav></div>'
     );
   }
-  function back(action = 'lobby', label = 'חזרה למפת המורס') {
-    return button(action, '→ &nbsp; ' + label, 'ms-back');
+  function dock(action, label, caption, world) {
+    return button(
+      action,
+      '<img alt="" src="./assets/world-' +
+        world +
+        '.webp"><span><strong>' +
+        label +
+        '</strong><small>' +
+        caption +
+        '</small></span><i aria-hidden="true">←</i>',
+      'ms-dock-item',
+    );
+  }
+  function stations() {
+    return (
+      '<section class="ms-section ms-map"><div class="ms-title-bar">' +
+      heading('מסלול האיתות') +
+      '<span class="ms-count">' +
+      state.completed.length +
+      ' מתוך 6</span></div><div class="ms-stations">' +
+      courses
+        .map((c, i) =>
+          button(
+            'choose',
+            '<img src="./assets/world-' +
+              ['violet', 'mint', 'amber', 'blue', 'amber', 'violet'][i] +
+              '.webp" alt=""><span><strong>' +
+              c.name +
+              '</strong><small>' +
+              [...c.letters].join(' · ') +
+              '</small></span><b>' +
+              (state.completed.includes(i) ? '✓' : two(i + 1)) +
+              '</b>',
+            'ms-station',
+            'data-course="' + i + '"',
+          ),
+        )
+        .join('') +
+      '</div><div class="ms-exam-link">' +
+      button(
+        'choose',
+        'מבחן קשר עצמאי ←',
+        'ms-primary',
+        'data-course="6" ' + (state.completed.length === 6 ? '' : 'disabled'),
+      ) +
+      '<span>' +
+      (state.certified
+        ? html(state.credential)
+        : state.completed.length === 6
+          ? 'ארבעה מברקים עצמאיים'
+          : 'נפתח לאחר שש התחנות') +
+      '</span></div></section>'
+    );
+  }
+  function pager(index, total, action) {
+    const btn = (delta, label) =>
+      button(
+        action,
+        label,
+        'ms-mini',
+        'data-step="' + delta + '" ' + (index + delta < 0 || index + delta >= total ? 'disabled' : ''),
+      );
+    return (
+      '<div class="ms-pages">' +
+      btn(-1, '→ הקודם') +
+      '<bdi>' +
+      (index + 1) +
+      ' / ' +
+      total +
+      '</bdi>' +
+      btn(1, 'הבא ←') +
+      '</div>'
+    );
+  }
+  function atlas() {
+    const alphabet = Object.keys(MORSE).join(''),
+      size = 6;
+    const text =
+      '<p>לחצי על אות כדי לשמוע את המקצב. הסימן שמשמאל משודר ראשון.</p>' +
+      dictionary(alphabet.slice(atlasIndex * size, (atlasIndex + 1) * size)) +
+      pager(atlasIndex, Math.ceil(alphabet.length / size), 'atlas-step') +
+      notice();
+    return stage('אטלס האותיות', '22 אותיות בעברית', text, 'מקלט האטלס');
+  }
+  function utility() {
+    if (tool === 'settings')
+      return stage(
+        'קצב וצליל',
+        'הגדרות התחנה',
+        settings() +
+          '<p>קצב איטי נותן יותר זמן לזהות כל אות. בערוץ אור בלבד עוקבים אחרי הנורה.</p>' +
+          button('close-tool', 'חזרה לפעילות ←', 'ms-primary'),
+        'מערכת קשר',
+      );
+    if (tool === 'guide')
+      return stage(
+        'איך נשמע הקצב?',
+        'מדריך המורס',
+        '<div class="ms-rules"><strong>נקודה • פעימה אחת</strong><strong>קו ━ שלוש פעימות</strong></div>' +
+          '<p>ההפסקה בין סימנים באותה אות אורכת פעימה, בין אותיות שלוש ובין מילים שבע. ך, ם, ן, ף ו־ץ משודרות כמו אותיות הבסיס.</p>' +
+          button('demo', '▷ הדגמת נקודה וקו', 'ms-secondary') +
+          '<a class="ms-source" href="https://stwww1.weizmann.ac.il/communication/?p=132" target="_blank" rel="noopener noreferrer">טבלת מכון ויצמן ↗</a>' +
+          notice(),
+        'דוגמת שידור',
+      );
+    if (tool === 'hint')
+      return stage(
+        'רמז למשימה',
+        'עזרי התחנה',
+        '<p>המסר הוא <strong>' +
+          current().target +
+          '</strong></p>' +
+          code(wire(current().target)) +
+          '<p>המשימה תחזור בהמשך לניסיון עצמאי.</p>' +
+          button('close-tool', 'חזרה למשימה ←', 'ms-primary'),
+        'פענוח',
+      );
+    const symbols = labWire.split(' '),
+      size = 5;
+    return stage(
+      'פס השידור',
+      'קו פתוח',
+      code(symbols.slice(transcriptIndex * size, (transcriptIndex + 1) * size).join(' ')) +
+        pager(transcriptIndex, Math.ceil(symbols.length / size), 'tape-step'),
+      'פס השידור',
+    );
   }
   function lessonIntro() {
     const assessment = selected === 6,
-      resuming = state.run?.course === selected;
-    return (
-      back() +
-      '<section class="ms-hero ms-intro"><div><span class="ms-kicker"><i></i> ' +
-      (assessment ? 'משימת סיום' : 'תחנה ' + two(selected + 1) + ' מתוך 06') +
-      '</span><h1 class="ms-view-title" tabindex="-1">' +
-      stationName(selected) +
-      '</h1><p>' +
+      resume = state.run?.course === selected;
+    const content =
+      '<p>' +
       (assessment
-        ? 'שני מברקים לקליטה ושניים לשידור במפתח מתוזמן. בכל מברק שתי מילים חדשות בצירוף שונה. כדי להשלים את המבחן צריך לדייק בכל ארבעת המברקים, כולל ההפסקות בין האותיות והמילים.'
+        ? 'פענחי שני מברקים ושדרי שניים במפתח. נדרשים ארבעה מברקים מדויקים, כולל ההפסקות בין מילים.'
         : stories[selected]) +
-      '</p></div>' +
-      readout('מקלט התחנה') +
-      '</section>' +
-      '<section class="ms-sheet">' +
+      '</p>' +
       (assessment
-        ? '<h2>שנתחיל בשידור?</h2><p>בקליטה כתבי את הפענוח בעברית. בשידור לחצי על מקש הרווח או על מפתח האיתות שעל המסך. אפשר לבחור ערוץ אור או צליל לפני המבחן.</p>'
-        : '<h2>האותיות של התחנה</h2><p>לחיצה על כרטיס אות מפעילה את המקלט. כדאי להקשיב למנגינה שלה, ואז לתופף אותה על השולחן.</p>' +
-          dictionary(courses[selected].letters) +
-          '<p>בתרגילי הקליטה והשידור תפגשי את האותיות האלה בנפרד, ואז בתוך מילים. תשובה שדרשה עזרה תחזור בהמשך לתרגול עצמאי.</p>') +
-      '<div class="ms-actions">' +
+        ? ''
+        : '<div class="ms-letter-label">לחצי על אות לשמיעת המקצב</div>' +
+          dictionary(courses[selected].letters)) +
+      (state.run && !resume
+        ? '<small>פתיחת התחנה תחליף את המשימה הפעילה. ההישגים שלך שמורים.</small>'
+        : '') +
       button(
         'start',
-        resuming ? 'להמשיך מהמקום ששמרתי ←' : assessment ? 'לפתיחת הערוץ ←' : 'לתחילת התרגול ←',
+        resume ? 'להמשך המשימה ←' : assessment ? 'לפתיחת הערוץ ←' : 'לתחילת התרגול ←',
         'ms-primary',
       ) +
-      '</div>' +
-      (state.run && !resuming
-        ? '<p class="ms-note">פתיחת המשימה תחליף את התרגול הפעיל. התחנות שהשלמת שמורות.</p>'
-        : '') +
-      '<div class="ms-status" role="status"></div></section>' +
-      settings() +
-      info()
+      notice();
+    return stage(
+      stationName(selected),
+      assessment ? 'משימת סיום' : 'תחנה ' + two(selected + 1) + ' / 06',
+      content,
+      'מקלט התחנה',
     );
   }
   function begin() {
@@ -580,151 +716,136 @@ export function mountMorse(root, api) {
   function composer() {
     const timed = keyMethod() === 'key',
       word = page === 'lab' || current().target.includes(' ');
+    const selector = page === 'task' && exam() ? '' : conductor();
+    const keys = timed
+      ? '<button class="ms-key" data-m="key" type="button"><i></i>מפתח איתות <kbd>רווח</kbd></button>'
+      : '<div class="ms-symbols">' +
+        button('dot', '· נקודה') +
+        button('dash', '━ קו') +
+        button('letter-gap', 'סוף אות') +
+        (word ? button('word-gap', 'סוף מילה') : '') +
+        '</div>';
     return (
-      (page !== 'lab' && exam() ? '' : conductor()) +
-      '<div class="ms-telegraph"><div class="ms-tape" aria-label="האותות ששידרת" dir="ltr"><bdi class="ms-draft">···</bdi></div>' +
-      (timed
-        ? '<button type="button" data-m="key" class="ms-key" aria-label="מפתח איתות, לחיצה קצרה לנקודה או ארוכה לקו"><i></i><span>מפתח איתות</span><kbd>רווח</kbd></button>'
-        : '<div class="ms-symbols">' +
-          button('dot', '<b>·</b> נקודה') +
-          button('dash', '<b>━</b> קו') +
-          button('letter-gap', 'סוף אות') +
-          (word ? button('word-gap', 'רווח בין מילים') : '') +
-          '</div>') +
-      '</div><p class="ms-note">' +
-      (timed
-        ? 'לחצי על מקש הרווח או על המפתח שעל המסך. לחיצה קצרה לנקודה, ארוכה פי שלושה לקו. השאירי שלוש פעימות בין אותיות' +
-          (word ? ', ושבע בין מילים.' : '.') +
-          ' פעימה בקצב הזה נמשכת ' +
-          unit() +
-          ' אלפיות שנייה.'
-        : 'אפשר גם במקלדת. נקודה וקו עם המקשים <kbd>.</kbd> ו־<kbd>-</kbd>, רווח לסוף אות' +
-          (word ? ' ולוכסן <kbd>/</kbd> לסוף מילה.' : '.')) +
+      '<div class="ms-composer">' +
+      selector +
+      '<p class="ms-note">' +
+      (timed ? 'לחיצה קצרה לנקודה, ארוכה פי שלושה לקו.' : 'אפשר להקיש גם נקודה, מקף, רווח ולוכסן.') +
       '</p>' +
+      '<div class="ms-telegraph">' +
+      keys +
+      '<div class="ms-tape" dir="ltr" aria-label="האותות ששידרת"><bdi class="ms-draft">···</bdi></div></div>' +
       '<div class="ms-actions">' +
-      button('submit', page === 'lab' ? 'פענוח השידור שלי' : 'בדיקת השידור', 'ms-primary') +
-      button('erase', 'מחיקת השידור', 'ms-secondary') +
-      '</div>'
+      button('submit', page === 'lab' ? 'פענוח השידור' : 'בדיקת השידור', 'ms-primary') +
+      button('erase', 'מחיקה', 'ms-secondary') +
+      (page === 'task' && !exam() ? button('tool', 'רמז', 'ms-hint-button', 'data-tool="hint"') : '') +
+      '</div></div>'
     );
   }
   function question() {
+    if (feedback) return review();
     const q = current(),
-      n = state.run.done + 1,
       rx = q.kind === 'rx',
-      answer = q.target;
-    return (
-      back('lobby', 'שמירה וחזרה למפה') +
-      '<div class="ms-task-head"><div><span class="ms-overline">' +
-      (exam() ? 'מבחן קשר עצמאי' : 'תחנה ' + two(selected + 1) + ' · ' + stationName(selected)) +
-      '</span><h1 class="ms-view-title" tabindex="-1">' +
-      (rx ? 'קליטת שידור' : 'שידור לתחנה') +
-      '</h1></div><b class="ms-count">משימה ' +
-      Math.min(n, state.run.total) +
+      seq = Math.min(state.run.done + 1, state.run.total);
+    const prompt = rx ? 'מה שידרה התחנה?' : 'לשדר ' + q.target;
+    const title = rx ? 'קליטת שידור' : 'שידור לתחנה';
+    const content =
+      '<div class="ms-task-caption">' +
+      title +
+      ' · ' +
+      seq +
       ' מתוך ' +
       state.run.total +
-      '</b></div>' +
-      '<div class="ms-track"><i style="width:' +
-      (state.run.done / state.run.total) * 100 +
-      '%"></i></div>' +
-      '<section class="ms-console"><div class="ms-instrument">' +
-      readout(rx ? 'ערוץ קליטה' : 'ערוץ שידור') +
-      '<div class="ms-instrument-foot"><span>' +
-      html(channels[state.channel]) +
-      '</span><bdi>' +
-      state.speed +
-      ' WPM</bdi></div></div>' +
-      '<div class="ms-work"><h2>' +
+      '</div>' +
       (rx
-        ? 'מה שידרה התחנה?'
-        : 'לשדר את ' + (answer.length === 1 ? 'האות' : answer.includes(' ') ? 'המברק' : 'המילה')) +
-      '</h2>' +
-      (rx
-        ? '<p>הפעילי את השידור וכתבי את ' +
-          (answer.includes(' ') ? 'שתי המילים' : answer.length === 1 ? 'האות' : 'המילה') +
-          ' שהתקבל' +
-          (answer.includes(' ') ? 'ו.' : 'ה.') +
+        ? button('play', '▷ הפעלת השידור', 'ms-sound') +
+          '<form class="ms-answer-form"><label for="ms-answer">הפענוח שלי בעברית</label><div><input id="ms-answer" lang="he" autocomplete="off" spellcheck="false" maxlength="40" value="' +
+          html(rxDraft) +
+          '"><button type="submit" class="ms-btn ms-primary">בדיקה</button></div></form>'
+        : composer()) +
+      (rx && !exam() ? button('tool', 'רמז למשימה', 'ms-hint-button', 'data-tool="hint"') : '') +
+      notice();
+    return stage(
+      prompt,
+      exam() ? 'מבחן קשר עצמאי' : stationName(selected),
+      content,
+      rx ? 'ערוץ קליטה' : 'ערוץ שידור',
+    );
+  }
+  function review() {
+    const earned = feedback.correct && !assisted,
+      q = current();
+    return (
+      '<div class="ms-feedback">' +
+      stage(
+        earned ? 'המסר נקלט!' : feedback.correct ? 'המסר פוענח בעזרת רמז' : 'כדאי לכוון שוב',
+        stationName(selected),
+        '<p>' +
+          html(state.run.pending?.explanation || '') +
           '</p>' +
-          button('play', '▷ &nbsp; הפעלת השידור', 'ms-sound') +
-          '<form class="ms-answer-form"><label for="ms-answer">הפענוח שלי</label><div><input id="ms-answer" lang="he" autocomplete="off" spellcheck="false" maxlength="40" placeholder="בעברית" dir="rtl" /><button class="ms-btn ms-primary" type="submit">בדיקה</button></div></form>'
-        : '<div class="ms-target">' + answer + '</div>' + composer()) +
-      '<div class="ms-status" role="status"></div>' +
-      (!exam()
-        ? '<details class="ms-hint"><summary>רמז למשימה</summary><div class="ms-hint-content"></div></details>'
-        : '') +
-      '<div class="ms-feedback" aria-live="polite"></div></div></section>' +
-      (!exam() ? settings() : '')
+          (!feedback.correct && !exam() ? '<p>' + q.target + ' ' + code(wire(q.target)) + '</p>' : '') +
+          button(
+            'next',
+            state.run.queue.length === 1 && (earned || exam()) ? 'לתוצאות ←' : 'המשך ←',
+            'ms-primary',
+          ),
+        earned ? 'אישור קליטה' : 'משוב מהתחנה',
+      ) +
+      '</div>'
     );
   }
   function finished() {
-    return (
-      '<section class="ms-result"><span class="ms-seal" aria-hidden="true">' +
-      (result.pass ? '✦' : '◌') +
-      '</span><span class="ms-overline">' +
-      stationName(selected) +
-      '</span><h1 class="ms-view-title" tabindex="-1">' +
-      (result.pass ? (selected === 6 ? 'הקשר הושלם!' : 'התחנה קלטה אותך!') : 'הקשר כמעט הושלם') +
-      '</h1><p>' +
-      (selected === 6
+    const words =
+      selected === 6
         ? 'פענחת ' +
           result.rx +
           ' מתוך 2 מברקים ושידרת ' +
           result.tx +
-          ' מתוך 2 בתזמון עצמאי. ערוץ הקליטה היה ' +
-          html(channels[result.channel]) +
+          ' מתוך 2. ערוץ הקליטה היה ' +
+          channels[result.channel] +
           '.'
-        : 'פענחת ושידרת את אותיות התחנה ואת מילות התרגול באופן עצמאי.') +
-      '</p>' +
-      '<div class="ms-actions">' +
-      (selected < 6
+        : 'פענחת ושידרת את אותיות התחנה ואת מילות התרגול באופן עצמאי.';
+    const next =
+      selected < 6
         ? button(
             'next-course',
             selected === 5 ? 'למבחן הקשר ←' : 'לתחנה הבאה ←',
             'ms-primary',
-            '' + (selected === 5 && state.completed.length < 6 ? 'disabled' : ''),
+            selected === 5 && state.completed.length < 6 ? 'disabled' : '',
           )
         : !result.pass
           ? button('redo', 'למבחן חדש ←', 'ms-primary')
-          : '') +
-      button('lobby', 'למפת המורס', 'ms-secondary') +
-      '</div></section>'
+          : '';
+    return stage(
+      result.pass ? (selected === 6 ? 'הקשר הושלם!' : 'התחנה קלטה אותך!') : 'הקשר כמעט הושלם',
+      stationName(selected),
+      '<p>' +
+        words +
+        '</p><div class="ms-actions">' +
+        next +
+        button('stations', 'למפת התחנות', 'ms-secondary') +
+        '</div>',
+      'סיכום קשר',
     );
   }
   function lab() {
-    const listening = labMode === 'receive';
-    return (
-      back() +
-      '<section class="ms-task-head"><div><span class="ms-overline">מעבדת המורס</span><h1 class="ms-view-title" tabindex="-1">קו פתוח</h1></div></section>' +
-      '<div class="ms-lab-tabs">' +
-      button(
-        'lab-mode',
-        'להקשיב למברק',
-        listening ? 'ms-active' : '',
-        'data-mode="receive" aria-pressed="' + listening + '"',
-      ) +
-      button(
-        'lab-mode',
-        'לשדר במפתח',
-        !listening ? 'ms-active' : '',
-        'data-mode="send" aria-pressed="' + !listening + '"',
-      ) +
-      '</div>' +
-      '<section class="ms-console"><div class="ms-instrument">' +
-      readout(listening ? 'ערוץ קליטה' : 'ערוץ שידור') +
-      '<div class="ms-instrument-foot"><span>' +
-      channels[state.channel] +
-      '</span><bdi>' +
-      state.speed +
-      ' WPM</bdi></div></div><div class="ms-work">' +
-      (listening
-        ? '<h2>איך נשמע המברק שלך?</h2><p>אפשר לכתוב שם, ברכה או מסר לגשושית. התחנה משמיעה עד 24 אותיות עבריות ורווחים.</p>' +
-          '<form class="ms-lab-form ms-answer-form"><label for="ms-lab-text">הטקסט לשידור</label><div><input id="ms-lab-text" dir="rtl" lang="he" value="' +
-          html(labText) +
-          '" autocomplete="off" maxlength="24"><button type="submit" class="ms-btn ms-primary">▷ השמעה</button></div></form>'
-        : '<h2>מה יקרא הממסר?</h2><p>אפשר לשדר מילה שבחרת ולבדוק איך נקלטו האותיות וההפסקות.</p>' +
-          composer()) +
-      '<div class="ms-lab-output" aria-live="polite"></div><div class="ms-status" role="status"></div></div></section>' +
-      settings() +
-      info()
+    const rx = labMode === 'receive',
+      other = rx ? 'send' : 'receive';
+    const switcher = button(
+      'lab-mode',
+      rx ? 'מעבר לשידור במפתח' : 'מעבר להאזנה לטקסט',
+      'ms-mini ms-switch',
+      'data-mode="' + other + '"',
+    );
+    const active = rx
+      ? '<form class="ms-lab-form ms-answer-form"><label for="ms-lab-text">מברק בעברית · עד 24 תווים</label><div><input id="ms-lab-text" dir="rtl" lang="he" value="' +
+        html(labText) +
+        '" autocomplete="off" maxlength="24"><button type="submit" class="ms-btn ms-primary">▷ השמעה</button></div></form>'
+      : composer();
+    return stage(
+      rx ? 'איך נשמע המברק שלך?' : 'מה יקרא הממסר?',
+      'קו פתוח',
+      switcher + active + '<div class="ms-lab-output" aria-live="polite"></div>' + notice(),
+      rx ? 'ערוץ קליטה' : 'ערוץ שידור',
     );
   }
   function labPlayback() {
@@ -737,11 +858,14 @@ export function mountMorse(root, api) {
       .replace(/\s+/g, ' ');
     if (!cleaned || !/^[א-ת ]+$/.test(cleaned)) {
       hardStop();
+      labWire = '';
       $('.ms-lab-output').textContent = '';
       status('אפשר לשדר כאן אותיות עבריות ורווחים.');
       return;
     }
-    $('.ms-lab-output').innerHTML = '<strong>פס השידור</strong>' + code(wire(cleaned));
+    labWire = wire(cleaned);
+    transcriptIndex = 0;
+    $('.ms-lab-output').innerHTML = button('tool', 'פס השידור ←', 'ms-mini', 'data-tool="tape"');
     play(cleaned);
   }
   function labDecode() {
@@ -750,6 +874,7 @@ export function mountMorse(root, api) {
       return;
     }
     const decoded = displayWords(decode(entry));
+    labRead = decoded;
     $('.ms-lab-output').innerHTML =
       '<strong>הממסר קלט</strong><span>' +
       html(decoded) +
@@ -758,18 +883,20 @@ export function mountMorse(root, api) {
     status(keyMethod() === 'key' ? rhythmError() : '');
   }
   function render() {
+    const views = { lobby, stations, atlas, intro: lessonIntro, task: question, lab, result: finished };
     root.innerHTML =
-      '<div class="ms-app" dir="rtl">' +
-      (page === 'lobby'
-        ? lobby()
-        : page === 'intro'
-          ? lessonIntro()
-          : page === 'task'
-            ? question()
-            : page === 'lab'
-              ? lab()
-              : finished()) +
-      '</div>';
+      '<div class="ms-app" dir="rtl" data-view="' +
+      (tool || page) +
+      '">' +
+      toolbar() +
+      '<div class="ms-frame">' +
+      (tool ? utility() : views[page]()) +
+      '</div></div>';
+    if (!tool && page === 'lab' && labMode === 'receive' && labWire)
+      $('.ms-lab-output').innerHTML = button('tool', 'פס השידור ←', 'ms-mini', 'data-tool="tape"');
+    if (!tool && page === 'lab' && labMode === 'send' && labRead)
+      $('.ms-lab-output').textContent = 'הממסר קלט ' + labRead;
+    refreshDraft();
   }
   function refreshDraft() {
     const out = $('.ms-draft');
@@ -784,8 +911,9 @@ export function mountMorse(root, api) {
   }
   function uiKey() {
     return (
-      (page === 'lab' && labMode === 'send') ||
-      (page === 'task' && current()?.kind === 'tx' && !feedback)
+      !tool &&
+      ((page === 'lab' && labMode === 'send') ||
+        (page === 'task' && current()?.kind === 'tx' && !feedback))
     );
   }
   function startPress(source) {
@@ -862,31 +990,8 @@ export function mountMorse(root, api) {
       state.run.pending = { correct, explanation };
       save();
     }
-    const q = current(),
-      panel = $('.ms-feedback');
-    const earned = correct && !assisted;
-    panel.className = 'ms-feedback ms-visible ' + (earned ? 'ms-good' : 'ms-try');
-    panel.innerHTML =
-      '<strong>' +
-      (earned ? 'המסר נקלט!' : correct ? 'פענוח מוצלח בעזרת רמז' : 'כדאי לכוון שוב') +
-      '</strong><p>' +
-      html(explanation) +
-      (!correct && !exam() ? ' הצירוף של ' + q.target + ' הוא ' + code(wire(q.target)) + '.' : '') +
-      '</p>' +
-      button(
-        'next',
-        state.run.queue.length === 1 && (exam() || earned) ? 'לתוצאות ←' : 'המשך ←',
-        'ms-secondary',
-      );
-    root
-      .querySelectorAll('.ms-work button, .ms-work input, .ms-hint summary, .ms-settings select')
-      .forEach((el) => {
-        if (!el.closest('.ms-feedback')) {
-          if ('disabled' in el) el.disabled = true;
-          else el.inert = true;
-        }
-      });
-    panel.querySelector('button').focus({ preventScroll: true });
+    render();
+    $('.ms-feedback [data-m="next"]')?.focus({ preventScroll: true });
     status('');
   }
   function submit() {
@@ -953,6 +1058,35 @@ export function mountMorse(root, api) {
     const btn = e.target.closest('[data-m]');
     if (!btn || !root.contains(btn) || btn.disabled) return;
     const a = btn.dataset.m;
+    if (a === 'tool') {
+      if ($('#ms-answer')) rxDraft = $('#ms-answer').value;
+      if ($('#ms-lab-text')) labText = $('#ms-lab-text').value;
+      hardStop();
+      cancelPress();
+      tool = btn.dataset.tool;
+      if (tool === 'hint') {
+        assisted = true;
+        state.run.assisted = true;
+        save();
+      }
+      render();
+      $('.ms-view-title')?.focus({ preventScroll: true });
+    }
+    if (a === 'close-tool') {
+      hardStop();
+      tool = '';
+      render();
+      $('.ms-view-title')?.focus({ preventScroll: true });
+    }
+    if (a === 'atlas-step' || a === 'tape-step') {
+      const delta = Number(btn.dataset.step);
+      if (a === 'atlas-step') atlasIndex += delta;
+      else transcriptIndex += delta;
+      hardStop();
+      render();
+      $('.ms-view-title')?.focus({ preventScroll: true });
+    }
+    if (a === 'stations' || a === 'atlas') goto(a);
     if (a === 'lobby') goto('lobby');
     if (a === 'lab') goto('lab');
     if (a === 'lab-mode') {
@@ -988,6 +1122,7 @@ export function mountMorse(root, api) {
       entry = '';
       pulses = [];
       refreshDraft();
+      labRead = '';
       if ($('.ms-lab-output')) $('.ms-lab-output').textContent = '';
       ($('.ms-key') || $('.ms-view-title'))?.focus({ preventScroll: true });
       status('השידור נמחק');
@@ -1040,20 +1175,6 @@ export function mountMorse(root, api) {
       save();
     },
     options,
-  );
-  root.addEventListener(
-    'toggle',
-    (e) => {
-      if (e.target.matches('.ms-hint') && e.target.open && current() && !exam() && !feedback) {
-        assisted = true;
-        state.run.assisted = true;
-        save();
-        const q = current();
-        $('.ms-hint-content').innerHTML =
-          'המסר הוא <strong>' + q.target + '</strong>. רצף הסימנים ' + code(wire(q.target)) + '.';
-      }
-    },
-    { ...options, capture: true },
   );
   root.addEventListener(
     'pointerdown',
@@ -1148,6 +1269,7 @@ export function mountMorse(root, api) {
   );
   render();
   return () => {
+    root.classList.remove('ms-host');
     gone = true;
     controller.abort();
     hardStop();

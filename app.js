@@ -1,7 +1,8 @@
-import { tracks } from './catalog.js';
+import './viewport.js';
+import { tracks, catalogRoute } from './catalog.js';
 import { load, save, hasStorage } from './storage.js';
 import { icon } from './icons.js';
-import { home, areaView, logbook, gamePath, lastKey } from './views.js';
+import { home, areaView, logbook, gamePath, lastKey, fitDeck } from './views.js';
 
 const main = document.querySelector('#content');
 const styles = new Map();
@@ -12,6 +13,7 @@ document.querySelectorAll('[data-icon]').forEach((el) => {
   el.innerHTML = icon(el.dataset.icon);
 });
 function updateNote() {
+  document.body.classList.toggle('temporary-store', !hasStorage());
   document.querySelector('#save-note').innerHTML =
     icon('save') +
     (hasStorage() ? 'ההתקדמות נשמרת בדפדפן הזה' : 'האחסון חסום. ההתקדמות זמינה עד היציאה מהדף.');
@@ -28,7 +30,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    link.href = './' + id + '.css';
+    link.href = './' + id + '.css?v=2';
     styles.set(id, ready);
     document.head.append(link);
   }
@@ -36,7 +38,6 @@ function styleFor(id) {
 }
 function sectionFocus(target) {
   target?.focus({ preventScroll: true });
-  target?.scrollIntoView({ block: 'start' });
 }
 async function render() {
   const serial = ++generation;
@@ -49,8 +50,14 @@ async function render() {
     dispose = undefined;
   }
   current = hash;
-  const area = id === 'area' ? areaView(hash.split('/')) : null;
-  const title = track?.title || area?.title || (id === 'log' ? 'יומן הטיסה' : 'מפת האקדמיה');
+  const area = id === 'area' ? catalogRoute(hash.split('/')) : null;
+  if (area?.destination) {
+    location.replace(area.destination);
+    return;
+  }
+  main.dataset.view = track ? 'game' : 'map';
+  document.body.classList.toggle('playing', !!track);
+  const title = track?.title || area?.node.title || (id === 'log' ? 'יומן הטיסה' : 'מפת האקדמיה');
   document.title = 'אסטרו־מתיקה · ' + title;
   document.querySelectorAll('[data-nav]').forEach((a) => {
     if (a.dataset.nav === (id === 'log' ? 'log' : 'home'))
@@ -62,6 +69,7 @@ async function render() {
     save(lastKey, { track: id });
     main.innerHTML = gamePath(id);
     const panel = document.createElement('div');
+    panel.className = 'station-module';
     main.append(panel);
     main.setAttribute('aria-busy', 'true');
     try {
@@ -82,22 +90,22 @@ async function render() {
     }
     main.removeAttribute('aria-busy');
   } else if (id === 'log') main.innerHTML = logbook();
-  else if (area) main.innerHTML = area.body;
+  else if (area) main.innerHTML = areaView(area);
   else if (['home', 'map', 'content'].includes(id)) main.innerHTML = home();
   else
     main.innerHTML =
       '<div class="st-empty"><h1>הכתובת הזאת לא נמצאה במפה</h1><a href="#home">בחזרה למפת האקדמיה</a></div>';
+  if (!track) dispose = fitDeck(main);
   if (moving) {
     main.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
-  if (id === 'map') sectionFocus(document.querySelector('#map-title'));
 }
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a');
-  if (a?.matches('[data-scroll],.skip-link')) {
+  if (a?.matches('.skip-link')) {
     e.preventDefault();
-    sectionFocus(a.matches('.skip-link') ? main : document.querySelector('#map-title'));
+    sectionFocus(main);
     return;
   }
   if (a?.dataset.track && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey))

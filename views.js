@@ -1,218 +1,296 @@
-import { areas, tracks, gamesIn, gameHref } from './catalog.js';
+import { areas, tracks, gamesIn, gameHref, catalogDestination } from './catalog.js';
 import { load } from './storage.js';
 import { icon } from './icons.js';
 
 export const lastKey = 'astromatika.station.v1';
-const initialArea = '#area/';
-const theme = (a) => 'style="--tint:' + a.tint + ';--pale:' + a.pale + '"';
-const art = (name) => '<img src="./assets/' + name + '" alt="">';
-const arrow = '<span class="st-enter">' + icon('left') + '</span>';
+const art = (name) => './assets/' + name;
+const arrow = '<span class="st-enter" aria-hidden="true">' + icon('left') + '</span>';
 const countGames = (n) => (n === 1 ? 'משחק אחד' : n + ' משחקים');
-const enter = (id, title, href) =>
-  '<a class="st-link" data-track="' +
-  id +
-  '" href="' +
-  href +
-  '">' +
-  title +
-  ' ' +
-  icon('left') +
-  '</a>';
-function areaCard(area) {
-  const n = gamesIn(area).length;
+
+function card({ title, cover, description, label, href, track, tint, pale, progress, subject }) {
+  const meter = Number.isFinite(progress)
+    ? '<progress value="' + progress + '" max="100" aria-label="התקדמות"></progress>'
+    : '';
   return (
-    '<a class="st-card" ' +
-    theme(area) +
-    ' href="' +
-    initialArea +
-    area.id +
-    '"><div class="st-art">' +
-    art(area.art) +
+    '<a class="st-card" style="--tint:' +
+    tint +
+    ';--pale:' +
+    pale +
+    '" href="' +
+    href +
+    '"' +
+    (track ? ' data-track="' + track + '"' : '') +
+    '>' +
+    '<div class="st-art"><img src="' +
+    art(cover) +
+    '" alt="">' +
+    (subject ? '<span class="st-subject-name">' + subject + '</span>' : '') +
     '</div><div class="st-card-copy"><h3>' +
-    area.title +
-    '</h3><p>' +
-    area.description +
+    title +
+    '</h3>' +
+    '<p>' +
+    description +
     '</p><div class="st-card-footer"><span>' +
-    (n ? countGames(n) : 'משחקים בהמשך') +
+    meter +
+    label +
     '</span>' +
     arrow +
     '</div></div></a>'
   );
 }
-export function home() {
-  const lastId = load(lastKey).track;
-  const last = Object.hasOwn(tracks, lastId) && tracks[lastId];
-  const cta = last
-    ? '<a class="st-jump" data-track="' +
-      lastId +
-      '" href="' +
-      last.href +
-      '">' +
-      icon('launch') +
-      'בחזרה למסלול ' +
-      last.title +
-      '</a>'
-    : '<a class="st-jump" href="#map" data-scroll>' + icon('launch') + 'לבחירת עולם</a>';
+
+function deck(title, cards) {
   return (
-    '<section class="st-hero" aria-labelledby="station-title"><div class="st-hero-copy"><h1 id="station-title">לאן טסות <span>היום?</span></h1><p>בחרי עולם במפת האקדמיה וצאי למשימה.<br>הכוכבים שכבר גילית יחכו לך כאן גם בפעם הבאה.</p><div class="st-actions">' +
-    cta +
-    '</div></div></section>' +
-    '<section class="st-list" id="map" aria-labelledby="map-title"><div class="st-heading"><div><h2 class="st-section-title" id="map-title" tabindex="-1">' +
+    '<section class="st-map" aria-labelledby="deck-title"><header class="st-heading">' +
+    '<h2 id="deck-title">' +
     icon('orbit') +
-    'מפת האקדמיה</h2></div></div><div class="st-grid st-areas">' +
-    areas.map(areaCard).join('') +
-    '</div></section>' +
-    '<section class="st-quick" aria-labelledby="quick-title"><h2 id="quick-title">ישר למשחק</h2><div>' +
-    enter('math', 'מפת המתמטיקה', tracks.math.href) +
-    enter('morse', 'קוד מורס', tracks.morse.href) +
-    enter('typing', 'הקלדה עיוורת', tracks.typing.href) +
+    title +
+    '</h2><div class="st-pager" hidden>' +
+    '<button type="button" data-turn="-1" aria-label="העמוד הקודם">' +
+    icon('right') +
+    '</button>' +
+    '<span aria-live="polite"></span><button type="button" data-turn="1" aria-label="העמוד הבא">' +
+    icon('left') +
+    '</button></div></header>' +
+    '<div class="st-grid">' +
+    cards.join('') +
     '</div></section>'
   );
 }
-function gameCard(g, area) {
-  const state = load(tracks[g.track].storage);
-  let label = tracks[g.track].summary(state).label;
-  if (Number.isInteger(g.world)) {
-    const done = [0, 1, 2].filter((l) => state.completed?.[g.world + '-' + l]).length;
-    label = done + ' מתוך 3 שלבים';
-  }
+
+function scene({ title, description, cover = 'bridge.webp', action = '', original = false }) {
   return (
-    '<a class="st-game" ' +
-    theme(area) +
-    ' href="' +
-    gameHref(g) +
-    '" data-track="' +
-    g.track +
-    '"><div class="st-game-art">' +
-    art(g.art) +
-    '</div><div class="st-game-copy"><h4>' +
-    g.title +
-    '</h4><p>' +
-    g.description +
-    '</p><span>' +
-    label +
-    '</span></div>' +
-    arrow +
-    '</a>'
-  );
-}
-function crumbs(parts) {
-  return (
-    '<nav class="st-crumbs" aria-label="נתיב באקדמיה"><a href="#home">האקדמיה</a>' +
-    parts
-      .map(
-        ([title, href]) =>
-          '<span aria-hidden="true">‹</span>' +
-          (href
-            ? '<a href="' + href + '">' + title + '</a>'
-            : '<b aria-current="page">' + title + '</b>'),
-      )
-      .join('') +
-    '</nav>'
-  );
-}
-export function areaView(parts) {
-  const [, id, subjectId, topicId] = parts;
-  const area = areas.find((a) => a.id === id);
-  if (!area) return null;
-  const subject = area.subjects.find((s) => s.id === subjectId),
-    topic = subject?.topics.find((t) => t.id === topicId);
-  if ((subjectId && !subject) || (topicId && !topic) || parts.length > 4) return null;
-  const path = initialArea + area.id;
-  const names = [[area.title, subject ? path : null]];
-  if (subject) names.push([subject.title, topic ? path + '/' + subject.id : null]);
-  if (topic) names.push([topic.title, null]);
-  const active = topic || subject || area;
-  const header =
-    crumbs(names) +
-    '<header class="st-area-hero" ' +
-    theme(area) +
-    '><div><h1>' +
-    active.title +
+    '<header class="st-hero' +
+    (original ? ' st-original' : '') +
+    '" style="--scene:url(' +
+    art(cover) +
+    ')">' +
+    '<div class="st-hero-copy"><h1>' +
+    title +
     '</h1><p>' +
-    (active.description || area.description) +
-    '</p></div>' +
-    art(area.art) +
-    '</header>';
-  if (!area.subjects.length)
-    return {
-      title: area.title,
-      body:
-        header +
-        '<section class="st-empty"><h2>משחקים בהמשך</h2><p>' +
-        area.empty +
-        '</p><a class="st-link" href="#home">בחזרה למפת האקדמיה ' +
-        icon('left') +
-        '</a></section>',
-    };
-  const groups = (subject ? [subject] : area.subjects)
-    .map((s) => {
-      const sp = path + '/' + s.id;
-      return (
-        '<section class="st-subject">' +
-        (subject ? '' : '<h2><a href="' + sp + '">' + s.title + '</a></h2>') +
-        (topic ? [topic] : s.topics)
-          .map((t) => {
-            const tp = sp + '/' + t.id;
-            return (
-              '<div class="st-topic">' +
-              (topic ? '' : '<h3><a href="' + tp + '">' + t.title + '</a></h3>') +
-              '<div class="st-gamelist">' +
-              t.games.map((g) => gameCard(g, area)).join('') +
-              '</div></div>'
-            );
-          })
-          .join('') +
-        '</section>'
-      );
-    })
-    .join('');
-  const fullMath =
-    area.id === 'thinking'
-      ? '<p class="st-extras">' +
-        enter('math', 'למפת המתמטיקה, לאתגר היומי ולסימולציה', tracks.math.href) +
-        '</p>'
-      : '';
-  return { title: active.title, body: header + groups + fullMath };
+    description +
+    '</p>' +
+    action +
+    '</div></header>'
+  );
 }
-export function logbook() {
+const launch = (href, label, id) =>
+  '<a class="st-jump" href="' +
+  href +
+  '"' +
+  (id ? ' data-track="' + id + '"' : '') +
+  '>' +
+  icon('launch') +
+  label +
+  '</a>';
+export function home() {
+  const lastId = load(lastKey).track;
+  const last = Object.hasOwn(tracks, lastId) && tracks[lastId];
+  const action = last
+    ? launch(last.href, 'המשיכי ב' + last.title, lastId)
+    : launch('./math.html?mode=daily', 'לאתגר היומי', 'math');
+  const cards = areas.map((a) => {
+    const n = gamesIn(a).length;
+    const href = catalogDestination(a) || '#area/' + a.id;
+    return card({
+      title: a.title,
+      cover: a.art,
+      description: a.description,
+      label: n ? countGames(n) : 'משחקים בהמשך',
+      href,
+      track: href === tracks.math.href ? 'math' : null,
+      tint: a.tint,
+      pale: a.pale,
+    });
+  });
   return (
-    '<div class="st-log-head">' +
-    crumbs([['יומן הטיסה', null]]) +
-    '<h1>יומן הטיסה שלך</h1><p>השלבים שכבר סיימת והמשימות שמחכות לך בהמשך.</p></div><div class="st-loglist">' +
-    Object.entries(tracks)
-      .map(([id, t]) => {
-        const s = t.summary(load(t.storage)),
-          details = [s.label, s.detail, s.resume ? 'יש משימה שמורה' : ''].filter(Boolean);
-        return (
-          '<article class="st-log-row">' +
-          art(t.art) +
-          '<div><h2>' +
-          t.title +
-          '</h2><p>' +
-          details.join(' · ') +
-          '</p></div>' +
-          enter(id, 'למסלול ' + t.title, t.href) +
-          '</article>'
-        );
-      })
-      .join('') +
+    '<div class="st-overview">' +
+    scene({
+      title: 'לאן טסות <em>היום?</em>',
+      description: 'בחרי עולם במפת האקדמיה וצאי למשימה.',
+      action,
+      original: true,
+    }) +
+    deck('מפת האקדמיה', cards) +
     '</div>'
   );
 }
 export function gamePath(id) {
-  for (const a of areas)
-    for (const s of a.subjects)
-      for (const t of s.topics) {
-        if (t.games.some((g) => g.track === id)) {
-          const p = initialArea + a.id;
-          return crumbs([
-            [a.title, p],
-            [s.title, p + '/' + s.id],
-            [t.title, p + '/' + s.id + '/' + t.id],
-            [t.games.find((g) => g.track === id).title, null],
-          ]);
-        }
+  for (const area of areas)
+    for (const subject of area.subjects)
+      for (const topic of subject.topics) {
+        const game = topic.games.find((g) => g.track === id);
+        if (game)
+          return (
+            '<nav class="st-crumbs" aria-label="נתיב באקדמיה"><a href="#area/' +
+            area.id +
+            '">' +
+            icon('right') +
+            area.title +
+            '</a><span aria-hidden="true">/</span><b>' +
+            game.title +
+            '</b></nav>'
+          );
       }
   return '';
+}
+function gameEntry(game, area, topic, subject) {
+  const t = tracks[game.track],
+    summary = t.summary(load(t.storage));
+  return card({
+    title: topic.games.length === 1 ? topic.title : game.title,
+    cover: game.art,
+    description: game.description,
+    subject: subject?.title,
+    label: summary.label,
+    href: gameHref(game),
+    track: game.track,
+    tint: area.tint,
+    pale: area.pale,
+    progress: (summary.done / t.total) * 100,
+  });
+}
+export function areaView({ area, subject, topic, node }) {
+  const path = '#area/' + area.id;
+  const parentHref = topic ? path + '/' + subject.id : subject ? path : '#home';
+  const backLabel = topic ? subject.title : subject ? area.title : 'מפת האקדמיה';
+  const back = '<a class="st-return" href="' + parentHref + '">' + icon('right') + backLabel + '</a>';
+  if (!area.subjects.length)
+    return (
+      '<div class="st-coming">' +
+      scene({
+        title: area.title,
+        cover: area.art,
+        description: area.empty,
+        action: launch('#home', 'בחזרה למפת האקדמיה'),
+      }) +
+      '</div>'
+    );
+  const cards = [];
+  for (const s of subject ? [subject] : area.subjects) {
+    if (!subject && area.subjects.length > 1 && s.topics.length > 1) {
+      cards.push(
+        card({
+          title: s.title,
+          description: s.description || 'בחרי נושא לתרגול.',
+          cover: s.art || s.topics[0].games[0]?.art || area.art,
+          label: s.topics.length + ' נושאים',
+          href: path + '/' + s.id,
+          tint: area.tint,
+          pale: area.pale,
+        }),
+      );
+      continue;
+    }
+    for (const t of topic ? [topic] : s.topics) {
+      if (
+        t.games.length === 1 ||
+        topic ||
+        (s.topics.length === 1 && (subject || area.subjects.length === 1))
+      )
+        cards.push(...t.games.map((g) => gameEntry(g, area, t, s)));
+      else
+        cards.push(
+          card({
+            title: t.title,
+            subject: s.title,
+            description: t.description,
+            cover: t.games[0]?.art || area.art,
+            label: countGames(t.games.length),
+            href: catalogDestination(t) || path + '/' + s.id + '/' + t.id,
+            tint: area.tint,
+            pale: area.pale,
+          }),
+        );
+    }
+  }
+  return (
+    '<div class="st-overview st-area-view">' +
+    scene({
+      title: node.title,
+      description: node.description || area.description,
+      cover: area.art,
+      action: back,
+    }) +
+    deck('בחירת משימה', cards) +
+    '</div>'
+  );
+}
+export function logbook() {
+  const cards = Object.entries(tracks).map(([id, t]) => {
+    const s = t.summary(load(t.storage));
+    return card({
+      title: t.title,
+      cover: t.art,
+      description: s.resume ? 'יש לך משימה שמורה' : s.detail || 'אפשר לחזור למשחק בכל עת.',
+      label: s.label,
+      href: t.href,
+      track: id,
+      tint: '#7353a0',
+      pale: '#efe9f7',
+      progress: (s.done / t.total) * 100,
+    });
+  });
+  return (
+    '<div class="st-overview">' +
+    scene({
+      title: 'יומן <em>הטיסה שלך</em>',
+      description: 'השלבים שכבר סיימת והמשימות שמחכות לך.',
+      original: true,
+    }) +
+    deck('ההתקדמות שלי', cards) +
+    '</div>'
+  );
+}
+
+// Page the actual card collection according to the room remaining beneath the scene.
+export function fitDeck(main) {
+  const grid = main.querySelector('.st-grid');
+  if (!grid) return;
+  const items = Array.from(grid.children),
+    pager = main.querySelector('.st-pager');
+  let start = 0,
+    capacity = 1;
+  function update() {
+    const width = grid.clientWidth,
+      height = grid.clientHeight;
+    if (!width || !height) return;
+    const gap = parseFloat(getComputedStyle(grid).gap) || 0;
+    const minWidth = width < 640 ? 145 : 205;
+    const cols = Math.max(1, Math.min(4, items.length, Math.floor((width + gap) / (minWidth + gap))));
+    const rows = Math.max(
+      1,
+      Math.min(
+        Math.ceil(items.length / cols),
+        Math.floor((height + gap) / ((width < 640 ? 140 : 165) + gap)),
+      ),
+    );
+    capacity = cols * rows;
+    const focused = items.indexOf(document.activeElement);
+    const first = focused >= 0 ? focused : start;
+    start = Math.floor(Math.min(first, items.length - 1) / capacity) * capacity;
+    grid.style.setProperty('--cols', cols);
+    grid.style.setProperty('--rows', rows);
+    items.forEach((item, i) => {
+      item.hidden = i < start || i >= start + capacity;
+    });
+    pager.hidden = items.length <= capacity;
+    pager.querySelector('span').textContent =
+      Math.floor(start / capacity) + 1 + ' / ' + Math.ceil(items.length / capacity);
+    // Keep focus on the paging control at both ends of the collection.
+    pager.querySelector('[data-turn="-1"]').setAttribute('aria-disabled', String(start === 0));
+    pager
+      .querySelector('[data-turn="1"]')
+      .setAttribute('aria-disabled', String(start + capacity >= items.length));
+  }
+  pager.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.getAttribute('aria-disabled') === 'true') return;
+    start += Number(b.dataset.turn) * capacity;
+    update();
+  });
+  const observer = new ResizeObserver(update);
+  observer.observe(grid);
+  update();
+  return () => observer.disconnect();
 }
