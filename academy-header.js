@@ -133,6 +133,9 @@
       this.controller = null;
     }
     toggle(open) {
+      const preference = this.menu.querySelector('#crew-visits');
+      if (open && preference && globalThis.AstroCrew)
+        preference.setAttribute('aria-checked', String(!globalThis.AstroCrew.quietMode()));
       this.menu.hidden = !open;
       this.trigger.setAttribute('aria-expanded', String(open));
     }
@@ -174,10 +177,7 @@
         title = 'ספר המותג';
         actions = [
           link('מסמך המקור', 'https://github.com/QuestoM/astromatika/blob/main/BRAND_BOOK.md'),
-          link(
-            'אפיון הלמידה',
-            'https://github.com/QuestoM/astromatika/blob/main/LEARNING_DESIGN.md',
-          ),
+          link('אפיון הלמידה', 'https://github.com/QuestoM/astromatika/blob/main/LEARNING_DESIGN.md'),
         ];
       } else {
         actions = [daily, skills];
@@ -186,6 +186,8 @@
         const rest = actions.filter((a) => a.href !== resume.href);
         actions = [resume, ...rest];
       }
+      if (globalThis.AstroCrew && ['home', 'log'].includes(context))
+        actions.push(button('בדיחות וביקורי אורחים', 'crew-visits'));
       this.menu.querySelector('h2').textContent = title;
       const menuItems = this.menu.querySelector('.ac-common-actions');
       menuItems.replaceChildren(
@@ -198,6 +200,15 @@
           }
           if (action.track) entry.dataset.track = action.track;
           entry.textContent = action.label;
+          if (action.id === 'crew-visits') {
+            entry.setAttribute('role', 'switch');
+            entry.setAttribute('aria-label', action.label);
+            entry.setAttribute('aria-checked', String(!globalThis.AstroCrew.quietMode()));
+            entry.addEventListener('click', () => {
+              const quiet = globalThis.AstroCrew.quietMode(!globalThis.AstroCrew.quietMode());
+              entry.setAttribute('aria-checked', String(!quiet));
+            });
+          }
           if (action.id === 'math-pilot') {
             entry.setAttribute('data-pilot', '');
             const xp = document.createElement('bdi');

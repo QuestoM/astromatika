@@ -7,7 +7,7 @@ const art = (name) => './assets/' + name;
 const arrow = '<span class="st-enter" aria-hidden="true">' + icon('left') + '</span>';
 const countGames = (n) => (n === 1 ? 'משחק אחד' : n + ' משחקים');
 
-function card({ title, cover, description, label, href, track, tint, pale, progress, subject }) {
+function card({ title, cover, description, label, href, track, tint, pale, progress, subject, host }) {
   const meter = Number.isFinite(progress)
     ? '<progress value="' + progress + '" max="100" aria-label="התקדמות"></progress>'
     : '';
@@ -24,13 +24,17 @@ function card({ title, cover, description, label, href, track, tint, pale, progr
     '<div class="st-art"><img src="' +
     art(cover) +
     '" alt="">' +
+    (host ? '<img class="st-cast-portrait" src="' + AstroCrew.portrait(host) + '" alt="">' : '') +
     (subject ? '<span class="st-subject-name">' + subject + '</span>' : '') +
     '</div><div class="st-card-copy"><h3>' +
     title +
     '</h3>' +
-    '<p>' +
-    description +
-    '</p><div class="st-card-footer"><span>' +
+    (host
+      ? '<p class="st-byline">עם ' + AstroCrew.name(host) + '</p>'
+      : description
+        ? '<p>' + description + '</p>'
+        : '') +
+    '<div class="st-card-footer"><span>' +
     meter +
     label +
     '</span>' +
@@ -58,20 +62,21 @@ function deck(title, cards) {
   );
 }
 
-function scene({ title, description, cover = 'bridge.webp', action = '', original = false }) {
+function scene({ title, description, cover = 'bridge.webp', action = '', original = false, host }) {
   return (
     '<header class="st-hero' +
-    (original ? ' st-original' : '') +
+    (original ? ' st-original' : host ? ' st-hosted' : '') +
     '" style="--scene:url(' +
     art(cover) +
     ')">' +
     '<div class="st-hero-copy"><h1>' +
     title +
-    '</h1><p>' +
-    description +
-    '</p>' +
+    '</h1>' +
+    (description ? '<p>' + description + '</p>' : '') +
     action +
-    '</div></header>'
+    '</div>' +
+    (host ? '<div class="st-hero-crew" data-area-host="' + host + '"></div>' : '') +
+    '</header>'
   );
 }
 const launch = (href, label, id) =>
@@ -95,7 +100,7 @@ export function home() {
     return card({
       title: a.title,
       cover: a.art,
-      description: a.description,
+      host: a.id,
       label: n ? countGames(n) : 'משחקים בהמשך',
       href,
       track: href === tracks.math.href ? 'math' : null,
@@ -107,7 +112,6 @@ export function home() {
     '<div class="st-overview">' +
     scene({
       title: 'לאן טסות <em>היום?</em>',
-      description: 'בחרי עולם במפת האקדמיה וצאי למשימה.',
       action,
       original: true,
     }) +
@@ -161,7 +165,8 @@ export function areaView({ area, subject, topic, node }) {
       scene({
         title: area.title,
         cover: area.art,
-        description: area.empty,
+        description: 'משחקים בהמשך',
+        host: area.id,
         action: launch('#home', 'בחזרה למפת האקדמיה'),
       }) +
       '</div>'
@@ -208,9 +213,10 @@ export function areaView({ area, subject, topic, node }) {
     '<div class="st-overview st-area-view">' +
     scene({
       title: node.title,
-      description: node.description || area.description,
+      host: area.id,
+      description: node !== area ? node.description : '',
       cover: area.art,
-      action: back,
+      action: subject || topic ? back : '',
     }) +
     deck('בחירת משימה', cards) +
     '</div>'
@@ -222,8 +228,7 @@ export function logbook() {
     return card({
       title: t.title,
       cover: t.art,
-      description:
-        s.journal || (s.resume ? 'יש לך משימה שמורה' : s.detail || 'אפשר לחזור למשחק בכל עת.'),
+      description: s.journal || (s.resume ? 'יש לך משימה שמורה' : s.detail || ''),
       label: s.label,
       href: t.href,
       track: id,
@@ -236,7 +241,6 @@ export function logbook() {
     '<div class="st-overview">' +
     scene({
       title: 'יומן <em>הטיסה שלך</em>',
-      description: 'השלבים שכבר סיימת והמשימות שמחכות לך.',
       original: true,
     }) +
     deck('ההתקדמות שלי', cards) +

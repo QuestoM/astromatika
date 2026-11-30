@@ -18,13 +18,15 @@ const inline = (text) =>
       return section ? '<a href="#' + section[1] + '">' + label + '</a>' : full;
     })
     .replace(/\[([^\]]+)\]\((\.\/[\w./-]+)\)/g, (_, label, path) => {
-      const url = path === './LEARNING_DESIGN.md'
-        ? 'https://github.com/QuestoM/astromatika/blob/main/LEARNING_DESIGN.md'
-        : path;
+      const url =
+        path === './LEARNING_DESIGN.md'
+          ? 'https://github.com/QuestoM/astromatika/blob/main/LEARNING_DESIGN.md'
+          : path;
       return '<a href="' + url + '">' + label + '</a>';
     });
 const ids = {
   'המפה ושמות המקומות': 'map',
+  'צוות האקדמיה': 'crew',
   'קול שפונה לחוקרת': 'voice',
   'צבע, כתב ומידות': 'palette',
   'איור, סמל וכלי משחק': 'art',
@@ -36,6 +38,7 @@ const ids = {
 const art = {
   intro: 'bridge',
   map: 'area-thinking',
+  crew: 'area-thinking',
   voice: 'area-classroom',
   palette: 'world-violet',
   art: 'area-english',
@@ -111,6 +114,30 @@ const plate = (items) =>
 const get = (id) => chapters.find((c) => c.id === id);
 get('map').blocks.push(
   plate(areas.map((a) => [catalogDestination(a) || './#area/' + a.id, a.art.slice(0, -5), a.title])),
+);
+const crew = [
+  ['kepler', 'פרופסור קפלר', './math.html'],
+  ['roni', 'רוני', './#area/skills'],
+  ['luma', 'לומה', './#area/classroom'],
+  ['pip', 'פיפ', './#area/english'],
+];
+get('crew').blocks.splice(
+  1,
+  0,
+  '<div class="book-plates">' +
+    crew
+      .map(
+        ([id, name, href]) =>
+          '<a href="' +
+          href +
+          '"><img alt="" style="object-fit:contain;background:#f2edf6" src="./assets/crew-' +
+          id +
+          '.webp"><b>' +
+          name +
+          '</b></a>',
+      )
+      .join('') +
+    '</div>',
 );
 get('art').blocks.unshift(
   plate([

@@ -30,7 +30,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    link.href = './' + id + '.css?v=4';
+    link.href = './' + id + '.css?v=6';
     styles.set(id, ready);
     document.head.append(link);
   }
@@ -83,8 +83,10 @@ async function render() {
       if (serial !== generation) return;
       dispose = mount(panel, {
         setHeaderActions: (actions) => {
-          if (serial === generation)
-            document.querySelector('academy-header').setGameActions(actions);
+          if (serial === generation) document.querySelector('academy-header').setGameActions(actions);
+        },
+        showCrew: (slot, moment, eventKey) => {
+          if (serial === generation) globalThis.AstroCrew.show(slot, 'skills', moment, eventKey);
         },
         load: () => load(track.storage),
         save: (v) => save(track.storage, v),
@@ -105,7 +107,11 @@ async function render() {
   else
     main.innerHTML =
       '<div class="st-empty"><h1>הכתובת הזאת לא נמצאה במפה</h1><a href="#home">בחזרה למפת האקדמיה</a></div>';
-  if (!track) dispose = fitDeck(main);
+  if (!track) {
+    dispose = fitDeck(main);
+    const crewSlot = main.querySelector('[data-area-host]');
+    if (crewSlot) globalThis.AstroCrew.show(crewSlot, crewSlot.dataset.areaHost, 'welcome', hash);
+  }
   if (moving) {
     main.focus({ preventScroll: true });
     window.scrollTo(0, 0);

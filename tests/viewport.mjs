@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { checkBeginnerEntry } from './morse-entry.mjs';
+import { checkCrew } from './crew-experience.mjs';
 
 const root = new URL('../', import.meta.url);
 const types = {
@@ -53,6 +54,7 @@ try {
     ['#typing', '[data-ty]'],
     ['brand.html#screen', '#book-page > *'],
     ['brand.html#mastery', '#book-page > *'],
+    ['brand.html#crew', '#book-page > *'],
   ];
   async function settled() {
     await page.evaluate(async () => {
@@ -163,6 +165,8 @@ try {
     await page.goto(base + alias);
     await page.waitForURL((url) => url.pathname.endsWith('/math.html'));
   }
+  await checkCrew(browser, base);
+  console.log('Verified four guides, spaced guest visits, quiet mode, reduced motion and brand chapter');
   await checkBeginnerEntry(browser, base);
   console.log('Verified beginner coaching, independent credit, refresh and earlier Morse drafts');
   assert.deepEqual(errors, []);

@@ -64,14 +64,7 @@ const examTx = [
   'חלל עמוק',
   'גשם קל',
 ];
-const stories = [
-  'הממסר הראשון מתעורר. מעבר לקו מחכה גשושית עם משדר קטן וארבע אותיות בלבד.',
-  'תחנת הירח קלטה החזר מן המכתש. הפעם כמה נקודות או קווים רצופים יוצרים אות אחת.',
-  'אותם סימנים בסדר אחר מובילים ליעד אחר. תחנת הניווט מחכה למילה המדויקת.',
-  'חללית המחקר מסתתרת מאחורי טבעת הקרח. גם רצף של ארבע נקודות יכול לעבור את המרחק.',
-  'השביט מתרחק. אוזן חדה תבחין בין פ לק, גם כששתי האותיות מכילות ארבעה סימנים.',
-  'הדרך חזרה עוברת דרך הממסר האחרון. עכשיו אפשר לחבר מילים למברק שלם.',
-];
+
 const speeds = { 6: 200, 8: 150, 10: 120 };
 const channels = { both: 'צליל ואור', audio: 'צליל בלבד', light: 'אור בלבד' };
 const normalize = (text) =>
@@ -380,7 +373,12 @@ export function mountMorse(root, api) {
     let at = 0,
       markIndex = 0;
     playing = true;
-    if (marksQuestion) played = false;
+    if (marksQuestion) {
+      played = false;
+      root
+        .querySelectorAll('[data-m="model-next"], .ms-pair, .ms-answer-form')
+        .forEach((el) => (el.hidden = true));
+    }
     root.querySelectorAll('.ms-screen').forEach((el) => el.setAttribute('data-playing', 'true'));
     const words = normalize(text).split(' ');
     const timer = (fn, delay) => timers.push(setTimeout(fn, delay));
@@ -414,11 +412,21 @@ export function mountMorse(root, api) {
         playing = false;
         if (marksQuestion) {
           played = true;
-          if (document.activeElement?.matches('[data-m="play"], .ms-view-title'))
-            $('#ms-answer')?.focus({ preventScroll: true });
-          root.querySelectorAll('[data-m="model-next"], [data-m="pick"]').forEach((el) => {
-            el.disabled = false;
-          });
+          const replay = $('[data-m="play"]');
+          if (replay) {
+            replay.className = 'ms-btn ms-sound';
+            replay.textContent = '▷ שוב';
+          }
+          root
+            .querySelectorAll('[data-m="model-next"], [data-m="pick"], .ms-pair, .ms-answer-form')
+            .forEach((el) => {
+              el.hidden = false;
+              if ('disabled' in el) el.disabled = false;
+            });
+          if (document.activeElement === replay || document.activeElement?.matches('.ms-view-title'))
+            ($('#ms-answer') || $('[data-m="model-next"]') || $('[data-m="pick"]'))?.focus({
+              preventScroll: true,
+            });
         }
         root.querySelectorAll('[data-playing]').forEach((el) => el.removeAttribute('data-playing'));
         status(
@@ -436,7 +444,15 @@ export function mountMorse(root, api) {
     hardStop();
     clearDraft();
   }
+  let transition = 0,
+    skipNextBriefing = false,
+    quietBriefing = false;
   function goto(next) {
+    if (next === 'intro' || next === 'result') transition++;
+    if (next === 'intro') {
+      quietBriefing = skipNextBriefing && selected === 0;
+      skipNextBriefing = false;
+    }
     introSerial++;
     introCleanup?.();
     introCleanup = null;
@@ -479,12 +495,14 @@ export function mountMorse(root, api) {
     const serial = introSerial;
     function leave(done) {
       if (gone || serial !== introSerial) return;
-      if (done && after === 'guided') selectGuidedRun();
-      else if (previous === 'task') begin();
+      if (done && after === 'guided') {
+        skipNextBriefing = true;
+        selectGuidedRun();
+      } else if (previous === 'task') begin();
       else goto(previous === 'intro' ? 'intro' : 'lobby');
     }
     try {
-      const { mountMorseIntro } = await import('./morse-intro.js?v=5');
+      const { mountMorseIntro } = await import('./morse-intro.js?v=6');
       if (gone || serial !== introSerial) return;
       introCleanup = mountMorseIntro(root, {
         load: () => state.foundation,
@@ -492,6 +510,8 @@ export function mountMorse(root, api) {
           state.foundation = v;
           save();
         },
+        showCrew: api.showCrew,
+        setHeaderActions: api.setHeaderActions,
         done: () => leave(true),
         exit: () => leave(false),
       });
@@ -594,7 +614,11 @@ export function mountMorse(root, api) {
   function stage(title, tag, content, artLabel) {
     return (
       '<div class="ms-stage">' +
-      artwork(artLabel) +
+      (!tool && ((page === 'intro' && !quietBriefing) || (page === 'result' && result.pass))
+        ? '<div class="ms-art ms-meeting"><div class="ms-crew-slot" data-ms-crew></div>' +
+          notice() +
+          '</div>'
+        : artwork(artLabel)) +
       '<section class="ms-sheet">' +
       heading(title, tag) +
       content.replace(notice(), '') +
@@ -602,29 +626,25 @@ export function mountMorse(root, api) {
     );
   }
   function toolbar() {
-    const backPage = page === 'intro' ? 'stations' : 'lobby';
     const back = tool
       ? button('close-tool', '→ חזרה', 'ms-mini')
       : page !== 'lobby'
-        ? button(backPage, page === 'task' ? '→ שמירה ויציאה' : '→ חזרה', 'ms-mini')
+        ? button(
+            page === 'intro' ? 'stations' : 'lobby',
+            '→ חזרה',
+            'ms-mini',
+            'aria-label="חזרה לתחנה ושמירת המקום"',
+          )
         : '';
-    const tutor =
-      page === 'task' && !exam() && !feedback && !tool
-        ? button('foundation', 'איך מתחילים?', 'ms-mini')
+    const help =
+      !tool && !feedback && !(page === 'task' && exam())
+        ? button('tool', '? עזרה', 'ms-mini', 'data-tool="menu"')
         : '';
-    const utility =
-      tool || (page === 'task' && (exam() || feedback))
-        ? ''
-        : button('tool', 'קצב וצליל', 'ms-mini', 'data-tool="settings"') +
-          button('tool', 'מדריך', 'ms-mini', 'data-tool="guide"');
-    return (
-      '<div class="ms-bar">' +
-      back +
-      '<span class="ms-call"><i class="ms-led"></i> נורת קשר</span><div class="ms-tools">' +
-      tutor +
-      utility +
-      '</div></div>'
-    );
+    const marker =
+      page === 'lobby' || page === 'stations'
+        ? '<span class="ms-host-character"><img src="./assets/crew-roni.webp" alt="">רוני · קשר</span>'
+        : '<span class="ms-call"><i class="ms-led"></i>נורת קשר</span>';
+    return '<div class="ms-bar">' + back + marker + '<div class="ms-tools">' + help + '</div></div>';
   }
   function lobby() {
     const pending = state.run?.course ?? courses.findIndex((_, i) => !state.completed.includes(i));
@@ -753,6 +773,25 @@ export function mountMorse(root, api) {
     return stage('אטלס האותיות', '22 אותיות בעברית', text, 'מקלט האטלס');
   }
   function utility() {
+    if (tool === 'menu') {
+      const hint =
+        page === 'task' && !exam() && !feedback && ['mix', 'rx', 'tx'].includes(current()?.kind)
+          ? button('tool', 'רמז למשימה', 'ms-secondary', 'data-tool="hint"')
+          : '';
+      const tour =
+        page === 'task' && !exam() ? button('foundation', 'איך מתחילים?', 'ms-secondary') : '';
+      return stage(
+        'מה יעזור לך?',
+        '',
+        '<div class="ms-help-actions">' +
+          hint +
+          button('tool', 'קצב וצליל', 'ms-secondary', 'data-tool="settings"') +
+          button('tool', 'מדריך הקצב', 'ms-secondary', 'data-tool="guide"') +
+          tour +
+          '</div>',
+        'עזרה',
+      );
+    }
     if (tool === 'settings')
       return stage(
         'קצב וצליל',
@@ -817,30 +856,22 @@ export function mountMorse(root, api) {
   function lessonIntro() {
     const assessment = selected === 6,
       resume = state.run?.course === selected;
-    const content =
-      '<p>' +
-      (assessment
-        ? 'פענחי שני מברקים ושדרי שניים במפתח. נדרשים ארבעה מברקים מדויקים, כולל ההפסקות בין מילים.'
-        : stories[selected]) +
-      '</p>' +
-      (assessment
-        ? ''
-        : '<div class="ms-letter-label">לחצי על אות לשמיעת המקצב</div>' +
-          dictionary(courses[selected].letters)) +
-      (state.run && !resume
-        ? '<small>פתיחת התחנה תחליף את המשימה הפעילה. ההישגים שלך שמורים.</small>'
-        : '') +
-      button(
-        'start',
-        resume ? 'להמשך המשימה ←' : assessment ? 'לפתיחת הערוץ ←' : 'לתחילת התרגול ←',
-        'ms-primary',
-      ) +
-      notice();
+    const letters = assessment
+      ? ''
+      : '<div class="ms-intro-letters" aria-label="אותיות התחנה">' +
+        [...courses[selected].letters].map((l) => '<b>' + l + '</b>').join('') +
+        '</div>';
+    const prompt = assessment ? 'ארבעה מברקים. שניים לקלוט, שניים לשדר.' : 'נשמע אות, ואז נשדר אותה.';
     return stage(
       stationName(selected),
-      assessment ? 'משימת סיום' : 'תחנה ' + two(selected + 1) + ' / 06',
-      content,
-      'מקלט התחנה',
+      assessment ? 'מבחן קשר' : 'תחנה ' + (selected + 1) + ' מתוך 6',
+      letters +
+        '<p>' +
+        prompt +
+        '</p>' +
+        (state.run && !resume ? '<small>פתיחת התחנה תחליף את המשימה הפעילה.</small>' : '') +
+        button('start', resume ? 'המשך ←' : 'מתחילות ←', 'ms-primary'),
+      'מפגש עם רוני',
     );
   }
   function begin() {
@@ -921,10 +952,10 @@ export function mountMorse(root, api) {
       selector +
       '<p class="ms-note">' +
       (timed
-        ? 'לחצי על רווח או על המפתח. קצר לנקודה, ארוך פי שלושה לקו.'
+        ? 'רווח קצר = נקודה. רווח ארוך = קו.'
         : one
-          ? 'בחרי קצר או ארוך לפי הסדר.'
-          : 'בין אותיות לחצי ״סוף אות״, ובין מילים ״סוף מילה״.') +
+          ? 'בחרי לפי הסדר.'
+          : 'השאירי רווחים בין האותיות והמילים.') +
       '</p>' +
       '<div class="ms-telegraph">' +
       keys +
@@ -932,9 +963,6 @@ export function mountMorse(root, api) {
       '<div class="ms-actions">' +
       button('submit', page === 'lab' ? 'פענוח השידור' : 'בדיקת השידור', 'ms-primary') +
       button('erase', 'מחיקה', 'ms-secondary') +
-      (page === 'task' && !exam() && current().kind !== 'echo'
-        ? button('tool', 'רמז', 'ms-hint-button', 'data-tool="hint"')
-        : '') +
       '</div></div>'
     );
   }
@@ -995,12 +1023,8 @@ export function mountMorse(root, api) {
       spacing = q.focus === 'spacing' || q.target.length > 1;
     if (q.kind === 'model') {
       const description = spacing
-        ? 'כל מסגרת היא אות. בתוך אות מחכים פעימה אחת, בין אותיות שלוש, ובין מילים שבע. עקבי אחרי הסימנים בזמן השידור.'
-        : 'האות ' +
-          q.target +
-          ' נשמעת כך: ' +
-          pulseWords(MORSE[q.target]) +
-          '. עקבי אחרי הסימנים משמאל לימין.';
+        ? 'פעימה בין סימנים · שלוש בין אותיות · שבע בין מילים.'
+        : pulseWords(MORSE[q.target]);
       return stage(
         spacing ? 'לשמוע את ההפסקות' : 'מכירות את ' + q.target,
         tag,
@@ -1008,8 +1032,8 @@ export function mountMorse(root, api) {
           '<p>' +
           description +
           '</p><div class="ms-actions">' +
-          button('play', '▷ הדגמה', 'ms-sound') +
-          button('model-next', 'לתורי ←', 'ms-primary', played ? '' : 'disabled') +
+          button('play', played ? '▷ שוב' : '▷ הדגמה', played ? 'ms-sound' : 'ms-primary') +
+          button('model-next', 'לתורי ←', 'ms-primary', played ? '' : 'hidden disabled') +
           '</div>' +
           notice(),
         'הדגמת מקצב',
@@ -1019,9 +1043,10 @@ export function mountMorse(root, api) {
       return stage(
         'איזו אות שמעת?',
         tag,
-        '<p>שתי האותיות כבר מוכרות. הפעילי את השידור ואז בחרי את האות ששמעת.</p>' +
-          button('play', '▷ השמעת האות', 'ms-sound') +
-          '<div class="ms-pair">' +
+        button('play', played ? '▷ שוב' : '▷ הפעלי אות', played ? 'ms-sound' : 'ms-primary') +
+          '<div class="ms-pair" ' +
+          (played ? '' : 'hidden') +
+          '>' +
           [...(q.choices || q.target + q.peer)]
             .map((l) =>
               button('pick', l, 'ms-pick', 'data-letter="' + l + '" ' + (played ? '' : 'disabled')),
@@ -1033,8 +1058,7 @@ export function mountMorse(root, api) {
       );
     }
     if (q.kind === 'echo') {
-      const explanation =
-        q.method === 'key' ? 'כעת נסי לחקות את אותו הקצב במפתח.' : 'בני את הרצף לפי הדוגמה.';
+      const explanation = q.method === 'key' ? 'חקי את הקצב.' : 'בני את הרצף.';
       return stage(
         spacing ? 'שידור עם הפסקות' : 'חיקוי האות ' + q.target,
         tag,
@@ -1049,12 +1073,7 @@ export function mountMorse(root, api) {
         'תרגול מודרך',
       );
     }
-    return stage(
-      'שדרי ' + q.target,
-      tag,
-      '<p>הפעם נסי להיזכר במקצב בעצמך.</p>' + composer() + notice(),
-      'בנייה מהזיכרון',
-    );
+    return stage('שדרי ' + q.target, tag, composer() + notice(), 'בנייה מהזיכרון');
   }
   function evidenceFor(letter) {
     return (state.evidence[letter] ||= {
@@ -1092,12 +1111,13 @@ export function mountMorse(root, api) {
       state.run.total +
       '</div>' +
       (rx
-        ? button('play', '▷ הפעלת השידור', 'ms-sound') +
-          '<form class="ms-answer-form"><label for="ms-answer">הפענוח שלי בעברית</label><div><input id="ms-answer" lang="he" autocomplete="off" spellcheck="false" maxlength="40" value="' +
+        ? button('play', played ? '▷ שוב' : '▷ הפעלי אות', played ? 'ms-sound' : 'ms-primary') +
+          '<form class="ms-answer-form" ' +
+          (played ? '' : 'hidden') +
+          '><label for="ms-answer">מה שמעת?</label><div><input id="ms-answer" lang="he" autocomplete="off" spellcheck="false" maxlength="40" value="' +
           html(rxDraft) +
           '"><button type="submit" class="ms-btn ms-primary">בדיקה</button></div></form>'
         : composer()) +
-      (rx && !exam() ? button('tool', 'רמז למשימה', 'ms-hint-button', 'data-tool="hint"') : '') +
       notice();
     return stage(
       prompt,
@@ -1120,9 +1140,9 @@ export function mountMorse(root, api) {
             ? 'המסר פוענח בעזרת רמז'
             : 'כדאי לכוון שוב',
         stationName(selected),
-        '<p>' +
-          html(state.run.pending?.explanation || '') +
-          '</p>' +
+        (earned
+          ? '<span class="ms-ok-mark" aria-hidden="true">✓</span>'
+          : '<p>' + html(state.run.pending?.explanation || '') + '</p>') +
           (!feedback.correct && !exam() ? '<p>' + q.target + ' ' + code(wire(q.target)) + '</p>' : '') +
           button(
             'next',
@@ -1233,12 +1253,12 @@ export function mountMorse(root, api) {
     const actions =
       page === 'foundation'
         ? []
-        : page === 'lobby' && !tool
-          ? [
-              { label: 'קצב וצליל', run: () => root.querySelector('[data-tool="settings"]')?.click() },
-              { label: 'מדריך המורס', run: () => root.querySelector('[data-tool="guide"]')?.click() },
-            ]
-          : [{ label: page === 'task' ? 'שמירה לתחנה' : 'חזרה לתחנה', run: () => goto('lobby') }];
+        : [
+            ...(!tool && !feedback && !(page === 'task' && exam())
+              ? [{ label: 'עזרה במורס', run: () => $('[data-tool="menu"]')?.click() }]
+              : []),
+            ...(page !== 'lobby' || tool ? [{ label: 'חזרה לתחנה', run: () => goto('lobby') }] : []),
+          ];
     api.setHeaderActions?.(actions);
     if (page === 'foundation') {
       root.innerHTML = '<div class="ms-loading" role="status">טוענת את שיעור היסודות…</div>';
@@ -1257,7 +1277,17 @@ export function mountMorse(root, api) {
       $('.ms-lab-output').innerHTML = button('tool', 'פס השידור ←', 'ms-mini', 'data-tool="tape"');
     if (!tool && page === 'lab' && labMode === 'send' && labRead)
       $('.ms-lab-output').textContent = 'הממסר קלט ' + labRead;
+    refreshCrew();
     refreshDraft();
+  }
+  function refreshCrew() {
+    const crew = $('[data-ms-crew]');
+    if (crew)
+      api.showCrew?.(
+        crew,
+        page === 'result' ? 'complete' : 'welcome',
+        'morse-' + page + '-' + selected + '-' + transition,
+      );
   }
   function refreshDraft() {
     const out = $('.ms-draft');
@@ -1268,6 +1298,10 @@ export function mountMorse(root, api) {
             .replace(/ (?=[·━])/g, '  ')
         : 'השידור שלך';
       out.classList.toggle('ms-empty', !entry);
+      for (const action of ['submit', 'erase']) {
+        const control = $('[data-m="' + action + '"]');
+        if (control) control.hidden = !entry.trim();
+      }
       if (page === 'task' && current()?.kind === 'echo') {
         const expected = wire(current().target).replace(/[^.-]/g, ''),
           actual = entry.replace(/[^.-]/g, '');
@@ -1748,6 +1782,7 @@ export function mountMorse(root, api) {
     }
     hardStop();
   }
+  window.addEventListener('academy-crew-quiet', refreshCrew, options);
   window.addEventListener('blur', pause, options);
   document.addEventListener(
     'visibilitychange',

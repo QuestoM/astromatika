@@ -599,23 +599,60 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
 </style>
 <link rel="stylesheet" href="./academy-header.css?v=3">
 <script src="./academy-header.js?v=3"></script>
+<link rel="stylesheet" href="./crew.css?v=1">
+<script src="./crew.js?v=1"></script>
+<style>
+.hero.crew-hero{
+  background:linear-gradient(270deg,#17223efa 8%,#16223ee8 33%,#16223e70 63%,#16223e18),
+    url("./assets/area-thinking.webp") center 56%/cover no-repeat;
+}
+.crew-hero::before{content:none}
+html[data-crew-quiet="true"] .crew-hero p{display:none}
+.crew-hero .mission-tag{color:#e4dcef;background:#463a5b;border-color:#b8a9d244}
+.kepler-window{
+  position:absolute;left:6%;bottom:0;width:32%;height:94%;pointer-events:none;
+  filter:drop-shadow(3px 4px 4px #10162780);
+}
+.kepler-window img{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom}
+.crew-hero .hero-copy{position:relative;z-index:1}
+.math-crew{margin:9px auto;max-width:450px;text-align:start}
+.math-crew:empty{display:none}
+.flight-feedback .math-solution{margin:3px 0 0}
+.math-solution summary{width:fit-content;padding:3px 0;text-decoration:underline;text-underline-offset:3px;font-size:14px;cursor:pointer}
+.math-solution p{margin-top:5px}
+.flight-right>div{animation:answer-in .22s ease-out}
+@keyframes answer-in{from{opacity:.5;transform:translateY(3px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.flight-right>div{animation:none}}
+.ap-example .ap-world-desc{padding-bottom:6px}
+.exam-help{margin-bottom:15px}
+@media(max-width:620px){
+ .kepler-window{left:0;width:35%;height:88%}
+ .crew-hero .hero-copy{max-width:67%}
+ .crew-hero h1{font-size:clamp(29px,7.6vw,43px)}
+}
+@media(max-height:480px) and (min-width:420px){
+ .kepler-window{width:25%;height:97%;left:5%}
+ .crew-hero .hero-copy{max-width:76%}.crew-hero h1{font-size:26px}
+}
+</style>
 </head>
 <body>
 <a href="#map" class="skip">דלגי למפת הכוכבים</a>
 <academy-header context="math"></academy-header>
 <main class="wrap" id="home">
 <p id="math-save-notice" role="status" hidden>השמירה בדפדפן הזה חסומה. אפשר להמשיך לשחק עד לסגירת העמוד.</p>
-<section class="hero" aria-labelledby="hero-title">
+<section class="hero crew-hero" aria-labelledby="hero-title">
+<div class="kepler-window" aria-hidden="true"><img src="./assets/crew-kepler.webp" alt="" width="512" height="512"></div>
 <div class="hero-copy">
-<span class="mission-tag"><i></i> מתמטיקה · חשיבה מתמטית</span>
+<span class="mission-tag">פרופסור קפלר</span>
 <h1 id="hero-title">אתגרי <em>חשיבה</em></h1>
-<p>ארבעה כוכבים של חידות. גלי את החוק וצאי למשימה הבאה.</p>
-<div class="hero-actions"><button class="launch" id="launch"><span data-icon="rocket"></span><span id="launch-label">שגרי אותי למשימה</span></button><span class="hero-time"><span data-icon="clock"></span> כ־5 דקות למשימה</span></div>
+<p>הטלסקופ שלי ספר את הכוכב הזה פעמיים.</p>
+<div class="hero-actions"><button class="launch" id="launch"><span data-icon="rocket"></span><span id="launch-label">לחידה הראשונה</span></button></div>
 </div>
 </section>
 <section class="map-section" id="map" aria-labelledby="map-title">
 <div class="section-head">
-<div><h2 id="map-title"><span class="map-mark" data-icon="orbit"></span>מפת הכוכבים</h2><p>בחרי כוכב וגלי איזה סוד מתמטי מסתתר בו.</p></div>
+<div><h2 id="map-title"><span class="map-mark" data-icon="orbit"></span>מפת הכוכבים</h2></div>
 <span class="map-count"><span class="map-signal" data-icon="flag"></span><span id="world-progress">0 מתוך 4 כוכבים הושלמו</span></span>
 </div>
 <div class="world-grid" id="worlds" data-sheet="0"></div><button type="button" id="world-page" class="map-pager" aria-controls="worlds">לכוכבים הבאים ←</button>
@@ -1473,6 +1510,7 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
       });
     }
     let clickedFinish = false, endView = "summary", reviewIndex = 0, showSolution = false;
+    let completionCrew = null;
     const dialog = document.createElement("dialog");
     dialog.className = "flight-dialog";
     dialog.dir = "rtl";
@@ -1548,7 +1586,7 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
         mistakes.push(selected);
         selected = null;
         render(false);
-        say("\u05E2\u05D5\u05D3 \u05E0\u05D9\u05E1\u05D9\u05D5\u05DF. \u05EA\u05D5\u05DB\u05DC\u05D9 \u05DC\u05D1\u05D7\u05D5\u05E8 \u05EA\u05E9\u05D5\u05D1\u05D4 \u05D0\u05D7\u05E8\u05EA \u05D0\u05D5 \u05DC\u05E4\u05EA\u05D5\u05D7 \u05E8\u05DE\u05D6.");
+        say("נסי תשובה אחרת.");
         goFocus(".flight-feedback");
       }
     }
@@ -1636,7 +1674,7 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
       const head = `<header class="flight-head"><div class="flight-id"><span class="flight-id-icon">${icon("orbit", 27)}</span><strong>${escape(title)}</strong></div><button class="flight-exit" data-action="exit">${icon("exit", 17)} <span>\u05D7\u05D6\u05E8\u05D4 \u05DC\u05D1\u05E1\u05D9\u05E1</span></button></header>`;
       const status = `<div class="flight-sr" aria-live="polite" aria-atomic="true"></div>`;
       if (exitPrompt) {
-        dialog.innerHTML = `<div class="flight-stage">${head}<div class="flight-center"><section class="flight-pause"><span class="flight-emblem">${icon("flag", 36)}</span><h2>\u05DC\u05D7\u05D6\u05D5\u05E8 \u05DC\u05D1\u05E1\u05D9\u05E1?</h2><p>אפשר לחזור למפה ולהמשיך מהחידה הזאת בכניסה הבאה למשימה.</p><div class="flight-actions"><button class="flight-primary" data-action="stay">\u05DE\u05DE\u05E9\u05D9\u05DB\u05D5\u05EA \u05D1\u05DE\u05E9\u05D9\u05DE\u05D4 ${icon("back", 18)}</button><button class="flight-secondary" data-action="quit">\u05D7\u05D6\u05E8\u05D4 \u05DC\u05D1\u05E1\u05D9\u05E1</button></div></section></div></div>`;
+        dialog.innerHTML = `<div class="flight-stage">${head}<div class="flight-center"><section class="flight-pause"><span class="flight-emblem">${icon("flag", 36)}</span><h2>\u05DC\u05D7\u05D6\u05D5\u05E8 \u05DC\u05D1\u05E1\u05D9\u05E1?</h2><p>החידה תישמר להמשך.</p><div class="flight-actions"><button class="flight-primary" data-action="stay">להמשיך לפתור ${icon("back", 18)}</button><button class="flight-secondary" data-action="quit">\u05D7\u05D6\u05E8\u05D4 \u05DC\u05D1\u05E1\u05D9\u05E1</button></div></section></div></div>`;
         return;
       }
       if (finished) {
@@ -1662,23 +1700,36 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
           return;
         }
         dialog.innerHTML = `<div class="flight-stage">${head}<div class="flight-center"><section class="flight-result">
-        <div class="flight-reward-space" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><span class="flight-medal">${icon("spark", 48)}</span></div>
         <h2 class="flight-result-title" tabindex="-1">${exam ? "\u05D4\u05E9\u05DC\u05DE\u05EA \u05D0\u05EA \u05D8\u05D9\u05E1\u05EA \u05D4\u05DE\u05D1\u05D7\u05DF!" : daily ? "\u05D4\u05E9\u05DC\u05DE\u05EA \u05D0\u05EA \u05D4\u05D0\u05EA\u05D2\u05E8 \u05D4\u05D9\u05D5\u05DE\u05D9!" : "\u05D4\u05DE\u05E9\u05D9\u05DE\u05D4 \u05D4\u05D5\u05E9\u05DC\u05DE\u05D4!"}</h2>
-        <p>${exam ? "\u05D0\u05E4\u05E9\u05E8 \u05DC\u05E4\u05EA\u05D5\u05D7 \u05DB\u05DC \u05D7\u05D9\u05D3\u05D4 \u05D5\u05DC\u05E8\u05D0\u05D5\u05EA \u05D0\u05EA \u05D3\u05E8\u05DA \u05D4\u05E4\u05EA\u05E8\u05D5\u05DF." : "\u05E2\u05D5\u05D3 \u05DE\u05E1\u05E2 \u05DE\u05EA\u05DE\u05D8\u05D9 \u05DE\u05E6\u05D8\u05E8\u05E3 \u05DC\u05D9\u05D5\u05DE\u05DF \u05D4\u05D7\u05DC\u05DC \u05E9\u05DC\u05DA."}</p>
         <div class="flight-totals"><div><strong dir="ltr">+${score}</strong><span>\u05E0\u05E7\u05D5\u05D3\u05D5\u05EA \u05E0\u05D9\u05E1\u05D9\u05D5\u05DF</span></div><div><strong><bdi dir="ltr">${firstTry} / ${total}</bdi></strong><span>${exam ? "\u05EA\u05E9\u05D5\u05D1\u05D5\u05EA \u05E0\u05DB\u05D5\u05E0\u05D5\u05EA" : "\u05D4\u05E6\u05DC\u05D7\u05D5\u05EA \u05D1\u05E0\u05D9\u05E1\u05D9\u05D5\u05DF \u05E8\u05D0\u05E9\u05D5\u05DF"}</span></div></div>
-        <div class="flight-actions result-tools"><button data-action="${exam ? "review" : "landing"}" class="flight-primary">${exam ? "מחברת הפתרונות" : "משחק הנחיתה"}</button><button data-action="quit" class="flight-secondary">חזרה לבסיס ${icon("back", 18)}</button></div>
+        <div class="flight-actions result-tools"><button data-action="${exam ? "review" : "quit"}" class="flight-primary">${exam ? "מחברת הפתרונות" : "למפת הכוכבים"} ${icon("back", 18)}</button><button data-action="${exam ? "quit" : "landing"}" class="flight-secondary">${exam ? "למפת הכוכבים" : "נחיתת בונוס"}</button></div>
+        ${exam ? "" : "<div data-completion-crew></div>"}
         </section></div></div>`;
+        const crewSlot = dialog.querySelector("[data-completion-crew]");
+        if (crewSlot) {
+          if (!completionCrew) {
+            completionCrew = document.createElement("div");
+            completionCrew.className = "math-crew";
+            completionCrew.setAttribute("data-crew-slot", "");
+            window.AstroCrew?.show(completionCrew, "thinking", "complete", [mode, world, level, seed].join("-"));
+          }
+          crewSlot.replaceWith(completionCrew);
+        }
       } else {
         const progress = questions.map((_, i) => `<span class="${i < index || i === index && solved ? "done" : i === index ? "current" : ""}"></span>`).join("");
-        const feedback = solved ? `<section class="flight-feedback flight-right" tabindex="-1"><div>${icon("check", 19)}<strong>\u05D1\u05D3\u05D9\u05D5\u05E7! <small>+10 \u05E0\u05E7\u05D5\u05D3\u05D5\u05EA</small></strong></div><p>${escape(q.explanation)}</p></section>` : mistakes.length ? `<section class="flight-feedback flight-again" tabindex="-1"><div>${icon("retry", 17)}<strong>\u05E0\u05E0\u05E1\u05D4 \u05D3\u05E8\u05DA \u05D0\u05D7\u05E8\u05EA?</strong></div><p>${hintVisible ? "\u05E7\u05E8\u05D0\u05D9 \u05D0\u05EA \u05D4\u05E8\u05DE\u05D6 \u05D5\u05D1\u05D7\u05E8\u05D9 \u05EA\u05E9\u05D5\u05D1\u05D4 \u05D7\u05D3\u05E9\u05D4." : "\u05D1\u05D3\u05E7\u05D9 \u05E9\u05D5\u05D1 \u05D0\u05EA \u05D4\u05DB\u05DC\u05DC, \u05D0\u05D5 \u05E4\u05EA\u05D7\u05D9 \u05E8\u05DE\u05D6 \u05E7\u05D8\u05DF."}</p></section>` : "";
+        const feedback = solved
+          ? `<section class="flight-feedback flight-right" tabindex="-1"><div>${icon("check", 19)}<strong>נכון!</strong></div><details class="math-solution"><summary>דרך הפתרון</summary><p>${escape(q.explanation)}</p></details></section>`
+          : mistakes.length && !hintVisible
+            ? `<section class="flight-feedback flight-again" tabindex="-1"><div>${icon("retry", 17)}<strong>נסי תשובה אחרת.</strong></div></section>`
+            : "";
         const options = q.options.map((opt, i) => {
           const css = solved && i === q.answer ? "is-correct" : mistakes.includes(i) ? "is-missed" : selected === i ? "is-selected" : "";
-          return `<button class="flight-option ${css}" type="button" data-choice="${i}" aria-pressed="${i === selected}" ${solved || mistakes.includes(i) ? "disabled" : ""}><span class="flight-option-letter" aria-hidden="true">${solved && i === q.answer ? icon("check", 18) : mistakes.includes(i) ? icon("close", 15) : letters[i]}</span><span>${textMath(opt)}</span></button>`;
+          return `<button class="flight-option ${css}" type="button" data-choice="${i}" aria-keyshortcuts="${i + 1}" title="\u05DE\u05E7\u05E9 ${i + 1}" aria-pressed="${i === selected}" ${solved || mistakes.includes(i) ? "disabled" : ""}><span class="flight-option-letter" aria-hidden="true">${solved && i === q.answer ? icon("check", 18) : mistakes.includes(i) ? icon("close", 15) : letters[i]}</span><span>${textMath(opt)}</span></button>`;
         }).join("");
-        const primaryTitle = solved ? index + 1 === total ? "\u05DC\u05E1\u05D9\u05DB\u05D5\u05DD \u05D4\u05DE\u05E9\u05D9\u05DE\u05D4" : "\u05DC\u05D7\u05D9\u05D3\u05D4 \u05D4\u05D1\u05D0\u05D4" : exam ? index + 1 === total ? "\u05E1\u05D9\u05D5\u05DD \u05D5\u05D1\u05D3\u05D9\u05E7\u05EA \u05D4\u05EA\u05E9\u05D5\u05D1\u05D5\u05EA" : "\u05E9\u05DE\u05D9\u05E8\u05EA \u05EA\u05E9\u05D5\u05D1\u05D4 \u05D5\u05D4\u05DE\u05E9\u05DA" : "\u05D1\u05D3\u05E7\u05D9 \u05D0\u05EA \u05D4\u05EA\u05E9\u05D5\u05D1\u05D4";
-        const hint = exam || solved ? "" : `<button class="flight-hint" data-action="hint" aria-expanded="${hintVisible}" aria-controls="flight-hint-content">${icon("light", 18)}${hintVisible ? "\u05D4\u05E1\u05EA\u05E8\u05EA \u05E8\u05DE\u05D6" : "\u05D0\u05E4\u05E9\u05E8 \u05E8\u05DE\u05D6?"}</button>`;
+        const primaryTitle = solved ? index + 1 === total ? "\u05DC\u05E1\u05D9\u05DB\u05D5\u05DD \u05D4\u05DE\u05E9\u05D9\u05DE\u05D4" : "\u05DC\u05D7\u05D9\u05D3\u05D4 \u05D4\u05D1\u05D0\u05D4" : exam ? index + 1 === total ? "לסיים" : "להמשיך" : "בדיקה";
+        const hint = exam || solved ? "" : `<button class="flight-hint" data-action="hint" aria-expanded="${hintVisible}" aria-controls="flight-hint-content">${icon("light", 18)}${hintVisible ? "\u05D4\u05E1\u05EA\u05E8\u05EA \u05E8\u05DE\u05D6" : "רמז"}</button>`;
         dialog.innerHTML = `<div class="flight-stage">${head}<div class="flight-content"><div class="flight-track-label"><b>${exam || daily ? worlds2[q.world] : levels[level]}</b><span>\u05D7\u05D9\u05D3\u05D4 ${index + 1} \u05DE\u05EA\u05D5\u05DA ${total}</span></div><div class="flight-track" aria-hidden="true">${progress}</div>
-        <section class="flight-card"><span class="flight-card-label">${icon("orbit", 15)} ${exam ? "\u05D8\u05D9\u05E1\u05EA \u05DE\u05D1\u05D7\u05DF" : daily ? "\u05D4\u05D0\u05EA\u05D2\u05E8 \u05D4\u05D9\u05D5\u05DE\u05D9" : worlds2[world]}</span><h2 class="flight-question" tabindex="-1">${escape(q.prompt)}</h2>
+        <section class="flight-card"><h2 class="flight-question" tabindex="-1">${escape(q.prompt)}</h2>
         ${drawQuestion(q)}<div class="flight-options" role="group" aria-label="\u05D1\u05D7\u05D9\u05E8\u05EA \u05EA\u05E9\u05D5\u05D1\u05D4">${options}</div>
         ${hintVisible && !solved ? `<aside class="flight-tip" id="flight-hint-content"><span>${icon("light", 19)}</span><p>${escape(q.hint)}</p></aside>` : ""}${feedback}
         <div class="flight-actions"><button class="flight-primary" type="button" data-action="${solved ? "next" : "check"}" ${selected === null ? "disabled" : ""}>${primaryTitle} ${icon("back", 18)}</button>${hint}</div></section>${status}</div></div>`;
@@ -1742,6 +1793,9 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
           break;
       }
     });
+    dialog.addEventListener("toggle", (event) => {
+      if (event.target.matches(".math-solution")) scheduleFit();
+    }, true);
     dialog.addEventListener("click", (event) => { if (event.target.closest(".landing-box")) fitFlightSheet(); });
     dialog.addEventListener("keydown", (event) => {
       if (!finished && !exitPrompt && !solved && /^[1-4]$/.test(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey) {
@@ -1863,7 +1917,7 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
       return '<button type="button" data-level="' + l + '" class="ap-level"><span class="ap-step ' + (done ? "ap-done" : "") + '">' + (done ? svg("check", 18) : l + 1) + '</span><span class="ap-level-copy"><strong>' + levelNames[l] + "</strong><small>" + description + '</small></span><span class="ap-level-tail">' + (done ? "<small>\u05D4\u05D5\u05E9\u05DC\u05DD</small>" : "") + svg("back", 15) + "</span></button>";
     }).join("");
     const bannerImage = embeddedPlanets[world];
-    const dialog = openPanel(w.name, '<div class="ap-world-banner" style="--world:' + w.color + ";--world-light:" + w.tint + '"><img src="' + bannerImage + '" alt=""><h2>' + w.name + '</h2></div><div class="ap-body"><p class="ap-world-desc">' + w.intro + '</p><details class="ap-example"><summary>' + svg("book", 17) + '<span>\u05D7\u05D9\u05D3\u05EA \u05D3\u05D5\u05D2\u05DE\u05D4 \u05E2\u05DD \u05E4\u05EA\u05E8\u05D5\u05DF</span></summary><div><bdi dir="ltr">' + w.example + "</bdi><p>" + w.solution + '</p></div></details><h3>\u05D1\u05D7\u05E8\u05D9 \u05E9\u05DC\u05D1</h3><div class="ap-levels">' + levels2 + "</div></div>");
+    const dialog = openPanel(w.name, '<div class="ap-world-banner" style="--world:' + w.color + ";--world-light:" + w.tint + '"><img src="' + bannerImage + '" alt=""><h2>' + w.name + '</h2></div><div class="ap-body"><details class="ap-example"><summary>' + svg("book", 17) + '<span>ראי דוגמה</span></summary><div><p class="ap-world-desc">' + w.intro + '</p><bdi dir="ltr">' + w.example + "</bdi><p>" + w.solution + '</p></div></details><h3>\u05D1\u05D7\u05E8\u05D9 \u05E9\u05DC\u05D1</h3><div class="ap-levels">' + levels2 + "</div></div>");
     for (const button of dialog.querySelectorAll("[data-level]")) {
       button.addEventListener("click", () => {
         dialog.close();
@@ -1888,7 +1942,9 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
     sound.addEventListener("click", () => sound.setAttribute("aria-checked", String(!!toggleSound2())));
   }
   function showExam(start2) {
-    const dialog = openPanel("\u05D8\u05D9\u05E1\u05EA \u05DE\u05D1\u05D7\u05DF", '<div class="ap-body">' + panelIntro("exam", "\u05D8\u05D9\u05E1\u05EA \u05DE\u05D1\u05D7\u05DF", "\u05E9\u05DE\u05D5\u05E0\u05D4 \u05D7\u05D9\u05D3\u05D5\u05EA \u05DE\u05D0\u05E8\u05D1\u05E2\u05EA \u05D4\u05DB\u05D5\u05DB\u05D1\u05D9\u05DD, \u05D1\u05E1\u05D9\u05D1\u05D5\u05D1 \u05D0\u05D7\u05D3.") + '<ul class="ap-brief"><li><strong>\u05E2\u05D5\u05D1\u05D3\u05D5\u05EA \u05D1\u05E7\u05E6\u05D1 \u05E9\u05DC\u05DA</strong><p>\u05D0\u05D9\u05DF \u05E9\u05E2\u05D5\u05DF. \u05E7\u05E8\u05D0\u05D9 \u05DB\u05DC \u05DB\u05DC\u05DC \u05D5\u05D1\u05D7\u05E8\u05D9 \u05D0\u05EA \u05D4\u05EA\u05E9\u05D5\u05D1\u05D4 \u05E9\u05DE\u05EA\u05D0\u05D9\u05DE\u05D4 \u05DC\u05D5.</p></li><li><strong>\u05DE\u05DE\u05E8\u05D9\u05D0\u05D5\u05EA \u05E2\u05E6\u05DE\u05D0\u05D9\u05EA</strong><p>\u05D4\u05E8\u05DE\u05D6\u05D9\u05DD \u05DE\u05D7\u05DB\u05D9\u05DD \u05D1\u05DE\u05E9\u05D9\u05DE\u05D5\u05EA \u05D4\u05EA\u05E8\u05D2\u05D5\u05DC. \u05DB\u05D0\u05DF \u05EA\u05D5\u05DB\u05DC\u05D9 \u05DC\u05D1\u05D3\u05D5\u05E7 \u05DE\u05D4 \u05D0\u05EA \u05DB\u05D1\u05E8 \u05D9\u05D5\u05D3\u05E2\u05EA \u05DC\u05E4\u05E6\u05D7 \u05D1\u05E2\u05E6\u05DE\u05DA.</p></li><li><strong>\u05D7\u05D5\u05D6\u05E8\u05D5\u05EA \u05DC\u05E4\u05EA\u05E8\u05D5\u05E0\u05D5\u05EA</strong><p>\u05D1\u05E1\u05D9\u05D5\u05DD \u05EA\u05E8\u05D0\u05D9 \u05DB\u05DE\u05D4 \u05D7\u05D9\u05D3\u05D5\u05EA \u05E4\u05EA\u05E8\u05EA \u05E0\u05DB\u05D5\u05DF \u05D5\u05EA\u05D5\u05DB\u05DC\u05D9 \u05DC\u05E2\u05D1\u05D5\u05E8 \u05E2\u05DC \u05D4\u05D4\u05E1\u05D1\u05E8\u05D9\u05DD.</p></li></ul><button type="button" class="ap-primary">' + svg("rocket", 19) + "\u05E6\u05D0\u05D9 \u05DC\u05D8\u05D9\u05E1\u05EA \u05D4\u05DE\u05D1\u05D7\u05DF</button></div>");
+    const dialog = openPanel("טיסת מבחן", '<div class="ap-body">' +
+      panelIntro("exam", "טיסת מבחן", "בחרי תשובה בכל אחת משמונה החידות.") +
+      '<details class="ap-example exam-help"><summary>איך זה עובד?</summary><div><p>אין שעון ואין רמזים. בסוף תוכלי לראות את התשובות ודרך הפתרון.</p></div></details><button type="button" class="ap-primary">' + svg("rocket", 19) + 'התחילי</button></div>');
     dialog.querySelector(".ap-primary").addEventListener("click", () => {
       dialog.close();
       start2();
@@ -2035,14 +2091,14 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
       const done = [0, 1, 2].filter((l) => isDone(i, l)).length;
       if (done === 3) mastered++;
       const steps = [0, 1, 2].map((l) => '<i class="' + (isDone(i, l) ? "done" : "") + '"></i>').join("");
-      return '<button class="world" data-world="' + i + '" style="--accent:' + world.accent + ";--accent-ink:" + world.ink + ";--mist:" + world.mist + '" aria-label="' + world.name + ", " + done + ' \u05DE\u05EA\u05D5\u05DA 3 \u05E9\u05DC\u05D1\u05D9\u05DD \u05D4\u05D5\u05E9\u05DC\u05DE\u05D5"><span class="world-art"><img src="' + embeddedPlanets[i] + '" alt="" width="720" height="360"><span class="world-index">\u05DB\u05D5\u05DB\u05D1 <bdi dir="ltr">0' + (i + 1) + '</bdi></span></span><span class="world-copy"><strong class="world-name">' + world.name + '</strong><span class="world-desc">' + world.description + '</span><span class="world-foot"><span class="world-steps">' + steps + '<span class="world-count">' + done + ' \u05DE\u05EA\u05D5\u05DA 3 \u05E9\u05DC\u05D1\u05D9\u05DD</span></span><span class="world-enter" data-icon>' + icon2("arrow") + "</span></span></span></button>";
+      return '<button class="world" data-world="' + i + '" style="--accent:' + world.accent + ";--accent-ink:" + world.ink + ";--mist:" + world.mist + '" aria-label="' + world.name + ", " + done + ' \u05DE\u05EA\u05D5\u05DA 3 \u05E9\u05DC\u05D1\u05D9\u05DD \u05D4\u05D5\u05E9\u05DC\u05DE\u05D5"><span class="world-art"><img src="' + embeddedPlanets[i] + '" alt="" width="720" height="360"></span><span class="world-copy"><strong class="world-name">' + world.name + '</strong><span class="world-desc">' + world.description + '</span><span class="world-foot"><span class="world-steps">' + steps + '<span class="world-count">' + done + ' \u05DE\u05EA\u05D5\u05DA 3 \u05E9\u05DC\u05D1\u05D9\u05DD</span></span><span class="world-enter" data-icon>' + icon2("arrow") + "</span></span></span></button>";
     }).join("");
     document.getElementById("worlds").innerHTML = cards;
     document.getElementById("world-progress").textContent = mastered + " \u05DE\u05EA\u05D5\u05DA 4 \u05DB\u05D5\u05DB\u05D1\u05D9\u05DD \u05D4\u05D5\u05E9\u05DC\u05DE\u05D5";
     document.getElementById("xp").textContent = stats.xp.toLocaleString("he-IL") + " XP";
-    document.getElementById("launch-label").textContent = stats.lastMission ? "המשיכי במשימה השמורה" : mastered === 4 ? "\u05E9\u05D2\u05E8\u05D9 \u05D0\u05D5\u05EA\u05D9 \u05DC\u05E1\u05D9\u05DE\u05D5\u05DC\u05E6\u05D9\u05D4" : stats.missions ? "\u05DC\u05DE\u05E9\u05D9\u05DE\u05D4 \u05D4\u05D1\u05D0\u05D4" : "\u05E9\u05D2\u05E8\u05D9 \u05D0\u05D5\u05EA\u05D9 \u05DC\u05DE\u05E9\u05D9\u05DE\u05D4";
+    document.getElementById("launch-label").textContent = stats.lastMission ? "המשיכי במשימה" : mastered === 4 ? "לסימולציה" : stats.missions ? "\u05DC\u05DE\u05E9\u05D9\u05DE\u05D4 \u05D4\u05D1\u05D0\u05D4" : "לחידה הראשונה";
     const dailyDone = stats.dailyDate === dateKey();
-    document.getElementById("daily-status").textContent = dailyDone ? "האתגר היומי הושלם ✓" : "האתגר היומי זמין";
+    document.getElementById("daily-status").textContent = dailyDone ? "האתגר היומי הושלם ✓" : "";
     document.getElementById("daily").title = dailyDone ? "הושלם היום · אפשר לשחק שוב" : "חמש חידות חדשות בכל יום";
     updateSound();
   }

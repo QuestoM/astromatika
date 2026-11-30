@@ -1,4 +1,4 @@
-@import url('./morse-intro.css?v=4');
+@import url('./morse-intro.css?v=6');
 
 .ms-host {
   min-height: 0;
@@ -1355,4 +1355,116 @@
   background: #a64b47;
   outline: 1px dashed #7a3533;
   outline-offset: 2px;
+}
+.ms-app [hidden] {
+  display: none !important;
+}
+.ms-help-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 100%;
+}
+.ms-host-character {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ms-host-character img {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  object-position: center 34%;
+  border-radius: 50%;
+}
+.ms-intro-letters {
+  display: flex;
+  gap: 8px;
+}
+.ms-intro-letters b {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 40px;
+  padding: 4px;
+  border: 1px solid #daccdf;
+  border-radius: 9px;
+  background: #f1ebf7;
+  color: #66467b;
+  font-size: 25px;
+}
+.ms-ok-mark {
+  width: clamp(38px, 8cqh, 58px);
+  height: clamp(38px, 8cqh, 58px);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #dbefe3;
+  color: #326a52;
+  font-size: 29px;
+}
+.ms-crew-slot {
+  max-width: 100%;
+}
+.ms-crew-slot {
+  position: absolute;
+  bottom: 8%;
+  inset-inline: 6%;
+  z-index: 1;
+}
+.ms-meeting .ms-status:empty {
+  display: none;
+}
+.ms-feedback .ms-sheet {
+  align-items: flex-start;
+}
+@container (max-width:660px) and (min-height:330px) {
+  .ms-crew-slot {
+    inset: 4px 6px;
+    display: grid;
+    align-content: center;
+  }
+}
+@container (max-height:340px) {
+  .ms-crew-slot {
+    inset: 3px 4px;
+    display: grid;
+    align-content: center;
+  }
+  .ms-host-character img {
+    height: 22px;
+    width: 22px;
+  }
+  .ms-intro-letters b {
+    height: 28px;
+    min-width: 26px;
+    font-size: 18px;
+  }
+}
+.ms-meeting .crew-appearance {
+  --crew-size: clamp(48px, 8cqw, 84px);
+  background: #14243deb;
+  color: #fff4e2;
+  border: 1px solid #d6c9d350;
+  padding: 4px 10px;
+  border-radius: 13px;
+  width: fit-content;
+  max-width: 100%;
+}
+@container (max-width:660px) and (min-height:330px) {
+  .ms-meeting .crew-appearance {
+    --crew-size: clamp(32px, 9cqh, 60px);
+    padding: 2px 7px;
+  }
+}
+@container (max-height:330px) {
+  .ms-meeting .crew-appearance {
+    --crew-size: 32px;
+    padding: 2px 5px;
+  }
+  .ms-meeting .crew-copy span {
+    font-size: 12px;
+  }
 }

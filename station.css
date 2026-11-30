@@ -588,3 +588,149 @@ html:has(.book-shell) {
   font-size: 12px;
   font-weight: 530;
 }
+
+/* The portrait and its name identify an area before a learner reads the card. */
+.st-art img.st-cast-portrait {
+  inset: auto auto 0 4%;
+  width: 63%;
+  height: 96%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 2px 3px #19213945);
+  transform-origin: 50% 92%;
+}
+.st-card:hover .st-cast-portrait {
+  transform: rotate(-3deg) translateY(-1px);
+}
+.st-card-copy .st-byline {
+  min-block-size: 0;
+  margin: 4px 0 8px;
+  color: #635c6f;
+  font-size: 0.88rem;
+}
+.st-hosted .st-hero-copy {
+  max-width: 53%;
+}
+.st-hero-crew {
+  position: absolute;
+  inset: 0 auto 0 1.5%;
+  width: 46%;
+  min-width: 0;
+}
+.st-hero-crew .crew-appearance {
+  height: 100%;
+  position: relative;
+  justify-content: center;
+}
+.st-hero-crew .crew-appearance .crew-face {
+  position: absolute;
+  inset: 2% 0 0;
+  width: 100%;
+  height: 98%;
+  object-position: center bottom;
+  filter: drop-shadow(0 3px 4px #1b243a48);
+}
+.st-hero-crew .crew-copy {
+  position: absolute;
+  inset: auto 2% 6% auto;
+  background: #fff9ec;
+  color: #342d43;
+  padding: 7px 12px;
+  border: 1px solid #cbbfa9;
+  border-radius: 12px 12px 3px 12px;
+  max-width: 95%;
+  box-shadow: 0 3px 0 #20254028;
+}
+.st-hero-crew .crew-copy b {
+  color: #644780;
+}
+.st-hero-crew .crew-copy span {
+  font-size: clamp(12px, 1.15vw, 17px);
+}
+#crew-visits[aria-checked='true']::after {
+  content: '✓';
+  margin-inline-start: auto;
+  color: #31684f;
+}
+body.playing:not(.temporary-store) .station-footer {
+  display: none;
+}
+#content[data-view='game']:has(.mi-shell, .ms-app[data-view='task'], .ty-reader) {
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+}
+#content:has(.mi-shell, .ms-app[data-view='task'], .ty-reader) > .st-crumbs {
+  display: none;
+}
+@media (max-width: 700px) {
+  .st-card-copy .st-byline {
+    font-size: 12px;
+    margin: 3px 0 6px;
+  }
+  .st-hero-crew {
+    width: 44%;
+    left: 1%;
+  }
+  .st-hero-crew .crew-copy {
+    padding: 4px 7px;
+    bottom: 4%;
+    border-radius: 8px;
+    line-height: 1.15;
+  }
+  .st-hero-crew .crew-copy b {
+    font-size: 11px;
+  }
+  .st-hero-crew .crew-copy span {
+    font-size: 12px;
+  }
+  .st-art img.st-cast-portrait {
+    height: 100%;
+    width: 70%;
+  }
+}
+@media (max-height: 530px) and (min-aspect-ratio: 6/5) {
+  .st-overview .st-hosted {
+    align-items: flex-end;
+  }
+  .st-overview .st-hosted .st-hero-copy {
+    max-width: 100%;
+    z-index: 1;
+  }
+  .st-overview .st-hero-crew {
+    inset: 0 0 auto;
+    height: 67%;
+    width: 100%;
+  }
+  .st-overview .st-hero-crew .crew-copy {
+    bottom: 1%;
+    right: 4%;
+  }
+  .st-coming .st-hero-crew {
+    width: 43%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-card:hover .st-cast-portrait {
+    transform: none;
+  }
+}
+.st-hero-crew .crew-appearance .crew-home-face {
+  width: 68%;
+  height: 91%;
+  inset: auto auto 0 0;
+  object-position: center bottom;
+}
+.st-hero-crew .crew-appearance[data-visit='guest'] .crew-face {
+  width: 58%;
+  height: 75%;
+  inset: auto 0 0 auto;
+}
+.st-hero-crew .crew-copy {
+  z-index: 2;
+}
+@media (max-width: 700px) {
+  .st-hero-crew .crew-appearance[data-visit='guest'] :is(.crew-face, .crew-home-face) {
+    bottom: 48px;
+    max-height: calc(100% - 50px);
+  }
+}

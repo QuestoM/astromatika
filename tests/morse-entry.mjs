@@ -46,6 +46,21 @@ export async function checkBeginnerEntry(browser, base) {
       await key.focus();
       await page.keyboard.press('Space', { delay: duration });
     };
+    await key.waitFor();
+    assert.equal(
+      await page.locator('.mi-shell button:visible').count(),
+      1,
+      'One primary input while imitating a short signal',
+    );
+    assert.equal(
+      await page.locator('.mi-shell .crew-appearance').count(),
+      0,
+      'No interruption while sending',
+    );
+    await page.locator('.ac-trigger').click();
+    await page.getByRole('button', { name: 'עזרה בתרגיל', exact: true }).click();
+    assert.ok(await page.locator('[data-mi="method"]').isVisible());
+    await page.locator('[data-mi="close-help"]').click();
     await press(640);
     await page.locator('[data-mi="coach"]').waitFor();
     let saved = await read(page);
@@ -99,10 +114,13 @@ export async function checkBeginnerEntry(browser, base) {
     );
     await returning.goto(base + '#morse');
     await returning.locator('[data-mi="start"]').waitFor();
+    await returning.locator('.ac-trigger').click();
+    await returning.getByRole('button', { name: 'עזרה בתרגיל', exact: true }).click();
     await returning.locator('[data-mi="exit"]').click();
     await returning.locator('[data-m="legacy"]').click();
     assert.equal((await read(returning)).run.queue[0].target, 'נ');
     assert.equal((await read(returning)).run.done, 8);
+    await returning.locator('[data-tool="menu"]').click();
     await returning.locator('[data-m="foundation"]').waitFor();
   } finally {
     await returning.close();

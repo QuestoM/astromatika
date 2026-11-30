@@ -138,6 +138,16 @@ const stages = [
     ],
   },
 ];
+const shortCues = [
+  'הרגישי את הבליטות על כ ועל ח.',
+  'הניחי ארבע אצבעות בכל צד של שורת הבית.',
+  'עלי ביד שמאל וחזרי אל כ.',
+  'עלי ביד ימין וחזרי אל ח.',
+  'רדי ביד שמאל וחזרי אל כ.',
+  'רדי ביד ימין וחזרי אל ח.',
+  'חפשי גם סופיות וסימני פיסוק.',
+  'הביטי בשורה והקלידי כל תו.',
+];
 const finalPractice = [
   'מן החלון נשקף כוכב לבן. האור חזר מן הקרח והאיר את לוח הבקרה.',
   'הגענו לתחנה עם בוקר. צוות המחקר פתח את הדלת והזמין אותנו פנימה.',
@@ -275,6 +285,7 @@ export function mountTyping(root, api) {
     run?.stage ??
     (integer(stored.selected) && stages[stored.selected] ? stored.selected : nextStation());
   let screen = run ? 'paused' : 'ready';
+  let encounter = 0;
   let lastTick = null,
     result = null,
     notice = '',
@@ -341,6 +352,7 @@ export function mountTyping(root, api) {
     }
   }
   function start(mode) {
+    page = 'flight';
     const lines = chooseLines(selected, mode, weak, checks[selected] || []);
     if (mode === 'check') checks[selected] = lines;
     run = { stage: selected, mode, lines, line: 0, pos: 0, errors: 0, ms: 0, touchCount: 0 };
@@ -363,7 +375,7 @@ export function mountTyping(root, api) {
       weak[expected] = Math.min(999, (weak[expected] || 0) + 2);
       notice =
         run.mode === 'check'
-          ? 'התו שונה מהתו המסומן. נסי שוב באותו מקום.'
+          ? 'נסי שוב באותו מקום.'
           : 'נסי שוב את ' + (expected === ' ' ? 'מקש הרווח' : 'האות ' + expected) + '.';
       q('.ty-reader').classList.add('ty-miss');
       clearTimeout(flashTimer);
@@ -401,6 +413,7 @@ export function mountTyping(root, api) {
     run = null;
     lastTick = null;
     screen = 'result';
+    encounter++;
     save();
     render();
     q('.ty-result-title').focus({ preventScroll: true });
@@ -417,16 +430,12 @@ export function mountTyping(root, api) {
           ? 'דוח טיסת מבחן'
           : 'האימון הושלם!';
       const message = r.success
-        ? selected === 7
-          ? 'הקלדת שלושה קטעים חדשים במקלדת, ללא מפת מקשים.'
-          : 'הצלחת להקליד את השידור העצמאי.'
+        ? 'השידור הגיע.'
         : !r.check
-          ? 'עכשיו תוכלי לנסות שידור חדש בלי מפת מקשים.'
+          ? 'מוכנה לנסות בלי המפה?'
           : !r.hardware
-            ? 'סיימת את הקטע בהקלדת מסך. להשלמת התחנה, בצעי את השידור העצמאי במקלדת פיזית.'
-            : 'יעד הדיוק לתחנה הוא ' +
-              threshold(selected) +
-              '%. חזרי על המקשים שהיו מאתגרים ונסי טקסט אחר.';
+            ? 'להשלמת התחנה צריך מקלדת פיזית.'
+            : 'היעד הוא ' + threshold(selected) + '% דיוק. ננסה שוב.';
       return (
         '<div class="ty-result"><span class="ty-result-icon">' +
         icon(r.success ? 'flag' : 'aim') +
@@ -436,15 +445,14 @@ export function mountTyping(root, api) {
         message +
         '</p><div class="ty-scores"><div><b>' +
         r.accuracy +
-        '%</b><span>דיוק</span></div><div><b>' +
-        r.wpm +
-        '</b><span>מילים לדקה</span></div><div><b>' +
-        r.errors +
-        '</b><span>הקשות לתיקון</span></div></div><div class="ty-controls">' +
+        '%</b><span>דיוק</span></div></div><div class="ty-controls">' +
         (r.success && passed.length < 8
-          ? button('next', 'לתחנה הבאה', true)
-          : button('check', 'שידור עצמאי חדש', true)) +
-        button('practice', 'אימון נוסף') +
+          ? button('next', 'לתחנה הבאה', true, 'arrow')
+          : r.success
+            ? button('stations', 'למפת התחנות', true, 'flag')
+            : !r.check || r.hardware
+              ? button('check', 'שידור עצמאי', true, 'flag')
+              : button('practice', 'תרגול נוסף', true, 'keyboard')) +
         '</div></div>'
       );
     }
@@ -452,32 +460,31 @@ export function mountTyping(root, api) {
       return (
         '<div class="ty-pause-card"><div class="ty-result-icon">' +
         icon('pause') +
-        '</div><h2>הטיסה בהפסקה</h2><p>כשתחזרי, תמשיכי מהתו שבו עצרת.</p><div class="ty-controls">' +
+        '</div><h2>הטיסה בהפסקה</h2><p>המקום שלך שמור.</p><div class="ty-controls">' +
         button('resume', 'חזרה להקלדה', true) +
-        button('restart', 'חזרה לתדריך') +
         '</div></div>'
       );
     }
     if (screen === 'active') {
       return (
         '<div class="ty-session-head"><div><span class="ty-sectionlabel">' +
-        (run.mode === 'check' ? 'שידור עצמאי' : 'אימון מודרך') +
+        (run.mode === 'check' ? 'שידור עצמאי' : stage.name) +
         '</span><h2>' +
-        stage.name +
+        'הקלידי את השורה' +
         '</h2></div>' +
         button('pause', 'הפסקה', false, 'pause') +
-        '</div><div class="ty-meter"><span></span></div><div class="ty-live-meta"><span class="ty-line-count"></span><span class="ty-keycount"></span></div><div class="ty-reader" dir="rtl" aria-hidden="true"></div><div class="ty-capture"><label for="ty-capture">שדה ההקלדה</label><input id="ty-capture" class="ty-input" type="text" inputmode="text" lang="he" dir="rtl" autocorrect="off" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="הקלידי כאן" aria-describedby="ty-readout"></div><div class="ty-sr" id="ty-readout" aria-live="polite"></div><div class="ty-feedback" role="status"></div>'
+        '</div><div class="ty-meter"><span></span></div><div class="ty-live-meta"><span class="ty-line-count"></span><span class="ty-keycount ty-sr"></span></div><div class="ty-reader" dir="rtl" aria-hidden="true"></div><div class="ty-capture"><label class="ty-sr" for="ty-capture">שדה ההקלדה</label><input id="ty-capture" class="ty-input" type="text" inputmode="text" lang="he" dir="rtl" autocorrect="off" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="הקלידי כאן" aria-describedby="ty-readout"></div><div class="ty-sr" id="ty-readout" aria-live="polite"></div><div class="ty-feedback" role="status"></div>'
       );
     }
     return (
-      '<div class="ty-session-head"><div><span class="ty-sectionlabel">תדריך טיסה · תחנה ' +
+      '<div class="ty-session-head"><div><span class="ty-sectionlabel">תחנה ' +
       (selected + 1) +
       '</span><h2>' +
       stage.name +
       '</h2></div><span class="ty-symbol">' +
       icon('keyboard') +
       '</span></div><p class="ty-tip">' +
-      stage.tip +
+      shortCues[selected] +
       '</p><div class="ty-ready-letters" aria-label="המקשים בתחנה">' +
       (stage.letters
         ? [...stage.letters].map((c) => '<b>' + c + '</b>').join('')
@@ -485,8 +492,7 @@ export function mountTyping(root, api) {
       '</div><div class="ty-ready-preview">' +
       keyboardMarkup() +
       '</div><div class="ty-controls">' +
-      button('practice', 'לתרגול מודרך', true, 'arrow') +
-      button('check', 'לשידור עצמאי', false, 'flag') +
+      button('practice', 'מתחילות להקליד', true, 'keyboard') +
       '</div>'
     );
   }
@@ -503,29 +509,75 @@ export function mountTyping(root, api) {
     );
   }
   function topBar() {
-    const subpage = page !== 'flight';
-    const flight = screen === 'active' || screen === 'paused';
-    const assessment = flight && run?.mode === 'check';
-    const actions = subpage
-      ? button('back', 'חזרה לתא הטייס', false, 'arrow')
-      : (flight ? '' : button('stations', 'תחנות', false, 'flag')) +
-        (assessment ? '' : button('guide', 'הדרכה', false, 'aim'));
-    return `<header class="ty-head"><div class="ty-heading"><span class="ty-emblem">${icon('keyboard')}</span>
-      <div><h1>תא הטייס</h1><p>הקלדה עיוורת בעברית</p></div></div><div class="ty-tools">${actions}</div></header>`;
+    const actions =
+      page !== 'flight'
+        ? button('back', 'חזרה', false, 'arrow')
+        : run?.mode === 'check' && screen === 'active'
+          ? ''
+          : button('tools', 'כלים', false, 'aim');
+    return (
+      '<header class="ty-head"><div class="ty-heading"><span class="ty-emblem">' +
+      icon('keyboard') +
+      '</span><h1>הקלדה עיוורת</h1></div><div class="ty-tools">' +
+      actions +
+      '</div></header>'
+    );
   }
   function flightArt() {
-    const stageStatus = passed.includes(selected)
-      ? 'התחנה הושלמה'
-      : 'תחנה ' + (selected + 1) + ' מתוך 8';
-    return `<aside class="ty-art" aria-label="תצפית מתא הטייס"><div class="ty-art-status"><i></i>${stageStatus}</div>
-      <div class="ty-art-bottom"><span>${icon('flag')} מסלול הטיסה</span><b><bdi dir="ltr">${passed.length} / 8</bdi> תחנות הושלמו</b>
-      <div class="ty-trajectory" aria-hidden="true">${stages.map((_, i) => '<i class="' + (passed.includes(i) ? 'ty-passed' : i === selected ? 'ty-selected' : '') + '"></i>').join('')}</div></div></aside>`;
+    if (
+      page === 'flight' &&
+      (screen === 'ready' || (screen === 'result' && (result.success || !result.check)))
+    )
+      return '<aside class="ty-art ty-meeting"><div data-ty-crew></div></aside>';
+    return '<aside class="ty-art"><div class="ty-static-crew"><img src="./assets/crew-roni.webp" alt=""><span><b>רוני</b><small>אלחוטנית התחנה</small></span></div></aside>';
   }
   function mapPanel() {
-    return `<section class="ty-board"><div class="ty-board-head"><h3>${hints ? '<button type="button" class="ty-map-open" data-ty="map">' + icon('keyboard') + ' מפת המקלדת</button>' : 'מפת המקלדת'}</h3>
-      ${button('hints', hints ? 'הסתרת המפה' : 'הצגת המפה', false, 'eye')}</div>
-      ${hints ? keyboardMarkup() : '<div class="ty-board-rest" aria-hidden="true"></div>'}
-      <p class="ty-hint">${hints ? '' : 'השאירי את המבט על שורת הטקסט.'}</p></section>`;
+    return (
+      '<section class="ty-board"><div class="ty-board-head"><h3>' +
+      button('map', 'מפת המקשים', false, 'keyboard') +
+      '</h3></div>' +
+      (hints ? keyboardMarkup() : '<div class="ty-board-rest"></div>') +
+      '<p class="ty-hint">' +
+      (hints ? '' : 'הביטי בשורה.') +
+      '</p></section>'
+    );
+  }
+  function toolsPanel() {
+    const check = run?.mode === 'check',
+      idle = screen === 'ready' || screen === 'result';
+    const commands = [
+      ...(idle
+        ? [button('stations', 'תחנות', false, 'flag'), button('check', 'שידור עצמאי', false, 'aim')]
+        : []),
+      ...(!check ? [button('guide', 'הדרכה', false, 'eye')] : []),
+      ...(run?.mode === 'practice'
+        ? [button('hints', hints ? 'הסתרת המפה' : 'הצגת המפה', false, 'keyboard')]
+        : []),
+      ...(screen === 'paused' ? [button('restart', 'חזרה לתדריך')] : []),
+      ...(result
+        ? [button('details', 'נתוני הטיסה'), button('practice', 'תרגול נוסף', false, 'keyboard')]
+        : []),
+    ];
+    return (
+      '<div class="ty-room ty-page"><section class="ty-console"><h2 class="ty-page-title" tabindex="-1">כלי הטיסה</h2><div class="ty-palette">' +
+      commands.join('') +
+      '</div></section>' +
+      flightArt() +
+      '</div>'
+    );
+  }
+  function detailsPanel() {
+    return (
+      '<div class="ty-room ty-page"><section class="ty-console"><h2 class="ty-page-title" tabindex="-1">נתוני הטיסה</h2><div class="ty-scores"><div><b>' +
+      result.accuracy +
+      '%</b><span>דיוק</span></div><div><b>' +
+      result.wpm +
+      '</b><span>מילים לדקה</span></div><div><b>' +
+      result.errors +
+      '</b><span>הקשות לתיקון</span></div></div></section>' +
+      flightArt() +
+      '</div>'
+    );
   }
   function pager(previous, next, index, count, noun) {
     return `<div class="ty-pager">
@@ -551,10 +603,11 @@ export function mountTyping(root, api) {
       ${pager('stations-prev', 'stations-next', stationPage, 2, 'עמוד')}</section>${flightArt()}</div>`;
   }
   function guidePanel() {
-    const [title, copy] = guide[guidePage];
+    const [title, copy] =
+      guidePage === 0 ? [stages[selected].name, stages[selected].tip] : guide[guidePage - 1];
     return `<div class="ty-room ty-page"><section class="ty-console"><span class="ty-sectionlabel">מדריך הטייסת</span>
       <h2 class="ty-page-title" tabindex="-1">${title}</h2><p class="ty-tip">${copy}</p>
-      ${pager('guide-prev', 'guide-next', guidePage, guide.length, 'כרטיס')}</section>${flightArt()}</div>`;
+      ${pager('guide-prev', 'guide-next', guidePage, guide.length + 1, 'כרטיס')}</section>${flightArt()}</div>`;
   }
   function render() {
     const guided = screen === 'active' && run?.mode === 'practice';
@@ -565,16 +618,22 @@ export function mountTyping(root, api) {
         ${keyboardMarkup()}<p>${key ? (target === ' ' ? 'רווח' : target) + ' · ' + fingers[key.finger] : 'חפשי את הבליטות על כ ועל ח.'}</p></section>`;
     };
     const room =
-      page === 'stations'
-        ? stationsPage()
-        : page === 'guide'
-          ? guidePanel()
-          : page === 'map'
-            ? fullMap()
-            : `<div class="ty-room ty-${screen}${guided ? ' ty-guided' : ''}"><section class="ty-console">${sessionMarkup()}</section>
-        ${guided ? mapPanel() : flightArt()}</div>`;
+      page === 'tools'
+        ? toolsPanel()
+        : page === 'details'
+          ? detailsPanel()
+          : page === 'stations'
+            ? stationsPage()
+            : page === 'guide'
+              ? guidePanel()
+              : page === 'map'
+                ? fullMap()
+                : `<div class="ty-room ty-${screen}${guided ? ' ty-guided' : screen === 'active' ? ' ty-independent' : ''}"><section class="ty-console">${sessionMarkup()}</section>
+         ${guided ? mapPanel() : screen === 'active' ? '' : flightArt()}</div>`;
     root.innerHTML = `<section class="ty-lab" lang="he" dir="rtl"><div class="ty-frame">${topBar()}${room}</div></section>`;
+    refreshCrew();
     const commands = [
+      ['tools', 'כלי ההקלדה'],
       ['pause', 'הפסקה ושמירת המקום'],
       ['resume', 'המשיכי בהקלדה'],
       ['stations', 'תחנות ההקלדה'],
@@ -598,6 +657,15 @@ export function mountTyping(root, api) {
       const key = byLetter.get(run.lines[run.line][run.pos]);
       q('[data-key="' + key.code + '"]')?.classList.add('ty-target');
     }
+  }
+  function refreshCrew() {
+    const crew = q('[data-ty-crew]');
+    if (crew)
+      api.showCrew?.(
+        crew,
+        screen === 'result' ? 'complete' : 'welcome',
+        'typing-' + screen + '-' + selected + '-' + encounter,
+      );
   }
   function refresh() {
     const line = run.lines[run.line],
@@ -650,8 +718,23 @@ export function mountTyping(root, api) {
     root.querySelectorAll('.ty-key.ty-target').forEach((k) => k.classList.remove('ty-target'));
     if (run.mode === 'practice' && hints) {
       q('[data-key="' + key.code + '"]')?.classList.add('ty-target');
-      q('.ty-hint').textContent =
-        char === ' ' ? 'מקש הרווח · אגודל' : char + ' · ' + fingers[key.finger];
+      const bars =
+        key.finger === 8
+          ? ''
+          : '<span class="ty-fingers" aria-hidden="true">' +
+            fingers
+              .slice(0, 8)
+              .map((_, i) => '<i class="' + (i === key.finger ? 'ty-lit' : '') + '"></i>')
+              .join('') +
+            '</span>';
+      q('.ty-hint').innerHTML =
+        '<span class="ty-current-cue"><span class="ty-cue-letter">' +
+        (char === ' ' ? '␣' : char) +
+        '</span>' +
+        bars +
+        '<span>' +
+        (char === ' ' ? 'אגודל · רווח' : fingers[key.finger]) +
+        '</span></span>';
     }
   }
   function handleKey(e) {
@@ -726,6 +809,7 @@ export function mountTyping(root, api) {
       const step = e.target.closest('[data-stage]');
       if (step && screen !== 'active' && screen !== 'paused') {
         selected = Number(step.dataset.stage);
+        encounter++;
         page = 'flight';
         screen = 'ready';
         result = null;
@@ -736,8 +820,8 @@ export function mountTyping(root, api) {
       }
       const b = e.target.closest('[data-ty]');
       const action = b?.dataset.ty;
-      if (action === 'stations' || action === 'guide' || action === 'map') {
-        if (run?.mode === 'check') return;
+      if (['tools', 'details', 'stations', 'guide', 'map'].includes(action)) {
+        if (run?.mode === 'check' && !(action === 'tools' && screen === 'paused')) return;
         if (screen === 'active') pause(false);
         page = action;
         stationPage = Math.floor(selected / 4);
@@ -748,13 +832,13 @@ export function mountTyping(root, api) {
         const previous = page;
         page = 'flight';
         render();
-        (q('[data-ty="resume"]') || q('[data-ty="' + previous + '"]'))?.focus({
+        (q('[data-ty="resume"]') || q('[data-ty="' + previous + '"]') || q('[data-ty="tools"]'))?.focus({
           preventScroll: true,
         });
       } else if (['stations-next', 'stations-prev', 'guide-next', 'guide-prev'].includes(action)) {
         const delta = action.endsWith('-next') ? 1 : -1;
         if (page === 'stations') stationPage = Math.max(0, Math.min(1, stationPage + delta));
-        else guidePage = Math.max(0, Math.min(guide.length - 1, guidePage + delta));
+        else guidePage = Math.max(0, Math.min(guide.length, guidePage + delta));
         render();
         q('.ty-page-title').focus({ preventScroll: true });
       } else if (action === 'practice' || action === 'check') start(action);
@@ -767,6 +851,8 @@ export function mountTyping(root, api) {
         q('.ty-input').focus({ preventScroll: true });
       } else if (action === 'restart' || action === 'next') {
         if (action === 'next') selected = nextStation();
+        page = 'flight';
+        encounter++;
         run = null;
         screen = 'ready';
         save();
@@ -774,9 +860,10 @@ export function mountTyping(root, api) {
         q('[data-ty="practice"]').focus({ preventScroll: true });
       } else if (action === 'hints') {
         hints = !hints;
+        page = 'flight';
         save();
         render();
-        q('.ty-input').focus({ preventScroll: true });
+        (q('.ty-input') || q('[data-ty="resume"]'))?.focus({ preventScroll: true });
       } else if (screen === 'active' && e.target.closest('.ty-reader,.ty-kb'))
         q('.ty-input').focus({ preventScroll: true });
     },
@@ -789,6 +876,7 @@ export function mountTyping(root, api) {
     },
     options,
   );
+  window.addEventListener('academy-crew-quiet', refreshCrew, options);
   window.addEventListener('blur', () => pause(), options);
   window.addEventListener('pagehide', () => pause(false), options);
   const observer = new ResizeObserver(() => {
