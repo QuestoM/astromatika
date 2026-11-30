@@ -487,7 +487,7 @@ export function mountMorse(root, api) {
       else goto(previous === 'intro' ? 'intro' : 'lobby');
     }
     try {
-      const { mountMorseIntro } = await import('./morse-intro.js');
+      const { mountMorseIntro } = await import('./morse-intro.js?v=4');
       if (gone || serial !== introSerial) return;
       introCleanup = mountMorseIntro(root, {
         load: () => state.foundation,

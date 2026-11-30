@@ -7,7 +7,33 @@ const read = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(ke
 export async function checkBeginnerEntry(browser, base) {
   const page = await browser.newPage({ viewport: { width: 390, height: 700 }, reducedMotion: 'reduce' });
   try {
-    await page.goto(base + '#morse');
+    let releaseStyle;
+    let requestObserved;
+    const pendingStyle = new Promise((resolve) => {
+      releaseStyle = resolve;
+    });
+    const requested = new Promise((resolve) => {
+      requestObserved = resolve;
+    });
+    await page.route('**/morse-intro.css*', async (route) => {
+      requestObserved();
+      await pendingStyle;
+      await route.continue();
+    });
+    await page.goto(base + '#morse', { waitUntil: 'domcontentloaded' });
+    await requested;
+    try {
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
+      assert.equal(
+        await page.locator('[data-mi]').count(),
+        0,
+        'Beginner controls are shown only once styled',
+      );
+    } finally {
+      releaseStyle();
+    }
     const start = page.locator('[data-mi="start"]');
     await start.waitFor();
     const copy = await page.locator('main').innerText();

@@ -30,7 +30,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    link.href = './' + id + '.css?v=3';
+    link.href = './' + id + '.css?v=4';
     styles.set(id, ready);
     document.head.append(link);
   }

@@ -141,18 +141,7 @@ const symbolButton = (id, text, cls = '', extra = '') =>
   '>' +
   text +
   '</button>';
-function stylesheet() {
-  const url = new URL('./morse-intro.css', import.meta.url).href;
-  if ([...document.querySelectorAll('link[rel="stylesheet"]')].some((link) => link.href === url))
-    return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = url;
-  document.head.append(link);
-}
-
 export function mountMorseIntro(root, api) {
-  stylesheet();
   const state = initialRecord(api.load() || {});
   let screen = state.started
     ? state.finished
