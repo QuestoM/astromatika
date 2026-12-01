@@ -33,6 +33,7 @@
         '#log" data-nav="log" aria-label="יומן הטיסה">' +
         icon('log') +
         '<span class="ac-wide">יומן הטיסה</span><span class="ac-short">יומן</span></a></nav>' +
+        '<button type="button" class="ac-account" aria-label="חשבון האקדמיה"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3.7"/><path d="M4 21c0-5 3.5-8 8-8s8 3 8 8"/></svg><span>חשבון</span></button>' +
         '<div class="ac-tools"><button class="ac-trigger" type="button" aria-expanded="false" aria-controls="ac-tools-panel" aria-label="כלים ופעולות">' +
         '<img src="./assets/pilot.svg" width="27" height="27" alt=""><span class="ac-wide">כלים</span>' +
         icon('down') +
@@ -42,6 +43,35 @@
       this.menu = this.querySelector('.ac-menu');
       this.controller = new AbortController();
       const options = { signal: this.controller.signal };
+      const account = this.querySelector('.ac-account');
+      const updateAccount = () => {
+        const user = window.AstroAccounts?.status().user;
+        account.querySelector('span').textContent = user?.name || 'חשבון';
+        account.setAttribute(
+          'aria-label',
+          user ? 'החשבון של ' + user.name : 'חשבון האקדמיה, כניסה או הרשמה',
+        );
+        account.title = account.getAttribute('aria-label');
+      };
+      updateAccount();
+      account.addEventListener(
+        'click',
+        async () => {
+          const accounts = window.AstroAccounts;
+          if (!accounts) return;
+          if (location.protocol === 'file:') {
+            location.assign(accounts.cloudOrigin + '/?account=1');
+            return;
+          }
+          try {
+            await accounts.open();
+          } catch {
+            window.alert('מסך החשבון לא נטען. בדקי את החיבור ונסי שוב.');
+          }
+        },
+        options,
+      );
+      window.addEventListener('academy-account-changed', updateAccount, options);
       this.trigger.addEventListener('click', () => this.toggle(this.menu.hidden), options);
       this.addEventListener(
         'keydown',
@@ -201,7 +231,10 @@
         title = 'ספר המותג';
         actions = [
           link('מסמך המקור', 'https://github.com/QuestoM/astromatika/blob/main/BRAND_BOOK.md'),
-          link('אפיון הלמידה', 'https://github.com/QuestoM/astromatika/blob/main/LEARNING_DESIGN.md'),
+          link(
+            'אפיון הלמידה',
+            'https://github.com/QuestoM/astromatika/blob/main/LEARNING_DESIGN.md',
+          ),
         ];
       } else {
         actions = [daily, skills];

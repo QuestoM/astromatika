@@ -1,0 +1,461 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { chromium, webkit, devices } from 'playwright';
+
+const root = new URL('../', import.meta.url);
+const fileTypes = {
+  html: 'text/html',
+  js: 'text/javascript',
+  css: 'text/css',
+  svg: 'image/svg+xml',
+  webp: 'image/webp',
+  woff2: 'font/woff2',
+  json: 'application/json',
+};
+
+async function serve() {
+  const server = createServer(async (req, res) => {
+    const name = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
+    if (!/^(?:assets\/)?[\w.-]+$/.test(name)) {
+      res.writeHead(404).end();
+      return;
+    }
+    try {
+      const body = await readFile(new URL(name, root));
+      res
+        .writeHead(200, {
+          'Content-Type': fileTypes[name.split('.').at(-1)] || 'application/octet-stream',
+        })
+        .end(body);
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  await new Promise((resolve, reject) =>
+    server.once('error', reject).listen(0, '127.0.0.1', resolve),
+  );
+  return server;
+}
+const afterLayout = (page) =>
+  page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+async function fits(page, label, scope = 'main') {
+  await afterLayout(page);
+  const failures = await page.evaluate((scope) => {
+    const vv = window.visualViewport,
+      r = {
+        left: vv.offsetLeft,
+        top: vv.offsetTop,
+        right: vv.offsetLeft + vv.width,
+        bottom: vv.offsetTop + vv.height,
+      };
+    const bad = [],
+      main = document.querySelector(scope);
+    if (!main) return ['missing ' + scope];
+    if (
+      document.documentElement.scrollWidth > innerWidth + 1 ||
+      document.documentElement.scrollHeight > innerHeight + 1
+    )
+      bad.push('document overflow');
+    for (const el of main.querySelectorAll(
+      'button:not(:disabled),a[href],input:not([type="hidden"]),select,textarea,.ty-reader,.sc-reading,.mi-progress,.rq-visible,#book-page',
+    )) {
+      if (
+        el.closest('template,[inert],[aria-hidden="true"],[hidden]') ||
+        getComputedStyle(el).visibility === 'hidden'
+      )
+        continue;
+      const b = el.getBoundingClientRect();
+      if (!b.width || !b.height) continue;
+      const name =
+        el.getAttribute('aria-label') || el.textContent.trim().slice(0, 35) || el.className;
+      if (
+        b.left < r.left - 1 ||
+        b.top < r.top - 1 ||
+        b.right > r.right + 1 ||
+        b.bottom > r.bottom + 1
+      )
+        bad.push('outside visible viewport: ' + name);
+      if (
+        el.matches('button,a,input,select,textarea') &&
+        !el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))
+      )
+        bad.push('tap intercepted: ' + name);
+    }
+    return bad;
+  }, scope);
+  assert.deepEqual(failures, [], label);
+}
+// Headless mobile profiles do not show an operating-system keyboard. Exercise the
+// browser's visualViewport resize consumer while the layout viewport stays put.
+async function keyboardViewport(page, height) {
+  await page.evaluate((value) => {
+    const vv = window.visualViewport;
+    if (value === null) delete vv.height;
+    else Object.defineProperty(vv, 'height', { configurable: true, get: () => value });
+    vv.dispatchEvent(new Event('resize'));
+  }, height);
+  await afterLayout(page);
+}
+async function nativeText(page, field, text) {
+  await field.tap();
+  assert.ok(
+    await field.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize) >= 16),
+    'phone text input should remain readable while focused',
+  );
+  await page.keyboard.insertText(text);
+}
+const tap = (page, selector) =>
+  page
+    .locator(selector + ':visible')
+    .first()
+    .tap();
+async function findOnPages(page, selector, nextSelector) {
+  for (let i = 0; i < 36; i++) {
+    const target = page.locator(selector + ':visible').first();
+    if (await target.isVisible()) return target;
+    const next = page.locator(nextSelector + ':visible').first();
+    assert.ok(
+      (await next.isVisible()) &&
+        (await next.isEnabled()) &&
+        (await next.getAttribute('aria-disabled')) !== 'true',
+      'not reachable: ' + selector,
+    );
+    await next.tap();
+  }
+  throw new Error('pager did not converge for ' + selector);
+}
+async function openHelp(page, label) {
+  await tap(page, 'academy-header .ac-trigger');
+  await fits(page, 'open game tools', 'academy-header .ac-menu');
+  await page.getByRole('button', { name: label, exact: true }).tap();
+}
+async function inspectHome(page, base) {
+  await page.goto(base + '#home');
+  await page.locator('.st-grid').waitFor();
+  const seen = new Set();
+  for (let i = 0; i < 20; i++) {
+    await fits(page, 'area map ' + i);
+    for (const href of await page
+      .locator('.st-card:visible')
+      .evaluateAll((es) => es.map((e) => e.getAttribute('href'))))
+      seen.add(href);
+    const next = page.locator('[data-turn="1"]:visible').first();
+    if (!(await next.isVisible()) || (await next.getAttribute('aria-disabled')) === 'true') break;
+    await next.tap();
+  }
+  for (const area of [
+    '#area/skills',
+    '#physics',
+    '#astronomy',
+    '#area/thinking',
+    '#area/classroom',
+    '#area/english',
+  ])
+    assert.ok(seen.has(area), area + ' missing from map');
+  await page.reload();
+  await (await findOnPages(page, '.st-card[href="#area/skills"]', '[data-turn="1"]')).tap();
+  await page.locator('.st-card[href="#typing"]').waitFor({ state: 'attached' });
+  await (await findOnPages(page, '.st-card[href="#typing"]', '[data-turn="1"]')).tap();
+  await page.locator('[data-ty="practice"]').waitFor();
+  await page.goBack();
+  await page.locator('.st-grid').waitFor();
+  assert.equal(new URL(page.url()).hash, '#area/skills');
+  for (const area of ['classroom', 'english']) {
+    await page.goto(base + '#area/' + area);
+    await page.locator('.st-coming').waitFor();
+    await fits(page, area + ' map');
+  }
+  await page.goto(base + '#log');
+  await page.locator('.st-grid').waitFor();
+  await fits(page, 'flight journal');
+}
+async function typing(page, base, portrait, landscape) {
+  await page.goto(base + '#typing');
+  await tap(page, '[data-ty="practice"]');
+  const input = page.locator('.ty-input');
+  const target = page.locator('.ty-reader .ty-current');
+  const first = await target.innerText();
+  assert.match(first, /[כח]/);
+  await keyboardViewport(page, Math.min(305, portrait.height - 230));
+  await nativeText(page, input, first); // committed software text (no physical KeyboardEvent.code)
+  const next = await target.innerText();
+  assert.equal(await page.locator('.ty-reader .ty-correct').count(), 1);
+  await fits(page, 'Hebrew typing, portrait keyboard');
+  await page.setViewportSize(landscape);
+  await keyboardViewport(page, 173);
+  await fits(page, 'Hebrew typing, landscape keyboard');
+  await nativeText(page, input, 'א'); // the first station contains only כ, ח and spaces
+  assert.ok((await page.locator('.ty-feedback').innerText()).trim());
+  assert.equal(await target.innerText(), next);
+  await fits(page, 'landscape typing after error');
+  await keyboardViewport(page, null);
+  // Android Chrome can resize both viewports, leaving just one 41px row.
+  await page.setViewportSize({width: landscape.width, height: 41});
+  await fits(page,'one-row landscape typing');
+  assert.ok(await input.evaluate(e=>e===document.activeElement));
+  await page.setViewportSize(landscape);
+  await afterLayout(page);
+  assert.ok(await page.locator('academy-header .ac-trigger').isVisible(), 'navigation restored after typing keyboard');
+  await page.setViewportSize(portrait);
+  await page.reload();
+  await tap(page, '[data-ty="resume"]');
+  assert.equal(await target.innerText(), next, 'resumed at a different character');
+  assert.equal(await page.locator('.ty-reader .ty-correct').count(), 1);
+  await tap(page, '[data-ty="pause"]');
+  await fits(page, 'resumed typing');
+}
+async function morse(page, base, portrait, landscape, chromiumTouch) {
+  await page.goto(base + '#morse');
+  await tap(page, '[data-mi="start"]');
+  const key = page.locator('[data-mi="key"]');
+  await key.waitFor();
+  if (chromiumTouch) {
+    // Chromium's trusted touch protocol supports holding as well as tapping.
+    const cdp = await page.context().newCDPSession(page),
+      bounds = await key.boundingBox();
+    try {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }],
+      });
+      await new Promise((r) => setTimeout(r, 560));
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+      await cdp.detach();
+    }
+    await tap(page, '[data-mi="coach"]');
+    await key.waitFor();
+    assert.equal(await page.locator('.mi-progress').getAttribute('aria-valuenow'), '0');
+  }
+  await key.tap();
+  await key.tap();
+  assert.equal(
+    await page.locator('.mi-progress').getAttribute('aria-valuenow'),
+    '1',
+    'a touch pulse must work independently',
+  );
+  await page.reload();
+  await key.waitFor();
+  assert.equal(await page.locator('.mi-progress').getAttribute('aria-valuenow'), '1');
+  await page.setViewportSize(landscape);
+  await fits(page, 'Morse touch signal after rotation');
+  await page.setViewportSize(portrait);
+  await openHelp(page, 'עזרה בתרגיל');
+  await tap(page, '[data-mi="exit"]');
+  await tap(page, '[data-m="lab"]');
+  const input = page.locator('#ms-lab-text');
+  await input.fill('');
+  await nativeText(page, input, 'שלום');
+  await keyboardViewport(page, 305);
+  await fits(page, 'telegram, portrait keyboard');
+  await page.setViewportSize(landscape);
+  await keyboardViewport(page, 173);
+  assert.equal(await input.inputValue(), 'שלום');
+  await fits(page, 'telegram, landscape keyboard');
+  await tap(page, '.ms-lab-form button[type="submit"]');
+  assert.ok(
+    (await page.locator('.ms-lab-output').innerText()).trim(),
+    'telegram did not produce a signal',
+  );
+  await fits(page, 'telegram output with landscape keyboard');
+  await keyboardViewport(page, 103);
+  await fits(page, 'telegram output in the shortest landscape keyboard viewport');
+  await keyboardViewport(page, null);
+  await input.tap();
+  await page.setViewportSize({width:landscape.width,height:41});
+  await fits(page,'one-row landscape telegram');
+  await page.setViewportSize(landscape);
+  await afterLayout(page);
+  assert.ok(await page.locator('academy-header .ac-trigger').isVisible(), 'navigation restored after Morse keyboard');
+  await page.setViewportSize(portrait);
+}
+async function research(page, base, portrait, landscape) {
+  for (const [index, mode] of ['analogies', 'context', 'quant', 'expedition'].entries()) {
+    await page.goto(base + '#' + mode);
+    await tap(page, '[data-rq="start"]');
+    if (mode !== 'expedition') await tap(page, '[data-rq="try"]');
+    await page.locator('.rq-play').waitFor();
+    await page.setViewportSize(index % 2 ? landscape : portrait);
+    await fits(page, mode + ' prompt');
+    const open = page.locator('[data-rq="choices"]:visible').first();
+    if (await open.isVisible()) await open.tap();
+    const seen = new Set();
+    let last;
+    for (let i = 0; i < 4; i++) {
+      await fits(page, mode + ' answer page ' + i);
+      const choices = page.locator('[data-choice]:visible');
+      for (const b of await choices.all()) {
+        const n = await b.getAttribute('data-choice');
+        seen.add(n);
+        last = b;
+      }
+      if (seen.size === 4) break;
+      await tap(page, '[data-rq="choices-next"]');
+    }
+    assert.equal(seen.size, 4, mode + ' must expose all four choices');
+    if (mode === 'analogies') {
+      const direction = await page
+        .locator('.rq-choice-pair:visible')
+        .first()
+        .evaluate((e) => {
+          const a = e.firstElementChild.getBoundingClientRect(),
+            b = e.lastElementChild.getBoundingClientRect();
+          return a.x > b.x && getComputedStyle(e).direction === 'rtl';
+        });
+      assert.ok(direction, 'the first Hebrew phrase must stay on the right');
+    }
+    await last.tap();
+    await page.locator('[data-rq="next"]').waitFor();
+    const feedback = await page.locator('.rq-document h2').innerText();
+    await fits(page, mode + ' feedback');
+    await page.reload();
+    await page.locator('[data-rq="next"]').waitFor();
+    assert.equal(
+      await page.locator('.rq-document h2').innerText(),
+      feedback,
+      'feedback not restored',
+    );
+    await tap(page, '[data-rq="next"]');
+    await page.setViewportSize(portrait);
+  }
+}
+async function science(page, base, portrait, landscape) {
+  await page.goto(base + '#physics');
+  await page.locator('.sc-map').waitFor();
+  await fits(page, 'physics atlas');
+  await tap(page, '.sc-map-hero a[href="#physics/inertia"]');
+  await page.locator('canvas.sc-instrument').waitFor();
+  await fits(page, 'physics bench');
+  await tap(page, '[data-sc="pin"]');
+  const slider = await findOnPages(
+    page,
+    '.sc-visible [data-param="pulse"]',
+    '[data-sc="read-next"]',
+  );
+  // Tap toward the end of the range rather than injecting a programmatic value.
+  await slider.tap({
+    position: {
+      x: Math.floor((await slider.boundingBox()).width * 0.88),
+      y: Math.floor((await slider.boundingBox()).height / 2),
+    },
+  });
+  await tap(page, '[data-sc="compare-free"]');
+  await page.locator('[data-compare-time]').waitFor();
+  await page.setViewportSize(landscape);
+  await fits(page, 'physics synchronized comparison');
+  await tap(page, '[data-sc="compare-play"]');
+  await tap(page, '[data-sc="close"]');
+  await page.goto(base + '#astronomy');
+  await page.locator('.sc-map').waitFor();
+  await tap(page, '.sc-map-hero a[href="#astronomy/lunar-phases"]');
+  const canvas = page.locator('.sc-instrument');
+  await canvas.waitFor();
+  const rect = await canvas.boundingBox(),
+    scale = Math.min(rect.width / 800, rect.height / 400);
+  const target = {
+    x: rect.x + (rect.width - 800 * scale) / 2 + 355 * scale,
+    y: rect.y + (rect.height - 400 * scale) / 2 + 200 * scale,
+  };
+  await page.touchscreen.tap(target.x, target.y); // opposite side of the lunar orbit
+  const control = await findOnPages(
+    page,
+    '.sc-visible [data-param="phase"]',
+    '[data-sc="read-next"]',
+  );
+  const chosen = await control.inputValue();
+  assert.equal(chosen, '4');
+  await page.locator('.sc-reading').waitFor();
+  await page.reload();
+  await canvas.waitFor();
+  const restored = await findOnPages(
+    page,
+    '.sc-visible [data-param="phase"]',
+    '[data-sc="read-next"]',
+  );
+  assert.equal(await restored.inputValue(), chosen, 'lunar touch setting did not persist');
+  await page.setViewportSize(portrait);
+  await fits(page, 'resumed lunar bench');
+}
+async function book(page, base) {
+  await page.goto(base + 'brand.html#science');
+  await page.locator('#book-page > *').first().waitFor();
+  await fits(page, 'science book');
+  const position = await page.locator('#book-place').innerText();
+  await tap(page, '#next');
+  assert.notEqual(await page.locator('#book-place').innerText(), position);
+  const href = page.url();
+  await page.reload();
+  await page.locator('#book-page > *').first().waitFor();
+  assert.equal(page.url(), href);
+  await fits(page, 'reopened science book');
+}
+async function runProfile(engine, label, descriptor, portrait, landscape, base) {
+  const browser = await engine.launch();
+  let phase = 'launch';
+  try {
+    const context = await browser.newContext({
+      ...descriptor,
+      viewport: portrait,
+      screen: portrait,
+      locale: 'he-IL',
+      reducedMotion: 'reduce',
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.setDefaultTimeout(6500);
+    page.on('pageerror', (e) => errors.push(e.message));
+    const flows = {
+      home: () => inspectHome(page, base),
+      typing: () => typing(page, base, portrait, landscape),
+      morse: () => morse(page, base, portrait, landscape, engine === chromium),
+      research: () => research(page, base, portrait, landscape),
+      science: () => science(page, base, portrait, landscape),
+      book: () => book(page, base),
+    };
+    for (const [name, go] of Object.entries(flows)) {
+      phase = name;
+      await go();
+      assert.deepEqual(errors, []);
+      console.log('PASS', label, name);
+    }
+  } catch (e) {
+    throw new Error(label + ' / ' + phase + ': ' + e.message, { cause: e });
+  } finally {
+    await browser.close();
+  }
+}
+
+const server = process.env.ACADEMY_URL ? null : await serve();
+const base = (process.env.ACADEMY_URL || 'http://127.0.0.1:' + server.address().port).replace(
+  /\/?$/,
+  '/',
+);
+try {
+  const attempts = await Promise.allSettled([
+    runProfile(
+      webkit,
+      'iPhone SE / WebKit',
+      devices['iPhone SE'],
+      { width: 320, height: 568 },
+      { width: 568, height: 320 },
+      base,
+    ),
+    runProfile(
+      chromium,
+      'small Android / Chromium',
+      devices['Pixel 5'],
+      { width: 360, height: 640 },
+      { width: 640, height: 360 },
+      base,
+    ),
+  ]);
+  const failures = attempts.filter((a) => a.status === 'rejected').map((a) => a.reason);
+  if (failures.length)
+    throw new AggregateError(failures, failures.map((e) => e.message).join('\n'));
+} finally {
+  if (server) await new Promise((resolve) => server.close(resolve));
+}

@@ -92,7 +92,7 @@ export function finishComparison(scene, record) {
   r.phase = 'result';
   record.attempts++;
   record.discoveries++;
-  record.history = [...record.history, { index: r.index, correct, assisted }].slice(-32);
+  record.history = [...record.history, { id: r.id, sequence: record.attempts, index: r.index, correct, assisted }].slice(-32);
   if (correct && r.guided) record.guidedDone = true;
   record.needsCoach = !correct || (!r.guided && r.helped);
   const prior = Object.fromEntries(record.clean.map((id) => [id, 1]));

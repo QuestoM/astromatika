@@ -1,0 +1,759 @@
+// npm run test:accounts                         production handlers, isolated memory store
+// npm run test:accounts -- --azurite            new disposable table on localhost:10002
+// npm run test:accounts -- --base=https://HOST  same UI flow on the deployed account host
+// Add --pages=https://questom.github.io/astromatika/ to test the Pages handoff.
+// With --pages only, both public origins are mapped to the loopback fixture.
+import { randomBytes, randomInt } from 'node:crypto';
+import { parseArgs } from 'node:util';
+import { chromium, request as requestFactory } from 'playwright';
+
+const { values } = parseArgs({
+  options: {
+    base: { type: 'string' },
+    pages: { type: 'string' },
+    azurite: { type: 'boolean', default: false },
+  },
+});
+const target = values.base || process.env.ACADEMY_TEST_BASE;
+const pages = values.pages || process.env.ACADEMY_TEST_PAGES;
+const pagesHome = 'https://questom.github.io/astromatika/';
+const officialCloud = 'https://agreeable-stone-0f5f9ac0f.8.azurestaticapps.net';
+const username = 'qa-ui-' + randomBytes(7).toString('hex');
+const password = String(randomInt(1000000)).padStart(6, '0');
+const wrongPassword = ((Number(password[0]) + 1) % 10) + password.slice(1);
+const legacyKey = 'astromatika.progress.v1';
+const badge = { first: 'המראה ראשונה', world: 'כוכב הסדרות', exam: 'טיסת מבחן' };
+const endpoint = '/api/academy/';
+class CheckFailure extends Error {}
+function check(ok, reason) {
+  if (!ok) throw new CheckFailure(reason);
+}
+let step = 'startup',
+  base,
+  createdId,
+  deleted = false,
+  interrupted = false,
+  cleanupPromise;
+const sanitized = (e) =>
+  e instanceof CheckFailure
+    ? e.message
+    : e.name === 'TimeoutError'
+      ? 'timed out'
+      : 'unexpected ' + (e.name || 'error');
+function milestone(name) {
+  check(!interrupted, 'Interrupted.');
+  step = name;
+  console.log('Account UI · ' + name);
+}
+function localHost(url) {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
+}
+function validateTarget(value) {
+  const u = new URL(value);
+  check(
+    !u.username && !u.password && !u.search && !u.hash,
+    'Use an origin without credentials, query or fragment.',
+  );
+  check(
+    u.pathname === '/' &&
+      (u.protocol === 'https:' || (u.protocol === 'http:' && localHost(u.href))),
+    'Use the HTTPS account origin or a local loopback origin.',
+  );
+  return u.origin;
+}
+async function go(p, path = '/', onPages = false) {
+  const dest = onPages ? new URL(path.slice(1), pagesHome) : new URL(path, base);
+  await p.goto(dest.href, { waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => typeof window.AstroAccounts?.open === 'function');
+  check(
+    await p.evaluate(
+      (wantPages) => (wantPages ? AstroAccounts.onPages : AstroAccounts.onCloud),
+      onPages,
+    ),
+    'The selected host does not serve the expected version of the account-enabled client.',
+  );
+}
+
+// Local two-origin mode preserves the browser URLs, CSP, cookies, the form POST,
+// history redirects and origin-specific storage. Every network request is routed
+// to a loopback fixture or explicitly blocked.
+async function routeTwoOrigins(context) {
+  await context.route('**/*', async (route) => {
+    const req = route.request(),
+      u = new URL(req.url());
+    const isPages =
+      u.origin === new URL(pagesHome).origin && u.pathname.startsWith('/astromatika/');
+    if (!isPages && u.origin !== base) {
+      await route.abort();
+      return;
+    }
+    const pathname = isPages ? '/' + u.pathname.slice('/astromatika/'.length) : u.pathname;
+    const headers = await req.allHeaders();
+    delete headers.host;
+    delete headers['content-length'];
+    try {
+      const raw = await fetch(fixture.base + pathname + u.search, {
+        method: req.method(),
+        headers,
+        ...(req.postDataBuffer() ? { body: req.postDataBuffer() } : {}),
+        redirect: 'manual',
+      });
+      const out = Object.fromEntries(raw.headers);
+      for (const h of ['transfer-encoding', 'connection', 'keep-alive', 'content-length'])
+        delete out[h];
+      await route.fulfill({
+        status: raw.status,
+        headers: out,
+        body: Buffer.from(await raw.arrayBuffer()),
+      });
+    } catch {
+      await route.abort().catch(() => {});
+    }
+  });
+}
+async function device(browser, mobile = false) {
+  const context = await browser.newContext({
+    viewport: mobile ? { width: 390, height: 700 } : { width: 1280, height: 750 },
+    isMobile: mobile,
+    hasTouch: mobile,
+    reducedMotion: 'reduce',
+    locale: 'he-IL',
+  });
+  if (pages && fixture) await routeTwoOrigins(context);
+  if (localHost(base))
+    await context.addInitScript(() => {
+      window.__astroLocalAccounts = true;
+    });
+  const page = await context.newPage();
+  page.setDefaultTimeout(target ? 18000 : 7000);
+  return page;
+}
+async function seedLegacy(p, math, onPages = false) {
+  // A save from the pre-account version: deliberately has no awards ledger or account envelope.
+  await go(p, '/', onPages);
+  await p.evaluate(
+    ([key, save]) => localStorage.setItem(key, JSON.stringify(save)),
+    [legacyKey, math],
+  );
+  await p.reload({ waitUntil: 'domcontentloaded' });
+}
+const dialog = (p) => p.locator('dialog.aa-dialog[open]');
+const action = (p, id) =>
+  dialog(p)
+    .locator('[data-aa="' + id + '"]:visible')
+    .first()
+    .click();
+async function openAccount(p) {
+  await go(p);
+  await p.locator('academy-header .ac-account').click();
+  await dialog(p).waitFor();
+}
+async function fromPages(p, attach) {
+  await go(p, '/', true);
+  await p.locator('academy-header .ac-account').click();
+  await dialog(p).locator('[data-aa=with-guest]').waitFor();
+  check(
+    (await dialog(p).locator('[type=password]').count()) === 0,
+    'Credentials must only be entered on the account origin.',
+  );
+  const act = action(p, attach ? 'with-guest' : 'no-guest');
+  if (attach) {
+    const receipt = p.waitForResponse(
+      (r) =>
+        new URL(r.url()).origin === base &&
+        new URL(r.url()).pathname === endpoint + 'handoff' &&
+        r.request().method() === 'POST',
+    );
+    const [response] = await Promise.all([receipt, act]);
+    check(response.status() === 200, 'Pages guest transfer was not accepted.');
+  } else await act;
+  await p.waitForURL((u) => u.origin === base);
+  await dialog(p).locator('form[data-kind=login]').waitFor();
+}
+async function returnedToPages(p) {
+  await p.waitForURL(
+    (u) => u.origin === new URL(pagesHome).origin && u.pathname.startsWith('/astromatika/'),
+  );
+  await p.waitForFunction(
+    () => window.AstroAccounts?.onPages && !new URL(location.href).searchParams.has('guest'),
+  );
+  await p.reload({ waitUntil: 'domcontentloaded' });
+  check(
+    new URL(p.url()).origin === new URL(pagesHome).origin,
+    'Returning guest was automatically redirected back to the account origin.',
+  );
+}
+async function closeAccount(p) {
+  await action(p, 'close');
+  await p.locator('dialog.aa-dialog[open]').waitFor({ state: 'hidden' });
+}
+async function formSubmit(p, mode, secret, expectedStatus) {
+  const f = dialog(p).locator('form[data-kind="' + mode + '"]');
+  if (mode!=='delete'){
+    const loginName=f.locator('[name=username]');
+    if(await loginName.isEditable())await loginName.fill(username);
+    else check(await loginName.inputValue()===username,'The locked reauthentication identity did not match this account.');
+  }
+  await f.locator('[name=password]').fill(secret);
+  const route = endpoint + (mode === 'delete' ? 'account' : mode);
+  const [response] = await Promise.all([
+    p.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === route &&
+        r.request().method() === (mode === 'delete' ? 'DELETE' : 'POST'),
+    ),
+    f.locator('button[type=submit]').click(),
+  ]);
+  check(
+    response.status() === expectedStatus,
+    mode + ' returned HTTP ' + response.status() + ' instead of ' + expectedStatus + '.',
+  );
+  return response;
+}
+async function signed(p) {
+  await dialog(p).getByRole('button', { name: 'למשחק', exact: true }).waitFor();
+  await dialog(p).getByRole('button', { name: 'למשחק', exact: true }).click();
+  await p.locator('dialog.aa-dialog[open]').waitFor({ state: 'hidden' });
+  check(
+    (await p.locator('.ac-account').getAttribute('aria-label'))?.includes(username),
+    'Header did not switch to the authenticated user.',
+  );
+}
+async function syncProfile(p) {
+  await openAccount(p);
+  const button = dialog(p).locator('[data-aa=sync]');
+  await button.waitFor();
+  await Promise.all([
+    p.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === endpoint + 'progress' &&
+        r.request().method() === 'GET' &&
+        r.status() === 200,
+    ),
+    button.click(),
+  ]);
+  await dialog(p).locator('.aa-status').filter({ hasText: 'מסונכרנת לחשבון' }).waitFor();
+  await p.waitForFunction(
+    () => !document.querySelector('.aa-dialog[open]')?.hasAttribute('aria-busy'),
+  );
+  await closeAccount(p);
+}
+async function visibleMath(p, selector) {
+  const option = () => p.locator(selector + ':visible').first();
+  if (await option().isVisible()) return option();
+  const controls = p.locator('dialog[open] .sheet-nav:visible button');
+  if ((await controls.count()) >= 2) {
+    const prev = controls.first(),
+      next = controls.last();
+    for (let i = 0; i < 10 && (await prev.isEnabled()); i++) await prev.click();
+    for (let i = 0; i < 10 && !(await option().isVisible()) && (await next.isEnabled()); i++)
+      await next.click();
+  }
+  await option().waitFor();
+  return option();
+}
+async function badgeState(p, expectedXp, expected, onPages = false) {
+  await go(p, '/math.html', onPages);
+  await p.locator('academy-header .ac-trigger').click();
+  await p.locator('academy-header #badges:visible').click();
+  await p.locator('dialog[open] .ap-badge').first().waitFor({ state: 'attached' });
+  const xp = Number((await p.locator('#xp').innerText()).replace(/[^\d]/g, ''));
+  check(xp === expectedXp, 'Math displayed ' + xp + ' XP; expected ' + expectedXp + '.');
+  for (const [name, earned] of Object.entries(expected)) {
+    const card = p
+      .locator('dialog[open] .ap-badge')
+      .filter({ has: p.getByText(badge[name], { exact: true }) });
+    check((await card.count()) === 1, 'Missing rendered badge card for ' + name + '.');
+    const onScreen = () =>
+      card.evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        if (!b.width || !b.height) return false;
+        const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+        return !!hit && el.contains(hit);
+      });
+    if (!(await onScreen())) {
+      const nav = p.locator('dialog[open] .sheet-nav:visible button');
+      for (let i = 0; i < 10 && (await nav.count()) >= 2 && (await nav.first().isEnabled()); i++)
+        await nav.first().click();
+      for (
+        let i = 0;
+        i < 10 && !(await onScreen()) && (await nav.count()) >= 2 && (await nav.last().isEnabled());
+        i++
+      )
+        await nav.last().click();
+    }
+    check(await onScreen(), 'Badge ' + name + ' was not visible on a reachable game sheet.');
+    const classes = (await card.getAttribute('class')) || '';
+    check(
+      classes.split(/\s+/).includes('ap-earned') === earned,
+      'Incorrect earned state on the ' + name + ' badge.',
+    );
+  }
+}
+async function finishLevel(p, level) {
+  await go(p, '/math.html?world=0');
+  await (await visibleMath(p, '[data-level="' + level + '"]')).click();
+  await p.locator('.flight-dialog[open]').waitFor();
+  for (let question = 0; question < 5; question++) {
+    for (let choice = 0; choice < 4; choice++) {
+      if (await p.locator('.flight-dialog [data-action=next]').count()) break;
+      const candidate = p.locator('.flight-dialog [data-choice="' + choice + '"]:enabled');
+      if (!(await candidate.count())) continue;
+      await (await visibleMath(p, '.flight-dialog [data-choice="' + choice + '"]:enabled')).click();
+      await (await visibleMath(p, '.flight-dialog [data-action=check]')).click();
+    }
+    await (await visibleMath(p, '.flight-dialog [data-action=next]')).click();
+  }
+  await p.locator('.flight-result-title').waitFor({ state: 'attached' });
+}
+async function sessionUser(p) {
+  return p.evaluate(async () => {
+    const r = await fetch('/api/academy/session', { cache: 'no-store' });
+    if (!r.ok) throw Error('session request');
+    return (await r.json()).user?.id || null;
+  });
+}
+async function assertGuestHere(p) {
+  check((await sessionUser(p)) === null, 'Server kept a signed-out session.');
+  const isolated = await p.evaluate(
+    (id) =>
+      AstroAccounts.scope() === 'guest' &&
+      !localStorage.getItem('astromatika.account.identity.v1') &&
+      !Object.keys(localStorage).some((k) => k.startsWith('astromatika.profile.' + id + '.')),
+    createdId,
+  );
+  check(isolated, 'Device retained the old identity or progress after explicit logout.');
+  check(
+    !(await p.locator('.ac-account').getAttribute('aria-label'))?.includes(username),
+    'The signed-out header still names the test account.',
+  );
+}
+async function signOut(p, returnPages = false) {
+  await openAccount(p);
+  await action(p, 'logout');
+  if (returnPages) {
+    await returnedToPages(p);
+    const cloudProbe = await p.context().newPage();
+    try {
+      await go(cloudProbe);
+      await assertGuestHere(cloudProbe);
+    } finally {
+      await cloudProbe.close();
+    }
+  } else {
+    await dialog(p).locator('form[data-kind=login]').waitFor();
+    await closeAccount(p);
+    await p.reload({ waitUntil: 'domcontentloaded' });
+    await assertGuestHere(p);
+  }
+}
+async function expireSession(p) {
+  await go(p);
+  const status = await p.evaluate(
+    async (id) =>
+      (
+        await fetch('/api/academy/logout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Academy-User': id },
+          body: '{}',
+        })
+      ).status,
+    createdId,
+  );
+  check(status === 200, 'Could not expire the disposable session.');
+  await p.reload();
+  await p.waitForFunction(() => AstroAccounts.status().sync === 'reauth');
+}
+async function leaveUnsentDraft(p, world) {
+  await go(p, '/math.html?world=' + world);
+  await (await visibleMath(p, '[data-level="0"]')).click();
+  await p.locator('.flight-dialog[open]').waitFor();
+  await go(p);
+  await p.waitForFunction(() => AstroAccounts.status().sync === 'reauth');
+  check(
+    await p.evaluate(
+      ([key, w]) => !!AstroAccounts.load(key).drafts?.[w + '-0'],
+      [legacyKey, world],
+    ),
+    'An unsynced game checkpoint was not retained across a reload.',
+  );
+}
+async function expiredOptions(p) {
+  await p.locator('academy-header .ac-account').click();
+  await dialog(p).locator('[data-aa=forget]').waitFor();
+  await action(p, 'forget');
+  await dialog(p)
+    .getByText(/שינויים שממתינים לסנכרון/)
+    .waitFor();
+  check(
+    (await dialog(p).locator('[data-aa=login]').isVisible()) &&
+      (await dialog(p).locator('[data-aa=discard]').isVisible()),
+    'Expired-session confirmation must offer both resync and explicit local deletion.',
+  );
+}
+async function reauthPrivacy(p, observer) {
+  await expireSession(p);
+  await leaveUnsentDraft(p, 1);
+  await expiredOptions(p);
+  await action(p, 'login');
+  check(
+    (await dialog(p).locator('[name=username]').inputValue()) === username,
+    'Reauthentication lost the account identity.',
+  );
+  await formSubmit(p, 'login', password, 200);
+  await signed(p);
+  await syncProfile(p);
+  await syncProfile(observer);
+  check(
+    await observer.evaluate((key) => !!AstroAccounts.load(key).drafts?.['1-0'], legacyKey),
+    'Reauthentication did not preserve and send the pending draft.',
+  );
+
+  await expireSession(p);
+  await leaveUnsentDraft(p, 2);
+  const sibling = await p.context().newPage();
+  await go(sibling);
+  await sibling.waitForFunction(() => AstroAccounts.status().sync === 'reauth');
+  await expiredOptions(p);
+  await closeAccount(p);
+  check(
+    await p.evaluate((key) => !!AstroAccounts.load(key).drafts?.['2-0'], legacyKey),
+    'Cancelling discard lost an unsent draft.',
+  );
+  await p.context().setOffline(true);
+  try {
+    await expiredOptions(p);
+    await action(p, 'discard');
+    await dialog(p).locator('form[data-kind=login]').waitFor();
+    await sibling.waitForFunction(() => AstroAccounts.scope() === 'guest');
+    await closeAccount(p);
+  } finally {
+    await p.context().setOffline(false);
+  }
+  await p.reload();
+  await assertGuestHere(p);
+  await assertGuestHere(sibling);
+  await sibling.close();
+  await syncProfile(observer);
+  check(
+    await observer.evaluate(
+      (key) =>
+        !!AstroAccounts.load(key).drafts?.['1-0'] && !AstroAccounts.load(key).drafts?.['2-0'],
+      legacyKey,
+    ),
+    'Discard modified earlier cloud progress or published the pending work.',
+  );
+}
+async function run(browser) {
+  const a = await device(browser),
+    b = await device(browser, true),
+    c = await device(browser);
+  milestone('read a legacy guest badge before registration');
+  await seedLegacy(
+    a,
+    {
+      xp: 50,
+      missions: 1,
+      exams: 0,
+      completed: { '0-0': true },
+      drafts: {},
+      lastMission: null,
+      dailyDate: '',
+      sound: true,
+    },
+    !!pages,
+  );
+  await badgeState(a, 50, { first: true, world: false, exam: false }, !!pages);
+  milestone('register with a generated six-digit password and adopt the existing guest save');
+  if (pages) await fromPages(a, true);
+  else await openAccount(a);
+  await action(a, 'register');
+  check(
+    await dialog(a).locator('[name=attach]').isChecked(),
+    'Registration did not offer guest adoption by default.',
+  );
+  const registration = await formSubmit(a, 'register', password, 201);
+  const created = (await registration.json()).user;
+  check(
+    created?.name === username && typeof created?.id === 'string',
+    'Registration receipt did not identify this test account.',
+  );
+  createdId = created.id;
+  check(!interrupted, 'Interrupted after registration.');
+  await signed(a);
+  await syncProfile(a);
+  await badgeState(a, 50, { first: true, world: false, exam: false });
+
+  milestone('reject a wrong password on a clean second device');
+  await openAccount(b);
+  check(
+    (await dialog(b).locator('[name=attach]').count()) === 0,
+    'The fresh device unexpectedly had guest progress.',
+  );
+  await formSubmit(b, 'login', wrongPassword, 401);
+  await dialog(b).locator('.aa-message').filter({ hasText: 'שגויים' }).waitFor();
+  check((await sessionUser(b)) === null, 'Failed sign-in created a session.');
+
+  milestone('sign in on the second device and recover the real badge');
+  await formSubmit(b, 'login', password, 200);
+  await signed(b);
+  await syncProfile(b);
+  check(
+    (await sessionUser(b)) === createdId,
+    'The second device is signed in to a different account.',
+  );
+  await badgeState(b, 50, { first: true, world: false, exam: false });
+
+  milestone('complete two normal game levels and sync the earned world badge back to device one');
+  await finishLevel(b, 1);
+  await finishLevel(b, 2);
+  await syncProfile(b);
+  await badgeState(b, 150, { first: true, world: true, exam: false });
+  await syncProfile(a);
+  await badgeState(a, 150, { first: true, world: true, exam: false });
+  const persisted = await a.evaluate(async (id) => {
+    const r = await fetch('/api/academy/progress', {
+      cache: 'no-store',
+      headers: { 'X-Academy-User': id },
+    });
+    const doc = (await r.json()).records?.progress?.value;
+    return (
+      doc && {
+        xp: doc.xp,
+        missions: doc.missions,
+        exams: doc.exams,
+        levels: Object.keys(doc.completed || {}).sort(),
+        receiptCount: Object.keys(doc.awards || {}).length,
+      }
+    );
+  }, createdId);
+  check(
+    persisted?.xp === 150 &&
+      persisted.missions === 3 &&
+      persisted.exams === 0 &&
+      persisted.receiptCount === 2 &&
+      persisted.levels.join(',') === '0-0,0-1,0-2',
+    'The server did not persist the legacy level plus both independently earned level receipts.',
+  );
+
+  milestone('keep a different preexisting guest outside the signed-in account');
+  await seedLegacy(
+    c,
+    {
+      xp: 30,
+      missions: 1,
+      exams: 1,
+      completed: {},
+      drafts: {},
+      lastMission: null,
+      dailyDate: '',
+      sound: true,
+    },
+    !!pages,
+  );
+  await badgeState(c, 30, { first: true, world: false, exam: true }, !!pages);
+  if (pages) {
+    await fromPages(c, false);
+    check(
+      (await dialog(c).locator('[name=attach]').count()) === 0,
+      'Skipping handoff still staged the other guest.',
+    );
+    await closeAccount(c);
+    await returnedToPages(c);
+    await badgeState(c, 30, { first: true, world: false, exam: true }, true);
+    await fromPages(c, true);
+  } else await openAccount(c);
+  check(
+    (await dialog(c).locator('[name=attach]').isVisible()) &&
+      !(await dialog(c).locator('[name=attach]').isChecked()),
+    'Existing-account sign-in selected a guest import.',
+  );
+  await formSubmit(c, 'login', password, 200);
+  await signed(c);
+  await syncProfile(c);
+  await badgeState(c, 150, { world: true, exam: false });
+  await syncProfile(a);
+  await badgeState(a, 150, { world: true, exam: false });
+
+  milestone('log out, reload and verify original guest versus blank-device state');
+  if (pages) {
+    const newTab = await c.context().newPage();
+    await newTab.goto(pagesHome);
+    await newTab.waitForURL((u) => u.origin === base);
+    await newTab.waitForFunction((id) => window.AstroAccounts?.scope() === id, createdId);
+    check(
+      (await dialog(newTab).count()) === 0,
+      'Automatic Pages return unexpectedly opened a login dialog.',
+    );
+    await signOut(newTab, true);
+    await badgeState(newTab, 30, { first: true, world: false, exam: true }, true);
+    await newTab.close();
+  } else {
+    await signOut(c);
+    await badgeState(c, 30, { first: true, world: false, exam: true });
+  }
+  milestone('reauthenticate pending work, then explicitly clear a separate unsynced draft offline');
+  await reauthPrivacy(b, a);
+  await badgeState(b, 0, { first: false, world: false, exam: false });
+
+  milestone('delete only the newly registered QA account through the profile');
+  await openAccount(a);
+  await action(a, 'delete');
+  const confirmation = await formSubmit(a, 'delete', password, 200);
+  check((await confirmation.json()).ok === true, 'Deletion was not acknowledged.');
+  deleteAcknowledged = true;
+  await dialog(a).locator('.aa-message').filter({ hasText: 'נמחק' }).waitFor();
+  await closeAccount(a);
+  if (pages) {
+    await returnedToPages(a);
+    const cloudProbe = await a.context().newPage();
+    try {
+      await go(cloudProbe);
+      await assertGuestHere(cloudProbe);
+    } finally {
+      await cloudProbe.close();
+    }
+  } else {
+    await a.reload({ waitUntil: 'domcontentloaded' });
+    await assertGuestHere(a);
+  }
+  await badgeState(a, 50, { first: true, world: false, exam: false }, !!pages);
+  await openAccount(b);
+  await formSubmit(b, 'login', password, 401);
+  await dialog(b).locator('.aa-message').filter({ hasText: 'שגויים' }).waitFor();
+  check((await sessionUser(b)) === null, 'Deleted QA account authenticated again.');
+  deleted = true;
+}
+
+// Only clean the random user whose creation was acknowledged in this invocation.
+// No traces, request bodies, session cookies or credentials are logged.
+async function cleanupCreatedAccount(browser) {
+  if (!createdId || deleted) return;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    for (const page of browser?.contexts().flatMap((c) => c.pages()) || []) {
+      if (!page.url().startsWith(base + '/')) continue;
+      const removed = await page
+        .evaluate(
+          async ({ id, name, pw }) => {
+            const session = await fetch('/api/academy/session', { cache: 'no-store' });
+            const user = (await session.json()).user;
+            if (user?.id !== id || user.name !== name) return false;
+            const r = await fetch('/api/academy/account', {
+              method: 'DELETE',
+              headers: { 'Content-Type': 'application/json', 'X-Academy-User': id },
+              body: JSON.stringify({ password: pw }),
+            });
+            return r.status === 200 && (await r.json()).ok === true;
+          },
+          { id: createdId, name: username, pw: password },
+        )
+        .catch(() => false);
+      if (removed) {
+        deleted = true;
+        return;
+      }
+    }
+    // A crashed browser, failed asset, or lost session must not leave a public
+    // account behind. Playwright's separate cookie jar never exposes its token.
+    const recovery = await requestFactory.newContext({
+      baseURL: fixture?.base || base,
+      extraHTTPHeaders: { Origin: base },
+      timeout: 12000,
+    });
+    try {
+      const login = await recovery.post(endpoint + 'login', {
+        data: { username, password },
+        maxRedirects: 0,
+      });
+      if (login.status() === 401 && deleteAcknowledged) {
+        deleted = true;
+        return;
+      }
+      if (login.status() === 200) {
+        const user = (await login.json()).user;
+        if (user?.id === createdId && user.name === username) {
+          const r = await recovery.delete(endpoint + 'account', {
+            headers: { 'X-Academy-User': createdId },
+            data: { password },
+            maxRedirects: 0,
+          });
+          if (r.status() === 200 && (await r.json()).ok === true) {
+            deleted = true;
+            return;
+          }
+        }
+      }
+    } catch {
+    } finally {
+      await recovery.dispose();
+    }
+    if (attempt < 2) await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+  }
+  throw new CheckFailure(
+    'Could not verify cleanup of this run’s disposable QA account (' + username + ').',
+  );
+}
+function cleanupOnce() {
+  if (!createdId || deleted) return Promise.resolve();
+  return (cleanupPromise ??= cleanupCreatedAccount(browser));
+}
+function interrupt() {
+  interrupted = true;
+  if (createdId && browser)
+    cleanupOnce()
+      .finally(() => browser.close())
+      .catch(() => {});
+}
+process.once('SIGINT', interrupt);
+process.once('SIGTERM', interrupt);
+
+let deleteAcknowledged = false,
+  fixture,
+  browser,
+  failure;
+try {
+  check(
+    !target || !values.azurite,
+    'Choose a deployed account origin or the isolated local Azure table.',
+  );
+  if (pages)
+    check(new URL(pages).href === pagesHome, 'Use the published GitHub Pages academy URL.');
+  if (target) base = validateTarget(target);
+  else {
+    const { localAccountSite } = await import('./account-local-fixture.mjs');
+    fixture = await localAccountSite(values.azurite, pages ? officialCloud : undefined);
+    base = pages ? officialCloud : fixture.base;
+  }
+  browser = await chromium.launch({
+    headless: true,
+    ...(process.env.ACADEMY_TEST_BROWSER_CHANNEL
+      ? { channel: process.env.ACADEMY_TEST_BROWSER_CHANNEL }
+      : {}),
+  });
+  await run(browser);
+} catch (error) {
+  failure = 'Account UI failed during ' + step + ': ' + sanitized(error);
+} finally {
+  try {
+    await cleanupOnce();
+  } catch (error) {
+    failure = [failure, sanitized(error)].filter(Boolean).join('\n');
+  }
+  process.removeListener('SIGINT', interrupt);
+  process.removeListener('SIGTERM', interrupt);
+  await browser?.close();
+  try {
+    await fixture?.close();
+  } catch {
+    failure = [failure, 'Could not remove the disposable local fixture.']
+      .filter(Boolean)
+      .join('\n');
+  }
+}
+if (failure) {
+  console.error(failure);
+  process.exitCode = 1;
+} else
+  console.log(
+    'PASS: numeric password, guest adoption, two-way real game progress, wrong password, guest isolation, sign-out/reload, expired-session recovery and local discard, and verified QA account deletion.',
+  );

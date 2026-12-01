@@ -1,7 +1,7 @@
 const cache = new Map();
 let available = true;
 export function hasStorage() {
-  return available;
+  return window.AstroAccounts?.available() ?? available;
 }
 function fallback() {
   if (available) {
@@ -10,6 +10,7 @@ function fallback() {
   }
 }
 export function load(key) {
+  if (window.AstroAccounts) return window.AstroAccounts.load(key);
   if (available) {
     let raw;
     try {
@@ -34,6 +35,10 @@ export function load(key) {
   return cache.get(key) || {};
 }
 export function save(key, data) {
+  if (window.AstroAccounts) {
+    window.AstroAccounts.save(key, data);
+    return;
+  }
   cache.set(key, data);
   if (available) {
     try {

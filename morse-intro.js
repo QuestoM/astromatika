@@ -136,6 +136,7 @@ export function mountMorseIntro(root, api) {
     lastRelease = null,
     held = null,
     heldSince = null;
+  let releasedKey = null;
   let audio = null,
     tone = null,
     pulseTimer = null,
@@ -697,6 +698,20 @@ export function mountMorseIntro(root, api) {
   root.addEventListener(
     'click',
     (e) => {
+      // Android can synthesize a click on the *new* button under the released
+      // finger. The key's pointerup has already handled this interaction.
+      if (
+        releasedKey &&
+        e.detail > 0 &&
+        e.timeStamp >= releasedKey.at &&
+        e.timeStamp - releasedKey.at < 700 &&
+        Math.abs(e.clientX - releasedKey.x) <= 2 &&
+        Math.abs(e.clientY - releasedKey.y) <= 2
+      ) {
+        releasedKey = null;
+        e.preventDefault();
+        return;
+      }
       const b = e.target.closest('[data-mi]');
       if (!b) return;
       const a = b.dataset.mi;
@@ -752,6 +767,7 @@ export function mountMorseIntro(root, api) {
   root.addEventListener(
     'pointerdown',
     (e) => {
+      releasedKey = null;
       const b = e.target.closest('[data-mi="key"]');
       if (!b || e.button !== 0 || !e.isPrimary) return;
       e.preventDefault();
@@ -761,7 +777,15 @@ export function mountMorseIntro(root, api) {
     },
     opt,
   );
-  root.addEventListener('pointerup', (e) => up(e.pointerId), opt);
+  root.addEventListener(
+    'pointerup',
+    (e) => {
+      if (held !== e.pointerId) return;
+      releasedKey = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+      up(e.pointerId);
+    },
+    opt,
+  );
   root.addEventListener(
     'pointercancel',
     (e) => {

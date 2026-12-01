@@ -1156,3 +1156,96 @@
     font-size: 12px;
   }
 }
+
+/* A landscape software keyboard may leave only two usable rows in the cockpit. */
+@container cockpit (max-height: 180px) {
+  .ty-lab:has(.ty-active) {
+    padding: 0;
+  }
+  .ty-frame:has(.ty-active) .ty-head {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+  }
+  .ty-frame:has(.ty-active) .ty-head .ty-tools,
+  .ty-active .ty-board,
+  .ty-active .ty-meter,
+  .ty-active .ty-live-meta {
+    display: none;
+  }
+  .ty-room.ty-active {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .ty-active .ty-console {
+    display: grid;
+    grid-template: 'reader pause' auto 'capture feedback' auto / minmax(0, 1fr) minmax(76px, 0.38fr);
+    align-content: center;
+    align-items: center;
+    gap: 5px 9px;
+    min-height: 0;
+    padding: 4px 8px;
+  }
+  .ty-active .ty-session-head {
+    grid-area: pause;
+    justify-self: end;
+  }
+  .ty-active .ty-session-head > div {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ty-active .ty-reader {
+    grid-area: reader;
+    font-size: 20px;
+    line-height: 1.28;
+    min-height: 0;
+    padding: 3px 6px;
+  }
+  .ty-active .ty-capture {
+    grid-area: capture;
+  }
+  .ty-active .ty-input {
+    width: 100%;
+    max-width: 240px;
+  }
+  .ty-active .ty-feedback {
+    grid-area: feedback;
+    line-height: 1.2;
+    font-size: 12px;
+    min-height: 0;
+  }
+}
+
+/* On some Android keyboards the layout viewport itself contracts to one row. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 120px) {
+  .academy-shell:has(.ty-active:focus-within) {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .academy-shell:has(.ty-active:focus-within) > :is(academy-header, .station-footer),
+  .academy-shell:has(.ty-active:focus-within) .st-crumbs { display: none; }
+  .academy-shell:has(.ty-active:focus-within) #content {
+    grid-template-rows: minmax(0, 1fr);
+    width: 100%;
+    gap: 0;
+    padding: 0;
+  }
+}
+@container cockpit (min-width: 440px) and (max-height: 75px) {
+  .ty-active .ty-console {
+    grid-template: 'reader capture feedback pause' minmax(0, 1fr) /
+      minmax(85px, 1.25fr) minmax(100px, 1fr) auto auto;
+    gap: 4px;
+    padding: 1px 5px;
+  }
+  .ty-active .ty-reader {
+    padding: 2px 4px;
+    line-height: 1.15;
+    font-size: 18px;
+  }
+  .ty-active .ty-feedback { max-width: 110px; }
+}

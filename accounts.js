@@ -1,0 +1,632 @@
+// Synchronous, scope-aware saves for all game engines. Authentication is available on the first-party
+// account host, which keeps its session in an HttpOnly cookie. No credential is stored by the games.
+(() => {
+  'use strict';
+  const CLOUD = 'https://agreeable-stone-0f5f9ac0f.8.azurestaticapps.net';
+  const onPages =
+    location.origin === 'https://questom.github.io' &&
+    location.pathname.startsWith('/astromatika/');
+  const onCloud =
+    location.origin === CLOUD ||
+    (['localhost', '127.0.0.1'].includes(location.hostname) &&
+      window.__astroLocalAccounts === true);
+  const domains = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'station'];
+  const keyFor = (d) => 'astromatika.' + d + '.v1',
+    keys = domains.map(keyFor),
+    allowed = new Set(keys);
+  const identityKey = 'astromatika.account.identity.v1',
+    preference = 'astromatika.account.use-cloud.v1';
+  const manualLogin = 'astromatika.account.explicit-login.v1';
+  const fallback = new Map();
+  let durable = true;
+  function read(k, def = null) {
+    let v;
+    if (durable)
+      try {
+        v = localStorage.getItem(k);
+        if (v !== null) fallback.set(k, v);
+      } catch {
+        durable = false;
+        window.dispatchEvent(new Event('stationstorageerror'));
+      }
+    if (!durable) v = fallback.get(k);
+    if (v == null) return def;
+    try {
+      return JSON.parse(v);
+    } catch {
+      return def;
+    }
+  }
+  function write(k, value) {
+    const serialized = JSON.stringify(value);
+    fallback.set(k, serialized);
+    if (durable)
+      try {
+        localStorage.setItem(k, serialized);
+      } catch {
+        durable = false;
+        window.dispatchEvent(new Event('stationstorageerror'));
+      }
+  }
+  function remove(k) {
+    fallback.delete(k);
+    try {
+      localStorage.removeItem(k);
+    } catch {}
+  }
+  const safeUser = (value) =>
+    value &&
+    typeof value.id === 'string' &&
+    /^[a-zA-Z0-9-]{12,70}$/.test(value.id) &&
+    typeof value.name === 'string'
+      ? { id: value.id, name: value.name }
+      : null;
+  let user = onCloud ? safeUser(read(identityKey)) : null,
+    state = user ? 'checking' : 'guest',
+    lastSync = 0;
+  let timer = 0,
+    inflight = null,
+    streak = 0,
+    authBusy = false,
+    scopeEpoch = 0;
+  const scope = () => user?.id || 'guest';
+  const prefix = (id, k) => 'astromatika.profile.' + id + '.' + k;
+  const empty = () => ({ base: {}, local: {}, rev: null, dirty: false });
+  const envelope = (id, k) => read(prefix(id, k), null) || empty();
+  const json = (value) =>
+    value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function status() {
+    return {
+      user: user && { ...user },
+      scope: scope(),
+      sync: state,
+      at: lastSync,
+      cloud: onCloud,
+      durable,
+    };
+  }
+  // A confirmed expiry remains actionable even after reloading without a network.
+  if (user && read(prefix(user.id, 'expired'), false)) state = 'reauth';
+  function announce(next) {
+    if (next === 'reauth' && user) write(prefix(user.id, 'expired'), true);
+    if (state === next) return;
+    state = next;
+    window.dispatchEvent(new CustomEvent('academy-account-status', { detail: status() }));
+  }
+  function changed(list) {
+    if (list.length)
+      window.dispatchEvent(
+        new CustomEvent('academy-progress-updated', {
+          detail: { keys: [...new Set(list)], scope: scope() },
+        }),
+      );
+  }
+  function identity(next) {
+    if (scope() === (next?.id || 'guest')) return;
+    scopeEpoch++;
+    window.dispatchEvent(
+      new CustomEvent('academy-account-changing', {
+        detail: { from: scope(), to: next?.id || 'guest' },
+      }),
+    );
+    user = next;
+    lastSync = 0;
+    if (next) write(identityKey, next);
+    else remove(identityKey);
+    window.dispatchEvent(new CustomEvent('academy-account-changed', { detail: status() }));
+  }
+  function load(k) {
+    return user && allowed.has(k) ? json(envelope(user.id, k).local) : json(read(k, {}));
+  }
+  function save(k, value) {
+    if (!user || !allowed.has(k)) {
+      write(k, value);
+      return;
+    }
+    const doc = envelope(user.id, k);
+    if (same(doc.local, value)) return;
+    doc.local = value;
+    doc.dirty = !same(doc.base, value);
+    write(prefix(user.id, k), doc);
+    if (state !== 'reauth') announce('pending');
+    if (!authBusy) schedule(1250);
+  }
+  function schedule(ms) {
+    if (!onCloud || !user || timer || authBusy || state === 'reauth') return;
+    timer = setTimeout(() => {
+      timer = 0;
+      finishArrival().catch(() => {});
+    }, ms);
+  }
+  const endpoint = '/api/academy/';
+  async function api(action, { method = 'GET', body, expected, versions } = {}) {
+    const headers = { Accept: 'application/json' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (expected) headers['X-Academy-User'] = expected;
+    if (versions) headers['X-Academy-Versions'] = JSON.stringify(versions);
+    const res = await fetch(endpoint + action, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(18000),
+    });
+    let data = {};
+    try {
+      data = await res.json();
+    } catch {}
+    if (!res.ok) {
+      const error = new Error(data.error || 'unavailable');
+      error.code = data.error;
+      error.http = res.status;
+      error.record = data.record;
+      throw error;
+    }
+    return data;
+  }
+  let mergeModule;
+  const merger = () =>
+    (mergeModule ??= import('./progress-merge.js?v=1').catch((err) => {
+      mergeModule = null;
+      throw err;
+    }));
+  async function acceptRemote(id, k, record, modified) {
+    if (id !== scope() || !record || !(record.rev > 0)) return;
+    const helpers = await merger();
+    if (id !== scope()) return;
+    const e = envelope(id, k);
+    if (e.rev !== null && e.rev >= record.rev) return;
+    const remote = json(record.value);
+    const local = e.dirty ? helpers.mergeProgressKey(k, e.base, e.local, remote) : remote;
+    write(prefix(id, k), { base: remote, local, rev: record.rev, dirty: !same(local, remote) });
+    if (!same(e.local, local)) modified.push(k);
+  }
+  function hasPending(id = scope()) {
+    return id !== 'guest' && keys.some((k) => envelope(id, k).dirty);
+  }
+  function clearProfile(id) {
+    identity(null);
+    for (const k of [...keys, 'awaitingImport', 'imports', 'expired']) remove(prefix(id, k));
+    clearArrival();
+    announce('guest');
+  }
+  function expiredCopy() {
+    if (!user || state !== 'reauth') throw Error('scope_changed');
+    window.dispatchEvent(new Event('academy-account-checkpoint'));
+    return {
+      id: user.id,
+      name: user.name,
+      pending: hasPending(user.id) || !!read(prefix(user.id, 'awaitingImport')),
+    };
+  }
+  function discardExpiredCopy(expectedId) {
+    if (
+      authBusy ||
+      !expectedId ||
+      user?.id !== expectedId ||
+      safeUser(read(identityKey))?.id !== expectedId ||
+      state !== 'reauth'
+    )
+      throw Error('scope_changed');
+    // User explicitly chose to discard any unsent work. Keep this decision
+    // across reloads even if a stale cookie is later visible again.
+    authBusy = true;
+    clearTimeout(timer);
+    timer = 0;
+    try {
+      write(manualLogin, true);
+      clearProfile(expectedId);
+    } finally {
+      authBusy = false;
+    }
+  }
+  async function synchronize(id) {
+    const modified = [];
+    try {
+      if (id !== scope() || authBusy) return;
+      if (state !== 'saved' || hasPending(id)) announce('saving');
+      const versions = Object.fromEntries(
+        domains
+          .map((d) => [d, envelope(id, keyFor(d)).rev])
+          .filter(([, rev]) => Number.isInteger(rev)),
+      );
+      const data = await api('progress', { expected: id, versions });
+      if (id !== scope() || authBusy) return;
+      for (const [d, record] of Object.entries(data.records || {}))
+        if (domains.includes(d)) await acceptRemote(id, keyFor(d), record, modified);
+      for (const d of domains) {
+        const k = keyFor(d);
+        for (let i = 0; i < 4; i++) {
+          if (id !== scope() || authBusy) return;
+          const sent = envelope(id, k);
+          if (!sent.dirty) break;
+          try {
+            const ack = await api('progress/' + d, {
+              method: 'PUT',
+              expected: id,
+              body: { base: sent.rev, value: sent.local },
+            });
+            if (id !== scope() || authBusy) return;
+            const current = envelope(id, k);
+            if (current.rev === null || current.rev <= ack.rev)
+              write(prefix(id, k), {
+                base: sent.local,
+                local: current.local,
+                rev: ack.rev,
+                dirty: !same(sent.local, current.local),
+              });
+            break;
+          } catch (e) {
+            if (e.http !== 409 || !e.record) throw e;
+            await acceptRemote(id, k, e.record, modified);
+          }
+        }
+      }
+      if (id === scope() && !authBusy) {
+        streak = 0;
+        lastSync = Date.now();
+        announce(hasPending(id) ? 'pending' : 'saved');
+        if (hasPending(id)) schedule(1200);
+      }
+    } catch (e) {
+      if (id === scope() && !authBusy) {
+        if (e.http === 401 || e.code === 'scope_changed') announce('reauth');
+        else {
+          announce('offline');
+          streak++;
+          schedule(Math.min(60000, 2000 * 2 ** Math.min(streak, 5)));
+        }
+      }
+      throw e;
+    } finally {
+      if (id === scope()) changed(modified);
+    }
+  }
+  function sync() {
+    if (!user || !onCloud || authBusy || state === 'reauth') return Promise.resolve();
+    if (inflight) return inflight;
+    inflight = synchronize(user.id).finally(() => {
+      inflight = null;
+    });
+    return inflight;
+  }
+  const guestSnapshot = () =>
+    Object.fromEntries(
+      keys.map((k) => [k, json(read(k, {}))]).filter(([, v]) => Object.keys(v).length),
+    );
+  function stagedGuest() {
+    try {
+      const raw = sessionStorage.getItem('astromatika.arrival.v1');
+      if (raw !== null) return json(JSON.parse(raw));
+    } catch {}
+    return guestSnapshot();
+  }
+  const hasGameData = (g) =>
+    Object.keys(g).some(
+      (k) => allowed.has(k) && k !== keyFor('station') && Object.keys(json(g[k])).length > 0,
+    );
+  function clearArrival() {
+    try {
+      sessionStorage.removeItem('astromatika.arrival.v1');
+    } catch {}
+  }
+  async function fingerprint(data) {
+    const canonical = (x) =>
+      x && typeof x === 'object'
+        ? Array.isArray(x)
+          ? x.map(canonical)
+          : Object.fromEntries(
+              Object.keys(x)
+                .sort()
+                .map((k) => [k, canonical(x[k])]),
+            )
+        : x;
+    const bytes = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(JSON.stringify(canonical(data))),
+    );
+    return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('');
+  }
+  async function importGuest(id, guest) {
+    if (!hasGameData(guest) || scope() !== id) return;
+    const marker = prefix(id, 'imports'),
+      hash = await fingerprint(guest);
+    if ((read(marker, []) || []).includes(hash)) return;
+    const helpers = await merger();
+    if (scope() !== id) return;
+    const local = Object.fromEntries(keys.map((k) => [k, load(k)]));
+    const merged = helpers.importGuestProgress(guest, local),
+      touched = [];
+    for (const k of keys)
+      if (merged[k] && !same(local[k], merged[k])) {
+        save(k, merged[k]);
+        touched.push(k);
+      }
+    write(marker, [...(read(marker, []) || []).slice(-19), hash]);
+    changed(touched);
+  }
+  async function authenticate(mode, name, password, attach) {
+    if (!onCloud) throw Error('host');
+    if (authBusy) throw Error('busy');
+    if (inflight) await inflight.catch(() => {});
+    scopeEpoch++;
+    authBusy = true;
+    clearTimeout(timer);
+    timer = 0;
+    try {
+      // Checkpoint the currently active guest game before taking its import snapshot.
+      window.dispatchEvent(new Event('academy-account-checkpoint'));
+      const guest = scope() === 'guest' ? stagedGuest() : {};
+      const reply = await api(mode, { method: 'POST', body: { username: name, password } });
+      const next = safeUser(reply.user);
+      if (!next) throw Error('invalid_session');
+      // Store the optional import durably before reading remote progress. A lost connection cannot discard it.
+      if (attach && hasGameData(guest)) write(prefix(next.id, 'awaitingImport'), guest);
+      remove(manualLogin);
+      remove(prefix(next.id, 'expired'));
+      identity(next);
+      announce('pending');
+      clearArrival();
+    } finally {
+      authBusy = false;
+    }
+    try {
+      await finishArrival();
+    } catch {
+      /* Account is active; the queued import and writes are retried on reconnection. */
+    }
+    return status();
+  }
+  async function finishArrival() {
+    const id = scope();
+    if (id === 'guest') return;
+    await sync();
+    if (scope() !== id || state === 'reauth') return;
+    const guest = read(prefix(id, 'awaitingImport'), null);
+    if (guest) {
+      await importGuest(id, guest);
+      if (scope() !== id) return;
+      remove(prefix(id, 'awaitingImport'));
+      await sync();
+    }
+  }
+  async function attachLocal() {
+    if (!user || authBusy) return;
+    const data = stagedGuest();
+    if (!hasGameData(data)) return;
+    write(prefix(user.id, 'awaitingImport'), data);
+    await finishArrival();
+    clearArrival();
+  }
+  async function canImport() {
+    if (!user || !hasGameData(stagedGuest())) return false;
+    return !(read(prefix(user.id, 'imports'), []) || []).includes(await fingerprint(stagedGuest()));
+  }
+  async function leave(password, erase = false) {
+    if (!user) return;
+    window.dispatchEvent(new Event('academy-account-checkpoint'));
+    const id = user.id;
+    if (!erase && state === 'reauth') {
+      throw Error('expired_copy');
+    }
+    if (!erase) {
+      await finishArrival();
+      if (hasPending(id)) throw Error('pending');
+    }
+    authBusy = true;
+    try {
+      await api(erase ? 'account' : 'logout', {
+        method: erase ? 'DELETE' : 'POST',
+        body: erase ? { password } : {},
+        expected: id,
+      });
+      clearProfile(id);
+    } finally {
+      authBusy = false;
+    }
+  }
+  function routeOnCloud() {
+    const leaf = location.pathname.split('/').at(-1);
+    const file = ['math.html', 'brand.html'].includes(leaf) ? leaf : '';
+    const params = new URLSearchParams(location.search),
+      w = params.get('world'),
+      m = params.get('mode');
+    const search =
+      file === 'math.html' && /^[0-3]$/.test(w || '')
+        ? '?world=' + w
+        : file === 'math.html' && ['resume', 'daily', 'exam', 'badges', 'pilot'].includes(m)
+          ? '?mode=' + m
+          : '';
+    return (
+      '/' + file + search + (/^#[a-zA-Z0-9/_-]{1,160}$/.test(location.hash) ? location.hash : '')
+    );
+  }
+  function handoff(attach) {
+    const target = routeOnCloud();
+    write(preference, true);
+    if (!attach) {
+      const dest = new URL(target, CLOUD);
+      dest.searchParams.set('account', '1');
+      dest.searchParams.set('take', 'none');
+      dest.searchParams.set('from', 'academy');
+      location.assign(dest.href);
+      return;
+    }
+    window.dispatchEvent(new Event('academy-account-checkpoint'));
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = CLOUD + endpoint + 'handoff';
+    for (const [name, value] of Object.entries({ target, save: JSON.stringify(guestSnapshot()) })) {
+      const field = document.createElement('input');
+      field.type = 'hidden';
+      field.name = name;
+      field.value = value;
+      form.append(field);
+    }
+    document.body.append(form);
+    form.submit();
+  }
+  function returnToGuest() {
+    let source = false;
+    try {
+      source = sessionStorage.getItem('astromatika.from-pages') === '1';
+    } catch {}
+    if (!onCloud || user || !source) return false;
+    clearArrival();
+    try {
+      sessionStorage.removeItem('astromatika.from-pages');
+    } catch {}
+    const dest = new URL(routeOnCloud().slice(1), 'https://questom.github.io/astromatika/');
+    dest.searchParams.set('guest', '1');
+    location.replace(dest.href);
+    return true;
+  }
+  function lastChance() {
+    if (!onCloud || !user || authBusy || !navigator.onLine || state === 'reauth') return;
+    const id = user.id;
+    let left = 55000;
+    for (const d of domains) {
+      const k = keyFor(d),
+        doc = envelope(id, k);
+      if (!doc.dirty) continue;
+      const body = JSON.stringify({ base: doc.rev, value: doc.local }),
+        size = new Blob([body]).size;
+      if (size > left) continue;
+      left -= size;
+      fetch(endpoint + 'progress/' + d, {
+        method: 'PUT',
+        keepalive: true,
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Academy-User': id },
+        body,
+      }).catch(() => {});
+    }
+  }
+  async function open() {
+    const ui = await import('./account-panel.js?v=1');
+    await ui.openAccountPanel();
+  }
+  // Only the first-party account origin receives credentials. GitHub Pages remains a public guest entry.
+  const service = {
+    scope,
+    status,
+    load,
+    save,
+    available: () => durable,
+    open,
+    sync: finishArrival,
+    authenticate,
+    leave,
+    expiredCopy,
+    discardExpiredCopy,
+    handoff,
+    returnToGuest,
+    attachLocal,
+    canImport,
+    hasGuest: () => hasGameData(onCloud ? stagedGuest() : guestSnapshot()),
+    onCloud,
+    onPages,
+    cloudOrigin: CLOUD,
+  };
+  window.AstroAccounts = Object.freeze(service);
+  window.addEventListener('storage', (e) => {
+    if (!onCloud) return;
+    if (e.key === identityKey) {
+      const next = safeUser(read(identityKey));
+      if (!next && user) {
+        clearProfile(user.id);
+        return;
+      }
+      identity(next);
+      announce(next ? 'checking' : 'guest');
+      if (next) finishArrival().catch(() => {});
+    } else if (user && e.key?.startsWith(prefix(user.id, ''))) {
+      const k = e.key.slice(prefix(user.id, '').length);
+      if (k === 'expired') {
+        if (read(e.key, false)) announce('reauth');
+        else if (state === 'reauth') {
+          announce('checking');
+          finishArrival().catch(() => {});
+        }
+      } else if (allowed.has(k)) changed([k]);
+    }
+  });
+  function retry() {
+    if (user && !authBusy && state !== 'reauth') finishArrival().catch(() => {});
+  }
+  window.addEventListener('online', retry);
+  window.addEventListener('pagehide', lastChance);
+  window.addEventListener('offline', () => {
+    if (user && state !== 'reauth') announce('offline');
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') retry();
+    else if (user && hasPending()) sync().catch(() => {});
+  });
+  if (onCloud) {
+    setInterval(() => {
+      if (document.visibilityState === 'visible') retry();
+    }, 75000);
+    const query = new URL(location.href),
+      arrival = query.searchParams.get('account') === '1';
+    const fromPages = query.searchParams.get('from') === 'academy';
+    if (fromPages) {
+      try {
+        sessionStorage.setItem('astromatika.from-pages', '1');
+      } catch {}
+    }
+    if (arrival || fromPages) {
+      query.searchParams.delete('from');
+      if (query.searchParams.get('take') === 'none') {
+        clearArrival();
+        try {
+          sessionStorage.setItem('astromatika.arrival.v1', '{}');
+        } catch {}
+      }
+      query.searchParams.delete('account');
+      query.searchParams.delete('take');
+      history.replaceState(null, '', query.href);
+    }
+    const boot = async () => {
+      const epoch = scopeEpoch;
+      if (!user && read(manualLogin, false)) {
+        if (arrival) await open();
+        return;
+      }
+      try {
+        const data = await api('session'),
+          next = safeUser(data.user);
+        if (scopeEpoch !== epoch || authBusy) return;
+        if (next) {
+          remove(prefix(next.id, 'expired'));
+          identity(next);
+          announce('checking');
+          await finishArrival();
+        } else if (user) announce('reauth');
+      } catch (e) {
+        if (epoch === scopeEpoch && user)
+          announce(
+            e.http === 401 || read(prefix(user.id, 'expired'), false) ? 'reauth' : 'offline',
+          );
+      }
+      if (arrival) await open();
+    };
+    if (document.readyState === 'loading')
+      document.addEventListener('DOMContentLoaded', boot, { once: true });
+    else boot();
+  } else if (onPages) {
+    const url = new URL(location.href);
+    if (url.searchParams.has('guest')) {
+      remove(preference);
+      url.searchParams.delete('guest');
+      history.replaceState(null, '', url.href);
+    } else if (read(preference, false) === true) {
+      const destination = new URL(routeOnCloud(), CLOUD);
+      destination.searchParams.set('from', 'academy');
+      location.replace(destination.href);
+    }
+  }
+})();

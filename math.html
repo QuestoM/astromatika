@@ -597,8 +597,9 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
   .hero{flex:1 1 auto;height:auto;min-height:0;max-height:min(43dvh,450px);background-color:#14213f;background-size:auto 100%;background-position:left center}
 }
 </style>
-<link rel="stylesheet" href="./academy-header.css?v=3">
-<script src="./academy-header.js?v=8"></script>
+<link rel="stylesheet" href="./academy-header.css?v=4">
+<script src="./accounts.js?v=1"></script>
+<script src="./academy-header.js?v=10"></script>
 <link rel="stylesheet" href="./crew.css?v=2">
 <script src="./crew.js?v=2"></script>
 <style>
@@ -1504,7 +1505,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       }
     }
     function checkpoint() {
-      if (!finished) onCheckpoint({
+      if (!finished) return onCheckpoint({
         index, selected, mistakes, hintVisible,
         history: history.map(({ selected, firstTry }) => ({ selected, firstTry }))
       });
@@ -1548,7 +1549,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       finished = true;
       if (!clickedFinish) {
         clickedFinish = true;
-        onFinish(result2());
+        if (onFinish(result2()) === false) return;
       }
       chirp(sound, true);
       render();
@@ -1593,7 +1594,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     function choose(choice) {
       if (finished || exitPrompt || solved || mistakes.includes(choice)) return;
       selected = choice;
-      checkpoint();
+      if (checkpoint() === false) return;
       dialog.querySelectorAll("[data-choice]").forEach((btn) => {
         const chosen = Number(btn.dataset.choice) === choice;
         btn.classList.toggle("is-selected", chosen);
@@ -1669,7 +1670,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       fitFlightSheet();
     }
     function drawFlight(scroll = true) {
-      checkpoint();
+      if (checkpoint() === false) return;
       const q = questions[index];
       const head = `<header class="flight-head"><div class="flight-id"><span class="flight-id-icon">${icon("orbit", 27)}</span><strong>${escape(title)}</strong></div><button class="flight-exit" data-action="exit">${icon("exit", 17)} <span>\u05D7\u05D6\u05E8\u05D4 \u05DC\u05D1\u05E1\u05D9\u05E1</span></button></header>`;
       const status = `<div class="flight-sr" aria-live="polite" aria-atomic="true"></div>`;
@@ -1815,7 +1816,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       window.removeEventListener("resize",scheduleFit);
       cancelAnimationFrame(fitFrame);
       dialog.remove();
-      active = null;
+      if (active === dialog) active = null;
       document.body.style.overflow = wasOverflow;
       onExit();
       if (sourceFocus?.isConnected) sourceFocus.focus({ preventScroll: true });
@@ -1977,84 +1978,186 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
   };
   const draftKey = (world, level, mode) => mode === "practice" ? world + "-" + level : mode;
-  var blank = () => ({ xp: 0, missions: 0, completed: {}, exams: 0, dailyDate: "", sound: true, drafts: {}, lastMission: null });
-  let persistent = true;
+  const blank = () => ({ xp: 0, missions: 0, completed: {}, exams: 0, dailyDate: "", sound: true, drafts: {}, lastMission: null, awards: {} });
+  const validKey = key => /^(?:[0-3]-[0-2]|exam|daily)$/.test(key);
+  const validId = id => typeof id === "string" && /^[a-zA-Z0-9_.:-]{1,140}$/.test(id) && !Object.hasOwn(Object.prototype, id);
+  const newId = () => globalThis.crypto?.randomUUID?.() ?? String(Date.now()) + Math.random();
+  function legacyId(key, seed) {
+    // The same pre-ID checkpoint imported on two devices must receive the same completion receipt.
+    return "legacy-" + key + "-" + seed;
+  }
+  function accountStore() {
+    const api = window.AstroAccounts;
+    return location.protocol !== "file:" && typeof api?.load === "function" &&
+      typeof api.save === "function" && typeof api.scope === "function" ? api : null;
+  }
+  const scope = () => accountStore()?.scope() || "guest";
+  let visibleScope = scope(), scopeEpoch = 0, switching = false, flight = null;
+  let temporary = false, sessionStats = blank();
+  const notice = document.getElementById("math-save-notice");
+  function temporaryNotice() {
+    notice.textContent = "ההתקדמות נשמרת זמנית בעמוד הזה.";
+    notice.hidden = false;
+  }
   function storageUnavailable() {
-    persistent = false;
-    document.getElementById("math-save-notice").hidden = false;
+    temporary = true;
+    temporaryNotice();
+  }
+  function mostRecentDraft(state, preferred) {
+    return Object.keys(state.drafts)
+      .filter(key => key !== "daily" || state.drafts.daily.day === dateKey())
+      .sort((a, b) => state.drafts[b].updatedAt - state.drafts[a].updatedAt ||
+        Number(b === preferred) - Number(a === preferred))[0] || null;
+  }
+  function normalizeStats(saved) {
+    const state = blank();
+    if (!saved || typeof saved !== "object") return state;
+    for (const key of ["xp", "missions", "exams"]) {
+      if (Number.isSafeInteger(saved[key]) && saved[key] >= 0) state[key] = saved[key];
+    }
+    if (typeof saved.sound === "boolean") state.sound = saved.sound;
+    if (typeof saved.dailyDate === "string") state.dailyDate = saved.dailyDate;
+    for (let w = 0; w < 4; w++) for (let l = 0; l < 3; l++) {
+      if (saved.completed?.[w + "-" + l]) state.completed[w + "-" + l] = true;
+    }
+    for (const [id, award] of Object.entries(saved.awards || {})) {
+      if (!validId(id) || !award || !Number.isSafeInteger(award.score) || award.score < 0 ||
+          award.score > 80 || !["practice","exam","daily"].includes(award.mode)) continue;
+      state.awards[id] = award;
+    }
+    for (const [key, draft] of Object.entries(saved.drafts || {})) {
+      if (!validKey(key) || !draft || !Number.isSafeInteger(draft.seed)) continue;
+      const id = validId(draft.id) ? draft.id : legacyId(key, draft.seed);
+      if (state.awards[id]) continue;
+      const datePart = String(draft.seed).match(/^(\d{4})(\d{2})(\d{2})$/);
+      const day = draft.day || (key === "daily" && datePart ? datePart.slice(1).join("-") : "");
+      state.drafts[key] = {...draft, id, day,
+        updatedAt:Number.isFinite(draft.updatedAt) ? draft.updatedAt : 0};
+    }
+    state.lastMission = mostRecentDraft(state, saved.lastMission);
+    return state;
   }
   function loadStats() {
-    if (!persistent) return stats || blank();
+    if (temporary) return sessionStats;
+    const api = accountStore();
     let raw;
     try {
-      raw = localStorage.getItem(storeKey);
+      raw = api ? api.load(storeKey) : localStorage.getItem(storeKey);
+      if (api?.available?.() === false && visibleScope === "guest") temporaryNotice();
     } catch {
       storageUnavailable();
-      return stats || blank();
+      return sessionStats;
     }
     try {
-      const saved = JSON.parse(raw) || {};
-      const state = blank();
-      for (const key of ["xp", "missions", "exams"]) if (Number.isSafeInteger(saved[key]) && saved[key] >= 0) state[key] = saved[key];
-      if (typeof saved.sound === "boolean") state.sound = saved.sound;
-      if (typeof saved.dailyDate === "string") state.dailyDate = saved.dailyDate;
-      for (let w = 0; w < 4; w++) for (let l = 0; l < 3; l++) if (saved.completed?.[w + "-" + l]) state.completed[w + "-" + l] = true;
-      for (const [key, draft] of Object.entries(saved.drafts || {})) {
-        if (!/^(?:[0-3]-[0-2]|exam|daily)$/.test(key) || !draft || !Number.isSafeInteger(draft.seed)) continue;
-        state.drafts[key] = draft;
-      }
-      state.lastMission = mostRecentDraft(state);
-      return state;
+      sessionStats = normalizeStats(api ? raw : JSON.parse(raw));
     } catch {
-      return blank();
+      sessionStats = blank();
     }
-  }
-  function mostRecentDraft(state) {
-    return Object.keys(state.drafts)
-      .filter((key) => key !== "daily" || state.drafts.daily.day === dateKey())
-      .sort((a, b) => state.drafts[b].updatedAt - state.drafts[a].updatedAt)[0] || null;
+    return sessionStats;
   }
   var stats = loadStats();
   function save() {
-    if (!persistent) return;
+    sessionStats = stats;
+    if (temporary) return;
     try {
-      localStorage.setItem(storeKey, JSON.stringify(stats));
+      const api = accountStore();
+      if (api) api.save(storeKey, stats);
+      else localStorage.setItem(storeKey, JSON.stringify(stats));
     } catch {
       storageUnavailable();
     }
   }
-  var isDone = (w, l) => Boolean(stats.completed[w + "-" + l]);
+  function rememberMathTrack() {
+    if (temporary) return;
+    const key = "astromatika.station.v1", api = accountStore();
+    try {
+      const prior = (api ? api.load(key) : JSON.parse(localStorage.getItem(key))) || {};
+      if (prior.track === "math") return;
+      const next = {...prior, track:"math"};
+      if (api) api.save(key, next);
+      else localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      // The current flight checkpoint remains usable if the optional home shortcut cannot be stored.
+    }
+  }
+  function draftMarker(draft) {
+    if (!draft) return null;
+    return JSON.stringify([draft.id, draft.seed, draft.day, draft.index, draft.selected ?? null,
+      draft.mistakes || [], !!draft.hintVisible,
+      Array.isArray(draft.history) ? draft.history.map(e => [e?.selected, !!e?.firstTry]) : []]);
+  }
+  function dismissFlight(binding) {
+    if (flight !== binding) return;
+    flight = null;
+    const dialog = active;
+    if (dialog?.open) dialog.close();
+    else if (dialog) queueMicrotask(() => { if (dialog.open) dialog.close(); });
+    if (!temporary && !switching && visibleScope === scope()) {
+      notice.textContent = "המשימה עודכנה. ההתקדמות האחרונה מופיעה במפה.";
+      notice.hidden = false;
+    }
+  }
+  const isDone = (w, l) => Boolean(stats.completed[w + "-" + l]);
   function start(world = 0, level = 0, mode = "practice") {
+    if (switching) return;
+    if (visibleScope !== scope()) { changedScope(); return; }
+    if (active?.open) { active.focus(); return; }
+    if (!temporary) notice.hidden = true;
     stats = loadStats();
     const day = dateKey();
     const key = draftKey(world, level, mode);
     const savedDraft = stats.drafts[key];
     const draft = mode === "daily" && savedDraft?.day !== day ? null : savedDraft;
     const seed = draft?.seed ?? (mode === "daily" ? Number(day.replaceAll("-", "")) : Math.floor(Math.random() * 2147483647));
-    const id = draft?.id || (globalThis.crypto?.randomUUID?.() ?? String(Date.now()) + Math.random());
-    let started = false;
-    launchMission({ world, level, mode, seed, draft, sound: stats.sound,
-      onCheckpoint(snapshot) {
-        stats = loadStats();
-        // A completed or superseded flight open in another tab may not restore this draft.
-        if (started && stats.drafts[key]?.id !== id) return;
-        stats.drafts[key] = { id, seed, day, updatedAt: Date.now(), ...snapshot };
-        stats.lastMission = key;
-        started = true;
-        save();
-      }, onFinish(result2) {
+    const id = draft?.id || newId();
+    const binding = { scope:visibleScope, epoch:scopeEpoch, key, marker:draftMarker(savedDraft), finished:false };
+    flight = binding;
+    let entranceRecorded = false;
+    function unchanged() {
+      if (switching || flight !== binding || binding.epoch !== scopeEpoch) return false;
+      if (binding.scope !== scope()) { changedScope(); return false; }
       stats = loadStats();
-      if (stats.drafts[key]?.id !== id) return;
-      delete stats.drafts[key];
-      stats.lastMission = mostRecentDraft(stats);
-      stats.xp += result2.score;
-      stats.missions++;
-      if (mode === "practice") stats.completed[world + "-" + level] = true;
-      if (mode === "exam") stats.exams++;
-      if (mode === "daily") stats.dailyDate = day;
-      save();
-      refresh();
-    }, onExit() { stats = loadStats(); refresh(); } });
+      if (stats.awards[id] || draftMarker(stats.drafts[key]) !== binding.marker) {
+        dismissFlight(binding);
+        refresh();
+        return false;
+      }
+      return true;
+    }
+    launchMission({world, level, mode, seed, draft, sound:stats.sound,
+      onCheckpoint(snapshot) {
+        if (!unchanged()) return false;
+        if (!entranceRecorded) { entranceRecorded = true; rememberMathTrack(); }
+        const next = {id, seed, day:draft?.day || day, ...snapshot};
+        const marker = draftMarker(next);
+        if (marker === binding.marker) return true;
+        next.updatedAt = Date.now();
+        stats.drafts[key] = next;
+        stats.lastMission = key;
+        binding.marker = marker;
+        save();
+        return true;
+      },
+      onFinish(result) {
+        if (!unchanged() || stats.drafts[key]?.id !== id) return false;
+        binding.finished = true;
+        stats.awards[id] = {score:result.score, mode, day, ...(mode === "practice" ? {levelKey:key} : {})};
+        delete stats.drafts[key];
+        stats.lastMission = mostRecentDraft(stats);
+        stats.xp += result.score;
+        stats.missions++;
+        if (mode === "practice") stats.completed[key] = true;
+        if (mode === "exam") stats.exams++;
+        if (mode === "daily") stats.dailyDate = day;
+        save();
+        refresh();
+        return true;
+      },
+      onExit() {
+        if (flight === binding) flight = null;
+        if (!switching && visibleScope === scope()) { stats = loadStats(); refresh(); }
+      }
+    });
   }
   function nextMission() {
     stats = loadStats();
@@ -2074,6 +2177,8 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     showExam(() => start(0, 0, "exam"));
   }
   function toggleSound() {
+    if (switching) return stats.sound;
+    if (visibleScope !== scope()) { changedScope(); return stats.sound; }
     stats = loadStats();
     stats.sound = !stats.sound;
     save();
@@ -2115,13 +2220,50 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     const button = event.target.closest("[data-world]");
     if (button) openWorld(Number(button.dataset.world));
   });
-  window.addEventListener("storage", (event) => {
-    if (event.key === storeKey || event.key === null) {
-      stats = loadStats();
-      refresh();
+  function closeMathViews() {
+    flight = null;
+    document.querySelectorAll("dialog.flight-dialog[open], dialog.astro-panel[open]").forEach(dialog => dialog.close());
+  }
+  function changedScope() {
+    scopeEpoch++;
+    closeMathViews();
+    visibleScope = scope();
+    switching = false;
+    temporary = false;
+    sessionStats = blank();
+    notice.hidden = true;
+    stats = loadStats();
+    refresh();
+  }
+  function refreshFromStore() {
+    if (switching) return;
+    if (scope() !== visibleScope) { changedScope(); return; }
+    stats = loadStats();
+    if (flight && !flight.finished && draftMarker(stats.drafts[flight.key]) !== flight.marker) {
+      dismissFlight(flight);
     }
+    refresh();
+  }
+  // A cached page can start before the account adapter has finished initializing.
+  if (location.protocol !== "file:") {
+    window.addEventListener("academy-account-changing", () => {
+      switching = true;
+      scopeEpoch++;
+      closeMathViews();
+    });
+    window.addEventListener("academy-account-changed", changedScope);
+    window.addEventListener("academy-progress-updated", event => {
+      if (event.detail?.keys && !event.detail.keys.includes(storeKey)) return;
+      refreshFromStore();
+    });
+  }
+  window.addEventListener("storage", event => {
+    if (event.key === storeKey || event.key === null) refreshFromStore();
   });
-  window.addEventListener("pageshow", () => { stats = loadStats(); refresh(); });
+  window.addEventListener("stationstorageerror", () => {
+    if (visibleScope === "guest") temporaryNotice();
+  });
+  window.addEventListener("pageshow", refreshFromStore);
   refresh();
   document.getElementById("world-page").addEventListener("click", (event) => {
     const grid = document.getElementById("worlds");

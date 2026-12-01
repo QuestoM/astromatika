@@ -1,15 +1,44 @@
-name: Publish account-enabled academy
+name: Verify and publish academy
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: astromatika-account-production
+  group: academy-release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  deploy:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix api
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm test
+      - name: Start an isolated Azure Tables emulator
+        run: |
+          docker run -d -p 127.0.0.1:10002:10002 mcr.microsoft.com/azure-storage/azurite:3.35.0 azurite-table --tableHost 0.0.0.0 --skipApiVersionCheck --disableTelemetry
+          curl -s -o /dev/null --retry-connrefused --retry 15 --retry-delay 1 --max-time 5 http://127.0.0.1:10002/
+      - run: npm --prefix api test
+        env:
+          ACADEMY_AZURITE_TEST: '1'
+      - run: npm run test:mobile
+      - run: npm run test:viewport
+      - run: npm run test:accounts -- --azurite --pages=https://questom.github.io/astromatika/
+      - run: node tests/account-offline.mjs
+      - run: npm run test:account-mobile
+  cloud:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,3 +53,23 @@ jobs:
           app_location: dist-cloud
           skip_app_build: true
           api_location: api
+  pages:
+    needs: cloud
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - run: node scripts/build-cloud.mjs dist-cloud --pages
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-cloud
+      - id: publish
+        uses: actions/deploy-pages@v4

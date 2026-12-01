@@ -260,3 +260,57 @@ academy-header :is(a, button):focus-visible {
     padding-block: 4px;
   }
 }
+.ac-account {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 5px 8px;
+  border-radius: 9px;
+  border: 1px solid #ddd6e4;
+  background: #fff;
+  color: #675279;
+  font:
+    550 13px/1.5 Rubik,
+    Arial,
+    sans-serif;
+  cursor: pointer;
+}
+.ac-account span {
+  max-width: 90px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ac-account + .ac-tools {
+  margin-inline-start: 0;
+}
+@media (max-width: 630px) {
+  .ac-account span {
+    display: none;
+  }
+  .ac-account {
+    padding: 5px;
+    min-width: 30px;
+    justify-content: center;
+  }
+  .ac-bar {
+    gap: 6px;
+  }
+}
+@media (max-width: 380px) {
+  .ac-brand {
+    font-size: 16px;
+    gap: 4px;
+  }
+  .ac-bar {
+    gap: 4px;
+  }
+  .ac-nav {
+    gap: 0;
+  }
+  .ac-nav a {
+    padding-inline: 4px;
+  }
+}

@@ -9,14 +9,34 @@ const styles = new Map();
 let current = '',
   dispose,
   generation = 0;
+let discardOutgoing = false;
 document.querySelectorAll('[data-icon]').forEach((el) => {
   el.innerHTML = icon(el.dataset.icon);
 });
 function updateNote() {
   document.body.classList.toggle('temporary-store', !hasStorage());
-  document.querySelector('#save-note').innerHTML =
-    icon('save') +
-    (hasStorage() ? 'ההתקדמות נשמרת בדפדפן הזה' : 'האחסון חסום. ההתקדמות זמינה עד היציאה מהדף.');
+  const account = window.AstroAccounts?.status();
+  const cloudMessage = {
+    checking: 'בודקת את החשבון',
+    pending: 'נשמר במכשיר · ממתין לסנכרון',
+    saving: 'מסנכרנת לחשבון…',
+    saved: 'ההתקדמות מסונכרנת לחשבון',
+    offline: 'נשמר במכשיר · הסנכרון יתחדש בחיבור',
+    reauth: 'נדרשת כניסה מחדש לסנכרון',
+  };
+  let note = account?.user
+    ? cloudMessage[account.sync] || 'החשבון מחובר'
+    : 'ההתקדמות נשמרת בדפדפן הזה';
+  if (!hasStorage()) {
+    note = 'האחסון חסום. ההתקדמות זמינה עד היציאה מהדף.';
+    if (account?.user) {
+      note =
+        account.sync === 'saved'
+          ? 'ההתקדמות מסונכרנת לחשבון. האחסון במכשיר חסום.'
+          : 'האחסון במכשיר חסום. שינויים שטרם סונכרנו זמינים בעמוד הזה בלבד.';
+    }
+  }
+  document.querySelector('#save-note').innerHTML = icon('save') + note;
 }
 function styleFor(id) {
   if (!styles.has(id)) {
@@ -30,7 +50,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    link.href = './' + id + '.css?v=' + (id === 'research' ? 2 : 6);
+    link.href = './' + id + '.css?v=' + (id === 'research' ? 2 : 7);
     styles.set(id, ready);
     document.head.append(link);
   }
@@ -86,17 +106,21 @@ async function render() {
     try {
       const [mount] = await Promise.all([track.loader(), styleFor(track.style || id)]);
       if (serial !== generation) return;
+      const owner = window.AstroAccounts?.scope();
       dispose = mount(panel, {
         path: hash.split('/').slice(1),
         setHeaderActions: (actions) => {
-          if (serial === generation) document.querySelector('academy-header').setGameActions(actions);
+          if (serial === generation)
+            document.querySelector('academy-header').setGameActions(actions);
         },
         showCrew: (slot, moment, eventKey) => {
           if (serial === generation)
             globalThis.AstroCrew.show(slot, track.area || 'skills', moment, eventKey);
         },
         load: () => load(track.storage),
-        save: (v) => save(track.storage, v),
+        save: (v) => {
+          if (!discardOutgoing && window.AstroAccounts?.scope() === owner) save(track.storage, v);
+        },
         home: () => {
           location.hash = 'home';
         },
@@ -143,6 +167,40 @@ function refreshOverview() {
 window.addEventListener('storage', refreshOverview);
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) refreshOverview();
+});
+window.addEventListener('academy-account-status', updateNote);
+function clearMounted(skipSave = false) {
+  ++generation;
+  const old = dispose;
+  dispose = undefined;
+  discardOutgoing = skipSave;
+  try {
+    old?.();
+  } finally {
+    discardOutgoing = false;
+  }
+}
+window.addEventListener('academy-account-changing', () => clearMounted());
+window.addEventListener('academy-account-changed', () => {
+  updateNote();
+  render();
+});
+window.addEventListener('academy-account-checkpoint', () => {
+  if (Object.hasOwn(tracks, current.split('/')[0])) {
+    clearMounted();
+    render();
+  }
+});
+window.addEventListener('academy-progress-updated', (e) => {
+  const active = tracks[current.split('/')[0]];
+  if (!active) {
+    refreshOverview();
+    return;
+  }
+  if (e.detail.keys.includes(active.storage)) {
+    clearMounted(true);
+    render();
+  }
 });
 updateNote();
 render();

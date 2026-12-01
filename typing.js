@@ -675,7 +675,9 @@ export function mountTyping(root, api) {
     const reader = q('.ty-reader');
     reader.replaceChildren();
     // Advance the reading window at word boundaries so long passages fit the cockpit.
-    const maxChars = reader.clientWidth < 460 ? 22 : 36;
+    const maxChars = root.clientHeight <= 75
+      ? Math.max(5, Math.min(12, Math.floor(reader.clientWidth / 18)))
+      : reader.clientWidth < 460 ? 22 : 36;
     let from = 0,
       end = 0;
     while (end < line.length) {

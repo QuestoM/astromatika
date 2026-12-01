@@ -1,0 +1,230 @@
+.aa-dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset-block-start: var(--aa-top, 0px);
+  inset-block-end: auto;
+  top: calc(var(--aa-top, 0px) + var(--aa-vh, 100dvh) / 2);
+  transform: translateY(-50%);
+  margin-block: 0;
+  margin-inline: auto;
+  max-height: calc(var(--aa-vh, 100dvh) - 12px);
+  width: min(410px, calc(100vw - 20px));
+  border: 1px solid #dbd4e3;
+  border-radius: 18px;
+  padding: 0;
+  background: #fffdf8;
+  color: #28273a;
+  box-shadow: 0 14px 80px #0b133d55;
+  font:
+    400 16px/1.4 Rubik,
+    Arial,
+    sans-serif;
+  text-align: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.aa-dialog::backdrop {
+  background: #111e35a8;
+}
+.aa-inner {
+  display: grid;
+  gap: 12px;
+  padding: clamp(13px, 3vw, 23px);
+}
+.aa-dialog header,
+.aa-buttons,
+.aa-management {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.aa-dialog header {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+.aa-dialog h2,
+.aa-dialog p {
+  margin: 0;
+}
+.aa-dialog h2 {
+  font-size: clamp(19px, 4vw, 26px);
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.aa-dialog form,
+.aa-fields {
+  display: grid;
+  gap: 11px;
+}
+.aa-dialog label {
+  display: grid;
+  gap: 3px;
+  font-size: 14px;
+  font-weight: 560;
+}
+.aa-dialog input:not([type='checkbox']) {
+  font:
+    400 16px/1.25 Rubik,
+    Arial,
+    sans-serif;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #c9c0d3;
+  border-radius: 8px;
+  background: #fff;
+  padding: 9px 10px;
+  color: #24243a;
+}
+.aa-dialog .aa-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.aa-check input {
+  width: 17px;
+  height: 17px;
+  accent-color: #75549a;
+}
+.aa-dialog .aa-caption,
+.aa-dialog .aa-status {
+  font-size: 14px;
+  color: #635c70;
+}
+.aa-dialog button {
+  font:
+    560 14px/1.3 Rubik,
+    Arial,
+    sans-serif;
+  border: 1px solid #d8d1df;
+  padding: 8px 11px;
+  border-radius: 8px;
+  color: #504259;
+  background: #fff;
+  cursor: pointer;
+}
+.aa-dialog .aa-primary {
+  background: #ffbb87;
+  border-color: #e7a276;
+  color: #352838;
+}
+.aa-dialog .aa-danger {
+  background: #fae4dc;
+  border-color: #ca8275;
+}
+.aa-dialog header button,
+.aa-management button {
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.aa-dialog .aa-message:empty,
+.aa-dialog [hidden] {
+  display: none;
+}
+.aa-message {
+  font-size: 13px;
+  color: #803b33;
+}
+.aa-dialog button:disabled {
+  opacity: 0.65;
+}
+.aa-dialog :is(a, button, input):focus-visible {
+  outline: 3px solid #8962aa;
+  outline-offset: 1px;
+}
+.aa-dialog[data-tight='true'] {
+  border-radius: 11px;
+  width: min(560px, calc(100vw - 12px));
+}
+.aa-dialog[data-tight='true'] .aa-inner,
+.aa-dialog[data-tight='true'] form {
+  gap: 5px;
+}
+.aa-dialog[data-tight='true'] .aa-inner {
+  padding: 8px 12px;
+}
+.aa-dialog[data-tight='true'] .aa-caption {
+  display: none;
+}
+.aa-dialog[data-tight='true'] input:not([type='checkbox']) {
+  padding: 5px 8px;
+}
+.aa-dialog[data-tight='true'] .aa-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.aa-dialog[data-tiny='true'] .aa-inner {
+  gap: 2px;
+  padding: 3px 7px;
+}
+.aa-dialog[data-tiny='true'] form {
+  gap: 2px;
+}
+.aa-dialog[data-tiny='true'] h2 {
+  font-size: 16px;
+}
+.aa-dialog[data-tiny='true'] label {
+  font-size: 11px;
+  gap: 0;
+}
+.aa-dialog[data-tiny='true'] .aa-buttons button {
+  padding: 3px 7px;
+  font-size: 12px;
+}
+.aa-dialog[data-tiny='true'] .aa-check {
+  font-size: 11px;
+}
+.aa-dialog .aa-key-next {
+  display: none;
+}
+.aa-dialog[data-entry] {
+  max-height: var(--aa-vh);
+  height: min(39px, var(--aa-vh));
+  width: calc(100vw - 4px);
+  border-radius: 6px;
+  overflow: clip;
+}
+.aa-dialog[data-entry] .aa-inner {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 4px;
+}
+.aa-dialog[data-entry] .aa-inner > header,
+.aa-dialog[data-entry] .aa-inner > p,
+.aa-dialog[data-entry] form > :not(.aa-fields):not(label),
+.aa-dialog[data-entry] .aa-check {
+  display: none;
+}
+.aa-dialog[data-entry] form {
+  flex: 1;
+  min-width: 0;
+  display: block;
+}
+.aa-dialog[data-entry] .aa-fields {
+  display: block;
+}
+.aa-dialog[data-entry] label {
+  font-size: 0;
+}
+.aa-dialog[data-entry='username'] .aa-fields label:has(input[name='password']),
+.aa-dialog[data-entry='password'] .aa-fields label:has(input[name='username']) {
+  display: none;
+}
+.aa-dialog[data-entry] input:not([type='checkbox']) {
+  height: min(31px, calc(var(--aa-vh) - 4px));
+  font-size: 16px;
+  padding: 1px 7px;
+}
+.aa-dialog[data-entry] .aa-key-next {
+  display: block;
+  flex: none;
+  max-height: calc(var(--aa-vh) - 4px);
+  padding: 3px 9px;
+  background: #ffbb87;
+}
