@@ -85,10 +85,9 @@ export function checkOrigin(req,origin) {
   if((supplied && supplied!==origin)||(mutating && supplied!==origin))fail(403,'origin_denied');
   const site=req.headers.get('sec-fetch-site');
   if(site==='cross-site'||site==='same-site')fail(403,'origin_denied');
-  // SWA can forward requests through an internal Functions hostname.
-  const allowedHost=new URL(origin).host.toLowerCase();
-  const hosts=[new URL(req.url).host,req.headers.get('host'),...(req.headers.get('x-forwarded-host')||'').split(',')];
-  if(!hosts.some(h=>h?.trim().toLowerCase()===allowedHost))fail(403,'origin_denied');
+  // Azure Static Web Apps terminates public TLS and may replace the entire
+  // upstream host. Browser Origin and Fetch Metadata describe the initiating
+  // page. A Functions request URL or forwarded Host does not authenticate it.
   if(mutating && (req.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/json')fail(415,'json_required');
 }
 export function versions(req) {

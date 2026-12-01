@@ -12,6 +12,7 @@ const fakeSalt=randomBytes(16).toString('hex');
 const fakeHash=Buffer.alloc(64);
 let activeHashes=0;
 const profileKey='account';
+const generationKey=id=>'generation.'+id;
 const entity=(pk,rk,props)=>({partitionKey:pk,rowKey:rk,...props});
 const touch=a=>['update',entity(a.partitionKey,profileKey,{guard:randomUUID()}),'Merge',{etag:a.etag}];
 export const cookie=(token='')=>({name:cookieName,value:token,path:'/',httpOnly:true,secure:true,sameSite:'Lax',maxAge:token?days30:0});
@@ -104,9 +105,23 @@ async function purge(db,pk,uid){
     const a=await db.get(pk,profileKey);
     if(!a||a.id!==uid)return;
     if(a.state!=='deleting')throw Error('unexpected deletion state');
-    const rows=(await db.list(pk,'',91)).filter(row=>row.rowKey!==profileKey).slice(0,90);
+    const generation=generationKey(uid);
+    if(a.deletionGuard!==uid){
+      // An account created by the initial release may have no incarnation row yet.
+      try{await db.transaction([['update',entity(pk,profileKey,{deletionGuard:uid}),'Merge',{etag:a.etag}],
+        ['upsert',entity(pk,generation,{owner:uid}),'Replace']]);}
+      catch(e){if(!isRace(e))throw e;}
+      continue;
+    }
+    const rows=(await db.list(pk,'',93)).filter(row=>![profileKey,generation,a.deletionSession].includes(row.rowKey)).slice(0,90);
     try{
-      if(!rows.length){await db.remove(pk,profileKey,a.etag);return;}
+      if(!rows.length){
+        // Removing the unique incarnation row in the same transaction guards
+        // against delayed cleanup of a newly registered owner of the same name.
+        const last=[['delete',entity(pk,generation)],['delete',entity(pk,profileKey)]];
+        if(a.deletionSession && await db.get(pk,a.deletionSession))last.push(['delete',entity(pk,a.deletionSession)]);
+        await db.transaction(last);return;
+      }
       await db.transaction([touch(a),...rows.map(row=>['delete',entity(pk,row.rowKey)])]);
     }catch(e){if(!isRace(e))throw e;}
   }
@@ -123,7 +138,7 @@ export async function register(db,req,data,pepper,now){
   const salt=randomBytes(16).toString('hex'),hash=await passwordHash(data.password,salt);
   const a=entity(name.pk,profileKey,{id:randomUUID(),name:name.name,state:'active',salt,passwordHash:hash.toString('hex'),created:now(),guard:randomUUID()});
   const s=freshSession(a,now);
-  try{await db.transaction([['create',a],['create',s.entry]]);}
+  try{await db.transaction([['create',a],['create',entity(a.partitionKey,generationKey(a.id),{owner:a.id})],['create',s.entry]]);}
   catch(e){if(isRace(e))fail(409,'username_taken');throw e;}
   return {user:user(a),token:s.token};
 }
@@ -153,7 +168,8 @@ export async function deleteAccount(db,req,auth,data,pepper,now){
     const a=await db.get(pk,profileKey);
     if(!a||a.id!==id)return;
     if(a.state==='deleting'){await purge(db,pk,id);return;}
-    try{await db.transaction([['update',entity(pk,profileKey,{state:'deleting'}),'Merge',{etag:a.etag}]]);}
+    try{await db.transaction([['update',entity(pk,profileKey,{state:'deleting',deletionSession:auth.session.rowKey,deletionGuard:id}),'Merge',{etag:a.etag}],
+      ['upsert',entity(pk,generationKey(id),{owner:id}),'Replace']]);}
     catch(e){if(isRace(e))continue;throw e;}
     await purge(db,pk,id);return;
   }
