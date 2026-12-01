@@ -1,0 +1,103 @@
+import { gzip, gunzip } from 'node:zlib';
+import { promisify } from 'node:util';
+
+export const CLOUD_ORIGIN='https://agreeable-stone-0f5f9ac0f.8.azurestaticapps.net';
+export const DOMAINS=['progress','morse','typing','research','physics','astronomy','station'];
+export const MAX_DOC=2*1024*1024;
+const zip=promisify(gzip), unzip=promisify(gunzip);
+export class ApiError extends Error {
+  constructor(status,code,extra,headers) { super(code); this.status=status;this.code=code;this.extra=extra;this.headers=headers; }
+}
+export function fail(status,code,extra,headers) { throw new ApiError(status,code,extra,headers); }
+export const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const topFields={
+  progress:'version xp missions exams dailyDate sound completed drafts lastMission awards',
+  morse:'version completed foundation evidence accessMethod legacyRun pausedCourse certified credential speed channel run practiceKeys xp percent',
+  typing:'version completed level passed selected best weak checks hints run',
+  research:'version draws revisits pairs scenes skills due taught runs last stats tick answers',
+  physics:'version scenes last lastMode', astronomy:'version scenes last lastMode',
+  station:'track updatedAt',
+};
+export function validateDoc(domain,value) {
+  if (!DOMAINS.includes(domain) || !plain(value)) fail(400,'invalid_progress');
+  const fields=topFields[domain].split(' ');
+  if(Object.keys(value).some(k=>!fields.includes(k)))fail(400,'invalid_progress');
+  // Keep the JSON envelope compatible with all game versions while disallowing
+  // object-prototype keys and pathological structures before compression.
+  let nodes=0;
+  const visit=(v,depth)=>{
+    if(++nodes>200000||depth>48)fail(413,'progress_too_large');
+    if(v===null||typeof v==='boolean'||typeof v==='string'||(typeof v==='number'&&Number.isFinite(v)))return;
+    if(Array.isArray(v)){for(const x of v)visit(x,depth+1);return;}
+    if(!plain(v))fail(400,'invalid_progress');
+    for(const [k,x] of Object.entries(v)){
+      if(k==='__proto__'||k==='prototype'||k==='constructor'||k.length>1024)fail(400,'invalid_progress');
+      visit(x,depth+1);
+    }
+  };
+  visit(value,0);
+}
+export async function encodeDoc(value) {
+  const data=Buffer.from(JSON.stringify(value));
+  if(data.length>MAX_DOC)fail(413,'progress_too_large');
+  const b64=(await zip(data,{level:6})).toString('base64');
+  // Azure Edm.String has a 64 KiB UTF-16 property limit. Eight 20k ASCII
+  // pieces per row stay under 320 KiB UTF-16 and 1 MiB per entity.
+  const parts=b64.match(/.{1,20000}/g)||[];
+  const groups=[];
+  for(let i=0;i<parts.length;i+=8){
+    const group={};
+    parts.slice(i,i+8).forEach((v,j)=>{group['c'+j]=v;});
+    groups.push(group);
+  }
+  return groups;
+}
+export async function decodeDoc(groups) {
+  const chunks=[];
+  for(const row of groups)for(let i=0;typeof row['c'+i]==='string';i++)chunks.push(row['c'+i]);
+  return JSON.parse((await unzip(Buffer.from(chunks.join(''),'base64'),{maxOutputLength:MAX_DOC})).toString('utf8'));
+}
+export async function readJson(req,limit) {
+  const length=Number(req.headers.get('content-length'));
+  if(Number.isFinite(length)&&length>limit)fail(413,'request_too_large');
+  const reader=req.body?.getReader?.();
+  let bytes;
+  if(reader){
+    let size=0;const chunks=[];
+    try{
+      while(true){const {done,value}=await reader.read();if(done)break;
+        size+=value.byteLength;
+        if(size>limit){await reader.cancel();fail(413,'request_too_large');}
+        chunks.push(Buffer.from(value));
+      }
+    }finally{reader.releaseLock();}
+    bytes=Buffer.concat(chunks,size);
+  }else{
+    bytes=Buffer.from(await req.text());
+    if(bytes.length>limit)fail(413,'request_too_large');
+  }
+  try{const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));if(plain(data))return data;}
+  catch{}
+  fail(400,'invalid_json');
+}
+export function checkOrigin(req,origin) {
+  const supplied=req.headers.get('origin'), mutating=!['GET','HEAD'].includes(req.method.toUpperCase());
+  if((supplied && supplied!==origin)||(mutating && supplied!==origin))fail(403,'origin_denied');
+  const site=req.headers.get('sec-fetch-site');
+  if(site==='cross-site'||site==='same-site')fail(403,'origin_denied');
+  // SWA can forward requests through an internal Functions hostname.
+  const allowedHost=new URL(origin).host.toLowerCase();
+  const hosts=[new URL(req.url).host,req.headers.get('host'),...(req.headers.get('x-forwarded-host')||'').split(',')];
+  if(!hosts.some(h=>h?.trim().toLowerCase()===allowedHost))fail(403,'origin_denied');
+  if(mutating && (req.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/json')fail(415,'json_required');
+}
+export function versions(req) {
+  const raw=req.headers.get('x-academy-versions');
+  if(!raw)return {};
+  try{
+    if(raw.length>512)throw Error();
+    const v=JSON.parse(raw);
+    if(!plain(v)||Object.entries(v).some(([k,n])=>!DOMAINS.includes(k)||!Number.isSafeInteger(n)||n<0))throw Error();
+    return v;
+  }catch{fail(400,'invalid_versions');}
+}

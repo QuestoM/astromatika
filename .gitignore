@@ -1,1 +1,5 @@
 node_modules/
+dist-cloud/
+local.settings.json
+.env
+.env.*
