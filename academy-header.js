@@ -137,19 +137,6 @@
       this.setContext(this.getAttribute('context') || 'home');
     }
     setGameActions(actions) {
-      if (
-        ![
-          'typing',
-          'morse',
-          'analogies',
-          'context',
-          'quant',
-          'expedition',
-          'physics',
-          'astronomy',
-        ].includes(this.dataset.context)
-      )
-        return;
       const valid = Array.isArray(actions)
         ? actions.filter((a) => typeof a?.label === 'string' && typeof a.run === 'function')
         : [];
@@ -221,6 +208,12 @@
       } else if (context === 'physics' || context === 'astronomy') {
         title = context === 'physics' ? 'כלי המעבדה' : 'כלי המצפה';
         actions = [link('יומן הטיסה', this.local + '#log')];
+      } else if (context.startsWith('english-') || context.startsWith('class-') ||
+                 context === 'english' || context === 'classroom') {
+        const english = context.startsWith('english');
+        title = english ? 'כלי האנגלית של פיפ' : 'כלי הכיתה של לומה';
+        actions = [link(english ? 'מפת האנגלית' : 'מפת הכיתה', this.local + '#area/' +
+          (english ? 'english' : 'classroom')), link('יומן הטיסה', this.local + '#log')];
       } else if (context === 'skills') {
         title = 'מעבדת המיומנויות';
         actions = [morse, typing];

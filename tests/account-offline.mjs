@@ -55,9 +55,76 @@ try {
     assert.equal(doc.missions, 2);
     assert.deepEqual(Object.keys(doc.completed).sort(), ['0-0', '0-1']);
   }
-  await a.evaluate((password) => AstroAccounts.leave(password, true), credentials[1]);
+  // A server-side rejection in an earlier game must not starve later games.
+  // Hold one upload, sync an unrelated exercise, then recover the held write.
+  const blocked = '**/api/academy/progress/morse';
+  await a.route(blocked, (route) => route.fulfill({
+    status: 413, contentType: 'application/json', body: '{"error":"progress_too_large"}',
+  }));
+  await a.evaluate(async () => {
+    AstroAccounts.save('astromatika.morse.v1', { completed: [0] });
+    AstroAccounts.save('astromatika.typing.v1', { practiced: [2] });
+    await AstroAccounts.sync();
+  });
+  assert.equal(await a.evaluate(() => AstroAccounts.status().sync), 'partial');
+  await b.evaluate(() => AstroAccounts.sync());
+  assert.deepEqual(await b.evaluate(() => AstroAccounts.load('astromatika.typing.v1').practiced), [2]);
+  assert.equal(await b.evaluate(() => AstroAccounts.load('astromatika.morse.v1').completed), undefined);
+  await a.unroute(blocked);
+  await a.evaluate(() => AstroAccounts.sync());
+  await b.evaluate(() => AstroAccounts.sync());
+  assert.deepEqual(await b.evaluate(() => AstroAccounts.load('astromatika.morse.v1').completed), [0]);
+  assert.equal(await a.evaluate(() => AstroAccounts.status().sync), 'saved');
+
+  // A second instrument shares one physics document. Its writes and their
+  // acknowledgements must not remount the experiment already open in tab one.
+  await a.goto(fixture.base + '/#physics/inertia/mission');
+  await a.locator('[data-sc=lesson-skip]:visible').first().click();
+  await a.locator('.sc-instrument').waitFor();
+  const canvas = await a.locator('canvas.sc-instrument').first().elementHandle();
+  const secondTab = await a.context().newPage();
+  await secondTab.goto(fixture.base + '/#physics/lever-balance/mission');
+  await secondTab.locator('[data-sc=lesson-skip]:visible').first().click();
+  await secondTab.locator('.sc-instrument').waitFor();
+  await secondTab.evaluate(() => AstroAccounts.sync());
+  await a.waitForFunction(() => AstroAccounts.load('astromatika.physics.v1').last === 'lever-balance');
+  assert.ok(await canvas.evaluate(el => el.isConnected), 'Another scene interrupted the open experiment');
+  await secondTab.close();
+  await b.evaluate(() => AstroAccounts.sync());
+  const science = await b.evaluate(() => AstroAccounts.load('astromatika.physics.v1'));
+  assert.deepEqual(Object.keys(science.scenes).sort(), ['inertia', 'lever-balance']);
+  assert.equal(science.last, 'lever-balance');
+
+  // Logout can join an upload which already passed the math domain. Delay its
+  // typing PUT until another math checkpoint is queued, then confirm both writes.
+  await a.goto(fixture.base);
+  await a.evaluate(() => AstroAccounts.sync());
+  let releaseTyping, reachedTyping;
+  const entered = new Promise(resolve => { reachedTyping = resolve; });
+  const resume = new Promise(resolve => { releaseTyping = resolve; });
+  await a.route('**/api/academy/progress/typing', async route => {
+    reachedTyping();
+    await resume;
+    await route.continue();
+  });
+  await a.evaluate(() => {
+    AstroAccounts.save('astromatika.typing.v1', { practiced: [1, 2] });
+    AstroAccounts.sync().catch(() => {});
+  });
+  await entered;
+  await a.evaluate(key => {
+    AstroAccounts.save(key, { ...AstroAccounts.load(key), sound: false });
+    window.signingOut = AstroAccounts.leave();
+  }, key);
+  releaseTyping();
+  await a.evaluate(() => window.signingOut);
+  assert.equal(await a.evaluate(() => AstroAccounts.scope()), 'guest');
+  await b.evaluate(() => AstroAccounts.sync());
+  assert.equal(await b.evaluate(key => AstroAccounts.load(key).sound, key), false);
+  assert.deepEqual(await b.evaluate(() => AstroAccounts.load('astromatika.typing.v1').practiced), [1, 2]);
+  await b.evaluate((password) => AstroAccounts.leave(password, true), credentials[1]);
   console.log(
-    'PASS: disconnected and online devices retained both awards after reconnect and reload.',
+    'PASS: two-device offline merge, independent upload retries and concurrent science tabs.',
   );
 } finally {
   await browser?.close();

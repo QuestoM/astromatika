@@ -19,8 +19,8 @@ const records = Object.keys(analogyGuides).map((family) => [
   analogyBank.filter((q) => q.family === family),
 ]);
 
-test('216 distinct Hebrew stems, not option shuffles or mirrors of another stem', () => {
-  assert.equal(analogyBank.length, 216);
+test('234 distinct Hebrew stems, not option shuffles or mirrors of another stem', () => {
+  assert.equal(analogyBank.length, 234);
   assert.equal(new Set(analogyBank.map((q) => q.id)).size, analogyBank.length);
   assert.equal(new Set(analogyBank.map((q) => unorderedKey(q.pair))).size, analogyBank.length);
   assert.equal(
@@ -57,7 +57,7 @@ test('216 distinct Hebrew stems, not option shuffles or mirrors of another stem'
 });
 
 test('every relation and difficulty has coverage; answer locations remain balanced', () => {
-  assert.equal(records.length, 12);
+  assert.equal(records.length, 13);
   for (const [family, rows] of records) {
     assert.equal(rows.length, 18, family);
     for (const level of [1, 2, 3])
@@ -66,8 +66,8 @@ test('every relation and difficulty has coverage; answer locations remain balanc
   }
   for (const level of [1, 2, 3]) {
     const rows = analogyBank.filter((q) => q.level === level);
-    assert.equal(rows.length, 72);
-    for (const i of [0, 1, 2, 3]) assert.equal(rows.filter((q) => q.answer === i).length, 18);
+    assert.equal(rows.length, 78);
+    for (const i of [0, 1, 2, 3]) assert.ok([19, 20].includes(rows.filter((q) => q.answer === i).length));
   }
 });
 
@@ -79,8 +79,8 @@ test('a stem, a keyed answer and a distractor never expose one another, even in 
       q.choices.filter((_, i) => i !== q.answer).map((c) => unorderedKey(halves(c))),
     ),
   );
-  assert.equal(stems.size, 216);
-  assert.equal(correct.size, 216);
+  assert.equal(stems.size, 234);
+  assert.equal(correct.size, 234);
   assert.ok(foils.size >= 220);
   for (const pair of stems)
     assert.ok(!correct.has(pair) && !foils.has(pair), 'stem reused: ' + pair);
@@ -89,6 +89,7 @@ test('a stem, a keyed answer and a distractor never expose one another, even in 
 
 test('keyed direction matches reviewed examples from every semantic family', () => {
   const expected = {
+    measure: ['דקה', 'משך הפסקה', 'שבוע — משך חופשה'],
     synonyms: ['מהיר', 'זריז', 'חביב — נחמד'],
     opposites: ['פתוח', 'סגור', 'עמוק — רדוד'],
     intensity: ['חמים', 'לוהט', 'מתקתק — מתוק כדבש'],

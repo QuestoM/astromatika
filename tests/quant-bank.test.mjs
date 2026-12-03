@@ -19,6 +19,11 @@ function smallestLoadCount(count, capacity, proposed) {
 }
 
 const consistent = {
+  survey: [
+    ([a, b, c], x) => b + x === c,
+    ([a, b, c], x) => c + x === a + b,
+    ([a, b, c], x) => c - x === b + x,
+  ],
   inventory: [
     ([packs, size, given], x) => x + given === packs * size,
     ([initial, packs, size, given, returned], x) => x + given - returned === initial + packs * size,
@@ -124,11 +129,11 @@ test('every numerical answer uniquely satisfies the quantities visible in the He
 
 test('story settings, levels and numerical revisions have separate identifiers', () => {
   const redacted = (item) => (item.context + ' ' + item.prompt).replace(/\d+/g, '#');
-  assert.equal(quantBank.length, 432);
-  assert.equal(new Set(quantBank.map((item) => item.id)).size, 432);
-  assert.equal(new Set(quantBank.map((item) => item.context + ' ' + item.prompt)).size, 432);
-  assert.equal(new Set(quantBank.map(redacted)).size, 108);
-  assert.equal(new Set(quantBank.map((item) => item.scene)).size, 108);
+  assert.equal(quantBank.length, 468);
+  assert.equal(new Set(quantBank.map((item) => item.id)).size, 468);
+  assert.equal(new Set(quantBank.map((item) => item.context + ' ' + item.prompt)).size, 468);
+  assert.equal(new Set(quantBank.map(redacted)).size, 117);
+  assert.equal(new Set(quantBank.map((item) => item.scene)).size, 117);
   const familyNames = Object.keys(consistent).sort();
   assert.deepEqual([...new Set(quantBank.map((item) => item.family))].sort(), familyNames);
   assert.deepEqual(Object.keys(quantGuides).sort(), familyNames);
@@ -183,8 +188,14 @@ test('visual scaffolds depict the givens, with the correct whole and unaltered t
   for (const item of quantBank) {
     const v = item.visual;
     if (!v) continue;
-    assert.match(v.label, /[א-ת]/, item.id);
+    assert.match(v.label || v.intro, /[א-ת]/, item.id);
     const numbers = visibleNumbers(item.context);
+    if (v.type === 'bars') {
+      assert.equal(item.family, 'survey');
+      assert.deepEqual(v.entries.map(([, count]) => count), numbers);
+      assert.equal(new Set(v.entries.map(([name]) => name)).size, 3);
+      continue;
+    }
     if (v.type === 'timeline') {
       timelines++;
       assert.equal(item.family, 'timeline');

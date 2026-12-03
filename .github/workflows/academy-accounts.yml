@@ -38,6 +38,7 @@ jobs:
       - run: npm run test:viewport
       - run: npm run test:accounts -- --azurite --pages=https://questom.github.io/astromatika/
       - run: node tests/account-offline.mjs
+      - run: node tests/account-games.mjs --azurite
       - run: npm run test:account-mobile
   cloud:
     needs: verify

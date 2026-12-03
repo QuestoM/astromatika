@@ -4,18 +4,18 @@ import { contextBank, contextGuides, contextVariantCount, makeContextVariant } f
 
 const normalized = (text, question) => text.replaceAll(question.word, '@');
 const conceptOf = (id) => id.replace(/-\d+$/, '');
-const families = ['tool', 'action', 'place', 'trait', 'role', 'contrast', 'cause'];
+const families = ['tool', 'action', 'place', 'trait', 'role', 'contrast', 'cause', 'spatial'];
 
-test('210 distinct authored passages cover every difficulty within each inference family', () => {
-  assert.equal(contextBank.length, 210);
-  assert.equal(new Set(contextBank.map((q) => q.id)).size, 210);
-  assert.equal(new Set(contextBank.map((q) => q.variantGroup)).size, 210);
-  assert.equal(new Set(contextBank.map((q) => normalized(q.context, q))).size, 210);
-  assert.equal(new Set(contextBank.map((q) => q.word)).size, 210);
+test('228 distinct authored passages cover every difficulty within each inference family', () => {
+  assert.equal(contextBank.length, 228);
+  assert.equal(new Set(contextBank.map((q) => q.id)).size, 228);
+  assert.equal(new Set(contextBank.map((q) => q.variantGroup)).size, 228);
+  assert.equal(new Set(contextBank.map((q) => normalized(q.context, q))).size, 228);
+  assert.equal(new Set(contextBank.map((q) => q.word)).size, 228);
   assert.deepEqual(Object.keys(contextGuides).sort(), [...families].sort());
   for (const family of families) {
     for (const level of [1, 2, 3]) {
-      assert.equal(contextBank.filter((q) => q.family === family && q.level === level).length, 10);
+      assert.equal(contextBank.filter((q) => q.family === family && q.level === level).length, family === 'spatial' ? 6 : 10);
     }
     const g = contextGuides[family];
     assert.ok(g.title && g.example && g.explanation);
@@ -50,7 +50,7 @@ test('every transfer deck offers one example of its target meaning and three dis
       owner.set(transfer, { concept: conceptOf(q.id), family: q.family });
     }
   }
-  assert.equal(owner.size, 210);
+  assert.equal(owner.size, 228);
   assert.equal(contextVariantCount, 810);
   for (const base of contextBank) {
     const seen = new Set(),
@@ -89,6 +89,7 @@ test('every transfer deck offers one example of its target meaning and three dis
 
 test('selected transfer examples preserve the inferred property, role or direction', () => {
   const checks = [
+    ['context-spatial-under-1', /מים שיטפטפו|להביט|הביטו למעלה|כשהרמתי/],
     ['context-tool-strainer-1', /המים יצאו|להוציא ממנו את עלי|העלים והמים המשיכו/],
     ['context-action-halve-2', /שתי ערימות של עשרה|מחצית מהקלפים|שני נתחים שווים/],
     ['context-place-library-3', /שאלנו אוסף|להאריך את השאלת|לקחת הביתה ולהחזיר/],

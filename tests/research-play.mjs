@@ -31,13 +31,11 @@ export async function checkResearch(browser, base) {
     await p.locator('.st-card[href="#area/thinking/verbal"]').click();
     await p.locator('.st-card[href="#analogies"]').click();
     await act('start').click();
-    await act('try').click();
     await p.locator('.rq-play').waitFor();
     const initial = (await read()).runs.analogies.current;
     await p.locator('academy-header [data-nav=home]').click();
     await p.goto(base + '#context');
     await act('start').click();
-    await act('try').click();
     await p.locator('.rq-play').waitFor();
     await p.goto(base + '#analogies');
     await p.locator('.rq-play').waitFor();
@@ -112,9 +110,27 @@ export async function checkResearch(browser, base) {
       for (let i = 0; i < 19; i++) await act('review-next').click();
       await act('close').click();
     }
+    // Pick a topic on a phone and reopen its chart and saved feedback in landscape.
+    await p.setViewportSize({ width: 320, height: 480 });
+    await p.goto(base + '#quant');
+    await p.getByLabel('נושא לסיבוב').selectOption('quant/survey');
+    await act('start').click();
+    await p.locator('.rq-play').waitFor();
+    const chart = (await read()).runs.quant.current;
+    assert.match(chart.key, /^quant\/quant-survey-/);
+    const q = presented(index, chart);
+    assert.equal(await p.locator('template').evaluate(el => el.content.querySelectorAll('.rq-bar').length), 3);
+    await p.reload();
+    await p.locator('.rq-play').waitFor();
+    assert.deepEqual((await read()).runs.quant.current, chart);
+    await p.setViewportSize({ width: 568, height: 320 });
+    await (await openAnswer(q.answer)).click();
+    await act('next').waitFor();
+    assert.equal((await read()).runs.quant.current.correct, true);
+
     await p.goto(base + '#log');
     await p.locator('.st-card[data-track=expedition]').waitFor({ state: 'attached' });
-    assert.match(await p.locator('.st-card[data-track=expedition]').textContent(), /18 מתוך 20/);
+    assert.match(await p.locator('.st-card[data-track=expedition]').textContent(), /19 מתוך 20/);
     assert.deepEqual(errors, []);
     console.log(
       'Verified academy navigation, saved focused runs, two mixed flights (40 distinct items), hint scoring, keyboard, solution notebook and journal.',

@@ -8,6 +8,7 @@ export const initialScience = (raw) => ({
 export const sceneRecord = (raw) => ({
   revision: raw?.revision || 0,
   reference: raw?.reference || null,
+  lesson: raw?.lesson || null,
   attempts: raw?.attempts || 0,
   discoveries: raw?.discoveries || 0,
   clean: [...new Set(raw?.clean || [])],
@@ -18,6 +19,10 @@ export const sceneRecord = (raw) => ({
   free: raw?.free || null,
   run: raw?.run || null,
 });
+export const controlLabel = (control, value) =>
+  control.format?.(value) ?? control.options?.find((o) => o.value === value)?.label ??
+  [value, control.unit].filter((part) => part !== undefined).join(' ');
+
 export const defaults = (scene) => Object.fromEntries(scene.controls.map((c) => [c.id, c.value]));
 export function snap(control, value) {
   if (!Number.isFinite(Number(value))) return control.value;
@@ -45,10 +50,18 @@ export const prepared = (scene, run) => {
 export function beginMission(scene, record, random = Math.random) {
   if (record.run && scene.challenges[record.run.index]) return record.run;
   const guided = !record.guidedDone || record.needsCoach;
+  // Once a learner can predict a measurement, turn the question around:
+  // infer a hidden setting from a real instrument reading. Repeat the forward
+  // experiment with guidance after a miss, then try a new observation.
+  const lastIndependent = record.history.findLast((h) => h.correct && !h.assisted);
+  const wantsMystery = !guided && record.clean.length > 0 &&
+    scene.challenges[lastIndependent?.index]?.kind !== 'mystery';
   let candidates = scene.challenges.map((_, i) => i).filter((i) => i > 0);
+  const level = candidates.filter((i) => (scene.challenges[i].kind === 'mystery') === wantsMystery);
+  if (level.length) candidates = level;
   if (record.attempts) {
     const last = record.history.at(-1)?.index;
-    candidates = candidates.filter((i) => i !== last);
+    if (candidates.length > 1) candidates = candidates.filter((i) => i !== last);
     const fresh = candidates.filter((i) => !record.clean.includes(i));
     if (!guided && fresh.length) candidates = fresh;
     const times = (i) => record.history.filter((h) => h.index === i).length;
@@ -68,6 +81,17 @@ export function beginMission(scene, record, random = Math.random) {
     scored: false,
   };
   return record.run;
+}
+export function finishObservation(scene, run) {
+  if (run.phase !== 'observe') return;
+  const { challenge, a, b } = scenario(scene, run);
+  if (challenge.kind === 'mystery') {
+    run.params = b;
+    run.phase = 'predict';
+  } else {
+    run.params = a;
+    run.phase = 'tune';
+  }
 }
 export function commitPrediction(scene, run, choice) {
   if (
@@ -103,4 +127,23 @@ export function finishComparison(scene, record) {
     .map(Number);
   record.mastered ||= hasMastered(['prediction'], { prediction: record.clean.length }, 2);
   return true;
+}
+
+export const lessonPhases = ['intro', 'observe', 'change', 'repeat', 'explain', 'skipped', 'done'];
+export function lessonInProgress(lesson) {
+  return !!lesson && lessonPhases.slice(0, 5).includes(lesson.phase);
+}
+export function needsFirstLesson(scene, record) {
+  if (record.lesson || record.run || record.reference || record.mastered || record.guidedDone ||
+      record.attempts || record.discoveries || record.clean.length || record.history.length) return false;
+  if (record.free?.t) return false;
+  return scene.controls.every((c) => (record.free?.params?.[c.id] ?? c.value) === c.value);
+}
+export function startLesson(scene, replay = false) {
+  return {
+    id: replay ? globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random() : 'first-visit',
+    phase: 'intro',
+    t: 0,
+    params: settings(scene, scene.challenges[0].setup),
+  };
 }

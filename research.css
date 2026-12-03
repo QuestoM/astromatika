@@ -676,3 +676,62 @@
 .rq-app:has(> .rq-launch:first-child) {
   grid-template-rows: minmax(0, 1fr);
 }
+
+.rq-route {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  margin-block: 4px 9px;
+}
+.rq-route select {
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px;
+  border-radius: 6px;
+  font: inherit;
+  color: #302539;
+  background: #fff9ef;
+}
+
+.rq-dial {
+  position: relative;
+  width: 6em;
+  height: 6em;
+  margin: .4em auto;
+  border: 3px solid #526895;
+  border-radius: 50%;
+  background: #fffaf0;
+  color: #172442;
+  font: 600 clamp(13px, 2.2vh, 20px)/1 Rubik, sans-serif;
+  direction: ltr;
+}
+.rq-dial span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(var(--angle)) translateY(-2.35em) rotate(calc(-1 * var(--angle)));
+}
+.rq-dial i {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: .26em;
+  height: 1.25em;
+  background: #172442;
+  border-radius: 4px;
+  transform-origin: 50% 100%;
+  transform: translateX(-50%) rotate(var(--hand));
+}
+.rq-dial i.minute { height: 1.9em; width: .14em; background: #994216; }
+
+.rq-bar {
+  margin: .2em 0;
+  line-height: 1.3;
+}
+.rq-bar i {
+  display: block;
+  height: .36em;
+  border-radius: 3px;
+  background: #965b31;
+}

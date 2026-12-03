@@ -1,6 +1,8 @@
 // Inputs are decoded JSON snapshots. The base is the last mutually acknowledged
 // snapshot, never just the last local read. This module has no storage or network side effects.
+import { bestCorrect } from './research-score.js';
 import { foundationPhases } from './morse-intro.js';
+import { lessonPhases } from './science-engine.js?v=3';
 
 const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'station'];
 export const PROGRESS_KEYS = Object.freeze(domainNames.map((name) => 'astromatika.' + name + '.v1'));
@@ -114,7 +116,7 @@ function mergeMath(b, l, r, guest) {
   const levels = new Set();
   for (const s of [l, r]) {
     const successful = Object.keys(obj(s.completed)).filter(
-      (k) => /^[0-3]-[0-2]$/.test(k) && s.completed[k] === true,
+      (k) => /^[0-3]-[0-2](?:-field)?$/.test(k) && s.completed[k] === true,
     );
     if (covered.has(undefined) || n(s.xp) < successful.length * 50 || n(s.missions) < successful.length)
       continue;
@@ -136,7 +138,7 @@ function mergeMath(b, l, r, guest) {
       .sort()
       .at(-1) || '';
   for (const a of Object.values(awards)) {
-    if (a.mode === 'practice' && /^[0-3]-[0-2]$/.test(a.levelKey)) out.completed[a.levelKey] = true;
+    if (a.mode === 'practice' && /^[0-3]-[0-2](?:-field)?$/.test(a.levelKey)) out.completed[a.levelKey] = true;
     if (a.mode === 'daily' && typeof a.day === 'string' && a.day > out.dailyDate) out.dailyDate = a.day;
   }
   out.drafts = maps(b.drafts, l.drafts, r.drafts, (bv, lv, rv, k) => {
@@ -168,6 +170,10 @@ function mergeTyping(b, l, r, guest) {
   const out = fields(b, l, r, guest),
     passed = set(b.passed, l.passed, r.passed).filter((i) => Number.isInteger(i) && i >= 0 && i < 8);
   out.passed = passed;
+  if ([b, l, r].some((s) => Array.isArray(s.practiced)))
+    out.practiced = set(b.practiced, l.practiced, r.practiced).filter(
+      (i) => Number.isInteger(i) && i >= 0 && i < 8,
+    );
   out.best = max(b.best, l.best, r.best);
   out.completed = passed.length;
   const first = Array.from({ length: 8 }, (_, i) => i).find((i) => !passed.includes(i));
@@ -278,6 +284,10 @@ function mergeMorse(b, l, r, guest) {
   out.completed = set(b.completed, l.completed, r.completed).filter(
     (i) => Number.isInteger(i) && i >= 0 && i < 6,
   );
+  if ([b, l, r].some((s) => Array.isArray(s.deliveries)))
+    out.deliveries = set(b.deliveries, l.deliveries, r.deliveries).filter(
+      (id) => typeof id === 'string' && /^[0-5]-[0-2]$/.test(id),
+    );
   out.certified = !!(b.certified || l.certified || r.certified);
   const credential = (s) =>
     s.certified && typeof s.credential === 'string' && s.credential ? s.credential : undefined;
@@ -403,6 +413,7 @@ function mergeResearch(b, l, r, guest) {
       out.stats[mode] = {
         rounds: max(base + newIds.size, l.stats?.[mode]?.rounds, r.stats?.[mode]?.rounds),
         best: max(b.stats?.[mode]?.best, l.stats?.[mode]?.best, r.stats?.[mode]?.best),
+        bestCorrect: max(...[b, l, r].map((s) => bestCorrect(s, mode))),
       };
     }
   }
@@ -499,6 +510,9 @@ function mergeScene(b = {}, l = b, r = b, guest) {
     if (l.run.helped || r.run.helped) run = { ...run, helped: true };
   }
   out.run = run || null;
+  if (b.lesson || l.lesson || r.lesson)
+    out.lesson = draft(b.lesson, l.lesson ?? b.lesson, r.lesson ?? b.lesson, guest, (x) => x.id,
+      (x) => [phaseRank(x.phase, lessonPhases), Number(x.t) || 0]) || null;
   const revision = max(b.revision, l.revision, r.revision);
   const sameContent = (s) => same({ ...out, revision: 0 }, { ...s, revision: 0 });
   out.revision = revision + (sameContent(l) || sameContent(r) ? 0 : 1);

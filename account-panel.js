@@ -10,6 +10,7 @@ const syncText = {
   pending: 'השינויים נשמרו במכשיר וממתינים לסנכרון.',
   saving: 'מסנכרנת את ההתקדמות…',
   saved: 'ההתקדמות מסונכרנת לחשבון.',
+  partial: 'חלק מהמשחקים עדיין ממתינים לסנכרון. ההתקדמות שמורה במכשיר וננסה לשלוח אותה שוב.',
   offline: 'השינויים נשמרים במכשיר. ננסה שוב כשיהיה חיבור.',
   reauth: 'כדי להמשיך לסנכרן, היכנסי שוב לחשבון.',
 };
@@ -147,7 +148,7 @@ function paint(focus = false) {
         : '') +
       (api.hasGuest() && !s.user
         ? '<label class="aa-check"><input type="checkbox" name="attach" ' +
-          (register ? 'checked' : '') +
+          (register || api.requestedGuestTransfer?.() ? 'checked' : '') +
           '> לצרף את ההתקדמות מהמכשיר הזה</label>'
         : '') +
       '<div class="aa-message" role="alert"></div><div class="aa-buttons"><button class="aa-primary" type="submit">' +

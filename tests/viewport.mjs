@@ -6,6 +6,7 @@ import { checkBeginnerEntry } from './morse-entry.mjs';
 import { checkCrew } from './crew-experience.mjs';
 import { checkScience } from './science-play.mjs';
 import { checkResearch } from './research-play.mjs';
+import { checkFivePuzzles } from './five-puzzles.mjs';
 
 const root = new URL('../', import.meta.url);
 const types = {
@@ -47,6 +48,8 @@ try {
   ];
   const routes = [
     ['#home', '.st-grid'],
+    ['#games', '[data-library-area]'],
+    ['#games/english', '[data-library-area]'],
     ['#physics', '.sc-map'],
     ['#astronomy', '.sc-map'],
     ['#area/thinking', '.st-grid'],
@@ -55,8 +58,12 @@ try {
     ['#quant', '.rq-launch'],
     ['#expedition', '.rq-launch'],
     ['#area/skills', '.st-grid'],
-    ['#area/classroom', '.st-coming'],
-    ['#area/english', '.st-coming'],
+    ['#area/classroom', '.st-grid'],
+    ['#area/english', '.st-grid'],
+    ['#english-words', '.rq-launch'],
+    ['#english-radio', '.rq-launch'],
+    ['#class-clock', '.rq-launch'],
+    ['#class-measure', '.rq-launch'],
     ['#log', '.st-grid'],
     ['math.html', '#worlds'],
     ['#morse', '.station-module button'],
@@ -176,6 +183,7 @@ try {
   }
   await checkScience(browser, base);
   await checkResearch(browser, base);
+  await checkFivePuzzles(browser, base);
   await checkCrew(browser, base);
   console.log('Verified six guides, spaced guest visits, quiet mode, reduced motion and brand chapter');
   await checkBeginnerEntry(browser, base);

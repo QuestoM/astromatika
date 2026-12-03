@@ -8,7 +8,7 @@ export const areas = [
     art: 'area-thinking.webp',
     tint: '#79559d',
     pale: '#f0e8f8',
-    description: 'מילים, מספרים וחידות בין כוכבים.',
+    description: 'חידות מספרים, קשרי מילים ובעיות מילוליות.',
     subjects: [
       {
         id: 'math',
@@ -77,7 +77,7 @@ export const areas = [
     art: 'area-skills.webp',
     tint: '#27776e',
     pale: '#e1f2ec',
-    description: 'לרכוש מיומנויות חדשות דרך משחק ותרגול.',
+    description: 'קוד מורס והקלדה בעברית.',
     subjects: [
       {
         id: 'communication',
@@ -128,9 +128,11 @@ export const areas = [
     art: 'area-classroom.webp',
     tint: '#376c81',
     pale: '#e2f0f4',
-    description: 'לתרגל את החומר שלומדות עכשיו בכיתה.',
-    empty: 'כאן יופיעו המקצועות שנלמדים עכשיו בכיתה. לכל נושא תהיה מפה משלו עם משחקים לתרגול.',
-    subjects: [],
+    description: 'קריאת שעון, חישובי זמן ומדידות.',
+    subjects: [{ id: 'lessons', title: 'מתמטיקה בכיתה', description: 'שעון, זמנים ומדידות.', topics: [
+      researchTopic('time', 'class-clock'),
+      researchTopic('measurement', 'class-measure'),
+    ] }],
   },
   {
     id: 'english',
@@ -138,9 +140,11 @@ export const areas = [
     art: 'area-english.webp',
     tint: '#895d26',
     pale: '#fbefd9',
-    description: 'משחקי שפה ותקשורת באנגלית.',
-    empty: 'כאן ייפתח אזור הלימוד באנגלית. המשחק הראשון יצטרף למפה בהמשך.',
-    subjects: [],
+    description: 'מילים ראשונות והוראות לצוות החלל.',
+    subjects: [{ id: 'lessons', title: 'אנגלית בצוות החלל', description: 'מילים והוראות באנגלית.', topics: [
+      researchTopic('vocabulary', 'english-words'),
+      researchTopic('instructions', 'english-radio'),
+    ] }],
   },
 ];
 
@@ -152,15 +156,18 @@ export const tracks = {
     title: 'מתמטיקה',
     href: './math.html',
     storage: 'astromatika.progress.v1',
-    total: 12,
+    resumeHref: (state) => state.lastMission ? './math.html?mode=resume' : './math.html',
+    total: 24,
     art: 'world-violet.webp',
     summary(s) {
-      const done = Object.keys(s.completed || {}).filter(
-        (k) => /^[0-3]-[0-2]$/.test(k) && s.completed[k],
-      ).length;
+      const completed = Object.keys(s.completed || {}).filter(k => s.completed[k] === true);
+      const classic = completed.filter(k => /^[0-3]-[0-2]$/.test(k)).length;
+      const field = completed.filter(k => /^[0-3]-[0-2]-field$/.test(k)).length;
+      const done = classic + field;
       return {
         done,
-        label: done + ' מתוך 12 שלבים',
+        label: done + ' מתוך 24 משימות',
+        journal: classic || field ? 'חידות הכוכב · ' + classic + ' מתוך 12. משימות שטח · ' + field + ' מתוך 12.' : null,
         detail: s.xp > 0 ? count(s.xp, 1e9) + ' נקודות ניסיון' : '',
         resume: !!s.lastMission,
       };
@@ -208,10 +215,18 @@ export const tracks = {
     loader: () => import('./typing.js').then((m) => m.mountTyping),
     summary(s) {
       const done = count(s.completed, 8);
+      const practiced = new Set([s.practiced, s.passed].filter(Array.isArray)
+        .flat().filter((i) => Number.isInteger(i) && i >= 0 && i < 8)).size;
+      const practiceLabel = practiced === 1 ? 'תרגול בתחנה אחת' : 'תרגול ב־' + practiced + ' תחנות';
       return {
         done,
-        label: done + ' מתוך 8 תחנות',
-        detail: s.best > 0 ? 'שיא במבחן שעברת: ' + count(s.best, 1000) + ' מילים בדקה' : '',
+        started: practiced > 0,
+        label: practiced && !done ? practiceLabel : done + ' מתוך 8 תחנות',
+        detail: [
+          done && practiced > done ? practiceLabel : '',
+          practiced && !done ? 'השידור העצמאי זמין במקלדת פיזית' : '',
+          s.best > 0 ? 'שיא במבחן שעברת: ' + count(s.best, 1000) + ' מילים בדקה' : '',
+        ].filter(Boolean).join(' · '),
         resume: !!s.run,
       };
     },

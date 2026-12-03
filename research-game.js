@@ -1,10 +1,10 @@
+import { correctCount } from './research-score.js';
 import { research } from './research-tracks.js';
 import {
   presented,
   questionIndex,
   readResearch,
   startFlight,
-  acceptModel,
   revealHint,
   answerQuestion,
   nextQuestion,
@@ -19,7 +19,7 @@ const escape = (value) =>
 const cleanHebrew = (text) => text.replace(/[\u0591-\u05c7]/g, '');
 function ink(text, q = {}) {
   return String(text ?? '')
-    .split(/([א-ת\u0591-\u05c7]+|\d+(?:[.,:/]\d+)*(?:%|٪)?)/u)
+    .split(/([א-ת\u0591-\u05c7]+|[A-Za-z]+(?:[ ’'-][A-Za-z]+)*[.?!]?|\d+(?:[.,:/]\d+)*(?:%|٪)?)/u)
     .map((part) => {
       const bare = cleanHebrew(part),
         word = cleanHebrew(q?.word || '');
@@ -28,6 +28,7 @@ function ink(text, q = {}) {
         (bare === word || (bare.endsWith(word) && /^[ובהכלמש]{1,2}$/.test(bare.slice(0, -word.length))))
       )
         return '<mark>' + escape(part) + '</mark>';
+      if (/^[A-Za-z]/.test(part)) return '<bdi lang="en" dir="ltr">' + escape(part) + '</bdi>';
       return /^\d/.test(part) ? '<bdi dir="ltr">' + escape(part) + '</bdi>' : escape(part);
     })
     .join('');
@@ -74,6 +75,18 @@ function fractionStrip(q) {
     '</bdi></figcaption></figure>'
   );
 }
+function clockFace(minutes) {
+  if (!Number.isInteger(minutes)) return '';
+  const hour = Math.floor(minutes / 60) % 12;
+  const minute = minutes % 60;
+  const numbers = Array.from({ length: 12 }, (_, i) =>
+    '<span style="--angle:' + (30 * i) + 'deg">' + (i || 12) + '</span>').join('');
+  const description = 'המחוג הקצר ' + (minute ? 'בין ' + (hour || 12) + ' ל־' + (hour + 1) : 'על ' + (hour || 12)) +
+    ', המחוג הארוך על ' + (minute / 5 || 12);
+  return '<div class="rq-dial" role="img" aria-label="' + description + '">' + numbers +
+    '<i style="--hand:' + (30 * hour + minute / 2) + 'deg"></i><i class="minute" style="--hand:' +
+    (6 * minute) + 'deg"></i></div>';
+}
 function guideClue(q) {
   if (q.domain === 'context' && q.clue) return para(q.clue, q, 'rq-clue') + para(q.hint, q, 'rq-coach');
   return fractionStrip(q) + para(q.hint, q, 'rq-coach');
@@ -117,6 +130,7 @@ const sheet = (blocks) =>
 export function mountResearch(root, api, mode, banks) {
   const index = questionIndex(banks),
     meta = research[mode];
+  const hintTitle = meta.area === 'english' ? 'רמז מפיפ' : meta.area === 'classroom' ? 'רמז מלומה' : 'רמז מקפלר';
   const abort = new AbortController(),
     options = { signal: abort.signal };
   let state = readResearch(api.load()),
@@ -155,7 +169,7 @@ export function mountResearch(root, api, mode, banks) {
           Array.from({ length: run.size }, (_, i) => {
             const result = run.results[i];
             const status = result
-              ? result.correct && !result.assisted
+              ? result.correct
                 ? 'clean'
                 : 'practice'
               : i === run.index
@@ -167,7 +181,7 @@ export function mountResearch(root, api, mode, banks) {
         : '';
     return (
       '<header class="rq-head"><span class="rq-insignia" aria-hidden="true">' +
-      { analogies: '⟷', context: '✧', quant: '▥', expedition: '✦' }[domain] +
+      (research[domain].symbol || { analogies: '⟷', context: '✧', quant: '▥', expedition: '✦' }[domain]) +
       '</span><h1>' +
       escape(title) +
       '</h1>' +
@@ -182,8 +196,17 @@ export function mountResearch(root, api, mode, banks) {
     );
   }
   function promptBlocks(q) {
+    if (q.visual?.type === 'bars') {
+      const { intro, entries } = q.visual;
+      const highest = Math.max(...entries.map(([, votes]) => votes));
+      const bars = entries.map(([name, votes]) =>
+        '<p class="rq-bar"><span>' + escape(name) + ' · ' + votes + ' קולות</span>' +
+        '<i aria-hidden="true" style="width:' + (100 * votes / highest) + '%"></i></p>'
+      ).join('');
+      return para(intro, q) + bars + para(q.prompt, q, 'rq-prompt');
+    }
     if (q.pair) return para('איזה זוג קשור באותו אופן?') + pairHTML(q.pair);
-    return para(q.context, q, 'rq-context') + para(q.prompt, q, 'rq-prompt');
+    return para(q.context, q, 'rq-context') + clockFace(q.dial) + para(q.prompt, q, 'rq-prompt');
   }
   function question(q, c) {
     return (
@@ -240,17 +263,28 @@ export function mountResearch(root, api, mode, banks) {
     readPage = choicePage = 0;
     render(true);
   }
+  function routeSelect() {
+    const options = mode === 'expedition'
+      ? [['', 'בקצב שלי'], ['challenge', 'אתגר בשלוש רמות']]
+      : [['', 'מגוון נושאים'], ...Object.entries(banks[mode].guides).map(([id, guide]) => {
+          const key = mode + '/' + id;
+          const counts = state.skills[key]?.counts || {};
+          const levels = [1, 2, 3].filter((level) => counts[level] >= 2).length;
+          return [key, guide.title + (levels ? ' · ' + levels + '/3 רמות' : '')];
+        })];
+    return '<label class="rq-route"><span>' + (mode === 'expedition' ? 'מסלול' : 'נושא לסיבוב') +
+      '</span><select data-route>' + options.map(([value, label]) =>
+        '<option value="' + escape(value) + '">' + escape(label) + '</option>'
+      ).join('') + '</select></label>';
+  }
   function headerTools() {
     const actions = [];
-    if (!tool && view === 'flight' && run.current.phase === 'question' && !run.current.guided) {
-      actions.push({
-        label: 'רמז מקפלר',
-        run: () =>
-          change((s, r) => {
-            revealHint(r);
-            tool = 'hint';
-          }),
-      });
+    if (!tool && view === 'flight' && run.current.phase === 'question') {
+      for (const [name, label] of [['hint', hintTitle], ['example', 'דוגמה פתורה']])
+        actions.push({ label, run: () => change((s, r) => {
+          revealHint(r);
+          tool = name;
+        }) });
     }
     if (!tool && view === 'welcome' && state.last[mode])
       actions.push({
@@ -301,11 +335,17 @@ export function mountResearch(root, api, mode, banks) {
             ? button('review-next', 'החידה הבאה ←', 'rq-primary')
             : button('close', 'לסיום', 'rq-primary')),
       );
+    } else if (tool === 'example' && current) {
+      const guide = current.lesson || banks[domain].guides[current.family];
+      head = progressHeader(domain, 'דוגמה פתורה');
+      body = documentView(domain, guide.title,
+        para(guide.example, null, 'rq-example') + para(guide.match, null, 'rq-example') + para(guide.explanation),
+        button('close', 'חזרה לחידה', 'rq-primary'));
     } else if (tool === 'hint' && current) {
       head = progressHeader(domain, meta.title);
       body = documentView(
         domain,
-        'רמז מקפלר',
+        hintTitle,
         guideClue(current),
         button('close', 'חזרה לחידה', 'rq-primary'),
       );
@@ -316,62 +356,56 @@ export function mountResearch(root, api, mode, banks) {
         ')"><div class="rq-launch-copy"><h1>' +
         escape(meta.title) +
         '</h1>' +
-        para(meta.intro) +
+        para(meta.intro) + routeSelect() +
         button('start', mode === 'expedition' ? 'למסע · 20 חידות' : 'לסיבוב · 5 חידות', 'rq-primary') +
         '</div><div class="rq-welcome-crew"></div></section>';
     } else if (view === 'result' && last) {
-      const right = last.results.filter((x) => x.correct).length;
+      const right = correctCount(last);
       head = progressHeader(mode, meta.title);
       body =
         '<section class="rq-launch rq-finish" style="--cover:url(' +
         art(mode) +
-        ')"><div class="rq-launch-copy"><h2>המסע הושלם!</h2><p>' +
+        ')"><div class="rq-launch-copy"><h2>' +
+        (right === last.results.length ? 'פתרת את כל החידות!' : 'המסע הושלם!') + '</h2><p>' +
         right +
         ' מתוך ' +
         last.results.length +
-        ' תשובות נכונות · ' +
-        last.clean +
-        ' באופן עצמאי</p><div class="rq-actions">' +
+        ' תשובות נכונות' +
+        (right > 0 && last.clean === last.results.length ? ' · כולן בכוחות עצמך' : '') +
+        '</p>' + routeSelect() + '<div class="rq-actions">' +
         button('start', 'לסיבוב חדש', 'rq-primary') +
         button('review', 'מחברת הפתרונות') +
         '</div></div><div class="rq-welcome-crew"></div></section>';
     } else if (run && current) {
-      const g = banks[domain].guides[current.family];
+      const g = current.lesson || banks[domain].guides[current.family];
       head = progressHeader(
         domain,
         mode === 'expedition' ? research[domain].subject : meta.title,
-        (c.phase === 'model'
-          ? 'דוגמה · '
-          : c.guided && c.phase === 'question'
-            ? 'תרגול יחד · '
-            : 'חידה ') +
+        'חידה ' +
           (run.index + 1) +
           ' מתוך ' +
           run.size,
         (run.index + Number(c.phase === 'feedback')) / run.size,
       );
-      if (c.phase === 'model') {
-        body = documentView(
-          domain,
-          g.title,
-          para(g.example, null, 'rq-example') +
-            (g.match ? para(g.match, null, 'rq-example') : '') +
-            para(g.explanation),
-          button('try', 'עכשיו תורי', 'rq-primary'),
-        );
-      } else if (c.phase === 'feedback') {
+      if (c.phase === 'feedback') {
         const eventTitle = c.correct
           ? c.hinted || c.guided
             ? 'פתרנו יחד!'
-            : { analogies: 'הקשר נמצא!', context: 'המילה פוענחה!', quant: 'החישוב מתאים!' }[domain]
+            : { analogies: 'הקשר נמצא!', context: 'המילה פוענחה!', quant: 'החישוב מתאים!' }[domain] || 'המשימה הצליחה!'
           : { analogies: 'מה מחבר את הזוגות?', context: 'הרמז היה במשפט', quant: 'נחשב צעד־צעד' }[
               domain
-            ];
+            ] || 'נבדוק יחד';
         const blocks =
           (!c.correct ? para('בחרת · ' + current.choices[c.choice], current) : '') +
           para('התשובה · ' + current.choices[current.answer], current, 'rq-correct') +
           (!c.correct ? para(current.choiceHints?.[c.choice], current, 'rq-coach') : '') +
-          para(current.explanation, current);
+          para(current.explanation, current) +
+          (c.correct && !c.guided && !c.hinted
+            ? para(g.title + ' · רמה ' + current.level + ' · ' +
+                (state.skills[current.skill]?.counts[current.level] >= 2
+                  ? 'השלמת את הרמה בשתי חידות שונות!'
+                  : 'פתרת חידה בעצמך. לחיזוק ננסה דוגמה נוספת.'))
+            : '');
         body = documentView(
           domain,
           eventTitle,
@@ -392,10 +426,6 @@ export function mountResearch(root, api, mode, banks) {
       head +
       body +
       '</section>';
-    if (c?.guided && c.phase === 'question' && !tool) {
-      const template = qsel('template');
-      if (template) template.innerHTML += guideClue(current);
-    }
     const character = qsel('.rq-welcome-crew');
     if (character)
       api.showCrew?.(
@@ -546,13 +576,10 @@ export function mountResearch(root, api, mode, banks) {
       switch (b.dataset.rq) {
         case 'start':
           change((s) => {
-            startFlight(s, mode, index);
+            startFlight(s, mode, index, Math.random, qsel('[data-route]')?.value);
             tool = '';
             view = 'flight';
           });
-          break;
-        case 'try':
-          change((s, r) => acceptModel(s, r, index));
           break;
         case 'next':
           change((s, r) => {

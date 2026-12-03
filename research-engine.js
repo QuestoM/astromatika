@@ -1,8 +1,14 @@
 import { recordAttempt, reviewPriority } from './mastery.js';
+import { bestCorrect, correctCount } from './research-score.js';
 import { domains } from './research-tracks.js';
 
 export function readResearch(raw = {}) {
   const s = raw?.version === 1 ? raw : {};
+  const runs = { ...s.runs };
+  for (const [mode, run] of Object.entries(runs)) {
+    if (run?.current?.phase === 'model')
+      runs[mode] = { ...run, current: { ...run.current, phase: 'question' } };
+  }
   return {
     version: 1,
     draws: s.draws || {},
@@ -12,7 +18,7 @@ export function readResearch(raw = {}) {
     skills: s.skills || {},
     due: s.due || {},
     taught: s.taught || {},
-    runs: s.runs || {},
+    runs,
     last: s.last || {},
     stats: s.stats || {},
     tick: s.tick || 0,
@@ -115,16 +121,18 @@ function itinerary(mode, count, random) {
   }
   return order.slice(0, count);
 }
-export function startFlight(s, mode, banks, random = Math.random) {
+export function startFlight(s, mode, banks, random = Math.random, selection = '') {
   if (s.runs[mode]) return s.runs[mode];
   const size = mode === 'expedition' ? 20 : 5;
+  const chosen = mode !== 'expedition' && banks.byDomain[mode].some((q) => q.skill === selection);
   const run = {
     id: globalThis.crypto?.randomUUID?.() || String(Date.now()) + random(),
     mode,
     size,
     index: 0,
     order: itinerary(mode, size, random),
-    focus: mode === 'expedition' ? [] : familyPair(s, banks.byDomain[mode], random),
+    focus: mode === 'expedition' ? [] : chosen ? [selection] : familyPair(s, banks.byDomain[mode], random),
+    ...(mode === 'expedition' && selection !== 'challenge' ? { adaptive: true } : {}),
     results: [],
     current: null,
   };
@@ -138,9 +146,20 @@ function drawQuestion(s, run, banks, random) {
   const prior = run.results.map((r) => banks.byId.get(r.key)).filter(Boolean);
   const already = new Set(prior.map((q) => q.key));
   const currentFamily = prior.at(-1)?.skill;
-  let pool = prefer(banks.byDomain[domain], (q) => !already.has(q.key));
+  const selectedSkill = !mixed && run.focus.length === 1 ? run.focus[0] : null;
+  const available = selectedSkill
+    ? banks.byDomain[domain].filter((q) => q.skill === selectedSkill)
+    : banks.byDomain[domain];
+  let pool = prefer(available, (q) => !already.has(q.key));
+  if (available.some(q => q.lesson)) {
+    // After one intervening question, use a taught word in a new dispatch.
+    const practice = run.index >= 2 && run.index % 2 === 0;
+    pool = prefer(pool, q => practice
+      ? q.transfer && s.taught[q.group] && q.group !== prior.at(-1)?.group
+      : !q.transfer);
+  }
   const ready = Object.keys(s.due).filter(
-    (f) => f.startsWith(domain + '/') && s.due[f].after <= s.answers,
+    (f) => f.startsWith(domain + '/') && (!selectedSkill || f === selectedSkill) && s.due[f].after <= s.answers,
   );
   let review = null;
   if (ready.length && !mixed && [2, 4].includes(run.index)) {
@@ -153,7 +172,7 @@ function drawQuestion(s, run, banks, random) {
       pool,
       (q) => q.skill === review && q.level === level && q.group !== s.due[review].group,
     );
-  } else if (!mixed) {
+  } else if (!mixed || run.adaptive) {
     pool = prefer(pool, (q) => q.level <= levelFor(s, q.skill));
     pool = prefer(pool, (q) => !s.due[q.skill] || s.due[q.skill].after <= s.answers);
   }
@@ -172,32 +191,23 @@ function drawQuestion(s, run, banks, random) {
   const familyVisits = prior.reduce((acc, q) => ((acc[q.skill] = (acc[q.skill] || 0) + 1), acc), {});
   if (!review) pool = least(pool, (q) => familyVisits[q.skill] || 0);
   const desiredMixed = 1 + (prior.filter((q) => q.domain === domain).length % 3);
-  pool = prefer(pool, (q) => q.level === (mixed ? desiredMixed : levelFor(s, q.skill)));
+  pool = prefer(pool, (q) => q.level === (mixed && !run.adaptive ? desiredMixed : levelFor(s, q.skill)));
   // Distinct narrative frames precede mere numerical variations. Old frames return least recently first.
   if (domain === 'analogies')
     pool = least(pool, (q) => Math.max(...pairKeys(q).map((key) => s.pairs[key] || 0)));
   pool = least(pool, (q) => s.scenes[q.group] || 0);
   pool = least(pool, (q) => s.draws[q.key] || 0);
   const q = pick(pool, random);
-  const model = !mixed && (!s.taught[q.skill] || s.due[q.skill]?.misses >= 2);
   run.current = {
     key: q.key,
     variant: s.revisits[q.key] || 0,
     order: shuffled([0, 1, 2, 3], random),
-    phase: model ? 'model' : 'question',
-    guided: model,
+    phase: 'question',
     hinted: false,
   };
   s.revisits[q.key] = run.current.variant + 1;
   s.draws[q.key] = s.scenes[q.group] = ++s.tick;
   for (const key of pairKeys(q)) s.pairs[key] = s.tick;
-}
-export function acceptModel(s, run, index) {
-  const c = run.current;
-  if (c.phase !== 'model') return false;
-  c.phase = 'question';
-  s.taught[index.byId.get(c.key).skill] = true;
-  return true;
 }
 export function revealHint(run) {
   if (run.current?.phase !== 'question') return false;
@@ -215,15 +225,17 @@ export function answerQuestion(s, run, index, choice) {
   if (correct && !assisted) e.clean++;
   const lvl = q.level,
     proof = [...(e.proof[lvl] || [])];
-  if (!correct) {
+  if (!correct && (e.counts[lvl] || 0) < 2) {
     if (proof.length) proof.pop();
     e.counts = recordAttempt(e.counts, lvl, 'incorrect', 2);
-  } else if (!assisted && !proof.includes(q.group) && proof.length < 2) {
+  } else if (correct && !assisted && !proof.includes(q.group) && proof.length < 2) {
     proof.push(q.group);
     e.counts = recordAttempt(e.counts, lvl, 'independent-correct', 2);
   }
   e.proof[lvl] = proof;
   s.skills[q.skill] = e;
+  // Feedback after the choice teaches the item before it appears in a transfer task.
+  s.taught[q.lesson ? q.group : q.skill] = true;
   s.answers++;
   if (!correct || assisted)
     s.due[q.skill] = {
@@ -250,7 +262,11 @@ export function nextQuestion(s, run, banks, random = Math.random) {
   if (run.index === run.size) {
     const clean = run.results.filter((r) => r.correct && !r.assisted).length;
     const stats = s.stats[run.mode] || { rounds: 0, best: 0 };
-    s.stats[run.mode] = { rounds: stats.rounds + 1, best: Math.max(stats.best, clean) };
+    s.stats[run.mode] = {
+      rounds: stats.rounds + 1,
+      best: Math.max(stats.best, clean),
+      bestCorrect: Math.max(bestCorrect(s, run.mode), correctCount(run)),
+    };
     s.last[run.mode] = { id: run.id, results: run.results, focus: run.focus, clean };
     delete s.runs[run.mode];
     return true;

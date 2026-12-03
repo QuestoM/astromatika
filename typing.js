@@ -65,6 +65,14 @@ const stages = [
     letters: 'כח',
     tip: 'מצאי במישוש את הבליטות על כ ועל ח (F ו־J). הניחי עליהן את האצבעות המורות, שמאל על כ וימין על ח. השאירי את האגודלים מעל הרווח.',
     words: 'כח חכ ככ חח כחכ חכח ככח חחכ',
+    messages: [
+      'כח חכ כח',
+      'חח ככ חח',
+      'ככח חכח ככ',
+      'חכח כחכ חח',
+      'כחכ חכח כח',
+      'חכ ככח חכ',
+    ],
     checks: ['כח חכח ככח חחכ', 'חחכ כחכ חכ ככח', 'ככח חחכ כחכ חכח', 'חכח ככח חכ כחכ'],
   },
   {
@@ -72,6 +80,14 @@ const stages = [
     letters: 'שדגעליךף',
     tip: 'השאירי את האצבעות המורות על כ ועל ח. שלוש האצבעות האחרות בשמאל נחות על ג, ד, ש ובימין על ל, ך, ף. המורות נשלחות גם אל ע ו־י וחוזרות לעוגנים.',
     words: 'שיש שלג דג ילד לחש יד גיל כד שייך כיף עף',
+    messages: [
+      'גיל דג דג',
+      'גלש על שלג',
+      'יש דג על שיש',
+      'יש לך דף',
+      'גיל לחש לשי',
+      'שלג על גג',
+    ],
     checks: ['גיל של ילד', 'דג עף שלג', 'יד על כד', 'דף של גיל', 'לחש של ילד', 'שייך לך'],
   },
   {
@@ -79,6 +95,14 @@ const stages = [
     letters: 'קרא',
     tip: 'מעל שורת הבית מחכים ק, ר ו־א. האמה מגיעה אל ק, והאצבע המורה אל ר ואל א. אחרי כל הקשה חזרי לשורת הבית.',
     words: 'קרא ארג רקע אש קרח ראש דלק אדיר קרקע קיר',
+    messages: [
+      'רק גיל קרא',
+      'יש קרח על גג',
+      'קרא שיר לגיל',
+      'איש שר שיר',
+      'שיר על קרח',
+      'רגע של אש',
+    ],
     checks: ['קיר של קרח', 'ראש רגיל', 'גיל קרא שיר', 'איש על קרקע', 'קרח על קיר'],
   },
   {
@@ -86,6 +110,14 @@ const stages = [
     letters: 'טוןםפ',
     tip: 'המורה הימנית מגיעה אל ט ואל ו. האמה עולה אל ן, הקמיצה אל ם והזרת אל פ. בסוף כל מילה מצאי שוב את הבליטה על ח.',
     words: 'אור עולם טיל חלון דופן אופק קטן יום פן שלום',
+    messages: [
+      'יש אור רחוק',
+      'טיל חלף ליד ירח',
+      'רוח ליד חלון',
+      'שיר על טיל',
+      'פיל ליד קיר',
+      'אור ירוק',
+    ],
     checks: ['טיל קטן עף', 'אור על חלון', 'אור על קרח', 'ים שקט וקר', 'פיל ליד חלון', 'אופק רחוק'],
   },
   {
@@ -93,6 +125,14 @@ const stages = [
     letters: 'זסבהנ',
     tip: 'רדי משורת הבית אל ז עם הזרת, אל ס עם הקמיצה ואל ב עם האמה. המורה נעה אל ה ואל נ. השאירי את שאר האצבעות קרוב לעוגנים.',
     words: 'זהב סהר נוגה בניין נבון סבון בסיס ברק זוהר',
+    messages: [
+      'זהב בהר',
+      'הסהר נראה היטב',
+      'הנה סוס לבן',
+      'חלון בהיר באופק',
+      'ענן קטן עבר',
+      'ברק זהר לרגע',
+    ],
     checks: ['סהר זוהר בשחור', 'נוגה עברה באופק', 'ענן זהב נראה', 'זה הרגע להביט', 'בסיס על הירח'],
   },
   {
@@ -100,6 +140,14 @@ const stages = [
     letters: 'מצתץ',
     tip: 'המורה הימנית יורדת אל מ ואל צ. האמה פוגשת את ת והקמיצה את ץ. הרימי את המבט מן הידיים ומצאי את האות הבאה על המסך.',
     words: 'מסלול צומת תצפית חמצן ניצוץ ארץ חללית מצפן תחנה מכתש',
+    messages: [
+      'מצפן מצביע צפונה',
+      'מי מצא ניצוץ',
+      'הצוות חצה גשר',
+      'מצלמה צילמה כוכב',
+      'צאי אל המרפסת',
+      'מפת הירח מוכנה',
+    ],
     checks: [
       'ניצוץ כתום מעל הארץ',
       'מצפן קטן בתוך תא',
@@ -113,6 +161,14 @@ const stages = [
     letters: 'ךםןףץ,.',
     tip: 'הקלידי מילים שבהן כ הופכת ל־ך ומ הופכת ל־ם בסוף המילה. פסיק נמצא מימין ל־ף ונקודה מימין ל־ץ. הקישי על שניהם בזרת ימין.',
     words: 'כוכב כוכביך מים שמים מגן ענן כנף מדף קצה קץ',
+    messages: [
+      'המפה נפתחה, הדרך קצרה.',
+      'כנף כסופה, ענף זהוב.',
+      'הכוכב נצנץ, המסך נדלק.',
+      'הענן חלף, השמים בהירים.',
+      'הצוות התכונן, המנוע שקט.',
+      'המגדל הבהב, השער נפתח.',
+    ],
     checks: [
       'המסך דלק, והצוות חייך.',
       'בקצה הענף, עלה מנצנץ.',
@@ -152,6 +208,12 @@ const finalPractice = [
   'מן החלון נשקף כוכב לבן. האור חזר מן הקרח והאיר את לוח הבקרה.',
   'הגענו לתחנה עם בוקר. צוות המחקר פתח את הדלת והזמין אותנו פנימה.',
   'מעל ההר ריחף ענן של אבק. שלחנו גשושית לבדוק אותו וחיכינו לתשובה.',
+  'בתוך שקית הדגימות נצנץ גרגר כחול. הנחנו אותו תחת העדשה וציירנו מה ראינו.',
+  'ליד הגשר מצאנו עקבות קטנות באבק. הן הובילו עד לגלגלי הרובוט שלנו.',
+  'קיבלנו הודעה מהצוות שעל ההר. סימנו על המפה את המקום שבו ניפגש.',
+  'כשהאור בתא כבה, ראינו יותר כוכבים בחלון. ספרנו אותם יחד עד שהירח עלה.',
+  'מצאנו למי שייכת הכפפה הצהובה. הטכנאית חייכה וחזרה לתקן את האנטנה.',
+  'בכיס החליפה חיכה זרע זעיר. טמנו אותו בחממה וסימנו את היום ביומן.',
 ];
 const symbols = {
   keyboard:
@@ -176,7 +238,9 @@ const shuffled = (list) => {
   }
   return a;
 };
-function chooseLines(stage, mode, weak, previous = []) {
+export { stages as typingStages };
+
+export function chooseLines(stage, mode, weak, previous = []) {
   const lesson = stages[stage];
   if (mode === 'check') {
     const candidates = shuffled(lesson.checks);
@@ -191,15 +255,19 @@ function chooseLines(stage, mode, weak, previous = []) {
     if (missing.length) selected.unshift(shuffled(missing).join(' '));
     return selected;
   }
-  if (stage === 7) return shuffled(finalPractice);
+  if (stage === 7) return shuffled(finalPractice).slice(0, 3);
   const letters = shuffled([...lesson.letters]);
   const tricky = Object.keys(weak)
     .filter((l) => l !== ' ' && stages.slice(0, stage + 1).some((s) => s.letters.includes(l)))
     .sort((a, b) => weak[b] - weak[a])
     .slice(0, 2);
   const warmup = [...letters, ...tricky].join(' ');
-  const words = shuffled(lesson.words.split(' '));
-  return [warmup, words.slice(0, 4).join(' '), words.slice(4, 8).join(' ')];
+  // Revisit a difficult key in a word, then in a message. Shuffle tied items for replay.
+  const containsTricky = (text) => tricky.some((letter) => text.includes(letter));
+  const practiceItems = (list) =>
+    shuffled(list).sort((a, b) => Number(containsTricky(b)) - Number(containsTricky(a)));
+  const words = practiceItems(lesson.words.split(' ')).slice(0, 4);
+  return [warmup, words.join(' '), practiceItems(lesson.messages)[0]];
 }
 function validRun(run) {
   if (!run || !integer(run.stage) || !stages[run.stage] || !['check', 'practice'].includes(run.mode))
@@ -267,6 +335,8 @@ export function mountTyping(root, api) {
   const passed = Array.isArray(stored.passed)
     ? [...new Set(stored.passed.filter((n) => integer(n) && n < stages.length))]
     : [];
+  const previousPractice = Array.isArray(stored.practiced) ? stored.practiced : [];
+  const practiced = [...new Set([...passed, ...previousPractice.filter((n) => integer(n) && n < stages.length)])];
   const weak = Object.fromEntries(
     Object.entries(stored.weak || {}).filter(([k, v]) => byLetter.has(k) && integer(v) && v > 0),
   );
@@ -281,6 +351,7 @@ export function mountTyping(root, api) {
     const n = stages.findIndex((_, i) => !passed.includes(i));
     return n < 0 ? 7 : n;
   };
+  const nextPractice = () => stages.findIndex((_, i) => !practiced.includes(i));
   let selected =
     run?.stage ??
     (integer(stored.selected) && stages[stored.selected] ? stored.selected : nextStation());
@@ -326,6 +397,7 @@ export function mountTyping(root, api) {
       completed: passed.length,
       level: nextStation() + 1,
       passed,
+      practiced,
       selected,
       best,
       weak,
@@ -407,6 +479,8 @@ export function mountTyping(root, api) {
     const check = run.mode === 'check';
     const hardware = run.touchCount === 0;
     const success = check && hardware && (size * 100) / (size + run.errors) >= threshold(selected);
+    if (!practiced.includes(selected)) practiced.push(selected);
+    practiced.sort((a, b) => a - b);
     if (success && !passed.includes(selected)) passed.push(selected);
     if (success) best = Math.max(best, wpm);
     result = { accuracy, wpm, check, success, hardware, errors: run.errors, size };
@@ -429,12 +503,22 @@ export function mountTyping(root, api) {
         : r.check
           ? 'דוח טיסת מבחן'
           : 'האימון הושלם!';
+      let nextAction = button('check', 'שידור עצמאי', true, 'flag');
+      if (!r.hardware) {
+        nextAction = nextPractice() >= 0
+          ? button('next-practice', 'לאימון הבא', true, 'arrow')
+          : button('stations', 'למפת התחנות', true, 'flag');
+      } else if (r.success) {
+        nextAction = passed.length < stages.length
+          ? button('next', 'לתחנה הבאה', true, 'arrow')
+          : button('stations', 'למפת התחנות', true, 'flag');
+      }
       const message = r.success
         ? 'השידור הגיע.'
         : !r.check
-          ? 'מוכנה לנסות בלי המפה?'
+          ? 'האימון נרשם במפת התחנות.'
           : !r.hardware
-            ? 'להשלמת התחנה צריך מקלדת פיזית.'
+            ? 'תרגול המסך נרשם. את מבחן התחנה משלימים במקלדת פיזית.'
             : 'היעד הוא ' + threshold(selected) + '% דיוק. ננסה שוב.';
       return (
         '<div class="ty-result"><span class="ty-result-icon">' +
@@ -446,13 +530,7 @@ export function mountTyping(root, api) {
         '</p><div class="ty-scores"><div><b>' +
         r.accuracy +
         '%</b><span>דיוק</span></div></div><div class="ty-controls">' +
-        (r.success && passed.length < 8
-          ? button('next', 'לתחנה הבאה', true, 'arrow')
-          : r.success
-            ? button('stations', 'למפת התחנות', true, 'flag')
-            : !r.check || r.hardware
-              ? button('check', 'שידור עצמאי', true, 'flag')
-              : button('practice', 'תרגול נוסף', true, 'keyboard')) +
+        nextAction +
         '</div></div>'
       );
     }
@@ -594,7 +672,7 @@ export function mountTyping(root, api) {
           complete = passed.includes(i);
         return `<button type="button" data-stage="${i}" class="ty-station" ${selected === i ? 'aria-current="step"' : ''}>
         <b class="ty-station-index">${complete ? icon('check') : String(i + 1).padStart(2, '0')}</b>
-        <span><strong>${stage.name}</strong><small>${complete ? 'הושלמה' : selected === i ? 'התחנה הנוכחית' : 'לתדריך התחנה'}</small></span>
+        <span><strong>${stage.name}</strong><small>${complete ? 'הושלמה' : practiced.includes(i) ? 'התאמנת כאן' : selected === i ? 'התחנה הנוכחית' : 'לתדריך התחנה'}</small></span>
         ${icon('arrow')}</button>`;
       })
       .join('');
@@ -709,7 +787,10 @@ export function mountTyping(root, api) {
       parent.append(span);
     }
     q('.ty-meter span').style.width = (pressedSoFar(run) / totalChars(run)) * 100 + '%';
-    q('.ty-line-count').textContent = 'קטע ' + (run.line + 1) + ' מתוך ' + run.lines.length;
+    const phase = run.mode === 'practice' && run.stage < 7 && run.lines.length === 3
+      ? ['חימום', 'מילים', run.stage ? 'מברק לרוני' : 'קוד ההמראה'][run.line]
+      : 'קטע';
+    q('.ty-line-count').textContent = phase + ' · ' + (run.line + 1) + ' מתוך ' + run.lines.length;
     q('.ty-keycount').innerHTML =
       '<bdi dir="ltr">' + pressedSoFar(run) + ' / ' + totalChars(run) + '</bdi> הקשות';
     const spoken = 'הטקסט להקלדה: ' + line;
@@ -851,8 +932,13 @@ export function mountTyping(root, api) {
         notice = '';
         render();
         q('.ty-input').focus({ preventScroll: true });
-      } else if (action === 'restart' || action === 'next') {
+      } else if (action === 'restart' || action === 'next' || action === 'next-practice') {
         if (action === 'next') selected = nextStation();
+        if (action === 'next-practice') {
+          const next = nextPractice();
+          if (next < 0) return;
+          selected = next;
+        }
         page = 'flight';
         encounter++;
         run = null;

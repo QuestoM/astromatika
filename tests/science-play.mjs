@@ -69,10 +69,45 @@ export async function checkScience(browser, base) {
     else {
       await el.focus();
       await page.keyboard.press('Home');
-      for (let i = 0; i < Math.round((value - control.min) / control.step); i++)
+      const step = Number(await el.getAttribute('step'));
+      for (let i = 0; i < Math.round((value - control.min) / step); i++)
         await page.keyboard.press('ArrowRight');
     }
     assert.equal(await el.inputValue(), String(value));
+  }
+  async function firstLesson(area, scene) {
+    const phase = name => page.locator('.sc-app[data-phase="lesson-' + name + '"]');
+    const target = scenario(scene, { index: 0 });
+    await phase('intro').waitFor();
+    await action('lesson-start').click();
+    await phase('observe').waitFor();
+    await action('play').click();
+    await phase('change').waitFor();
+    assert.ok(await action('lesson-run').isDisabled(), 'Change the instrument before comparing');
+    for (const c of target.changed) await setControl(c, target.b[c.id]);
+    await page.reload();
+    await phase('change').waitFor();
+    assert.deepEqual((await record(area, scene.id)).lesson.params, target.b);
+    assert.ok(await action('lesson-run').isEnabled());
+    await action('lesson-run').click();
+    await phase('explain').waitFor();
+    const explanation = unisolate(await phase('explain').textContent());
+    assert.ok(explanation.includes('לפני השינוי · ' + scene.readout(target.a, scene.duration)));
+    assert.ok(explanation.includes('אחרי השינוי · ' + scene.readout(target.b, scene.duration)));
+    await fits();
+    await action('lesson-finish').click();
+    await page.waitForURL(url => url.hash === '#' + area + '/' + scene.id + '/mission');
+    await action('play').waitFor();
+    const entry = await record(area, scene.id);
+    assert.equal(entry.lesson.phase, 'done');
+    assert.equal(entry.discoveries, 0, 'Guided observation earns no independent score');
+    const mission = entry.run;
+    await openTool('הדרכה עם ' + science[area].host);
+    await phase('intro').waitFor();
+    await action('lesson-skip').click();
+    await action('play').waitFor();
+    const resumed = (await record(area, scene.id)).run;
+    assert.deepEqual(resumed, { ...mission, helped: true }, 'Requested coaching preserves the mission checkpoint');
   }
   async function compareAt(scene, a, b) {
     await page.locator('[data-duet="0"]').waitFor();
@@ -93,6 +128,8 @@ export async function checkScience(browser, base) {
     const physicsUrl = base + '#physics';
     await page.goto(physicsUrl);
     await page.locator('.sc-map-hero a[href="#physics/' + inertia.id + '"]').click();
+    await firstLesson('physics', inertia);
+    await page.goto(base + '#physics/' + inertia.id);
     await page.locator('.sc-instrument').waitFor();
     await action('pin').click();
     assert.equal(await action('compare-free').isDisabled(), true);
@@ -116,24 +153,33 @@ export async function checkScience(browser, base) {
     const moon = astro.find((s) => s.id === science.astronomy.first);
     await page.goto(base + '#astronomy');
     await page.locator('.sc-map-hero a[href="#astronomy/' + moon.id + '"]').click();
-    await page.locator('a[href="#astronomy/' + moon.id + '/mission"]:visible').click();
     await page.setViewportSize({ width: 1280, height: 720 });
+    await firstLesson('astronomy', moon);
     const steps = ['guided', 'wrong', 'repair', 'hint', 'repair', 'clean', 'clean'];
     for (const [i, step] of steps.entries()) {
       await action('play').click();
       entry = await record('astronomy', moon.id);
-      assert.equal(entry.run.phase, 'tune');
       const model = scenario(moon, entry.run);
+      const mystery = model.challenge.kind === 'mystery';
+      assert.equal(entry.run.phase, mystery ? 'predict' : 'tune');
+      if (mystery) {
+        assert.equal(step, 'clean');
+        const observation = await panelControl('p');
+        assert.ok(unisolate(await observation.innerText()).includes(model.challenge.observation));
+        await page.reload();
+        await action('answer').waitFor();
+        assert.equal((await record('astronomy', moon.id)).run.index, entry.run.index);
+      }
       if (step === 'hint') {
         await openTool('רמז למשימה');
         await action('close').click();
       }
-      for (const c of model.changed) await setControl(c, model.b[c.id]);
+      if (!mystery) for (const c of model.changed) await setControl(c, model.b[c.id]);
       assert.equal(
         unisolate(await page.locator('.sc-reading').innerText()),
         moon.readout(model.a, moon.duration),
       );
-      await action('predict').click();
+      if (!mystery) await action('predict').click();
       const answer =
         step === 'wrong'
           ? (model.challenge.answer + 1) % model.challenge.choices.length

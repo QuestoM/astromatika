@@ -6,8 +6,8 @@ export const science = {
     accent: '#23796f',
     pale: '#d8efe6',
     first: 'inertia',
-    invitation: 'דחיפה אחת. מה יקרה כשתפסיקי לדחוף?',
-    primary: 'אל מסילת הניסוי',
+    invitation: 'ניצה תראה לך מה לחפש. תוכלי לדחוף מעבורת ולגלות מה קורה כשהמנוע כבה.',
+    primary: 'לסיור עם ניצה',
     noun: 'ניסויים',
     groups: [
       {
@@ -19,12 +19,13 @@ export const science = {
       { name: 'חום ונוזלים', ids: ['thermal-particles', 'melting', 'liquid-pressure', 'buoyancy'] },
     ],
     async load() {
-      const [{ mechanicsScenes }, { phenomenaScenes }, { frontierPhysics }] = await Promise.all([
+      const [{ mechanicsScenes }, { phenomenaScenes }, { frontierPhysics }, { withMysteries }] = await Promise.all([
         import('./physics-mechanics.js'),
         import('./physics-phenomena.js'),
         import('./science-frontiers.js'),
+        import('./science-mysteries.js'),
       ]);
-      return [...mechanicsScenes, ...phenomenaScenes, ...frontierPhysics];
+      return [...mechanicsScenes, ...phenomenaScenes, ...frontierPhysics].map(withMysteries);
     },
   },
   astronomy: {
@@ -34,8 +35,8 @@ export const science = {
     accent: '#64529d',
     pale: '#ece5fa',
     first: 'lunar-phases',
-    invitation: 'הזיזי את הירח. מה תראי מכדור הארץ?',
-    primary: 'אל טלסקופ הירח',
+    invitation: 'עם לירה תראי את הירח משני מקומות ותגלי מתי רואים סהר ומתי ירח מלא.',
+    primary: 'לסיור עם לירה',
     noun: 'תצפיות',
     groups: [
       { name: 'השמיים שלנו', ids: ['lunar-phases', 'rotation', 'seasons'] },
@@ -43,11 +44,12 @@ export const science = {
       { name: 'האור מספר', ids: ['light-travel', 'stellar-spectrum', 'transit'] },
     ],
     async load() {
-      const [{ astronomyScenes }, { frontierAstronomy }] = await Promise.all([
+      const [{ astronomyScenes }, { frontierAstronomy }, { withMysteries }] = await Promise.all([
         import('./astronomy-scenes.js'),
         import('./science-frontiers.js'),
+        import('./science-mysteries.js'),
       ]);
-      return [...astronomyScenes, ...frontierAstronomy];
+      return [...astronomyScenes, ...frontierAstronomy].map(withMysteries);
     },
   },
 };

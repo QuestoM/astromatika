@@ -734,3 +734,13 @@ body.playing:not(.temporary-store) .station-footer {
     max-height: calc(100% - 50px);
   }
 }
+
+.st-launch-actions { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.st-launch-actions a:last-child { color: white; background: #253552; border-color: #a8b5c9; box-shadow: none; }
+.st-library, .st-library > .st-map { height: 100%; min-height: 0; }
+.st-library .st-heading { flex-wrap: wrap; gap: 5px 12px; }
+.st-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: .85rem; }
+.st-filter select { max-width: 100%; padding: 5px; border: 1px solid #afa5bc; border-radius: 6px; background: white; }
+@media (max-height: 530px) and (min-aspect-ratio: 6/5) {
+  .st-launch-actions .st-jump { margin-top: 4px; }
+}

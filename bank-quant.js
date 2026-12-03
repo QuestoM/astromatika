@@ -19,6 +19,11 @@ const laterFractions = [
 ];
 
 export const quantGuides = {
+  survey: {
+    title: 'קוראות תרשים הצבעה',
+    example: 'בסקר על חיות קיבלה הלטאה 7 קולות והצפרדע 10 קולות. בכמה קולות הובילה הצפרדע?',
+    explanation: 'הפס הארוך שייך לצפרדע. בשני הפסים אפשר להתאים את 7 הקולות הראשונים אלה לאלה. לצפרדע נותרו עוד 3 קולות.',
+  },
   inventory: {
     title: 'מה נכנס ומה יצא?',
     example: 'במחסן היו 4 קופסאות של 9 עפרונות. חילקו 7. כמה נשארו?',
@@ -711,7 +716,43 @@ function combinations(level, v) {
   };
 }
 
+const ballots = [
+  ['בחרנו שם לחללית.', 'שביט', 'ברק', 'נוגה'],
+  ['בחרנו יעד לסיור.', 'הירח', 'מאדים', 'נוגה'],
+  ['בחרנו סמל למשלחת.', 'כוכב', 'טיל', 'שמש'],
+];
+function survey(level, v) {
+  const [intro, first, second, third] = ballots[v % ballots.length];
+  const a = 5 + v, b = 7 + v, gap = 2 + v;
+  const c = level === 2 ? a + b - gap : b + 2 * gap;
+  const entries = [[first, a], [second, b], [third, c]];
+  const context = intro + ' אלה תוצאות ההצבעה בקולות. ' + entries.map(([name, n]) => name + ' · ' + n).join(', ') + '.';
+  const shared = { context, unit: 'קולות', visual: { type: 'bars', intro, entries } };
+  if (level === 1) return {
+    ...shared,
+    prompt: `בכמה קולות עבר ״${third}״ את ״${second}״?`,
+    value: c - b, wrong: [c, b, a, c + b, c - a, c - b + 1],
+    hint: 'מצאי את שני הפסים שבשאלה. התאימי את תחילת הפס הארוך לפס הקצר ובדקי מה נשאר.',
+    explanation: `ל״${third}״ יש ${c} קולות ול״${second}״ יש ${b}. ההפרש הוא ${c - b} קולות.`,
+  };
+  if (level === 2) return {
+    ...shared,
+    prompt: `בכמה קולות עברו ״${first}״ ו״${second}״ יחד את ״${third}״?`,
+    value: a + b - c, wrong: [a + b, c, a, b, a + b + c, b - a],
+    hint: 'חברי את שני הפסים של הקבוצה. השווי את הסכום לפס השלישי.',
+    explanation: `בקבוצה יש ${a} ועוד ${b}, כלומר ${a + b} קולות. ל״${third}״ יש ${c}. ההפרש הוא ${a + b - c} קולות.`,
+  };
+  return {
+    ...shared,
+    prompt: `כמה קולות צריך להעביר מ״${third}״ ל״${second}״ כדי להשוות ביניהם?`,
+    value: gap, wrong: [2 * gap, c, b, gap + 1, b + gap],
+    hint: 'קול שעובר מקצר פס אחד ומאריך את השני. מה קורה להפרש בכל העברה?',
+    explanation: `ההפרש הוא ${2 * gap}. כל מעבר מצמצם אותו בשני קולות. אחרי ${gap} העברות לכל אחד משני השמות יהיו ${b + gap} קולות.`,
+  };
+}
+
 const singularUnits = {
+  קולות: 'קול',
   דקות: 'דקה',
   מטרים: 'מטר',
   אפשרויות: 'אפשרות',
@@ -745,6 +786,7 @@ const families = {
   average,
   motion,
   combinations,
+  survey,
 };
 
 export const quantBank = Object.entries(families).flatMap(([family, make], ordinal) =>

@@ -565,9 +565,10 @@ async function run(browser) {
   } else await openAccount(c);
   check(
     (await dialog(c).locator('[name=attach]').isVisible()) &&
-      !(await dialog(c).locator('[name=attach]').isChecked()),
-    'Existing-account sign-in selected a guest import.',
+      (await dialog(c).locator('[name=attach]').isChecked()) === !!pages,
+    'Existing-account sign-in did not respect the explicit guest transfer choice.',
   );
+  if (pages) await dialog(c).locator('[name=attach]').uncheck();
   await formSubmit(c, 'login', password, 200);
   await signed(c);
   await syncProfile(c);

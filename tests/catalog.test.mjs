@@ -90,3 +90,16 @@ test('Morse journal distinguishes assisted practice from independent hearing and
   assert.equal(letters.done, 0);
   assert.equal(summary({ completed: [0, 1, 2, 3, 4, 5], certified: true }).done, 7);
 });
+
+test('all school and English stations keep distinct flight IDs and use the account notebook', async () => {
+  for (const area of areas.filter(a => ['classroom', 'english'].includes(a.id))) {
+    assert.equal(gamesIn(area).length, 2);
+    for (const game of gamesIn(area)) {
+      const t = tracks[game.track];
+      assert.equal(t.area, area.id);
+      assert.equal(t.storage, 'astromatika.research.v1');
+      assert.equal(t.summary({ runs: { [game.track]: { index: 1 } } }).resume, true);
+    }
+  }
+  assert.equal(tracks.math.summary({ completed: { '2-0': true, '2-0-field': true } }).done, 2);
+});

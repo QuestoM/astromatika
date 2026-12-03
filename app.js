@@ -2,7 +2,7 @@ import './viewport.js';
 import { tracks, catalogRoute } from './catalog.js';
 import { load, save, hasStorage } from './storage.js';
 import { icon } from './icons.js';
-import { home, areaView, logbook, gamePath, lastKey, fitDeck } from './views.js';
+import { home, areaView, library, logbook, gamePath, lastKey, fitDeck } from './views.js';
 
 const main = document.querySelector('#content');
 const styles = new Map();
@@ -21,6 +21,7 @@ function updateNote() {
     pending: 'נשמר במכשיר · ממתין לסנכרון',
     saving: 'מסנכרנת לחשבון…',
     saved: 'ההתקדמות מסונכרנת לחשבון',
+    partial: 'חלק מההתקדמות ממתין לסנכרון במכשיר הזה',
     offline: 'נשמר במכשיר · הסנכרון יתחדש בחיבור',
     reauth: 'נדרשת כניסה מחדש לסנכרון',
   };
@@ -50,7 +51,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    link.href = './' + id + '.css?v=' + (id === 'research' ? 2 : 7);
+    link.href = './' + id + '.css?v=' + (id === 'research' ? 4 : id === 'science' ? 9 : 8);
     styles.set(id, ready);
     document.head.append(link);
   }
@@ -78,7 +79,7 @@ async function render() {
   main.dataset.view = track ? 'game' : 'map';
   main.classList.toggle('sc-main', track?.style === 'science');
   document.body.classList.toggle('playing', !!track);
-  const title = track?.title || area?.node.title || (id === 'log' ? 'יומן הטיסה' : 'מפת האקדמיה');
+  const title = track?.title || area?.node.title || (id === 'log' ? 'יומן הטיסה' : id === 'games' ? 'כל המשחקים' : 'מפת האקדמיה');
   document.title = 'אסטרו־מתיקה · ' + title;
   const headerContext = area ? hash.split('/')[1] : id;
   const lastTrack = load(lastKey).track;
@@ -96,6 +97,10 @@ async function render() {
     : null;
   document.querySelector('academy-header').setContext(headerContext, resume);
   main.removeAttribute('aria-busy');
+  if (track && window.AstroAccounts?.status().restoring) {
+    main.innerHTML = '<div class="st-loading" role="status">מחכות לחיבור כדי לטעון את המשחק השמור בחשבון…</div>';
+    return;
+  }
   if (track) {
     save(lastKey, { track: id });
     main.innerHTML = gamePath(id);
@@ -133,6 +138,7 @@ async function render() {
     }
     main.removeAttribute('aria-busy');
   } else if (id === 'log') main.innerHTML = logbook();
+  else if (id === 'games') main.innerHTML = library(hash.split('/')[1]);
   else if (area) main.innerHTML = areaView(area);
   else if (['home', 'map', 'content'].includes(id)) main.innerHTML = home();
   else
@@ -155,9 +161,13 @@ document.addEventListener('click', (e) => {
     sectionFocus(main);
     return;
   }
-  if (a?.dataset.track && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey))
+  if (a?.dataset.track && !window.AstroAccounts?.status().restoring && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey))
     save(lastKey, { track: a.dataset.track });
   if (e.target.closest('[data-retry]')) location.reload();
+});
+main.addEventListener('change', (event) => {
+  if (event.target.matches('[data-library-area]'))
+    location.hash = 'games' + (event.target.value ? '/' + event.target.value : '');
 });
 window.addEventListener('hashchange', render);
 window.addEventListener('stationstorageerror', updateNote);
@@ -197,7 +207,8 @@ window.addEventListener('academy-progress-updated', (e) => {
     refreshOverview();
     return;
   }
-  if (e.detail.keys.includes(active.storage)) {
+  // Science instruments refresh individual scene records without interrupting playback.
+  if (active.style !== 'science' && e.detail.keys.includes(active.storage)) {
     clearMounted(true);
     render();
   }

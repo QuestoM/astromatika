@@ -29,12 +29,72 @@ export const MORSE = Object.freeze({
 const finalForms = { ך: 'כ', ם: 'מ', ן: 'נ', ף: 'פ', ץ: 'צ' };
 const reverse = Object.fromEntries(Object.entries(MORSE).map(([letter, code]) => [code, letter]));
 const courses = [
-  { name: 'ניצוץ ראשון', letters: 'ותאנ', words: ['את', 'תו', 'תא', 'אות', 'נתון'] },
-  { name: 'הד מן הירח', letters: 'ימשה', words: ['שמש', 'מים', 'יום', 'שנה', 'שמים'] },
-  { name: 'חגורת הסלעים', letters: 'רדכג', words: ['כדור', 'גשר', 'דרך', 'אור', 'גינה'] },
-  { name: 'טבעת הקרח', letters: 'לבחט', words: ['חלל', 'טל', 'לבנה', 'שביל', 'כוכב'] },
-  { name: 'שובל של שביט', letters: 'צעפק', words: ['קצב', 'צפון', 'עין', 'קול', 'מצפן'] },
-  { name: 'מעבר לאופק', letters: 'סז', words: ['זמן', 'זוהר', 'מסע', 'בסיס', 'סלע'] },
+  {
+    name: 'ניצוץ ראשון',
+    letters: 'ותאנ',
+    words: ['את', 'תו', 'תא', 'אות', 'נתון', 'תות', 'אתון', 'נתנו', 'נאות', 'תנו'],
+    models: ['תא תא', 'תו תו', 'תנו אות'],
+    exchanges: [
+      { label: 'בדיקת הממסר', call: 'אות', reply: 'תו', outcome: 'הממסר ענה לאות הבדיקה.' },
+      { label: 'בדיקת הנורה', call: 'תא', reply: 'אות', outcome: 'נורת הקשר בתא נדלקה.' },
+      { label: 'משלוח לחממה', call: 'תות', reply: 'תא', outcome: 'ארגז התותים בדרך לתא.' },
+    ],
+  },
+  {
+    name: 'הד מן הירח',
+    letters: 'ימשה',
+    words: ['שמש', 'מים', 'יום', 'שנה', 'שמים', 'איש', 'אישה', 'שם', 'שי', 'משוש', 'משי', 'שיש'],
+    models: ['מי שם', 'יש מים', 'מה שמי'],
+    exchanges: [
+      { label: 'דואר החממה', call: 'מים', reply: 'יש מים', outcome: 'רוני פתחה את ברז החממה.' },
+      { label: 'תצפית בוקר', call: 'שמש', reply: 'יום', outcome: 'רוני רשמה את התצפית ביומן.' },
+      { label: 'תיבת הדואר', call: 'שי', reply: 'תנו שי', outcome: 'חבילת השי בדרך לצוות.' },
+    ],
+  },
+  {
+    name: 'חגורת הסלעים',
+    letters: 'רדכג',
+    words: ['כדור', 'גשר', 'דרך', 'אור', 'גינה', 'דרור', 'גשם', 'רשת', 'מגש', 'כרם', 'גרגר', 'אגם'],
+    models: ['אור ירד', 'יש גשר', 'יש אור'],
+    exchanges: [
+      { label: 'המעבר לגדת הנהר', call: 'גשר', reply: 'יש דרך', outcome: 'הגשושית עברה לגדה השנייה.' },
+      { label: 'תחנת מזג האוויר', call: 'גשם', reply: 'יש גשם', outcome: 'רוני רשמה את מצב מזג האוויר.' },
+      { label: 'חיפוש מים', call: 'אגם', reply: 'יש מים', outcome: 'הצוות סימן את האגם במפה.' },
+    ],
+  },
+  {
+    name: 'טבעת הקרח',
+    letters: 'לבחט',
+    words: ['חלל', 'טל', 'לבנה', 'שביל', 'כוכב', 'חול', 'חוט', 'חבל', 'לוח', 'טיל', 'ברד', 'ברוש'],
+    models: ['יש טל', 'בא טיל', 'יש חול'],
+    exchanges: [
+      { label: 'תחנת העגינה', call: 'חבל', reply: 'יש חבל', outcome: 'רוני קשרה את סירת המחקר.' },
+      { label: 'דרך חזרה', call: 'שביל', reply: 'דרך חול', outcome: 'גלגלי הרכב מתגלגלים בשביל.' },
+      { label: 'מצפה הלילה', call: 'כוכב', reply: 'אור בהיר', outcome: 'התצפית נרשמה ביומן הלילה.' },
+    ],
+  },
+  {
+    name: 'שובל של שביט',
+    letters: 'צעפק',
+    words: ['קצב', 'צפון', 'עין', 'קול', 'מצפן', 'ענן', 'קשת', 'קרן', 'צבע', 'פינה', 'עפר', 'עמק'],
+    models: ['יש קול', 'יש ענן', 'קול רחוק'],
+    exchanges: [
+      { label: 'ניווט בשטח', call: 'מצפן', reply: 'צפון', outcome: 'הצוות סובב את המפה צפונה.' },
+      { label: 'בדיקת הד', call: 'עמק', reply: 'יש קול', outcome: 'רוני שמעה את ההד חוזר.' },
+      { label: 'דואר המצפה', call: 'ענן', reply: 'ענן קטן', outcome: 'הצופות מצאו פתח בין העננים.' },
+    ],
+  },
+  {
+    name: 'מעבר לאופק',
+    letters: 'סז',
+    words: ['זמן', 'זוהר', 'מסע', 'בסיס', 'סלע', 'זהב', 'סוס', 'זכוכית', 'סוללה', 'סרגל', 'סירה', 'זנב'],
+    models: ['זמן מסע', 'זה סלע', 'סוד קטן'],
+    exchanges: [
+      { label: 'מעבדת הסלעים', call: 'זהב', reply: 'סלע זהב', outcome: 'הדגימה סומנה בתיק המחקר.' },
+      { label: 'שעון המסע', call: 'זמן', reply: 'זמן לצאת', outcome: 'רוני סגרה את דלת החללית.' },
+      { label: 'חזרה לנמל', call: 'סירה', reply: 'נמל קרוב', outcome: 'האורות בנמל הובילו את הסירה הביתה.' },
+    ],
+  },
 ];
 const examRx = [
   'אור קטן',
@@ -115,8 +175,19 @@ const html = (text) =>
   );
 const two = (n) => String(n).padStart(2, '0');
 
+function stationExchange(index, delivered) {
+  const course = courses[index];
+  const indices = order(course.exchanges.map((_, i) => i));
+  const scene = indices.find((i) => !delivered.includes(index + '-' + i)) ?? indices[0];
+  const { call, reply } = course.exchanges[scene];
+  return [
+    { kind: 'rx', target: call, peer: course.letters[0], scene },
+    { kind: 'tx', target: reply, peer: course.letters[1], scene },
+  ];
+}
+
 // A station introduces a pair before any recall. The queue itself is the saved lesson plan.
-export function makeStationQueue(index, evidence = {}) {
+export function makeStationQueue(index, evidence = {}, delivered = []) {
   const course = courses[index];
   if (!course) throw new RangeError('Unknown Morse station');
   const queue = [],
@@ -163,23 +234,23 @@ export function makeStationQueue(index, evidence = {}) {
       { kind: 'tx', target: oldTx, peer: letters[1] },
     );
   }
-  const example = ['תא תא', 'מי שם', 'אור ירד', 'יש טל', 'יש קול', 'זמן מסע'][index];
+  const exchange = stationExchange(index, delivered);
+  const [call, reply] = exchange.map((item) => item.target);
+  const example = order(course.models.filter(
+    (line) => line !== reply && !line.split(' ').includes(call),
+  ))[0];
   for (const kind of ['model', 'echo'])
     queue.push({ kind, target: example, focus: 'spacing', method: 'symbols' });
   // Rehearse real timing between graphemes as well as explicit separator buttons.
   queue.push({ kind: 'echo', target: example, focus: 'spacing', method: 'key' });
   const words = order(
-    course.words.filter((w) => !example.split(' ').map(normalize).includes(normalize(w))),
+    course.words.filter((word) => word !== call && word !== reply && !example.split(' ').includes(word)),
   );
   queue.push(
     { kind: 'rx', target: words[0], peer: letters[0] },
     { kind: 'tx', target: words[1], peer: letters[1] },
   );
-  if (index === 5)
-    queue.push(
-      { kind: 'rx', target: 'יש זמן', peer: 'ז' },
-      { kind: 'tx', target: 'סלע קטן', peer: 'ס' },
-    );
+  queue.push(...exchange);
   return queue;
 }
 
@@ -191,6 +262,9 @@ export function mountMorse(root, api) {
     : [];
   const state = {
     completed,
+    deliveries: Array.isArray(raw.deliveries)
+      ? [...new Set(raw.deliveries.filter((id) => typeof id === 'string' && /^[0-5]-[0-2]$/.test(id)))]
+      : [],
     foundation: raw.foundation || {},
     evidence: raw.evidence || {},
     accessMethod: ['key', 'symbols'].includes(raw.accessMethod) ? raw.accessMethod : 'auto',
@@ -861,7 +935,12 @@ export function mountMorse(root, api) {
       : '<div class="ms-intro-letters" aria-label="אותיות התחנה">' +
         [...courses[selected].letters].map((l) => '<b>' + l + '</b>').join('') +
         '</div>';
-    const prompt = assessment ? 'ארבעה מברקים. שניים לקלוט, שניים לשדר.' : 'נשמע אות, ואז נשדר אותה.';
+    const delivered = state.deliveries.filter((id) => id.startsWith(selected + '-')).length;
+    const prompt = assessment
+      ? 'ארבעה מברקים. שניים לקלוט, שניים לשדר.'
+      : state.completed.includes(selected)
+        ? 'משלוחים שהגיעו ליעד · ' + delivered + ' מתוך ' + courses[selected].exchanges.length
+        : 'נשמע אות, ואז נשדר אותה.';
     return stage(
       stationName(selected),
       assessment ? 'מבחן קשר' : 'תחנה ' + (selected + 1) + ' מתוך 6',
@@ -870,11 +949,15 @@ export function mountMorse(root, api) {
         prompt +
         '</p>' +
         (state.run && !resume ? '<small>פתיחת התחנה תחליף את המשימה הפעילה.</small>' : '') +
-        button('start', resume ? 'המשך ←' : 'מתחילות ←', 'ms-primary'),
+        '<div class="ms-actions">' +
+        button('start', resume ? 'המשך ←' : 'מתחילות ←', 'ms-primary') +
+        (!state.run && state.completed.includes(selected)
+          ? button('exchange', 'משלוח מברק קצר', 'ms-secondary') : '') +
+        '</div>',
       'מפגש עם רוני',
     );
   }
-  function begin() {
+  function begin(shortExchange = false) {
     if (state.run?.course !== selected) {
       if (hasClassic()) {
         state.legacyRun = state.run;
@@ -886,10 +969,13 @@ export function mountMorse(root, api) {
           t = order(examTx);
         queue = [task('rx', r[0]), task('tx', t[0]), task('rx', r[1]), task('tx', t[1])];
       } else {
-        queue = makeStationQueue(selected, state.evidence);
+        queue = shortExchange
+          ? stationExchange(selected, state.deliveries)
+          : makeStationQueue(selected, state.evidence, state.deliveries);
       }
       state.run = {
         planVersion: 2,
+        shortExchange,
         course: selected,
         queue,
         total: queue.length,
@@ -1101,7 +1187,8 @@ export function mountMorse(root, api) {
       rx = q.kind === 'rx',
       seq = Math.min(state.run.done + 1, state.run.total);
     const prompt = rx ? 'מה שידרה התחנה?' : 'לשדר ' + q.target;
-    const title = rx ? 'קליטת שידור' : 'שידור לתחנה';
+    const exchange = courses[selected]?.exchanges[q.scene];
+    const title = exchange?.label || (rx ? 'קליטת שידור' : 'שידור לתחנה');
     const content =
       '<div class="ms-task-caption">' +
       title +
@@ -1129,6 +1216,7 @@ export function mountMorse(root, api) {
   function review() {
     const earned = feedback.correct && !assisted,
       q = current();
+    const delivery = q.kind === 'tx' && courses[selected]?.exchanges[q.scene]?.outcome;
     return (
       '<div class="ms-feedback">' +
       stage(
@@ -1141,7 +1229,7 @@ export function mountMorse(root, api) {
             : 'כדאי לכוון שוב',
         stationName(selected),
         (earned
-          ? '<span class="ms-ok-mark" aria-hidden="true">✓</span>'
+          ? (delivery ? '<p>' + delivery + '</p>' : '<span class="ms-ok-mark" aria-hidden="true">✓</span>')
           : '<p>' + html(state.run.pending?.explanation || '') + '</p>') +
           (!feedback.correct && !exam() ? '<p>' + q.target + ' ' + code(wire(q.target)) + '</p>' : '') +
           button(
@@ -1170,7 +1258,9 @@ export function mountMorse(root, api) {
           ' מתוך 2. ערוץ הקליטה היה ' +
           channels[result.channel] +
           '.'
-        : 'פענחת ושידרת את אותיות התחנה ואת מילות התרגול באופן עצמאי.';
+        : result.shortExchange
+          ? 'פענחת את הקריאה מהתחנה ושידרת לה תשובה.'
+          : 'פענחת ושידרת את אותיות התחנה ואת מילות התרגול באופן עצמאי.';
     const next =
       selected < 6
         ? button(
@@ -1493,6 +1583,10 @@ export function mountMorse(root, api) {
       }
       if (earned) {
         if (!q.remedial) run.done++;
+        if (q.kind === 'tx' && Number.isInteger(q.scene) && courses[run.course].exchanges[q.scene]) {
+          const deliveryId = run.course + '-' + q.scene;
+          if (!state.deliveries.includes(deliveryId)) state.deliveries.push(deliveryId);
+        }
         if (q.kind === 'rx' || q.kind === 'tx') run[q.kind]++;
       } else {
         run.mistakes++;
@@ -1520,7 +1614,7 @@ export function mountMorse(root, api) {
     }
     if (!run.queue.length) {
       const pass = run.course !== 6 || (run.rx === 2 && run.tx === 2);
-      result = { pass, rx: run.rx, tx: run.tx, channel: run.channel };
+      result = { pass, rx: run.rx, tx: run.tx, channel: run.channel, shortExchange: run.shortExchange };
       if (pass && run.course === 6) {
         state.certified = true;
         state.credential = channels[run.channel] + ' · ' + run.speed + ' מילים בדקה';
@@ -1616,6 +1710,7 @@ export function mountMorse(root, api) {
       if (a === 'launch-main' && state.run?.course === selected) begin();
       else goto('intro');
     }
+    if (a === 'exchange' && !state.run && state.completed.includes(selected)) begin(true);
     if (a === 'start') {
       if (hasClassic() && state.run.course === selected) {
         selectGuidedRun();

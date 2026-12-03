@@ -29,11 +29,7 @@ function card({ title, cover, description, label, href, track, tint, pale, progr
     '</div><div class="st-card-copy"><h3>' +
     title +
     '</h3>' +
-    (host
-      ? '<p class="st-byline">עם ' + AstroCrew.name(host) + '</p>'
-      : description
-        ? '<p>' + description + '</p>'
-        : '') +
+    (description ? '<p>' + description + '</p>' : '') +
     '<div class="st-card-footer"><span>' +
     meter +
     label +
@@ -43,17 +39,17 @@ function card({ title, cover, description, label, href, track, tint, pale, progr
   );
 }
 
-function deck(title, cards) {
+function deck(title, cards, filter = '') {
   return (
     '<section class="st-map" aria-labelledby="deck-title"><header class="st-heading">' +
     '<h2 id="deck-title">' +
     icon('orbit') +
     title +
-    '</h2><div class="st-pager" hidden>' +
+    '</h2>' + filter + '<div class="st-pager" hidden>' +
     '<button type="button" data-turn="-1" aria-label="העמוד הקודם">' +
     icon('right') +
     '</button>' +
-    '<span aria-live="polite"></span><button type="button" data-turn="1" aria-label="העמוד הבא">' +
+    '<span aria-live="polite" dir="ltr"></span><button type="button" data-turn="1" aria-label="העמוד הבא">' +
     icon('left') +
     '</button></div></header>' +
     '<div class="st-grid">' +
@@ -92,15 +88,17 @@ export function home() {
   const lastId = load(lastKey).track;
   const last = Object.hasOwn(tracks, lastId) && tracks[lastId];
   const action = last
-    ? launch(last.resumeHref?.(load(last.storage)) || last.href, 'המשיכי ב' + last.title, lastId)
+    ? launch(last.resumeHref?.(load(last.storage)) || last.href,
+        (last.summary(load(last.storage)).resume ? 'המשיכי · ' : 'חזרה אל ') + last.title, lastId)
     : launch('./math.html?mode=daily', 'לאתגר היומי', 'math');
   const cards = areas.map((a) => {
-    const n = gamesIn(a).length;
+    const n = gamesIn(a).length + Number(a.id === 'thinking');
     const href = catalogDestination(a) || '#area/' + a.id;
     return card({
       title: a.title,
       cover: a.art,
       host: a.id,
+      description: a.description,
       label: a.featureCount || (n ? countGames(n) : 'משחקים בהמשך'),
       href,
       track: href === tracks.math.href ? 'math' : null,
@@ -112,7 +110,7 @@ export function home() {
     '<div class="st-overview">' +
     scene({
       title: 'לאן טסות <em>היום?</em>',
-      action,
+      action: '<div class="st-launch-actions">' + action + launch('#games', 'לכל המשחקים') + '</div>',
       original: true,
     }) +
     deck('מפת האקדמיה', cards) +
@@ -121,12 +119,15 @@ export function home() {
 }
 export function gamePath(id) {
   if (tracks[id]?.style === 'science') return '';
-  if (tracks[id]?.style === 'research')
-    return (
-      '<nav class="st-crumbs" aria-label="נתיב באקדמיה"><a href="#area/thinking">' +
-      icon('right') +
-      'למפת אתגרי החשיבה</a></nav>'
-    );
+  if (tracks[id]?.style === 'research') {
+    const area = areas.find(a => a.id === tracks[id].area);
+    const subject = area.subjects.find(s => s.topics.some(t => t.games.some(g => g.track === id)));
+    const subjectPage = subject && area.subjects.length > 1 && subject.topics.length > 1;
+    const href = '#area/' + area.id + (subjectPage ? '/' + subject.id : '');
+    return '<nav class="st-crumbs" aria-label="נתיב באקדמיה"><a href="' + href + '">' +
+      icon('right') + (subjectPage ? subject.title : area.title) + '</a><span aria-hidden="true">/</span><b>' +
+      tracks[id].title + '</b></nav>';
+  }
   for (const area of areas)
     for (const subject of area.subjects)
       for (const topic of subject.topics) {
@@ -152,7 +153,7 @@ function gameEntry(game, area, topic, subject) {
     title: topic.games.length === 1 ? topic.title : game.title,
     cover: game.art,
     description: game.description,
-    subject: subject?.title,
+    subject: subject?.title === topic.title ? '' : subject?.title,
     label: summary.label,
     href: gameHref(game),
     track: game.track,
@@ -221,7 +222,7 @@ export function areaView({ area, subject, topic, node }) {
     scene({
       title: node.title,
       host: area.id,
-      description: node !== area ? node.description : '',
+      description: node.description,
       cover: area.art,
       action:
         subject || topic
@@ -230,14 +231,49 @@ export function areaView({ area, subject, topic, node }) {
             ? launch('#expedition', 'מסע משולב · 20 חידות', 'expedition')
             : '',
     }) +
-    deck('בחירת משימה', cards) +
+    deck(area.id === 'thinking' && !subject ? 'בחירת מקצוע' : 'בחירת משחק', cards) +
     '</div>'
   );
 }
+// A direct route for a child who remembers the game, but not which branch contains it.
+export function library(areaId) {
+  const selected = areas.find(a => a.id === areaId);
+  const filter = '<label class="st-filter">אזור לימוד <select data-library-area>' +
+    '<option value="">כל האזורים</option>' + areas.map(a =>
+      '<option value="' + a.id + '"' + (a === selected ? ' selected' : '') + '>' + a.title + '</option>'
+    ).join('') + '</select></label>';
+  const cards = [];
+  for (const area of selected ? [selected] : areas) {
+    for (const game of gamesIn(area)) {
+      const track = tracks[game.track];
+      const saved = load(track.storage);
+      const summary = track.summary(saved);
+      const label = Number.isInteger(game.world)
+        ? Object.keys(saved.completed || {}).filter(k => k.startsWith(game.world + '-') &&
+            /^[0-3]-[0-2](?:-field)?$/.test(k) && saved.completed[k] === true).length + ' מתוך 6 משימות'
+        : summary.label;
+      cards.push(card({ title: game.title, cover: game.art, description: game.description,
+        subject: area.title, label, href: gameHref(game), track: game.track, tint: area.tint, pale: area.pale }));
+    }
+    if (area.id === 'thinking') {
+      const t = tracks.expedition;
+      cards.push(card({ title: t.title, cover: t.art, subject: area.title, description: 'מסע של 20 חידות מילים ומספרים.',
+        label: t.summary(load(t.storage)).label, track: 'expedition', href: t.href, tint: area.tint, pale: area.pale }));
+    }
+  }
+  return '<div class="st-library">' + deck('כל המשחקים', cards, filter) + '</div>';
+}
 export function logbook() {
-  const cards = Object.entries(tracks).map(([id, t]) => {
-    const saved = load(t.storage),
-      s = t.summary(saved);
+  const lastId = load(lastKey).track;
+  const entries = Object.entries(tracks).map(([id, t]) => {
+    const saved = load(t.storage);
+    return { id, t, saved, s: t.summary(saved) };
+  });
+  // Keep every active flight visible in the journal, with the most recent one first.
+  const priority = ({ id, s }) => s.resume ? (id === lastId ? 3 : 2) : (s.done || s.started || id === lastId) ? 1 : 0;
+  entries.sort((a, b) => priority(b) - priority(a));
+  const cards = entries.map(({ id, t, saved, s }) => {
+    const area = areas.find(a => a.id === (t.area || (id === 'math' ? 'thinking' : 'skills')));
     return card({
       title: t.title,
       cover: t.art,
@@ -245,8 +281,9 @@ export function logbook() {
       label: s.label,
       href: t.resumeHref?.(saved) || t.href,
       track: id,
-      tint: '#7353a0',
-      pale: '#efe9f7',
+      subject: area.title,
+      tint: area.tint,
+      pale: area.pale,
       progress: (s.done / t.total) * 100,
     });
   });
