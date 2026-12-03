@@ -646,7 +646,8 @@ const solar = {
     const { name, ratio, au } = solarValues(p.planet, t);
     return t <= 0
       ? name + ' נבחר למדידה.'
-      : name + ' · קוטר ביחס לארץ ' + ratio + ' · מרחק ממוצע ' + au + ' יחידות אסטרונומיות';
+      : name + ' · קוטר ביחס לארץ ' + ratio + ' · מרחק ממוצע ' +
+        (au === 1 ? 'של יחידה אסטרונומית אחת' : au + ' יחידות אסטרונומיות');
   },
   draw(ctx, p, t) {
     sky(ctx, '#152442', '#27304f');

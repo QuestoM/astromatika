@@ -1,0 +1,150 @@
+// Earn checkpoints through the games, then read them from a new browser profile and after logout.
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { chromium } from 'playwright';
+import { research, researchKey } from '../research-tracks.js';
+import { science } from '../science-tracks.js';
+import { localAccountSite } from './account-local-fixture.mjs';
+
+const site = await localAccountSite(process.argv.includes('--azurite'));
+const newCredentials = () => ['games-' + randomBytes(6).toString('hex'), randomBytes(12).toString('hex')];
+const mathKey = 'astromatika.progress.v1';
+const read = (page, key) => page.evaluate(k => AstroAccounts.load(k), key);
+const scienceKey = area => 'astromatika.' + area + '.v1';
+let browser;
+
+async function device() {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await context.addInitScript(() => { window.__astroLocalAccounts = true; });
+  const p = await context.newPage();
+  p.setDefaultTimeout(6000);
+  await p.goto(site.base);
+  return p;
+}
+async function login(page, mode, credentials, attach = false) {
+  await page.evaluate(
+    ([mode, [name, password], attach]) => AstroAccounts.authenticate(mode, name, password, attach),
+    [mode, credentials, attach],
+  );
+  assert.notEqual(await page.evaluate(() => AstroAccounts.scope()), 'guest');
+}
+
+async function mathFlights(page, restoring) {
+  async function checkDraft(key) {
+    if (restoring) {
+      await page.locator('.flight-dialog [data-choice="1"][aria-pressed=true]').waitFor();
+    } else {
+      await page.locator('.flight-dialog [data-choice="1"]').click();
+      assert.equal((await read(page, mathKey)).drafts[key].selected, 1, key);
+    }
+  }
+  for (let world = 0; world < 4; world++) {
+    for (const course of ['classic', 'field']) {
+      await page.goto(site.base + '/math.html?world=' + world);
+      await page.locator('[data-course]').selectOption(course);
+      await page.locator('[data-level="0"]').click();
+      await checkDraft(world + (course === 'field' ? '-0-field' : '-0'));
+    }
+  }
+  await page.goto(site.base + '/math.html?mode=daily');
+  await checkDraft('daily');
+  await page.goto(site.base + '/math.html');
+  await page.locator('academy-header .ac-trigger').click();
+  await page.locator('academy-header #exam:visible').click();
+  await page.locator('dialog[open] .ap-primary').click();
+  await checkDraft('exam');
+}
+
+async function play(page) {
+  const runs = {};
+  await mathFlights(page, false);
+  await page.goto(site.base + '/#morse');
+  await page.locator('[data-mi=start]').click();
+  const key = page.locator('[data-mi=key]');
+  await key.press('Space', { delay: 90 }); // guided imitation
+  await key.press('Space', { delay: 90 }); // first independent send
+  await page.waitForFunction(() => AstroAccounts.load('astromatika.morse.v1').foundation.history.short.counts.short === 1);
+  await page.goto(site.base + '/#typing');
+  await page.locator('[data-ty=practice]').click();
+  const current = page.locator('.ty-reader .ty-current');
+  await page.locator('.ty-input').pressSequentially(await current.innerText());
+  await page.locator('.ty-reader .ty-correct').first().waitFor();
+  for (const mode of Object.keys(research)) {
+    await page.goto(site.base + '/#' + mode);
+    await page.locator('[data-rq=start]').click();
+    const example = page.locator('[data-rq=try]');
+    await example.or(page.locator('.rq-play')).first().waitFor();
+    if (await example.isVisible()) await example.click();
+    const choices = page.locator('[data-rq=choices]');
+    if (await choices.isVisible()) await choices.click();
+    await page.locator('[data-choice]:visible').first().click();
+    await page.locator('[data-rq=next]').waitFor();
+    const run = (await read(page, researchKey)).runs[mode];
+    assert.equal(run.results.length, 1, mode);
+    runs[mode] = run.id;
+  }
+  for (const [area, group] of Object.entries(science)) {
+    for (const scene of await group.load()) {
+      await page.goto(site.base + '/#' + area + '/' + scene.id + '/mission');
+      await page.locator('[data-sc=play]:visible').first().click();
+      await page.waitForFunction(([key, id]) => AstroAccounts.load(key).scenes?.[id]?.run?.phase === 'tune', [scienceKey(area), scene.id]);
+    }
+  }
+  return runs;
+}
+
+async function verify(page, runs) {
+  await mathFlights(page, true);
+  await page.goto(site.base + '/#typing');
+  await page.locator('[data-ty=resume]').click();
+  assert.equal(await page.locator('.ty-reader .ty-correct').count(), 1);
+  await page.goto(site.base + '/#morse');
+  await page.locator('[data-mi=key]').waitFor();
+  assert.equal((await read(page, 'astromatika.morse.v1')).foundation.history.short.counts.short, 1);
+  for (const [mode, id] of Object.entries(runs)) {
+    await page.goto(site.base + '/#' + mode);
+    await page.locator('[data-rq=next]').waitFor();
+    const run = (await read(page, researchKey)).runs[mode];
+    assert.equal(run.id, id, mode);
+    assert.equal(run.results.length, 1, mode);
+  }
+  for (const [area, group] of Object.entries(science)) {
+    const record = await read(page, scienceKey(area));
+    for (const scene of await group.load())
+      assert.equal(record.scenes?.[scene.id]?.run?.phase, 'tune', area + '/' + scene.id);
+    await page.goto(site.base + '/#' + area + '/' + group.first + '/mission');
+    await page.locator('[data-sc=predict]').first().waitFor();
+  }
+}
+
+try {
+  browser = await chromium.launch();
+  const guest = await device();
+  const guestRuns = await play(guest);
+  const adopted = newCredentials();
+  await login(guest, 'register', adopted, true);
+  const fresh = await device();
+  await login(fresh, 'login', adopted);
+  await verify(fresh, guestRuns);
+  await guest.context().close();
+  await fresh.context().close();
+
+  const credentials = newCredentials();
+  const a = await device();
+  await login(a, 'register', credentials);
+  const runs = await play(a);
+  await a.evaluate(() => AstroAccounts.leave());
+  assert.equal(await a.evaluate(() => AstroAccounts.scope()), 'guest');
+  const b = await device();
+  await login(b, 'login', credentials);
+  await verify(b, runs);
+  await login(a, 'login', credentials);
+  await verify(a, runs);
+  await a.context().close();
+  await b.context().close();
+
+  console.log('PASS: guest adoption, all math worlds, Morse, typing, every research track and science station recovered after logout and on a second device.');
+} finally {
+  await browser?.close();
+  await site.close();
+}

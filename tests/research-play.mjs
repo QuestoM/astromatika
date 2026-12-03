@@ -112,6 +112,26 @@ export async function checkResearch(browser, base) {
       for (let i = 0; i < 19; i++) await act('review-next').click();
       await act('close').click();
     }
+    // Pick a topic on a phone and reopen its chart and saved feedback in landscape.
+    await p.setViewportSize({ width: 320, height: 480 });
+    await p.goto(base + '#quant');
+    await p.getByLabel('נושא לסיבוב').selectOption('quant/survey');
+    await act('start').click();
+    await p.locator('.rq-play, [data-rq="try"]').first().waitFor();
+    if (await act('try').isVisible()) await act('try').click();
+    await p.locator('.rq-play').waitFor();
+    const chart = (await read()).runs.quant.current;
+    assert.match(chart.key, /^quant\/quant-survey-/);
+    const q = presented(index, chart);
+    assert.equal(await p.locator('template').evaluate(el => el.content.querySelectorAll('.rq-bar').length), 3);
+    await p.reload();
+    await p.locator('.rq-play').waitFor();
+    assert.deepEqual((await read()).runs.quant.current, chart);
+    await p.setViewportSize({ width: 568, height: 320 });
+    await (await openAnswer(q.answer)).click();
+    await act('next').waitFor();
+    assert.equal((await read()).runs.quant.current.correct, true);
+
     await p.goto(base + '#log');
     await p.locator('.st-card[data-track=expedition]').waitFor({ state: 'attached' });
     assert.match(await p.locator('.st-card[data-track=expedition]').textContent(), /18 מתוך 20/);

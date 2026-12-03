@@ -598,10 +598,11 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
 }
 </style>
 <link rel="stylesheet" href="./academy-header.css?v=4">
-<script src="./accounts.js?v=1"></script>
-<script src="./academy-header.js?v=10"></script>
+<script src="./accounts.js?v=2"></script>
+<script src="./academy-header.js?v=11"></script>
 <link rel="stylesheet" href="./crew.css?v=2">
 <script src="./crew.js?v=2"></script>
+<script src="./math-field.js?v=1"></script>
 <style>
 .hero.crew-hero{
   background:linear-gradient(270deg,#17223efa 8%,#16223ee8 33%,#16223e70 63%,#16223e18),
@@ -625,6 +626,9 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
 @keyframes answer-in{from{opacity:.5;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.flight-right>div{animation:none}}
 .ap-example .ap-world-desc{padding-bottom:6px}
+.ap-course{display:flex;align-items:center;gap:9px;font-weight:700}
+.ap-course select{min-width:0;flex:1;max-width:22em;padding:5px 9px;border:1px solid #bcb2cb;border-radius:8px;color:#403457;background:#fff;font:inherit}
+@media(max-height:400px){.ap-course select{padding-block:2px}.astro-panel .ap-world-banner{min-height:36px}.astro-panel .ap-example{margin-top:3px}}
 .exam-help{margin-bottom:15px}
 @media(max-width:620px){
  .kepler-window{left:0;width:35%;height:88%}
@@ -1368,10 +1372,12 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     );
   }
   var worlds = [sequenceTask, operatorTask, machineTask, arrowTask];
-  function getQuestion(world, level, index, seed = 0) {
+  function getQuestion(world, level, index, seed = 0, field = false) {
     if (!Number.isInteger(world) || !worlds[world] || !Number.isInteger(level) || level < 0 || level > 2 || !Number.isInteger(index) || index < 0 || index > 4) throw new RangeError("Invalid puzzle location");
     const pick = randomSource(seed, world, level, index);
-    const { correct, nearby, ...content } = worlds[world](level, index, pick);
+    const { correct, nearby, ...content } = field
+      ? window.AstroMathField.question(world, level, index, pick)
+      : worlds[world](level, index, pick);
     const correctLabel = number(correct);
     const options = [correctLabel];
     for (const candidate of [...nearby, correct + 1, correct - 1, correct + 2, correct + 3, correct + 4]) {
@@ -1422,7 +1428,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       const { top, bottom, operationLabel } = q.diagram;
       out += `<div class="flight-map-wrap"><div class="flight-map" dir="ltr" style="--nodes:${bottom.length}">
       ${bottom.map((value, i) => `<span class="flight-node ${String(value).includes("?") ? "is-unknown" : ""}" style="grid-column:${2 * i + 1};grid-row:3">${math2(value)}</span>`).join("")}
-      ${top.map((value, i) => `<span class="flight-input ${String(value).includes("?") ? "is-unknown" : ""}" style="grid-column:${2 * i + 2};grid-row:1">${math2(value)}</span><span aria-hidden="true" class="flight-slant" style="grid-column:${2 * i + 2}/span 2;grid-row:2">\u2198</span><span aria-hidden="true" class="flight-horizontal" style="grid-column:${2 * i + 2};grid-row:3">\u2192</span>`).join("")}
+      ${top.map((value, i) => `<span class="flight-input ${String(value).includes("?") ? "is-unknown" : ""}" style="grid-column:${2 * i + 2};grid-row:1">${math2(value)}</span><span aria-hidden="true" class="flight-slant" style="grid-column:${2 * i + 2}/span 2;grid-row:2"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m3 3 9 9m-6 0h6V6"/></svg></span><span aria-hidden="true" class="flight-horizontal" style="grid-column:${2 * i + 2};grid-row:3">\u2192</span>`).join("")}
     </div>${operationLabel ? `<div class="flight-map-key">${textMath(operationLabel)}</div>` : ""}</div>`;
     }
     return out;
@@ -1458,7 +1464,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     }
   }
   var active = null;
-  function launchMission({ world = 0, level = 0, seed = Date.now(), mode = "practice", onFinish = () => {
+  function launchMission({ world = 0, level = 0, seed = Date.now(), mode = "practice", field = false, onFinish = () => {
   }, onExit = () => {
   }, draft = null, onCheckpoint = () => {}, sound = false } = {}) {
     if (active?.open) {
@@ -1472,7 +1478,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     const exam = mode === "exam";
     const daily = mode === "daily";
     const total = exam ? 8 : 5;
-    const title = exam ? "\u05D8\u05D9\u05E1\u05EA \u05DE\u05D1\u05D7\u05DF" : daily ? "\u05D4\u05D0\u05EA\u05D2\u05E8 \u05D4\u05D9\u05D5\u05DE\u05D9" : worlds2[world];
+    const title = exam ? "\u05D8\u05D9\u05E1\u05EA \u05DE\u05D1\u05D7\u05DF" : daily ? "\u05D4\u05D0\u05EA\u05D2\u05E8 \u05D4\u05D9\u05D5\u05DE\u05D9" : field ? window.AstroMathField.stations[world].name : worlds2[world];
     const offset = (seed % 4 + 4) % 4;
     const questions = Array.from({ length: total }, (_, i) => {
       const w = exam || daily ? (i + offset) % 4 : world;
@@ -1480,10 +1486,10 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       const examItems = [[1, 3, 4], [0, 2, 4], [0, 3, 4], [2, 3, 4]];
       const advancedItems = [[2, 3, 4], [2, 3, 4], [1, 2, 3], [1, 2, 4]];
       const item = exam ? (i < 4 ? examItems : advancedItems)[w][Math.abs(seed + i) % 3] : i % 5;
-      return { world: w, ...getQuestion(w, l, item, seed) };
+      return { world: w, ...getQuestion(w, l, item, seed, field) };
     });
     const history = [];
-    let index = 0, selected = null, mistakes = [], hintVisible = false, solved = false, finished = false, exitPrompt = false;
+    let index = 0, selected = null, mistakes = [], hintVisible = false, usedHint = false, solved = false, finished = false, exitPrompt = false;
     // Regenerate the questions from the seed and restore only learner input.
     if (draft && Number.isInteger(draft.index) && draft.index >= 0 && draft.index < total) {
       const choices = draft.history;
@@ -1500,13 +1506,14 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
         mistakes = !exam && Array.isArray(draft.mistakes)
           ? [...new Set(draft.mistakes.filter((n) => validChoice(n) && n !== questions[index].answer))] : [];
         hintVisible = !exam && draft.hintVisible === true;
+        usedHint = !exam && (draft.usedHint === true || hintVisible);
         selected = solved ? questions[index].answer
           : validChoice(draft.selected) && !mistakes.includes(draft.selected) ? draft.selected : null;
       }
     }
     function checkpoint() {
       if (!finished) return onCheckpoint({
-        index, selected, mistakes, hintVisible,
+        index, selected, mistakes, hintVisible, usedHint,
         history: history.map(({ selected, firstTry }) => ({ selected, firstTry }))
       });
     }
@@ -1564,6 +1571,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       selected = null;
       mistakes = [];
       hintVisible = false;
+      usedHint = false;
       solved = false;
       render();
       goFocus(".flight-question");
@@ -1573,7 +1581,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       const q = questions[index];
       const correct = selected === q.answer;
       if (exam || correct) {
-        history.push({ q, selected, correct, firstTry: correct && !mistakes.length });
+        history.push({ q, selected, correct, firstTry: correct && !mistakes.length && !usedHint });
         if (exam) {
           next();
           return;
@@ -1702,9 +1710,9 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
         }
         dialog.innerHTML = `<div class="flight-stage">${head}<div class="flight-center"><section class="flight-result">
         <h2 class="flight-result-title" tabindex="-1">${exam ? "\u05D4\u05E9\u05DC\u05DE\u05EA \u05D0\u05EA \u05D8\u05D9\u05E1\u05EA \u05D4\u05DE\u05D1\u05D7\u05DF!" : daily ? "\u05D4\u05E9\u05DC\u05DE\u05EA \u05D0\u05EA \u05D4\u05D0\u05EA\u05D2\u05E8 \u05D4\u05D9\u05D5\u05DE\u05D9!" : "\u05D4\u05DE\u05E9\u05D9\u05DE\u05D4 \u05D4\u05D5\u05E9\u05DC\u05DE\u05D4!"}</h2>
-        <div class="flight-totals"><div><strong dir="ltr">+${score}</strong><span>\u05E0\u05E7\u05D5\u05D3\u05D5\u05EA \u05E0\u05D9\u05E1\u05D9\u05D5\u05DF</span></div><div><strong><bdi dir="ltr">${firstTry} / ${total}</bdi></strong><span>${exam ? "\u05EA\u05E9\u05D5\u05D1\u05D5\u05EA \u05E0\u05DB\u05D5\u05E0\u05D5\u05EA" : "\u05D4\u05E6\u05DC\u05D7\u05D5\u05EA \u05D1\u05E0\u05D9\u05E1\u05D9\u05D5\u05DF \u05E8\u05D0\u05E9\u05D5\u05DF"}</span></div></div>
+        <div class="flight-totals"><div><strong dir="ltr">+${score}</strong><span>\u05E0\u05E7\u05D5\u05D3\u05D5\u05EA \u05E0\u05D9\u05E1\u05D9\u05D5\u05DF</span></div><div><strong><bdi dir="ltr">${firstTry} / ${total}</bdi></strong><span>${exam ? "\u05EA\u05E9\u05D5\u05D1\u05D5\u05EA \u05E0\u05DB\u05D5\u05E0\u05D5\u05EA" : "פתרונות עצמאיים בניסיון ראשון"}</span></div></div>
         <div class="flight-actions result-tools"><button data-action="${exam ? "review" : "quit"}" class="flight-primary">${exam ? "מחברת הפתרונות" : "למפת הכוכבים"} ${icon("back", 18)}</button><button data-action="${exam ? "quit" : "landing"}" class="flight-secondary">${exam ? "למפת הכוכבים" : "נחיתת בונוס"}</button></div>
-        ${exam ? "" : "<div data-completion-crew></div>"}
+        ${exam ? "" : '<button data-action="review" class="flight-secondary">מחברת הפתרונות</button><div data-completion-crew></div>'}
         </section></div></div>`;
         const crewSlot = dialog.querySelector("[data-completion-crew]");
         if (crewSlot) {
@@ -1721,7 +1729,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
         const feedback = solved
           ? `<section class="flight-feedback flight-right" tabindex="-1"><div>${icon("check", 19)}<strong>נכון!</strong></div><details class="math-solution"><summary>דרך הפתרון</summary><p>${escape(q.explanation)}</p></details></section>`
           : mistakes.length && !hintVisible
-            ? `<section class="flight-feedback flight-again" tabindex="-1"><div>${icon("retry", 17)}<strong>נסי תשובה אחרת.</strong></div></section>`
+            ? `<section class="flight-feedback flight-again" tabindex="-1"><div>${icon("retry", 17)}<strong>נסי תשובה אחרת.</strong></div><p>${escape(q.hint)}</p></section>`
             : "";
         const options = q.options.map((opt, i) => {
           const css = solved && i === q.answer ? "is-correct" : mistakes.includes(i) ? "is-missed" : selected === i ? "is-selected" : "";
@@ -1776,6 +1784,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
           break;
         case "hint":
           hintVisible = !hintVisible;
+          usedHint = true;
           render(false);
           if (hintVisible) say(questions[index].hint);
           if (hintVisible) dialog.querySelector(".flight-tip")?.setAttribute("tabindex","-1");
@@ -1913,23 +1922,48 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
   function showWorld(world, stats2, start2) {
     const w = worlds3[world];
     if (!w) return;
-    const levels2 = w.levels.map((description, l) => {
-      const done = completed(stats2, world, l);
-      return '<button type="button" data-level="' + l + '" class="ap-level"><span class="ap-step ' + (done ? "ap-done" : "") + '">' + (done ? svg("check", 18) : l + 1) + '</span><span class="ap-level-copy"><strong>' + levelNames[l] + "</strong><small>" + description + '</small></span><span class="ap-level-tail">' + (done ? "<small>\u05D4\u05D5\u05E9\u05DC\u05DD</small>" : "") + svg("back", 15) + "</span></button>";
-    }).join("");
-    const bannerImage = embeddedPlanets[world];
-    const dialog = openPanel(w.name, '<div class="ap-world-banner" style="--world:' + w.color + ";--world-light:" + w.tint + '"><img src="' + bannerImage + '" alt=""><h2>' + w.name + '</h2></div><div class="ap-body"><details class="ap-example"><summary>' + svg("book", 17) + '<span>ראי דוגמה</span></summary><div><p class="ap-world-desc">' + w.intro + '</p><bdi dir="ltr">' + w.example + "</bdi><p>" + w.solution + '</p></div></details><h3>\u05D1\u05D7\u05E8\u05D9 \u05E9\u05DC\u05D1</h3><div class="ap-levels">' + levels2 + "</div></div>");
-    for (const button of dialog.querySelectorAll("[data-level]")) {
-      button.addEventListener("click", () => {
-        dialog.close();
-        start2(Number(button.dataset.level));
-      });
+    const station = window.AstroMathField.stations[world];
+    const latest = stats2.lastMission;
+    const initialField = latest?.startsWith(world + "-") && latest.endsWith("-field");
+    const dialog = openPanel(w.name, `
+      <div class="ap-world-banner" style="--world:${w.color};--world-light:${w.tint}">
+        <img src="${embeddedPlanets[world]}" alt=""><h2>${w.name}</h2>
+      </div>
+      <div class="ap-body">
+        <label class="ap-course">מסלול
+          <select data-course><option value="classic">חידות הכוכב</option><option value="field">משימת שטח · ${station.name}</option></select>
+        </label>
+        <details class="ap-example"><summary>${svg("book", 17)}<span>ראי דוגמה</span></summary><div data-example></div></details>
+        <h3>בחרי שלב</h3><div class="ap-levels"></div>
+      </div>`);
+    const select = dialog.querySelector("[data-course]");
+    select.value = initialField ? "field" : "classic";
+    function renderLevels() {
+      const field = select.value === "field", info = field ? station : w;
+      dialog.querySelector("[data-example]").innerHTML = `<p class="ap-world-desc">${info.intro}</p><bdi dir="ltr">${info.example}</bdi><p>${info.solution}</p>`;
+      dialog.querySelector(".ap-levels").innerHTML = info.levels.map((description, level) => {
+        const key = draftKey(world, level, "practice", field);
+        const done = !!stats2.completed[key], unfinished = stats2.drafts[key];
+        const state = unfinished ? "חידה " + Math.min(5, unfinished.index + 1) + " מתוך 5" : done ? "הושלם" : "";
+        return `<button type="button" data-level="${level}" class="ap-level"><span class="ap-step ${done ? "ap-done" : ""}">${done ? svg("check", 18) : level + 1}</span>
+          <span class="ap-level-copy"><strong>${levelNames[level]}</strong><small>${description}</small></span>
+          <span class="ap-level-tail"><small>${state}</small>${svg("back", 15)}</span></button>`;
+      }).join("");
     }
+    select.addEventListener("change", renderLevels);
+    dialog.querySelector(".ap-levels").addEventListener("click", event => {
+      const button = event.target.closest("[data-level]");
+      if (button) {
+        dialog.close();
+        start2(Number(button.dataset.level), select.value === "field");
+      }
+    });
+    renderLevels();
   }
   function showBadges(stats2) {
     const badges = [
       { name: "\u05D4\u05DE\u05E8\u05D0\u05D4 \u05E8\u05D0\u05E9\u05D5\u05E0\u05D4", desc: "\u05D4\u05E9\u05DC\u05D9\u05DE\u05D9 \u05DE\u05E9\u05D9\u05DE\u05D4 \u05D0\u05D7\u05EA", icon: "rocket", color: "#d36529", tint: "#fff0da", done: count(stats2.missions) > 0 },
-      ...worlds3.map((w, i) => ({ name: w.name, desc: "\u05D4\u05E9\u05DC\u05D9\u05DE\u05D9 \u05D0\u05EA \u05E9\u05DC\u05D5\u05E9\u05EA \u05D4\u05E9\u05DC\u05D1\u05D9\u05DD", icon: w.icon, color: w.color, tint: w.tint, done: mastery(stats2, i) })),
+      ...worlds3.map((w, i) => ({ name: w.name, desc: "השלימי את שלושת שלבי חידות הכוכב", icon: w.icon, color: w.color, tint: w.tint, done: mastery(stats2, i) })),
       { name: "\u05D8\u05D9\u05E1\u05EA \u05DE\u05D1\u05D7\u05DF", desc: "\u05E1\u05D9\u05D9\u05DE\u05D9 \u05E1\u05D9\u05DE\u05D5\u05DC\u05E6\u05D9\u05D4 \u05D0\u05D7\u05EA", icon: "exam", color: "#4868b8", tint: "#e9edff", done: count(stats2.exams) > 0 }
     ];
     const earned = badges.filter((b) => b.done).length;
@@ -1937,8 +1971,8 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     openPanel("\u05D0\u05D5\u05E1\u05E3 \u05D4\u05EA\u05D2\u05D9\u05DD", '<div class="ap-body">' + panelIntro("medal", "\u05D0\u05D5\u05E1\u05E3 \u05D4\u05EA\u05D2\u05D9\u05DD \u05E9\u05DC\u05DA", "\u05DB\u05DC \u05EA\u05D2 \u05D4\u05D5\u05D0 \u05DE\u05D6\u05DB\u05E8\u05EA \u05DE\u05DE\u05E9\u05D9\u05DE\u05D4 \u05E9\u05E4\u05D9\u05E6\u05D7\u05EA \u05D1\u05D3\u05E8\u05DA.") + '<div class="ap-meter-line"><strong>\u05EA\u05D2\u05D9\u05DD \u05E9\u05E0\u05D0\u05E1\u05E4\u05D5</strong><bdi dir="ltr">' + earned + " / " + badges.length + '</bdi></div><progress value="' + earned + '" max="' + badges.length + '" aria-label="\u05EA\u05D2\u05D9\u05DD \u05E9\u05E0\u05D0\u05E1\u05E4\u05D5"></progress><ul class="ap-badges">' + cards + "</ul></div>");
   }
   function showPilot(stats2, toggleSound2) {
-    const total = worlds3.reduce((n, w, i) => n + [0, 1, 2].filter((l) => completed(stats2, i, l)).length, 0);
-    const dialog = openPanel("\u05D9\u05D5\u05DE\u05DF \u05D4\u05D8\u05D9\u05E1\u05D4 \u05E9\u05DC\u05DA", '<div class="ap-body">' + panelIntro("pilot", "\u05D9\u05D5\u05DE\u05DF \u05D4\u05D8\u05D9\u05E1\u05D4 \u05E9\u05DC\u05DA", "\u05DB\u05D0\u05DF \u05EA\u05D5\u05DB\u05DC\u05D9 \u05DC\u05E8\u05D0\u05D5\u05EA \u05DB\u05DE\u05D4 \u05E8\u05D7\u05D5\u05E7 \u05D4\u05D2\u05E2\u05EA \u05D1\u05DE\u05E1\u05E2.") + '<div class="ap-stats"><div><b>' + count(stats2.xp) + "</b><small>\u05E0\u05E7\u05D5\u05D3\u05D5\u05EA \u05E0\u05D9\u05E1\u05D9\u05D5\u05DF</small></div><div><b>" + count(stats2.missions) + "</b><small>\u05DE\u05E9\u05D9\u05DE\u05D5\u05EA \u05E9\u05D4\u05D5\u05E9\u05DC\u05DE\u05D5</small></div><div><b>" + count(stats2.exams) + '</b><small>\u05E1\u05D9\u05DE\u05D5\u05DC\u05E6\u05D9\u05D5\u05EA</small></div></div><div class="ap-meter-line"><strong>\u05E9\u05DC\u05D1\u05D9\u05DD \u05E9\u05D4\u05E9\u05DC\u05DE\u05EA</strong><bdi dir="ltr">' + total + ' / 12</bdi></div><progress value="' + total + '" max="12" aria-label="\u05E9\u05DC\u05D1\u05D9\u05DD \u05E9\u05D4\u05D5\u05E9\u05DC\u05DE\u05D5"></progress><button type="button" class="ap-sound" role="switch" aria-checked="' + !!stats2.sound + '">' + svg("sound", 21) + '<span>\u05E6\u05DC\u05D9\u05DC\u05D9 \u05DE\u05E9\u05D7\u05E7</span><i aria-hidden="true"></i></button><p class="ap-save-note">\u05D4\u05D4\u05EA\u05E7\u05D3\u05DE\u05D5\u05EA \u05E9\u05DC\u05DA \u05E0\u05E9\u05DE\u05E8\u05EA \u05D1\u05D3\u05E4\u05D3\u05E4\u05DF \u05D4\u05D6\u05D4.</p></div>');
+    const total = Object.keys(stats2.completed).length;
+    const dialog = openPanel("\u05D9\u05D5\u05DE\u05DF \u05D4\u05D8\u05D9\u05E1\u05D4 \u05E9\u05DC\u05DA", '<div class="ap-body">' + panelIntro("pilot", "\u05D9\u05D5\u05DE\u05DF \u05D4\u05D8\u05D9\u05E1\u05D4 \u05E9\u05DC\u05DA", "\u05DB\u05D0\u05DF \u05EA\u05D5\u05DB\u05DC\u05D9 \u05DC\u05E8\u05D0\u05D5\u05EA \u05DB\u05DE\u05D4 \u05E8\u05D7\u05D5\u05E7 \u05D4\u05D2\u05E2\u05EA \u05D1\u05DE\u05E1\u05E2.") + '<div class="ap-stats"><div><b>' + count(stats2.xp) + "</b><small>\u05E0\u05E7\u05D5\u05D3\u05D5\u05EA \u05E0\u05D9\u05E1\u05D9\u05D5\u05DF</small></div><div><b>" + count(stats2.missions) + "</b><small>\u05DE\u05E9\u05D9\u05DE\u05D5\u05EA \u05E9\u05D4\u05D5\u05E9\u05DC\u05DE\u05D5</small></div><div><b>" + count(stats2.exams) + '</b><small>\u05E1\u05D9\u05DE\u05D5\u05DC\u05E6\u05D9\u05D5\u05EA</small></div></div><div class="ap-meter-line"><strong>\u05E9\u05DC\u05D1\u05D9\u05DD \u05E9\u05D4\u05E9\u05DC\u05DE\u05EA</strong><bdi dir="ltr">' + total + ' / 24</bdi></div><progress value="' + total + '" max="24" aria-label="\u05E9\u05DC\u05D1\u05D9\u05DD \u05E9\u05D4\u05D5\u05E9\u05DC\u05DE\u05D5"></progress><button type="button" class="ap-sound" role="switch" aria-checked="' + !!stats2.sound + '">' + svg("sound", 21) + '<span>\u05E6\u05DC\u05D9\u05DC\u05D9 \u05DE\u05E9\u05D7\u05E7</span><i aria-hidden="true"></i></button><p class="ap-save-note">\u05D4\u05D4\u05EA\u05E7\u05D3\u05DE\u05D5\u05EA \u05E9\u05DC\u05DA \u05E0\u05E9\u05DE\u05E8\u05EA \u05D1\u05D3\u05E4\u05D3\u05E4\u05DF \u05D4\u05D6\u05D4.</p></div>');
     const sound = dialog.querySelector(".ap-sound");
     sound.addEventListener("click", () => sound.setAttribute("aria-checked", String(!!toggleSound2())));
   }
@@ -1977,9 +2011,9 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     const d = new Date();
     return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
   };
-  const draftKey = (world, level, mode) => mode === "practice" ? world + "-" + level : mode;
+  const draftKey = (world, level, mode, field = false) => mode === "practice" ? world + "-" + level + (field ? "-field" : "") : mode;
   const blank = () => ({ xp: 0, missions: 0, completed: {}, exams: 0, dailyDate: "", sound: true, drafts: {}, lastMission: null, awards: {} });
-  const validKey = key => /^(?:[0-3]-[0-2]|exam|daily)$/.test(key);
+  const validKey = key => /^(?:[0-3]-[0-2](?:-field)?|exam|daily)$/.test(key);
   const validId = id => typeof id === "string" && /^[a-zA-Z0-9_.:-]{1,140}$/.test(id) && !Object.hasOwn(Object.prototype, id);
   const newId = () => globalThis.crypto?.randomUUID?.() ?? String(Date.now()) + Math.random();
   function legacyId(key, seed) {
@@ -1993,8 +2027,16 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
   }
   const scope = () => accountStore()?.scope() || "guest";
   let visibleScope = scope(), scopeEpoch = 0, switching = false, flight = null;
-  let temporary = false, sessionStats = blank();
+  let temporary = false, sessionStats = blank(), deferredEntry = null;
+  const restoring = () => accountStore()?.status?.().restoring === true;
   const notice = document.getElementById("math-save-notice");
+  function waitingForProfile(action) {
+    if (!restoring()) return false;
+    if (action) deferredEntry = action;
+    notice.textContent = "ההתקדמות שלך נטענת מהחשבון.";
+    notice.hidden = false;
+    return true;
+  }
   function temporaryNotice() {
     notice.textContent = "ההתקדמות נשמרת זמנית בעמוד הזה.";
     notice.hidden = false;
@@ -2018,7 +2060,10 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     if (typeof saved.sound === "boolean") state.sound = saved.sound;
     if (typeof saved.dailyDate === "string") state.dailyDate = saved.dailyDate;
     for (let w = 0; w < 4; w++) for (let l = 0; l < 3; l++) {
-      if (saved.completed?.[w + "-" + l]) state.completed[w + "-" + l] = true;
+      for (const field of [false, true]) {
+        const key = draftKey(w, l, "practice", field);
+        if (saved.completed?.[key]) state.completed[key] = true;
+      }
     }
     for (const [id, award] of Object.entries(saved.awards || {})) {
       if (!validId(id) || !award || !Number.isSafeInteger(award.score) || award.score < 0 ||
@@ -2083,7 +2128,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
   function draftMarker(draft) {
     if (!draft) return null;
     return JSON.stringify([draft.id, draft.seed, draft.day, draft.index, draft.selected ?? null,
-      draft.mistakes || [], !!draft.hintVisible,
+      draft.mistakes || [], !!draft.hintVisible, !!draft.usedHint,
       Array.isArray(draft.history) ? draft.history.map(e => [e?.selected, !!e?.firstTry]) : []]);
   }
   function dismissFlight(binding) {
@@ -2097,15 +2142,14 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       notice.hidden = false;
     }
   }
-  const isDone = (w, l) => Boolean(stats.completed[w + "-" + l]);
-  function start(world = 0, level = 0, mode = "practice") {
-    if (switching) return;
+  function start(world = 0, level = 0, mode = "practice", field = false) {
+    if (switching || waitingForProfile(() => start(world, level, mode, field))) return;
     if (visibleScope !== scope()) { changedScope(); return; }
     if (active?.open) { active.focus(); return; }
     if (!temporary) notice.hidden = true;
     stats = loadStats();
     const day = dateKey();
-    const key = draftKey(world, level, mode);
+    const key = draftKey(world, level, mode, field);
     const savedDraft = stats.drafts[key];
     const draft = mode === "daily" && savedDraft?.day !== day ? null : savedDraft;
     const seed = draft?.seed ?? (mode === "daily" ? Number(day.replaceAll("-", "")) : Math.floor(Math.random() * 2147483647));
@@ -2114,7 +2158,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     flight = binding;
     let entranceRecorded = false;
     function unchanged() {
-      if (switching || flight !== binding || binding.epoch !== scopeEpoch) return false;
+      if (switching || restoring() || flight !== binding || binding.epoch !== scopeEpoch) return false;
       if (binding.scope !== scope()) { changedScope(); return false; }
       stats = loadStats();
       if (stats.awards[id] || draftMarker(stats.drafts[key]) !== binding.marker) {
@@ -2124,7 +2168,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       }
       return true;
     }
-    launchMission({world, level, mode, seed, draft, sound:stats.sound,
+    launchMission({world, level, mode, field, seed, draft, sound:stats.sound,
       onCheckpoint(snapshot) {
         if (!unchanged()) return false;
         if (!entranceRecorded) { entranceRecorded = true; rememberMathTrack(); }
@@ -2160,24 +2204,29 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     });
   }
   function nextMission() {
+    if (waitingForProfile(nextMission)) return;
     stats = loadStats();
     if (stats.lastMission) {
       const key = stats.lastMission;
       if (key === "exam" || key === "daily") start(0, 0, key);
       else {
         const [w, l] = key.split("-").map(Number);
-        start(w, l);
+        start(w, l, "practice", key.endsWith("-field"));
       }
       return;
     }
-    for (let l = 0; l < 3; l++) for (let w = 0; w < 4; w++) if (!isDone(w, l)) {
-      start(w, l);
-      return;
+    for (const field of [false, true]) {
+      for (let l = 0; l < 3; l++) for (let w = 0; w < 4; w++) {
+        if (!stats.completed[draftKey(w, l, "practice", field)]) {
+          start(w, l, "practice", field);
+          return;
+        }
+      }
     }
     showExam(() => start(0, 0, "exam"));
   }
   function toggleSound() {
-    if (switching) return stats.sound;
+    if (switching || waitingForProfile()) return stats.sound;
     if (visibleScope !== scope()) { changedScope(); return stats.sound; }
     stats = loadStats();
     stats.sound = !stats.sound;
@@ -2191,12 +2240,14 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     btn.setAttribute("aria-pressed", String(stats.sound));
   }
   function refresh() {
+    waitingForProfile();
     let mastered = 0;
     const cards = worlds4.map((world, i) => {
-      const done = [0, 1, 2].filter((l) => isDone(i, l)).length;
-      if (done === 3) mastered++;
-      const steps = [0, 1, 2].map((l) => '<i class="' + (isDone(i, l) ? "done" : "") + '"></i>').join("");
-      return '<button class="world" data-world="' + i + '" style="--accent:' + world.accent + ";--accent-ink:" + world.ink + ";--mist:" + world.mist + '" aria-label="' + world.name + ", " + done + ' \u05DE\u05EA\u05D5\u05DA 3 \u05E9\u05DC\u05D1\u05D9\u05DD \u05D4\u05D5\u05E9\u05DC\u05DE\u05D5"><span class="world-art"><img src="' + embeddedPlanets[i] + '" alt="" width="720" height="360"></span><span class="world-copy"><strong class="world-name">' + world.name + '</strong><span class="world-desc">' + world.description + '</span><span class="world-foot"><span class="world-steps">' + steps + '<span class="world-count">' + done + ' \u05DE\u05EA\u05D5\u05DA 3 \u05E9\u05DC\u05D1\u05D9\u05DD</span></span><span class="world-enter" data-icon>' + icon2("arrow") + "</span></span></span></button>";
+      const stages = [false, true].flatMap(field => [0, 1, 2].map(level => stats.completed[draftKey(i, level, "practice", field)]));
+      const done = stages.filter(Boolean).length;
+      if (done === stages.length) mastered++;
+      const steps = stages.map(passed => '<i class="' + (passed ? "done" : "") + '"></i>').join("");
+      return '<button class="world" data-world="' + i + '" style="--accent:' + world.accent + ";--accent-ink:" + world.ink + ";--mist:" + world.mist + '" aria-label="' + world.name + ", " + done + ' \u05DE\u05EA\u05D5\u05DA 6 \u05E9\u05DC\u05D1\u05D9\u05DD \u05D4\u05D5\u05E9\u05DC\u05DE\u05D5"><span class="world-art"><img src="' + embeddedPlanets[i] + '" alt="" width="720" height="360"></span><span class="world-copy"><strong class="world-name">' + world.name + '</strong><span class="world-desc">' + world.description + '</span><span class="world-foot"><span class="world-steps">' + steps + '<span class="world-count">' + done + ' \u05DE\u05EA\u05D5\u05DA 6 \u05E9\u05DC\u05D1\u05D9\u05DD</span></span><span class="world-enter" data-icon>' + icon2("arrow") + "</span></span></span></button>";
     }).join("");
     document.getElementById("worlds").innerHTML = cards;
     document.getElementById("world-progress").textContent = mastered + " \u05DE\u05EA\u05D5\u05DA 4 \u05DB\u05D5\u05DB\u05D1\u05D9\u05DD \u05D4\u05D5\u05E9\u05DC\u05DE\u05D5";
@@ -2214,7 +2265,8 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
   document.getElementById("launch").addEventListener("click", nextMission);
   document.getElementById("daily").addEventListener("click", () => start(0, 0, "daily"));
   function openWorld(world) {
-    showWorld(world, stats, (level) => start(world, level));
+    if (waitingForProfile(() => openWorld(world))) return;
+    showWorld(world, stats, (level, field) => start(world, level, "practice", field));
   }
   document.getElementById("worlds").addEventListener("click", (event) => {
     const button = event.target.closest("[data-world]");
@@ -2234,6 +2286,11 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     notice.hidden = true;
     stats = loadStats();
     refresh();
+    if (!restoring() && deferredEntry) {
+      const enter = deferredEntry;
+      deferredEntry = null;
+      enter();
+    }
   }
   function refreshFromStore() {
     if (switching) return;
@@ -2247,6 +2304,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
   // A cached page can start before the account adapter has finished initializing.
   if (location.protocol !== "file:") {
     window.addEventListener("academy-account-changing", () => {
+      deferredEntry = null;
       switching = true;
       scopeEpoch++;
       closeMathViews();

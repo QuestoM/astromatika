@@ -1,4 +1,5 @@
 // The map and journal only load metadata. Question banks load when a research game opens.
+import { schoolStations } from './school-tracks.js';
 export const research = {
   analogies: {
     title: 'מצפה הקשרים',
@@ -33,6 +34,7 @@ export const research = {
       return { items: m.quantBank, guides: m.quantGuides };
     },
   },
+  ...schoolStations,
   expedition: {
     title: 'מסע חקר משולב',
     subject: 'מסע חקר משולב',
@@ -54,7 +56,7 @@ export function researchTracks() {
         total: mode === 'expedition' ? 20 : 5,
         art: settings.art,
         style: 'research',
-        area: 'thinking',
+        area: settings.area || 'thinking',
         loader: async () => {
           const game = await import('./research-game.js');
           const entries = await Promise.all(

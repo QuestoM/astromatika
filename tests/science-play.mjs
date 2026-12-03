@@ -122,18 +122,27 @@ export async function checkScience(browser, base) {
     for (const [i, step] of steps.entries()) {
       await action('play').click();
       entry = await record('astronomy', moon.id);
-      assert.equal(entry.run.phase, 'tune');
       const model = scenario(moon, entry.run);
+      const mystery = model.challenge.kind === 'mystery';
+      assert.equal(entry.run.phase, mystery ? 'predict' : 'tune');
+      if (mystery) {
+        assert.equal(step, 'clean');
+        const observation = await panelControl('p');
+        assert.ok(unisolate(await observation.innerText()).includes(model.challenge.observation));
+        await page.reload();
+        await action('answer').waitFor();
+        assert.equal((await record('astronomy', moon.id)).run.index, entry.run.index);
+      }
       if (step === 'hint') {
         await openTool('רמז למשימה');
         await action('close').click();
       }
-      for (const c of model.changed) await setControl(c, model.b[c.id]);
+      if (!mystery) for (const c of model.changed) await setControl(c, model.b[c.id]);
       assert.equal(
         unisolate(await page.locator('.sc-reading').innerText()),
         moon.readout(model.a, moon.duration),
       );
-      await action('predict').click();
+      if (!mystery) await action('predict').click();
       const answer =
         step === 'wrong'
           ? (model.challenge.answer + 1) % model.challenge.choices.length

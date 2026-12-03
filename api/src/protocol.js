@@ -12,8 +12,8 @@ export function fail(status,code,extra,headers) { throw new ApiError(status,code
 export const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const topFields={
   progress:'version xp missions exams dailyDate sound completed drafts lastMission awards',
-  morse:'version completed foundation evidence accessMethod legacyRun pausedCourse certified credential speed channel run practiceKeys xp percent',
-  typing:'version completed level passed selected best weak checks hints run',
+  morse:'version completed deliveries foundation evidence accessMethod legacyRun pausedCourse certified credential speed channel run practiceKeys xp percent',
+  typing:'version completed level passed practiced selected best weak checks hints run',
   research:'version draws revisits pairs scenes skills due taught runs last stats tick answers',
   physics:'version scenes last lastMode', astronomy:'version scenes last lastMode',
   station:'track updatedAt',

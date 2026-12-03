@@ -166,7 +166,7 @@ async function inspectHome(page, base) {
   assert.equal(new URL(page.url()).hash, '#area/skills');
   for (const area of ['classroom', 'english']) {
     await page.goto(base + '#area/' + area);
-    await page.locator('.st-coming').waitFor();
+    await page.locator('.st-grid').waitFor();
     await fits(page, area + ' map');
   }
   await page.goto(base + '#log');
@@ -207,6 +207,18 @@ async function typing(page, base, portrait, landscape) {
   assert.equal(await page.locator('.ty-reader .ty-correct').count(), 1);
   await tap(page, '[data-ty="pause"]');
   await fits(page, 'resumed typing');
+  await tap(page, '[data-ty="resume"]');
+  for (let typed = 0; await target.count(); typed++) {
+    assert.ok(typed < 100, 'first typing station terminates');
+    const char = await target.innerText();
+    await nativeText(page, input, char === '·' ? ' ' : char);
+  }
+  await fits(page, 'completed touch practice');
+  await tap(page, '[data-ty="next-practice"]');
+  assert.match(await page.locator('.ty-console h2').innerText(), /שורת הבית/);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('astromatika.typing.v1')));
+  assert.deepEqual(saved.practiced, [0]);
+  assert.deepEqual(saved.passed, []);
 }
 async function morse(page, base, portrait, landscape, chromiumTouch) {
   await page.goto(base + '#morse');

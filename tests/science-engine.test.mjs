@@ -10,6 +10,7 @@ import {
   beginMission,
   commitPrediction,
   finishComparison,
+  finishObservation,
 } from '../science-engine.js';
 import { extraDiscoveries } from '../science-discoveries.js';
 
@@ -34,7 +35,14 @@ test('every scientific instrument and discovery is reachable and sourced', () =>
         assert.ok(c.task && c.hint && c.why && c.choices[c.answer]);
         const a = settings(s, c.setup),
           b = settings(s, { ...a, ...c.target });
-        assert.notDeepEqual(a, b, s.id);
+        if (c.kind === 'mystery') {
+          // A mystery may replicate the known baseline. Only one of the three
+          // candidate settings must produce the supplied reading.
+          assert.ok(s.readout(b, s.duration).includes(c.observation), s.id + ' ' + c.observation);
+          const matches = s.challenges.filter((other) => other.kind === 'mystery' &&
+            s.readout(settings(s, { ...other.setup, ...other.target }), s.duration).includes(c.observation));
+          assert.equal(matches.length, 1, s.id + ' ambiguity');
+        } else assert.notDeepEqual(a, b, s.id);
         for (const val of [a, b])
           for (const t of [0, s.duration / 2, s.duration])
             assert.doesNotMatch(s.readout(val, t), /NaN|undefined|Infinity/);
@@ -43,7 +51,7 @@ test('every scientific instrument and discovery is reachable and sourced', () =>
   }
   assert.equal(
     scenes.reduce((n, s) => n + s.challenges.length, 0),
-    121,
+    196,
   );
 });
 test('comparison requires target setup, a committed prediction and complete measurement B', () => {
@@ -99,6 +107,8 @@ test('a hint, recovery and two different independent predictions survive saves',
   assert.equal(e.clean.length, 1);
   const second = attempt(true);
   assert.notEqual(first.index, second.index);
+  assert.notEqual(s.challenges[first.index].kind, 'mystery');
+  assert.equal(s.challenges[second.index].kind, 'mystery');
   assert.ok(e.mastered);
   assert.equal(e.discoveries, 7);
   const journal = scienceTracks.astronomy.summary({ scenes: { [s.id]: e }, last: s.id });
@@ -114,4 +124,26 @@ test('dragging a control snaps to its actual physical settings', () => {
     ),
     5,
   );
+});
+
+test('all 75 mystery settings remain hidden until the learner commits and survive reload', () => {
+  for (const s of scenes) {
+    const mysteries = s.challenges.filter((c) => c.kind === 'mystery');
+    assert.equal(mysteries.length, 3);
+    assert.equal(new Set(mysteries.map((c) => c.choices[c.answer])).size, 3);
+    for (const c of mysteries) {
+      let rec = sceneRecord({ guidedDone: true });
+      const r = beginMission(s, rec);
+      r.guided = false;
+      r.index = s.challenges.indexOf(c);
+      finishObservation(s, r);
+      assert.equal(r.phase, 'predict');
+      rec = sceneRecord(JSON.parse(JSON.stringify(rec)));
+      assert.ok(commitPrediction(s, rec.run, c.answer));
+      assert.equal(finishComparison(s, rec), false);
+      rec.run.t = s.duration;
+      assert.ok(finishComparison(s, rec));
+      assert.deepEqual(rec.clean, [r.index]);
+    }
+  }
 });

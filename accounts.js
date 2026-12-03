@@ -71,6 +71,9 @@
     scopeEpoch = 0;
   const scope = () => user?.id || 'guest';
   const prefix = (id, k) => 'astromatika.profile.' + id + '.' + k;
+  // Mark the first download durably. Reloading on a deep link during sign-in
+  // must not let a new game checkpoint race the account's existing mission.
+  let restoring = user && read(prefix(user.id, 'restoring'), false) ? user.id : null;
   const empty = () => ({ base: {}, local: {}, rev: null, dirty: false });
   const envelope = (id, k) => read(prefix(id, k), null) || empty();
   const json = (value) =>
@@ -83,6 +86,7 @@
       sync: state,
       at: lastSync,
       cloud: onCloud,
+      restoring: restoring !== null,
       durable,
     };
   }
@@ -112,8 +116,11 @@
     );
     user = next;
     lastSync = 0;
-    if (next) write(identityKey, next);
-    else remove(identityKey);
+    restoring = next?.id || null;
+    if (next) {
+      write(prefix(next.id, 'restoring'), true);
+      write(identityKey, next);
+    } else remove(identityKey);
     window.dispatchEvent(new CustomEvent('academy-account-changed', { detail: status() }));
   }
   function load(k) {
@@ -188,7 +195,7 @@
   }
   function clearProfile(id) {
     identity(null);
-    for (const k of [...keys, 'awaitingImport', 'imports', 'expired']) remove(prefix(id, k));
+    for (const k of [...keys, 'awaitingImport', 'imports', 'expired', 'restoring']) remove(prefix(id, k));
     clearArrival();
     announce('guest');
   }
@@ -236,6 +243,7 @@
       if (id !== scope() || authBusy) return;
       for (const [d, record] of Object.entries(data.records || {}))
         if (domains.includes(d)) await acceptRemote(id, keyFor(d), record, modified);
+      let deferred = false;
       for (const d of domains) {
         const k = keyFor(d);
         for (let i = 0; i < 4; i++) {
@@ -259,16 +267,31 @@
               });
             break;
           } catch (e) {
-            if (e.http !== 409 || !e.record) throw e;
-            await acceptRemote(id, k, e.record, modified);
+            if (e.http === 409 && e.record) {
+              await acceptRemote(id, k, e.record, modified);
+              continue;
+            }
+            // Keep the local envelope dirty. A rejected or temporarily unavailable
+            // document must not prevent later games from reaching this account.
+            if ([400, 413, 500, 502, 503, 504].includes(e.http)) {
+              deferred = true;
+              break;
+            }
+            throw e;
           }
         }
       }
       if (id === scope() && !authBusy) {
-        streak = 0;
-        lastSync = Date.now();
-        announce(hasPending(id) ? 'pending' : 'saved');
-        if (hasPending(id)) schedule(1200);
+        if (deferred) {
+          announce('partial');
+          streak++;
+          schedule(Math.min(60000, 2000 * 2 ** Math.min(streak, 5)));
+        } else {
+          streak = 0;
+          lastSync = Date.now();
+          announce(hasPending(id) ? 'pending' : 'saved');
+          if (hasPending(id)) schedule(1200);
+        }
       }
     } catch (e) {
       if (id === scope() && !authBusy) {
@@ -296,13 +319,14 @@
     Object.fromEntries(
       keys.map((k) => [k, json(read(k, {}))]).filter(([, v]) => Object.keys(v).length),
     );
-  function stagedGuest() {
+  function transferredGuest() {
     try {
       const raw = sessionStorage.getItem('astromatika.arrival.v1');
       if (raw !== null) return json(JSON.parse(raw));
     } catch {}
-    return guestSnapshot();
+    return null;
   }
+  const stagedGuest = () => transferredGuest() ?? guestSnapshot();
   const hasGameData = (g) =>
     Object.keys(g).some(
       (k) => allowed.has(k) && k !== keyFor('station') && Object.keys(json(g[k])).length > 0,
@@ -381,7 +405,7 @@
   }
   async function finishArrival() {
     const id = scope();
-    if (id === 'guest') return;
+    if (id === 'guest' || authBusy) return;
     await sync();
     if (scope() !== id || state === 'reauth') return;
     const guest = read(prefix(id, 'awaitingImport'), null);
@@ -390,6 +414,11 @@
       if (scope() !== id) return;
       remove(prefix(id, 'awaitingImport'));
       await sync();
+    }
+    if (scope() === id && restoring === id && state !== 'reauth') {
+      restoring = null;
+      remove(prefix(id, 'restoring'));
+      window.dispatchEvent(new CustomEvent('academy-account-changed', { detail: status() }));
     }
   }
   async function attachLocal() {
@@ -413,6 +442,10 @@
     }
     if (!erase) {
       await finishArrival();
+      // The first sync may have joined a request already past this game's
+      // upload. Flush any checkpoint written after that request began.
+      if (scope() === id && state === 'pending') await finishArrival();
+      if (scope() !== id) throw Error('scope_changed');
       if (hasPending(id)) throw Error('pending');
     }
     authBusy = true;
@@ -526,6 +559,7 @@
     returnToGuest,
     attachLocal,
     canImport,
+    requestedGuestTransfer: () => hasGameData(transferredGuest() || {}),
     hasGuest: () => hasGameData(onCloud ? stagedGuest() : guestSnapshot()),
     onCloud,
     onPages,
@@ -551,7 +585,16 @@
           announce('checking');
           finishArrival().catch(() => {});
         }
-      } else if (allowed.has(k)) changed([k]);
+      } else if (allowed.has(k)) {
+        // A server acknowledgement changes only envelope metadata. Interrupting
+        // a live game here could discard input or pause another tab's exercise.
+        let previous, next;
+        try {
+          previous = JSON.parse(e.oldValue)?.local;
+          next = JSON.parse(e.newValue)?.local;
+        } catch {}
+        if (!same(previous, next)) changed([k]);
+      }
     }
   });
   function retry() {

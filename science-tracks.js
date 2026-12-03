@@ -19,12 +19,13 @@ export const science = {
       { name: 'חום ונוזלים', ids: ['thermal-particles', 'melting', 'liquid-pressure', 'buoyancy'] },
     ],
     async load() {
-      const [{ mechanicsScenes }, { phenomenaScenes }, { frontierPhysics }] = await Promise.all([
+      const [{ mechanicsScenes }, { phenomenaScenes }, { frontierPhysics }, { withMysteries }] = await Promise.all([
         import('./physics-mechanics.js'),
         import('./physics-phenomena.js'),
         import('./science-frontiers.js'),
+        import('./science-mysteries.js'),
       ]);
-      return [...mechanicsScenes, ...phenomenaScenes, ...frontierPhysics];
+      return [...mechanicsScenes, ...phenomenaScenes, ...frontierPhysics].map(withMysteries);
     },
   },
   astronomy: {
@@ -43,11 +44,12 @@ export const science = {
       { name: 'האור מספר', ids: ['light-travel', 'stellar-spectrum', 'transit'] },
     ],
     async load() {
-      const [{ astronomyScenes }, { frontierAstronomy }] = await Promise.all([
+      const [{ astronomyScenes }, { frontierAstronomy }, { withMysteries }] = await Promise.all([
         import('./astronomy-scenes.js'),
         import('./science-frontiers.js'),
+        import('./science-mysteries.js'),
       ]);
-      return [...astronomyScenes, ...frontierAstronomy];
+      return [...astronomyScenes, ...frontierAstronomy].map(withMysteries);
     },
   },
 };

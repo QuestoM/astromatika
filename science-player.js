@@ -1,6 +1,7 @@
 import { science } from './science-tracks.js';
 import { ideas, relatedInstruments } from './science-ideas.js';
 import {
+  controlLabel as labelValue,
   initialScience,
   sceneRecord,
   defaults,
@@ -11,6 +12,7 @@ import {
   beginMission,
   commitPrediction,
   finishComparison,
+  finishObservation,
 } from './science-engine.js';
 import { paginateBlocks } from './page-fragments.js';
 import { extraDiscoveries } from './science-discoveries.js';
@@ -20,11 +22,6 @@ const esc = (value) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
-const labelValue = (control, value) =>
-  control.format
-    ? control.format(value)
-    : (control.options?.find((o) => o.value === value)?.label ??
-      [value, control.unit].filter((x) => x !== undefined).join(' '));
 const btn = (act, txt, primary = false, attrs = '') =>
   '<button type="button" data-sc="' +
   act +
@@ -63,6 +60,7 @@ export function mountScience(root, api, area, scenes) {
     large = false;
   let store = initialScience(api.load()),
     rec = sceneRecord(scene && store.scenes[scene.id]);
+  let savedScene = JSON.stringify(scene && store.scenes[scene.id]);
   let disposed = false,
     frame = 0,
     layoutFrame = 0,
@@ -108,32 +106,42 @@ export function mountScience(root, api, area, scenes) {
       t = Math.min(scene.duration, Math.max(0, rec.free?.t || 0));
       if (rec.run && ['tune', 'predict'].includes(rec.run.phase)) rec.run.helped = true;
     }
-    persist();
+    persist(true);
   } else groupIndex = groupFor(store.last);
-  function persist() {
+  function restoreRecord(record) {
+    rec = sceneRecord(record);
+    if (mission) {
+      beginMission(scene, rec);
+      t = rec.run.t || 0;
+    } else {
+      freeParams = settings(scene, rec.free?.params);
+      t = rec.free?.t || 0;
+    }
+  }
+  function persist(entering = false) {
     if (!scene) return;
     if (mission && rec.run) rec.run.t = t;
     else rec.free = { params: { ...freeParams }, t };
     const fresh = initialScience(api.load());
     const other = fresh.scenes[scene.id];
-    if (other?.revision && rec.revision && other.revision > rec.revision) {
-      // A newer move in another tab owns this scene. Never overwrite its result with stale playback.
+    const snapshot = JSON.stringify(other);
+    if (snapshot !== savedScene) {
+      // Another tab changed this instrument since our last read.
       store = fresh;
-      rec = sceneRecord(other);
-      rec.revision = other.revision;
-      if (mission) {
-        beginMission(scene, rec);
-        t = rec.run.t || 0;
-      } else {
-        freeParams = settings(scene, rec.free?.params);
-        t = rec.free?.t || 0;
-      }
+      savedScene = snapshot;
+      restoreRecord(other);
       return;
     }
-    rec.revision = Math.max(Date.now(), (rec.revision || 0) + 1);
-    fresh.scenes[scene.id] = rec;
+    const mode = mission ? 'mission' : 'free';
+    if (JSON.stringify(rec) !== snapshot) {
+      rec.revision = Math.max(Date.now(), (rec.revision || 0) + 1);
+      fresh.scenes[scene.id] = rec;
+      savedScene = JSON.stringify(rec);
+    } else if (!entering || (fresh.last === scene.id && fresh.lastMode === mode)) {
+      return;
+    }
     fresh.last = scene.id;
-    fresh.lastMode = mission ? 'mission' : 'free';
+    fresh.lastMode = mode;
     store = fresh;
     api.save(fresh);
   }
@@ -281,8 +289,7 @@ export function mountScience(root, api, area, scenes) {
     stop();
     if (mission) {
       if (rec.run.phase === 'observe') {
-        rec.run.phase = 'tune';
-        rec.run.params = { ...scenario(scene, rec.run).a };
+        finishObservation(scene, rec.run);
         t = scene.duration;
       } else if (rec.run.phase === 'reveal') {
         rec.run.t = t;
@@ -469,14 +476,14 @@ export function mountScience(root, api, area, scenes) {
             r = currentRecord(id);
           return (
             '<a class="sc-card" href="' +
-            route(id) +
+            route(id, !!r.run && r.run.phase !== 'result') +
             '"><div class="sc-mini"><canvas data-preview="' +
             id +
             '" aria-hidden="true"></canvas></div>' +
             '<div><strong>' +
             esc(s.title) +
             '</strong><small>' +
-            esc(s.concept) +
+            esc(r.run && r.run.phase !== 'result' ? 'המשיכי בחקירה שלך' : s.concept) +
             '</small>' +
             (r.mastered ? '<b aria-label="חותם חקר">✦</b>' : '') +
             '</div></a>'
@@ -746,8 +753,8 @@ export function mountScience(root, api, area, scenes) {
       { challenge: c, a, b, changed } = scenario(scene, r);
     if (r.phase === 'observe')
       return panel(
-        r.guided ? 'ניסוי עם ' + meta.host : 'החקירה הבאה',
-        p('הפעילי את המכשיר וצפי במצב המוצא.') +
+        r.guided ? 'ניסוי עם ' + meta.host : c.kind === 'mystery' ? 'תעלומת המדידה' : 'חיזוי עצמאי',
+        p(c.kind === 'mystery' ? c.task : 'הפעילי את המכשיר וצפי במצב המוצא.') +
           p(scene.controls.map((v) => v.label + ' · ' + labelValue(v, a[v.id])).join('  |  ')),
         btn('play', playing ? 'השהיה' : r.t > 0 ? 'המשך המדידה' : 'הפעילי מדידה א׳', true),
       );
@@ -757,21 +764,28 @@ export function mountScience(root, api, area, scenes) {
         p(c.task) + changed.map((v) => controlMarkup(v, r.params[v.id])).join(''),
         btn('predict', 'לתחזית שלי', true, prepared(scene, r) ? '' : 'disabled'),
       );
-    if (r.phase === 'predict')
+    if (r.phase === 'predict') {
+      const clue = c.kind === 'mystery'
+        ? p('המדידה המסתורית · ' + measured(c.observation)) + p('במדידה א׳ · ' + measured(c.referenceLabel))
+        : '';
       return panel(
         c.predict,
-        r.guided ? p(c.hint) : '',
-        c.choices.map((choice, i) => btn('answer', choice, false, 'data-choice="' + i + '"')).join(''),
+        clue || (r.guided ? p(c.hint) : ''),
+        c.choices.map((choice, i) => btn('answer', measured(choice), false, 'data-choice="' + i + '"')).join(''),
       );
+    }
     if (r.phase === 'reveal')
       return panel(
         'נבדוק מה קורה',
-        p(c.predict) + p('התחזית שלך · ' + c.choices[r.answer]),
+        p(c.predict) + p('הבחירה שלך · ' + measured(c.choices[r.answer])),
         btn('play', playing ? 'השהיה' : 'הפעילי מדידה ב׳', true),
       );
     const correct = r.answer === c.answer;
+    const position = allIds.indexOf(scene.id);
+    const nextStation = rec.mastered && [...allIds.slice(position + 1), ...allIds.slice(0, position)]
+      .find((id) => !store.scenes[id]?.mastered);
     return panel(
-      correct ? 'התחזית התאימה!' : 'מה הראו המדידות?',
+      correct ? (c.kind === 'mystery' ? 'פענחת את המדידה!' : 'התחזית התאימה!') : 'מה הראו המדידות?',
       '<div class="sc-compare">' +
         btn('side-a', 'א׳', false, 'aria-label="להציג מדידה א" aria-pressed="' + (side === 'a') + '"') +
         '<span>' +
@@ -784,7 +798,10 @@ export function mountScience(root, api, area, scenes) {
         '</span></div>' +
         btn('compare', 'השוואה בתנועה') +
         p(c.why) +
-        (rec.mastered ? '<p class="sc-earned">✦ חותם חקר הושג בתחנה</p>' : ''),
+        (rec.mastered ? '<p class="sc-earned">✦ חותם חקר הושג בתחנה</p>' :
+          p(rec.clean.length ? 'תחזית עצמאית אחת נרשמה. עוד פענוח עצמאי אחד לחותם.' :
+            rec.guidedDone && !rec.needsCoach ? 'עכשיו נסי חיזוי עצמאי בדרך לחותם.' : 'בחקירה הבאה תקבלי ליווי.')) +
+        (nextStation ? link(route(nextStation, true), 'לתחנה הבאה · ' + byId.get(nextStation).title) : ''),
       btn('next', 'חקירה חדשה', true) + btn('fact', 'תגלית מהעולם'),
     );
   }
@@ -1213,30 +1230,30 @@ export function mountScience(root, api, area, scenes) {
     },
     opt,
   );
-  window.addEventListener(
-    'storage',
-    (event) => {
-      if (event.key !== 'astromatika.' + area + '.v1') return;
-      const fresh = initialScience(api.load());
-      store = fresh;
-      if (scene && fresh.scenes[scene.id]?.revision > rec.revision) {
-        stop();
-        stopCompare();
-        overlay = '';
-        large = false;
-        rec = sceneRecord(fresh.scenes[scene.id]);
-        if (mission) {
-          beginMission(scene, rec);
-          t = rec.run.t;
-        } else {
-          freeParams = settings(scene, rec.free?.params);
-          t = rec.free?.t || 0;
-        }
-      }
-      if (!playing) render();
-    },
-    opt,
-  );
+  const storageKey = 'astromatika.' + area + '.v1';
+  function refreshProgress() {
+    const fresh = initialScience(api.load());
+    store = fresh;
+    if (scene) {
+      const record = fresh.scenes[scene.id];
+      const snapshot = JSON.stringify(record);
+      if (snapshot === savedScene) return;
+      clearTimeout(saveTimer);
+      stop();
+      stopCompare();
+      overlay = '';
+      large = false;
+      savedScene = snapshot;
+      restoreRecord(record);
+    }
+    if (!playing) render();
+  }
+  window.addEventListener('storage', (event) => {
+    if (event.key === storageKey && !window.AstroAccounts?.status().user) refreshProgress();
+  }, opt);
+  window.addEventListener('academy-progress-updated', (event) => {
+    if (event.detail.keys.includes(storageKey)) refreshProgress();
+  }, opt);
   const observer = new ResizeObserver(scheduleLayout);
   observer.observe(root);
   document.fonts.ready.then(() => {

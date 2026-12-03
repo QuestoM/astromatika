@@ -124,6 +124,29 @@ test('reimporting the same guest is a no-op even when an old balance overlaps ne
   assert.deepEqual(importGuestProgress(g, out), out);
 });
 
+test('completed Morse deliveries survive concurrent rehearsals and guest adoption', () => {
+  const left = { deliveries: ['0-0', '0-1'] }, right = { deliveries: ['0-0', '1-2'] };
+  const merged = merge('morse', { deliveries: ['0-0'] }, left, right);
+  assert.deepEqual(merged.deliveries, ['0-0', '0-1', '1-2']);
+  assert.deepEqual(
+    importGuestProgress({ [key('morse')]: left }, { [key('morse')]: right })[key('morse')].deliveries,
+    merged.deliveries,
+  );
+});
+
+test('independent typing practice is retained across devices and guest adoption', () => {
+  const base = { practiced: [0], passed: [] };
+  const left = { ...base, practiced: [0, 2] };
+  const right = { ...base, practiced: [0, 1], passed: [0] };
+  const merged = merge('typing', base, left, right);
+  assert.deepEqual(merged.practiced, [0, 1, 2]);
+  assert.deepEqual(merged.passed, [0]);
+  assert.deepEqual(
+    importGuestProgress({ [key('typing')]: left }, { [key('typing')]: right })[key('typing')].practiced,
+    merged.practiced,
+  );
+});
+
 test('same typing text resumes a coherent cursor and retains physical versus virtual provenance', () => {
   const run = {
     stage: 1,
