@@ -1,3 +1,4 @@
+import { morseCourseVoice, quietMorse } from './station-narration.js';
 import { reviewPriority } from './mastery.js';
 
 // The 1937 Hebrew alphabet, in transmission order (first pulse on the left).
@@ -300,6 +301,8 @@ export function mountMorse(root, api) {
     selected = state.run?.course ?? courses.findIndex((_, i) => !state.completed.includes(i));
   if (selected < 0) selected = 6;
   let audio = null,
+    signalBus = null,
+    lampOn = false,
     voice = null,
     played = false,
     assisted = false,
@@ -345,6 +348,7 @@ export function mountMorse(root, api) {
   const code = (value) => '<bdi dir="ltr" class="ms-code">' + glyphs(value) + '</bdi>';
   const stationName = (i) => courses[i]?.name || 'מבחן קשר';
   function hardStop() {
+    lampOn = false;
     generation++;
     playing = false;
     for (const t of timers) clearTimeout(t);
@@ -359,12 +363,23 @@ export function mountMorse(root, api) {
     root.querySelectorAll('.ms-on').forEach((el) => el.classList.remove('ms-on'));
     root.querySelectorAll('[data-playing]').forEach((el) => el.removeAttribute('data-playing'));
   }
+  const globallyMuted = () => !!window.AstroVoice?.muted;
+  const signalChannel = () => globallyMuted() ? 'light' : state.channel;
+  const silenceGuide = () => {
+    api.stopNarration?.();
+    api.setNarration?.(quietMorse);
+  };
   function audioContext() {
-    if (state.channel === 'light') return null;
+    if (signalChannel() === 'light') return null;
     try {
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (!Audio) return null;
-      audio ||= new Audio();
+      if (!audio) {
+        audio = new Audio();
+        signalBus = audio.createGain();
+        signalBus.gain.value = Number(!globallyMuted());
+        signalBus.connect(audio.destination);
+      }
       if (audio.state !== 'running') audio.resume().catch(() => {});
       return audio;
     } catch {
@@ -379,7 +394,7 @@ export function mountMorse(root, api) {
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(0.12, start + 0.005);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(signalBus);
     osc.start(start);
     if (duration !== null) {
       gain.gain.setValueAtTime(0.12, start + duration - 0.006);
@@ -393,8 +408,8 @@ export function mountMorse(root, api) {
     return { osc, gain };
   }
   function lamp(on) {
-    if (state.channel !== 'audio')
-      root.querySelectorAll('.ms-led').forEach((el) => el.classList.toggle('ms-on', on));
+    lampOn = on;
+    root.querySelectorAll('.ms-led').forEach((el) => el.classList.toggle('ms-on', on && signalChannel() !== 'audio'));
   }
   function releaseTone() {
     if (voice) {
@@ -429,14 +444,16 @@ export function mountMorse(root, api) {
   };
   async function play(text, marksQuestion = false) {
     hardStop();
+    silenceGuide();
     const token = generation,
       ctx = audioContext();
-    if (state.channel !== 'light' && ctx?.state !== 'running') {
+    if (signalChannel() !== 'light' && ctx?.state !== 'running') {
       try {
         if (ctx) await ctx.resume();
       } catch {}
       if (gone || token !== generation) return;
-      if (!ctx || ctx.state !== 'running') {
+      if (signalChannel() !== 'light' && (!ctx || ctx.state !== 'running')) {
+        publishVoice();
         status('אין גישה לשמע. אפשר לאפשר שמע בדפדפן או לבחור בערוץ אור בלבד.');
         return;
       }
@@ -503,6 +520,7 @@ export function mountMorse(root, api) {
             });
         }
         root.querySelectorAll('[data-playing]').forEach((el) => el.removeAttribute('data-playing'));
+        publishVoice(false);
         status(
           marksQuestion && current()?.kind === 'model'
             ? 'עכשיו תורך לחקות את המקצב.'
@@ -585,6 +603,8 @@ export function mountMorse(root, api) {
           save();
         },
         showCrew: api.showCrew,
+        setNarration: api.setNarration,
+        stopNarration: api.stopNarration,
         setHeaderActions: api.setHeaderActions,
         done: () => leave(true),
         exit: () => leave(false),
@@ -716,7 +736,7 @@ export function mountMorse(root, api) {
         : '';
     const marker =
       page === 'lobby' || page === 'stations'
-        ? '<span class="ms-host-character"><img src="./assets/crew-roni.webp" alt="">רוני · קשר</span>'
+        ? '<span class="ms-host-character"><img data-voice-speaker="roni" src="./assets/crew-roni.webp" alt="">רוני · קשר</span>'
         : '<span class="ms-call"><i class="ms-led"></i>נורת קשר</span>';
     return '<div class="ms-bar">' + back + marker + '<div class="ms-tools">' + help + '</div></div>';
   }
@@ -1339,7 +1359,13 @@ export function mountMorse(root, api) {
       (decoded.includes('□') ? '<small>ריבוע מציין רצף שאינו משויך לאות בעברית.</small>' : '');
     status(keyMethod() === 'key' ? rhythmError() : '');
   }
+  function publishVoice(auto = true) {
+    const line = morseCourseVoice({ page, tool, kind: current()?.kind, checking: selected === 6,
+      feedback, signal: playing || downAt !== null || (!tool && page === 'task' && !feedback && (played || !!entry)) });
+    api.setNarration?.(auto ? line : { ...line, auto: false });
+  }
   function render() {
+    publishVoice();
     const actions =
       page === 'foundation'
         ? []
@@ -1413,6 +1439,7 @@ export function mountMorse(root, api) {
   function startPress(source) {
     if (!uiKey() || keyMethod() !== 'key' || downAt !== null) return;
     hardStop();
+    silenceGuide();
     if (pulses.length >= 140) {
       status('השידור מלא. אפשר לבדוק או למחוק ולהתחיל מחדש.');
       return;
@@ -1446,6 +1473,7 @@ export function mountMorse(root, api) {
   }
   function symbol(value) {
     if (!uiKey() || keyMethod() !== 'symbols' || entry.length >= 130) return;
+    silenceGuide();
     if (
       page === 'task' &&
       ((value === ' ' && current().target.length === 1) ||
@@ -1499,7 +1527,7 @@ export function mountMorse(root, api) {
       state.run.pending = {
         correct,
         explanation,
-        mode: current().kind === 'rx' ? state.channel : keyMethod(),
+        mode: current().kind === 'rx' ? signalChannel() : keyMethod(),
       };
       save();
     }
@@ -1877,6 +1905,10 @@ export function mountMorse(root, api) {
     }
     hardStop();
   }
+  window.addEventListener('academy-audio-mute', (event) => {
+    if (signalBus) signalBus.gain.setValueAtTime(Number(!event.detail.muted), audio.currentTime);
+    lamp(lampOn);
+  }, options);
   window.addEventListener('academy-crew-quiet', refreshCrew, options);
   window.addEventListener('blur', pause, options);
   document.addEventListener(

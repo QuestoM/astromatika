@@ -193,11 +193,12 @@ function paint(focus = false) {
   dialog.innerHTML =
     '<div class="aa-inner"><header><h2 id="aa-title" tabindex="-1">' +
     e(title) +
-    '</h2>' +
+    '</h2><academy-voice></academy-voice>' +
     button('close', 'סגירה') +
     '</header>' +
     body +
     '<button type="button" data-aa="key-next" class="aa-key-next">הבא ←</button></div>';
+  window.AstroVoice.setNarration({ id: 'account', speaker: 'roni', auto: false }, dialog);
   if (mode === 'profile') {
     const imp = dialog.querySelector('[data-aa=import]');
     imp.hidden = true;
@@ -256,6 +257,7 @@ export async function openAccountPanel() {
     });
     dialog.addEventListener('close', () => {
       version++;
+      window.AstroVoice.clearLayer(dialog);
       if (!api.returnToGuest()) from?.focus?.({ preventScroll: true });
     });
     dialog.addEventListener('click', (ev) => {

@@ -1,3 +1,4 @@
+import { scienceVoice } from './science-narration.js';
 import { scienceLessons } from './science-lessons.js';
 import { science } from './science-tracks.js';
 import { ideas, relatedInstruments } from './science-ideas.js';
@@ -75,6 +76,7 @@ export function mountScience(root, api, area, scenes) {
     t = 0,
     lastText = -1,
     audio = null,
+    receiverBus = null,
     heard = false;
   let freeParams = scene ? settings(scene, rec.free?.params) : {};
   let hand = null;
@@ -295,7 +297,7 @@ export function mountScience(root, api, area, scenes) {
     }
   }
   function receiverCue(before, after) {
-    if (!sound || !audio || heard || !scene.audioArrival) return;
+    if (!sound || window.AstroVoice?.muted || !audio || heard || !scene.audioArrival) return;
     const arrival = scene.audioArrival(valuesForFrame());
     if (arrival === null) return;
     if (before <= arrival && after >= arrival) {
@@ -307,7 +309,7 @@ export function mountScience(root, api, area, scenes) {
       g.gain.setValueAtTime(0, now);
       g.gain.linearRampToValueAtTime(0.055, now + 0.009);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
-      osc.connect(g).connect(audio.destination);
+      osc.connect(g).connect(receiverBus);
       osc.start(now);
       osc.stop(now + 0.15);
       osc.onended = () => {
@@ -604,7 +606,7 @@ export function mountScience(root, api, area, scenes) {
     return (
       '<section class="sc-panel"><h2 tabindex="-1">' +
       (teaching() && !overlay
-        ? '<img class="sc-guide-face" alt="" src="./assets/crew-' + (area === 'physics' ? 'nitza' : 'lyra') + '.webp">'
+        ? '<img class="sc-guide-face" data-voice-speaker="' + (area === 'physics' ? 'nitza' : 'lyra') + '" alt="" src="./assets/crew-' + (area === 'physics' ? 'nitza' : 'lyra') + '.webp">'
         : '') + esc(title) +
       '</h2>' +
       pages() +
@@ -978,13 +980,20 @@ export function mountScience(root, api, area, scenes) {
           run: () => {
             try {
               if (!sound) {
-                audio ??= new (window.AudioContext || window.webkitAudioContext)();
+                if (!audio) {
+                  audio = new (window.AudioContext || window.webkitAudioContext)();
+                  receiverBus = audio.createGain();
+                  receiverBus.gain.value = Number(!window.AstroVoice?.muted);
+                  receiverBus.connect(audio.destination);
+                }
                 audio.resume().catch(() => {});
               }
             } catch {
               return;
             }
             sound = !sound;
+            if (receiverBus) receiverBus.gain.setValueAtTime(Number(sound && !window.AstroVoice?.muted), audio.currentTime);
+            publishVoice();
             headerActions();
           },
         });
@@ -1009,6 +1018,14 @@ export function mountScience(root, api, area, scenes) {
     large = false;
     readPage = 0;
     render(true);
+  }
+  function publishVoice() {
+    api.setNarration?.(scienceVoice({
+      area, scene, book, overlay,
+      notebookScene: book || overlay === 'book' ? byId.get(allIds[bookIndex]) : null,
+      lesson: teaching() ? rec.lesson : null, run: active(),
+      listening: !!(playing && sound && scene?.audioArrival && !window.AstroVoice?.muted),
+    }));
   }
   function render(focus = false) {
     if (disposed) return;
@@ -1040,6 +1057,7 @@ export function mountScience(root, api, area, scenes) {
     const crew = $('.sc-crew');
     if (crew) api.showCrew?.(crew, 'welcome', area + '-entry');
     headerActions();
+    publishVoice();
     layout();
     if (focus) {
       const node = $('.sc-panel h2') || $('.sc-map h1');
@@ -1323,6 +1341,10 @@ export function mountScience(root, api, area, scenes) {
     opt,
   );
   window.addEventListener('pagehide', suspend, opt);
+  window.addEventListener('academy-audio-mute', (event) => {
+    if (receiverBus) receiverBus.gain.setValueAtTime(Number(sound && !event.detail.muted), audio.currentTime);
+    if (playing && scene?.audioArrival) publishVoice();
+  }, opt);
   window.addEventListener(
     'blur',
     () => {

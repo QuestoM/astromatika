@@ -494,3 +494,18 @@ test('an interrupted station tour merges without changing the mission or losing 
   assert.deepEqual(merged(done, replay, done).lesson, replay.lesson);
   assert.equal(merged(a, done, { ...a, lesson: undefined }).lesson.phase, 'done');
 });
+
+test('optional investigations from separate devices both reach the completed flight notebook', () => {
+  const entry = { key: 'logic/order-1-0', variant: 0, choice: 0, correct: true, assisted: false };
+  const draft = { ...researchRun('same'), mode: 'logic', results: [entry] };
+  const base = {version: 1, runs: {logic: draft}};
+  const local = {version: 1, last: {logic: {id: 'same', results: [{ ...entry,
+    explorations: {reason: {key: entry.key, choice: 1}} }]}}, stats: {logic: {rounds:1, best:1}}};
+  const remote = {version: 1, runs: {logic: {...draft, results: [{ ...entry,
+    explorations: {transfer: {key: 'logic/order-2-2', choice: 0}} }]}}};
+  const state = merge('research', base, local, remote);
+  assert.deepEqual(state.last.logic.results[0].explorations, {
+    reason: {key: entry.key, choice: 1}, transfer: {key:'logic/order-2-2', choice: 0},
+  });
+  assert.equal(state.runs.logic, undefined);
+});

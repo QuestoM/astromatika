@@ -1,3 +1,5 @@
+import { createInquiry } from './research-inquiry.js';
+import { narrateResearch, recordedExplanation, recordedQuestion } from './research-narration.js';
 import { correctCount } from './research-score.js';
 import { research } from './research-tracks.js';
 import {
@@ -116,7 +118,7 @@ const pairHTML = (pair) =>
   '</b><span aria-hidden="true">←</span><b>' +
   escape(pair[1]) +
   '</b></div>';
-const stamp = (r) => (r ? [r.id, r.index, r.current?.key, r.current?.phase].join(':') : '');
+const stamp = (r) => (r ? [r.id, r.index, r.current?.key, r.current?.phase, r.current?.inquiry, r.results?.[r.index]?.explorations?.[r.current?.inquiry]?.choice].join(':') : '');
 const art = (name) => './assets/' + research[name].art;
 const sheet = (blocks) =>
   '<div class="rq-reader"><div class="rq-paper"><div class="rq-sheet rq-visible"></div><div class="rq-sheet rq-measure" aria-hidden="true" inert></div></div><div class="rq-pages" hidden>' +
@@ -192,6 +194,7 @@ export function mountResearch(root, api, mode, banks) {
           (steps || '<progress max="1" value="' + ratio + '" aria-label="התקדמות בסיבוב"></progress>') +
           '</div>'
         : '') +
+      (run?.current?.inquiry ? button('inquiry-close', 'חזרה לסיבוב') : '') +
       '</header>'
     );
   }
@@ -309,6 +312,7 @@ export function mountResearch(root, api, mode, banks) {
     const c = run?.current,
       current = c && presented(index, c),
       last = state.last[mode];
+    let recording = null;
     let body = '',
       head = '',
       domain = current?.domain || mode;
@@ -328,7 +332,15 @@ export function mountResearch(root, api, mode, banks) {
           ? promptBlocks(q) +
               para('התשובה הנכונה · ' + q.choices[q.answer], q, 'rq-correct') +
               (!entry.correct ? para('בחרת · ' + q.choices[entry.choice], q) : '') +
-              para(q.explanation, q)
+              para(q.explanation, q) +
+              Object.entries(entry.explorations || {}).map(([path, record]) => {
+                if (!Number.isInteger(record.choice)) return '';
+                const follow = createInquiry(index, q, banks[q.domain].guides[q.family], path, record);
+                if (!follow) return '';
+                return para(path === 'reason' ? 'חקירת המשך · בדיקת הרעיון' : 'חקירת המשך · מקרה חדש') +
+                  promptBlocks(follow) + para('בחרת · ' + follow.choices[record.choice], follow) +
+                  para('הפתרון · ' + follow.choices[follow.answer], follow, 'rq-correct') + para(follow.explanation, follow);
+              }).join('')
           : para('החידה הזאת עודכנה. התוצאה נשמרה.'),
         (reviewAt ? button('review-prev', '→ הקודמת') : '') +
           (reviewAt < last.results.length - 1
@@ -376,6 +388,31 @@ export function mountResearch(root, api, mode, banks) {
         button('start', 'לסיבוב חדש', 'rq-primary') +
         button('review', 'מחברת הפתרונות') +
         '</div></div><div class="rq-welcome-crew"></div></section>';
+    } else if (c?.phase === 'feedback' && c.inquiry) {
+      const guide = banks[domain].guides[current.family];
+      const entry = run.results[run.index];
+      const record = entry.explorations?.[c.inquiry];
+      head = progressHeader(domain, guide.title);
+      if (c.inquiry === 'choose' || !record) {
+        body = documentView(domain, 'מה עוד מעניין אותך?',
+          para('אפשר לבדוק למה הפתרון עובד, או לנסות את אותה השיטה במקרה אחר.'),
+          button('inquiry-reason', 'לבדוק את הרעיון', 'rq-primary') + button('inquiry-transfer', 'לנסות מקרה חדש'));
+      } else {
+        const bonus = createInquiry(index, current, guide, c.inquiry, record);
+        if (!bonus) {
+          body = documentView(domain, 'המקרה הזה עודכן', para('החידה הראשית והניקוד שלך שמורים.'),
+            button('inquiry-choose', 'לכיוון חקירה אחר'));
+        } else if (Number.isInteger(record.choice)) {
+          const right = record.choice === bonus.answer;
+          body = documentView(domain, right ? 'החקירה הצליחה!' : 'מה גילינו?',
+            (!right ? para('בחרת · ' + bonus.choices[record.choice], bonus) : '') +
+            para('הפתרון · ' + bonus.choices[bonus.answer], bonus, 'rq-correct') + para(bonus.explanation, bonus),
+            button('inquiry-choose', 'לכיוון חקירה אחר', 'rq-primary'));
+        } else {
+          body = question(bonus, c);
+          if (c.inquiry === 'transfer') recording = recordedQuestion(bonus);
+        }
+      }
     } else if (run && current) {
       const g = current.lesson || banks[domain].guides[current.family];
       head = progressHeader(
@@ -388,6 +425,7 @@ export function mountResearch(root, api, mode, banks) {
         (run.index + Number(c.phase === 'feedback')) / run.size,
       );
       if (c.phase === 'feedback') {
+        recording = recordedExplanation(current);
         const eventTitle = c.correct
           ? c.hinted || c.guided
             ? 'פתרנו יחד!'
@@ -410,10 +448,14 @@ export function mountResearch(root, api, mode, banks) {
           domain,
           eventTitle,
           blocks,
-          button('next', run.index + 1 === run.size ? 'לתוצאות' : 'לחידה הבאה ←', 'rq-primary'),
+          button('next', run.index + 1 === run.size ? 'לתוצאות' : 'לחידה הבאה ←', 'rq-primary') +
+            button('inquiry-choose', 'לחקור עוד'),
           c.correct ? 'rq-good' : 'rq-again',
         );
-      } else body = question(current, c);
+      } else {
+        body = question(current, c);
+        recording = recordedQuestion(current);
+      }
     }
     root.innerHTML =
       '<section class="rq-app" data-kind="' +
@@ -435,6 +477,8 @@ export function mountResearch(root, api, mode, banks) {
       );
     headerTools();
     layout();
+    api.setNarration?.({ ...narrateResearch(root, mode, view, tool || c?.inquiry || c?.phase, current?.id),
+      ...(recording ? { recordingId: recording.id } : {}) });
     if (focus) {
       const target = [
         qsel('.rq-document h2'),
@@ -511,7 +555,7 @@ export function mountResearch(root, api, mode, banks) {
       return;
     }
     const narrow = play.clientWidth < 650;
-    const key = [run.current.key, window.innerWidth, window.innerHeight].join('/');
+    const key = [run.current.key, run.current.inquiry, window.innerWidth, window.innerHeight].join('/');
     play.dataset.pane = pane;
     if (narrow && (play.clientHeight < 465 || splitKey === key)) {
       splitKey = key;
@@ -569,7 +613,12 @@ export function mountResearch(root, api, mode, banks) {
       if (!b || !root.contains(b) || b.disabled) return;
       if (b.dataset.choice !== undefined) {
         change((s, r) => {
-          if (r) answerQuestion(s, r, index, Number(b.dataset.choice));
+          if (!r) return;
+          const choice = Number(b.dataset.choice);
+          if (r.current.inquiry) {
+            const record = r.results[r.index].explorations?.[r.current.inquiry];
+            if (record && !Number.isInteger(record.choice)) record.choice = choice;
+          } else answerQuestion(s, r, index, choice);
         });
         return;
       }
@@ -579,6 +628,26 @@ export function mountResearch(root, api, mode, banks) {
             startFlight(s, mode, index, Math.random, qsel('[data-route]')?.value);
             tool = '';
             view = 'flight';
+          });
+          break;
+        case 'inquiry-choose':
+        case 'inquiry-reason':
+        case 'inquiry-transfer':
+        case 'inquiry-close':
+          change((s, r) => {
+            if (r?.current.phase !== 'feedback') return;
+            const path = b.dataset.rq.slice('inquiry-'.length);
+            if (path === 'close') {
+              delete r.current.inquiry;
+              return;
+            }
+            r.current.inquiry = path;
+            if (path === 'choose') return;
+            const entry = r.results[r.index];
+            entry.explorations ||= {};
+            const q = presented(index, r.current);
+            const guide = banks[q.domain].guides[q.family];
+            entry.explorations[path] ||= { key: createInquiry(index, q, guide, path).key };
           });
           break;
         case 'next':
@@ -635,7 +704,12 @@ export function mountResearch(root, api, mode, banks) {
         openTool('');
         return;
       }
-      if (!/^[1-4]$/.test(e.key) || tool || run?.current.phase !== 'question') return;
+      if (e.key === 'Escape' && run?.current.inquiry) {
+        e.preventDefault();
+        qsel('[data-rq="inquiry-close"]')?.click();
+        return;
+      }
+      if (!/^[1-4]$/.test(e.key) || tool || !qsel('.rq-play')) return;
       const b = qsel('.rq-choice[data-choice="' + run.current.order[Number(e.key) - 1] + '"]');
       if (b && !b.hidden && b.getClientRects().length) {
         e.preventDefault();

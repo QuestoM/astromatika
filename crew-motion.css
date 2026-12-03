@@ -1,0 +1,55 @@
+/* A single short gesture when a crewmate appears, speaks, or is chosen on the map. */
+:is([data-speaker=kepler], img[data-voice-speaker=kepler], [data-crew-area=thinking]) {
+  --lean: translateX(2px) rotate(-7deg); --reply: translateX(-1px) rotate(3deg);
+  --turn: 520ms; --pivot: 45% 86%; /* Kepler leans in to inspect. */
+}
+:is([data-speaker=roni], img[data-voice-speaker=roni], [data-crew-area=skills]) {
+  --lean: rotate(7deg); --reply: translateY(-2px) rotate(4deg);
+  --turn: 480ms; --pivot: 65% 76%; /* Roni turns an ear toward the signal. */
+}
+:is([data-speaker=nitza], img[data-voice-speaker=nitza], [data-crew-area=physics]) {
+  --lean: translateX(-4px) rotate(-2deg); --reply: translateX(4px) rotate(2deg);
+  --turn: 640ms; --pivot: 50% 88%; /* Nitza compares two readings. */
+}
+:is([data-speaker=lyra], img[data-voice-speaker=lyra], [data-crew-area=astronomy]) {
+  --lean: translate(2px,-3px) rotate(-4deg); --reply: translateY(-2px) rotate(-5deg);
+  --turn: 870ms; --pivot: 30% 92%; /* Lyra looks up through the eyepiece. */
+}
+:is([data-speaker=luma], img[data-voice-speaker=luma], [data-crew-area=classroom]) {
+  --lean: translateY(3px) scale(.97,.93); --reply: translateY(-2px) scale(.99,1.04);
+  --turn: 690ms; --pivot: 50% 100%; /* Luma straightens like a new leaf. */
+}
+:is([data-speaker=pip], img[data-voice-speaker=pip], [data-crew-area=english]) {
+  --lean: translateY(-5px) rotate(6deg); --reply: translateY(1px) rotate(-4deg);
+  --turn: 450ms; --pivot: 48% 91%; /* Pip hops and dips his scarf. */
+}
+@keyframes crew-hello {
+  from { transform: translateX(var(--arrival-x,0)) translateY(2px); }
+  38% { transform: var(--lean); }
+  72% { transform: var(--reply); }
+  to { transform: none; }
+}
+@keyframes crew-speaking {
+  from, to { transform: none; }
+  30% { transform: var(--lean); }
+  70% { transform: var(--reply); }
+}
+.crew-appearance[data-visit=guest] { --arrival-x: -8px; }
+.crew-appearance[data-moment=complete] { --arrival-x: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-crew-quiet=false] .crew-appearance .crew-face,
+  html[data-crew-quiet=false] .st-card:is(:focus-visible,:hover) .st-cast-portrait {
+    animation: crew-hello var(--turn) ease-out 1;
+    transform-origin: var(--pivot);
+  }
+  html[data-crew-quiet=false] .av-play[aria-pressed=true] img[data-speaker],
+  html[data-crew-quiet=false][data-voice-speaker=kepler] :is([data-speaker=kepler] .crew-face,img[data-voice-speaker=kepler]),
+  html[data-crew-quiet=false][data-voice-speaker=roni] :is([data-speaker=roni] .crew-face,img[data-voice-speaker=roni]),
+  html[data-crew-quiet=false][data-voice-speaker=nitza] :is([data-speaker=nitza] .crew-face,img[data-voice-speaker=nitza]),
+  html[data-crew-quiet=false][data-voice-speaker=lyra] :is([data-speaker=lyra] .crew-face,img[data-voice-speaker=lyra]),
+  html[data-crew-quiet=false][data-voice-speaker=luma] :is([data-speaker=luma] .crew-face,img[data-voice-speaker=luma]),
+  html[data-crew-quiet=false][data-voice-speaker=pip] :is([data-speaker=pip] .crew-face,img[data-voice-speaker=pip]) {
+    animation: crew-speaking var(--turn) ease-in-out 1;
+    transform-origin: var(--pivot);
+  }
+}

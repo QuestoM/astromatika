@@ -24,6 +24,22 @@ export async function checkCrew(browser, base) {
         'crew-lyra.webp',
       ]),
     );
+    // Each map portrait greets once on focus or hover. At rest the crew takes no motion budget.
+    await page.emulateMedia({reducedMotion: 'no-preference'});
+    const greetings = new Set();
+    for (const host of await hostPortraits.all()) {
+      await host.hover();
+      const style = await host.evaluate(img => {
+        const css = getComputedStyle(img);
+        return {name: css.animationName, times: css.animationIterationCount, pose: css.getPropertyValue('--lean')};
+      });
+      assert.equal(style.name, 'crew-hello');
+      assert.equal(style.times, '1');
+      greetings.add(style.pose);
+    }
+    assert.equal(greetings.size, 6);
+    await page.mouse.move(0, 0);
+    await page.emulateMedia({reducedMotion: 'reduce'});
     const meet = async (area) => {
       await page.goto(base + '#area/' + area);
       const character = page.locator('[data-area-host="' + area + '"] .crew-appearance');
@@ -59,7 +75,9 @@ export async function checkCrew(browser, base) {
     await page.locator('.ac-trigger').click();
     assert.equal(await preference.getAttribute('aria-checked'), 'false');
     await page.reload();
+    await page.emulateMedia({reducedMotion: 'no-preference'});
     const quiet = await meet('skills');
+    assert.equal(await quiet.locator('.crew-face').evaluate(img => getComputedStyle(img).animationName), 'none');
     assert.equal(await quiet.getAttribute('data-visit'), 'host');
     assert.equal(await quiet.locator('.crew-copy span').count(), 0);
     await page.goto(base + 'brand.html#crew');

@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { checkBeginnerEntry } from './morse-entry.mjs';
+import { checkVoice } from './voice-play.mjs';
 import { checkCrew } from './crew-experience.mjs';
 import { checkScience } from './science-play.mjs';
 import { checkResearch } from './research-play.mjs';
@@ -14,13 +15,14 @@ const types = {
   js: 'application/javascript',
   css: 'text/css',
   webp: 'image/webp',
+  mp3: 'audio/mpeg',
   svg: 'image/svg+xml',
   woff2: 'font/woff2',
 };
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
   try {
-    if (!/^(?:assets\/)?[\w.-]+$/.test(path)) throw Error();
+    if (!/^(?:assets\/(?:voices\/)?)?[\w.-]+$/.test(path)) throw Error();
     const content = await readFile(new URL(path, root));
     res.writeHead(200, { 'Content-Type': types[path.split('.').pop()] || 'text/plain' }).end(content);
   } catch {
@@ -185,6 +187,7 @@ try {
   await checkResearch(browser, base);
   await checkFivePuzzles(browser, base);
   await checkCrew(browser, base);
+  await checkVoice(browser, base);
   console.log('Verified six guides, spaced guest visits, quiet mode, reduced motion and brand chapter');
   await checkBeginnerEntry(browser, base);
   console.log('Verified beginner coaching, independent credit, refresh and earlier Morse drafts');

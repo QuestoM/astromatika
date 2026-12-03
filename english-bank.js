@@ -24,6 +24,32 @@ const cargo = {
       ['belt', 'חגורה', 'המכנסיים רחבים מדי. מה נהדק סביב המותניים?'],
     ],
   },
+  places: {
+    title: 'קוראות שלטים בתחנה',
+    example: 'בשלט שליד המדפים כתוב shop. בחנות קונים ציוד.',
+    explanation: 'מדמיינות מה הצוות צריך לעשות ומחפשות את שם המקום שבו אפשר לעשות זאת.',
+    rows: [
+      ['library', 'ספרייה', 'הצוות רוצה לשאול ספרי סיפורים ולהחזיר אותם בתום המסע. לאן ניגש?'],
+      ['kitchen', 'מטבח', 'פיפ רוצה לאפות לחם וצריך חדר עם תנור, כיור ומשטח להכנת הבצק.'],
+      ['garden', 'גינה', 'בידינו זרעים ומשפך. באיזה מקום נשקה את הערוגות?'],
+      ['stage', 'במה', 'הווילון עומד להיפתח. איפה יעמדו השחקניות כדי שכל הקהל יראה אותן?'],
+      ['clinic', 'מרפאה', 'הטייסת הגיעה לתור שקבעה אצל הרופאה. איזה שלט היא מחפשת?'],
+      ['workshop', 'בית מלאכה', 'הצוות בונה מדף מעץ וזקוק לשולחן עבודה, מסור ומלחציים.'],
+    ],
+  },
+  stargazing: {
+    title: 'ציוד לתצפית לילה',
+    example: 'על הכיסא כתוב chair. זה המקום שבו נשב בזמן התצפית.',
+    explanation: 'לכל פריט תפקיד בתצפית. מקשרות בין המילה באנגלית לבין הדרך שבה משתמשים בפריט.',
+    rows: [
+      ['telescope', 'טלסקופ', 'אנחנו רוצות לראות מכתשים רחוקים על הירח דרך עינית ועדשה.'],
+      ['notebook', 'מחברת', 'חיפשנו דפים כרוכים וריקים כדי לתעד את התצפיות במילים ובציורים.'],
+      ['blanket', 'שמיכה', 'קר בחוץ בזמן התצפית. פיפ רוצה להתכסות בכיסוי בד גדול וחמים.'],
+      ['torch', 'פנס', 'בדרך חזרה חשוך. נרצה להאיר את השביל במכשיר קטן שמחזיקים ביד.'],
+      ['compass', 'מצפן', 'לפני שמסמנים כוכב על המפה צריך לגלות איפה הצפון. המחט המגנטית תעזור.'],
+      ['tripod', 'חצובה', 'המצלמה זזה בתצפית הארוכה. לאיזה מעמד בעל שלוש רגליים נחבר אותה?'],
+    ],
+  },
   nature: {
     title: 'יומן הטבע', example: 'ביומן כתוב flower. ליד המילה מצויר פרח.',
     explanation: 'מחפשות את הפרט בתיאור שמזהה את מה שראינו.',
@@ -49,6 +75,19 @@ const messages = {
       ['draw', 'לצייר', 'Draw the moon.', 'לצייר את הירח', 'We have paper and a pencil. Draw the moon.', 'להכין ציור של הירח'],
       ['wash', 'לשטוף', 'Wash the cup.', 'לשטוף את הספל', 'The cup is dirty. Wash it before lunch.', 'לנקות את הספל לקראת הארוחה'],
       ['find', 'למצוא', 'Find the map.', 'למצוא את המפה', 'Where is our map? Please find it.', 'לחפש את המפה שנעלמה'],
+    ],
+  },
+  questions: {
+    title: 'מה שואלים בקשר?',
+    example: 'Who sent the map? מחפשים שם של מישהי או מישהו. נוכל לענות Pip.',
+    explanation: 'מילת השאלה רומזת איזה מידע חסר. מקום, זמן, סיבה ואדם דורשים תשובות שונות.',
+    rows: [
+      ['where', 'איפה', 'Where is the bag?', 'מבקשים את מקום התיק', 'Where is our flag? Is it by the door?', 'לספר היכן הדגל נמצא'],
+      ['when', 'מתי', 'When does the show start?', 'מבקשים את זמן תחילת ההצגה', 'When does the bus leave? We need a time.', 'למסור את שעת היציאה'],
+      ['who', 'מי', 'Who has the key?', 'מבקשים לזהות את מי שמחזיק במפתח', 'Who drew this map? We want to thank them.', 'למצוא את שם מי שצייר את המפה'],
+      ['why', 'למה', 'Why did we stop?', 'מבקשים את הסיבה לעצירה', 'Why is the light off? Tell us the reason.', 'להסביר מדוע האור כבוי'],
+      ['how many', 'כמה פריטים', 'How many cups are on the table?', 'מבקשים את מספר הספלים', 'How many boats came back? Count them for the log.', 'לספור סירות ולמסור מספר'],
+      ['which', 'איזה מבין האפשרויות', 'Which box is yours, the red one or the blue one?', 'מבקשים לבחור בין הקופסה האדומה לכחולה', 'Which path did you take, the short one or the long one?', 'לציין איזה משני השבילים נבחר'],
     ],
   },
   position: {
@@ -106,3 +145,64 @@ export const radio = bank(messages, (row, level) => ({
   hint: level === 1 ? 'היעזרי בדוגמה מהמשפחה של המילה.' : 'קראי שוב וחפשי מילה שאת כבר מכירה מתוך ההודעה.',
   explanation: row[2 * (level - 1)] + ' — ' + row[2 * level - 1] + '.',
 }));
+
+// The four plans refer to the same two actions so recognizing a noun alone cannot solve the order.
+const commandPairs = [
+  ['map', 'Fold the map', 'לקפל את המפה', 'Close the bag', 'לסגור את התיק'],
+  ['camera', 'Clean the lens', 'לנקות את העדשה', 'Take a photo', 'לצלם תמונה'],
+  ['garden', 'Plant the seed', 'לטמון את הזרע', 'Water the soil', 'להשקות את האדמה'],
+  ['letter', 'Write your name', 'לכתוב את שמך', 'Send the letter', 'לשלוח את המכתב'],
+  ['tent', 'Open the tent', 'לפתוח את האוהל', 'Unroll the mat', 'לפרוש את המחצלת'],
+  ['cup', 'Fill the cup', 'למלא את הספל', 'Ring the bell', 'לצלצל בפעמון'],
+];
+radio.guides.sequence = {
+  title: 'שתי הוראות לפי הסדר',
+  example: 'First count the stars. Then draw the moon. תחילה סופרים כוכבים ואחר כך מציירים את הירח.',
+  explanation: 'המילים first ו־then מסמנות את הפעולה הראשונה והבאה אחריה. המילה before אומרת ״לפני״ ומחברת שתי פעולות במשפט אחד.',
+};
+for (const [i, [scene, actionA, labelA, actionB, labelB]] of commandPairs.entries()) {
+  const order = (first, second) => first + ', ואז ' + second;
+  const plans = [order(labelA, labelB), order(labelB, labelA), 'רק ' + labelA, 'רק ' + labelB];
+  for (const level of [1, 2, 3]) {
+    // Alternate the requested order independently of the grammar or displayed button positions.
+    const reverse = (i + level) % 2 === 0;
+    const [first, second] = reverse ? [actionB, actionA] : [actionA, actionB];
+    const context = level === 1 ? 'First, ' + first.toLowerCase() + '. Then, ' + second.toLowerCase() + '.' :
+      level === 2 ? 'Before you ' + second.toLowerCase() + ', ' + first.toLowerCase() + '.' :
+        'Do both jobs. ' + second + ', but only after you ' + first.toLowerCase() + '.';
+    const pattern = ['first מסמן מה עושים תחילה, ו־then מסמן מה עושים אחר כך.',
+      'המילה before מציינת מה צריך לקרות לפני הפעולה שמופיעה אחריה.',
+      'הביטוי only after אומר שמותר לבצע את הפעולה הראשונה במשפט רק אחרי הפעולה שבסופו.'][level - 1];
+    const answer = Number(reverse);
+    radio.items.push({
+      id: 'sequence-' + scene + '-' + level, family: 'sequence', scene: 'sequence-' + scene, level,
+      context, prompt: 'איזו תוכנית מבצעת את כל ההודעה לפי הסדר?', choices: plans, answer,
+      hint: pattern, explanation: pattern + ' לכן הסדר כאן הוא ' + plans[answer] + '.',
+    });
+  }
+}
+
+words.guides.places.inquiry = {
+  context: 'פיפ מחזיק ספר בידו. פתק אחד אומר Take the book to the library. פתק שני אומר Take the book from the library.',
+  prompt: 'לפי איזה פתק פיפ צריך להביא את הספר אל הספרייה?',
+  choices: ['לפי הפתק הראשון', 'לפי הפתק השני', 'לפי שני הפתקים', 'לפי אף פתק'], answer: 0,
+  explanation: 'בשני הפתקים מופיעה library. המילה to מכוונת אל הספרייה, ו־from אומרת שהספר יוצא ממנה.',
+};
+words.guides.stargazing.inquiry = {
+  context: 'בלילה פיפ מבקש Bring the tripod for the telescope. מבין שתי המילים החדשות, telescope הוא הטלסקופ ו־tripod היא החצובה.',
+  prompt: 'מה בדיוק מבקש פיפ להביא?',
+  choices: ['את הטלסקופ בשביל החצובה', 'את החצובה בשביל הטלסקופ', 'רק את העינית', 'את כל ציוד התצפית'], answer: 1,
+  explanation: 'אחרי Bring מופיע הפריט המבוקש, the tripod. ההמשך for the telescope מסביר בשביל מה צריך אותו.',
+};
+radio.guides.questions.inquiry = {
+  context: 'פיפ ענה At noon, כלומר בצהריים. שתי שאלות נקלטו בקשר, אבל רק אחת ביקשה זמן.',
+  prompt: 'לאיזו שאלה מתאימה התשובה שלו?',
+  choices: ['Who opened the door?', 'Where is the door?', 'When did the door open?', 'Why is the door open?'], answer: 2,
+  explanation: 'When מבקשת זמן, ולכן ״בצהריים״ עונה עליה. על שאלה שמתחילה ב־Where עונים בתיאור מקום.',
+};
+radio.guides.sequence.inquiry = {
+  context: 'לומה אמרה Before you draw the moon, count the stars. פיפ טוען שהציור קודם כי המילה draw מופיעה קודם.',
+  prompt: 'איזו הוראה שומרת על הסדר של לומה?',
+  choices: ['First draw, then count.', 'Draw and count at the same time.', 'Only draw the moon.', 'First count, then draw.'], answer: 3,
+  explanation: 'המשפט מתחיל ב־Before you draw, כלומר לפני הציור. הפעולה שצריך לבצע לפניו היא הספירה.',
+};

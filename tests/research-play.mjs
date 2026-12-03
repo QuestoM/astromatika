@@ -127,6 +127,27 @@ export async function checkResearch(browser, base) {
     await (await openAnswer(q.answer)).click();
     await act('next').waitFor();
     assert.equal((await read()).runs.quant.current.correct, true);
+    const beforeInquiry = (await read()).answers;
+    await act('inquiry-choose').click();
+    await act('inquiry-reason').click();
+    await p.locator('.rq-play').waitFor();
+    await (await openAnswer(1)).click();
+    await act('inquiry-choose').waitFor();
+    await p.reload();
+    await act('inquiry-choose').waitFor();
+    assert.equal((await read()).runs.quant.results[0].explorations.reason.choice, 1);
+    await act('inquiry-choose').click();
+    await act('inquiry-transfer').click();
+    await p.locator('.rq-play').waitFor();
+    const target = (await read()).runs.quant.results[0].explorations.transfer.key;
+    assert.notEqual(target, q.key);
+    await (await openAnswer(index.byId.get(target).answer)).click();
+    await act('inquiry-choose').waitFor();
+    await act('inquiry-close').click();
+    await act('next').waitFor();
+    assert.equal((await read()).answers, beforeInquiry);
+    await act('next').click();
+    assert.ok((await read()).runs.quant.results[0].explorations.transfer);
 
     await p.goto(base + '#log');
     await p.locator('.st-card[data-track=expedition]').waitFor({ state: 'attached' });

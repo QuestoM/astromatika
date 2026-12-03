@@ -1,3 +1,4 @@
+import { morseFoundationVoice, quietMorse } from './station-narration.js';
 import { hasMastered, recordAttempt } from './mastery.js';
 
 // A trial counts only after an independent correct response. Coaching rehearsals are recorded separately.
@@ -163,7 +164,7 @@ export function mountMorseIntro(root, api) {
     }
   }
   function unlock() {
-    if (!state.sound) return;
+    if (!state.sound || window.AstroVoice?.muted) return;
     try {
       const Context = window.AudioContext || window.webkitAudioContext;
       if (!Context) return;
@@ -173,7 +174,7 @@ export function mountMorseIntro(root, api) {
   }
   function ping(on) {
     silence();
-    if (!on || !state.sound || !audio || audio.state !== 'running') return;
+    if (!on || !state.sound || window.AstroVoice?.muted || !audio || audio.state !== 'running') return;
     try {
       const osc = audio.createOscillator(),
         gain = audio.createGain(),
@@ -249,7 +250,7 @@ export function mountMorseIntro(root, api) {
         '<div class="mi-trace" dir="ltr" aria-hidden="true">' +
         marksView(trace) +
         '</div></div>'
-      : '<div class="mi-guide-card"><img class="mi-roni" src="./assets/crew-roni.webp" alt="רוני, מהנדסת הקשר"><span>רוני</span></div>';
+      : '<div class="mi-guide-card"><img class="mi-roni" data-voice-speaker="roni" src="./assets/crew-roni.webp" alt="רוני, מהנדסת הקשר"><span>רוני</span></div>';
     return (
       '<aside class="mi-sky" aria-label="' +
       (onTrial ? 'נורת הקשר' : 'רוני בתחנת הירח') +
@@ -433,6 +434,9 @@ export function mountMorseIntro(root, api) {
     );
   }
   function render(focus = false) {
+    api.setNarration?.(morseFoundationVoice({
+      screen, mode, helpOpen, sending: held !== null || marks.length > 0 && mode === 'answer', phase: phase(),
+    }));
     let body;
     if (helpOpen) body = helpBody();
     else if (screen === 'welcome')
@@ -493,6 +497,7 @@ export function mountMorseIntro(root, api) {
     return { out, end: at + 15 };
   }
   function play(reveal = false) {
+    api.stopNarration?.();
     cancel();
     unlock();
     heard = false;
@@ -664,6 +669,8 @@ export function mountMorseIntro(root, api) {
       retry('קרבי את שתי הלחיצות, כמו בהדגמה.');
       return;
     }
+    api.stopNarration?.();
+    api.setNarration?.(quietMorse);
     unlock();
     held = token;
     heldSince = performance.now();
@@ -829,6 +836,12 @@ export function mountMorseIntro(root, api) {
     opt,
   );
   window.addEventListener('blur', resetUnfinished, opt);
+  window.addEventListener('academy-audio-mute', (event) => {
+    if (event.detail.muted) {
+      silence();
+      audioAvailable = false;
+    }
+  }, opt);
   root.addEventListener(
     'keydown',
     (e) => {

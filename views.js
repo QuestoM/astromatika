@@ -1,3 +1,4 @@
+import { collections, passportProgress, passportRoute } from './passport.js';
 import { areas, tracks, gamesIn, gameHref, catalogDestination } from './catalog.js';
 import { load } from './storage.js';
 import { icon } from './icons.js';
@@ -24,7 +25,7 @@ function card({ title, cover, description, label, href, track, tint, pale, progr
     '<div class="st-art"><img src="' +
     art(cover) +
     '" alt="">' +
-    (host ? '<img class="st-cast-portrait" src="' + AstroCrew.portrait(host) + '" alt="">' : '') +
+    (host ? '<img class="st-cast-portrait" data-crew-area="' + host + '" src="' + AstroCrew.portrait(host) + '" alt="">' : '') +
     (subject ? '<span class="st-subject-name">' + subject + '</span>' : '') +
     '</div><div class="st-card-copy"><h3>' +
     title +
@@ -110,7 +111,7 @@ export function home() {
     '<div class="st-overview">' +
     scene({
       title: 'לאן טסות <em>היום?</em>',
-      action: '<div class="st-launch-actions">' + action + launch('#games', 'לכל המשחקים') + '</div>',
+      action: '<div class="st-launch-actions">' + action + launch('#games', 'לכל המשחקים') + launch('#passport', 'דרכון התגליות') + '</div>',
       original: true,
     }) +
     deck('מפת האקדמיה', cards) +
@@ -263,6 +264,61 @@ export function library(areaId) {
   }
   return '<div class="st-library">' + deck('כל המשחקים', cards, filter) + '</div>';
 }
+export function passportView([areaId, cardId, side]) {
+  const area = areas.find(a => a.id === areaId);
+  const storage = new Map();
+  const read = key => {
+    if (!storage.has(key)) storage.set(key, load(key));
+    return storage.get(key);
+  };
+  const back = (href, title) => '<a class="st-return" href="' + href + '">' + icon('right') + title + '</a>';
+  if (!area) {
+    const cards = areas.map(a => {
+      const progress = passportProgress(a.id, read);
+      const earned = Number(progress > 0) + Number(progress >= 3);
+      return card({title: a.title, cover: a.art, host: a.id, tint: a.tint, pale: a.pale,
+        description: earned === 2 ? 'שתי גלויות מ' + collections[a.id].guide + ' מחכות לך כאן.' : collections[a.id].goals[earned], label: earned + ' מתוך 2 גלויות',
+        href: '#passport/' + a.id});
+    });
+    return '<div class="st-library pp-map" data-passport-voice="passport">' + deck('דרכון התגליות', cards, back('#log', 'ליומן')) + '</div>';
+  }
+  const collection = collections[area.id], progress = passportProgress(area.id, read);
+  const path = '#passport/' + area.id;
+  const position = ['first', 'second'].indexOf(cardId);
+  const target = passportRoute(area.id, read, read(lastKey).track);
+  const paint = {tint: area.tint, pale: area.pale};
+  if (position < 0) {
+    const cards = collection.cards.map((item, i) => {
+      const needed = i === 0 ? 1 : 3, earned = progress >= needed;
+      return card({...paint, title: item.title, cover: item.art, host: earned ? area.id : null,
+        description: earned ? 'גלויה מ' + collection.guide : collection.goals[i],
+        label: earned ? 'לפתוח את הגלויה' : 'בדרך לגלויה · ' + progress + ' מתוך ' + needed,
+        href: path + (i === 0 ? '/first' : '/second')});
+    });
+    cards.push(card({...paint, ...target, cover: area.art}));
+    // A child can choose a different subject even when a saved flight is suggested.
+    cards.push(card({...paint, title: 'מה עוד אפשר לנסות?', cover: collection.cards[1].art,
+      description: area.description, label: 'לכל המשחקים באזור', href: '#games/' + area.id}));
+    return '<div class="st-library pp-map" data-passport-voice="passport-' + area.id + '">' + deck(area.title + ' · גלויות הצוות', cards,
+      back('#passport', 'לכל התחומים')) + '</div>';
+  }
+  const needed = position ? 3 : 1, earned = progress >= needed;
+  const item = collection.cards[position];
+  const revealed = earned && side === 'read';
+  const actions = !earned ? launch(target.href, target.label) :
+    revealed ? launch(item.link, item.action) : launch(path + '/' + cardId + '/read', 'להפוך את הגלויה');
+  const copy = earned ? (revealed ? item.discovery : item.prompt) : collection.goals[position];
+  return `<div class="pp-reader" data-passport-voice="passport-${area.id}-${cardId}${!earned ? '-locked' : revealed ? '-read' : ''}" style="--pp-ink:${area.tint};--pp-paper:${area.pale}">
+    <div>${back(path, 'לגלויות של ' + collection.guide)}</div>
+    <article class="pp-postcard">
+      <div class="pp-illustration"><img src="${art(item.art)}" alt="">
+        ${earned ? '<div data-area-host="' + area.id + '" data-passport-crew></div>' : ''}</div>
+      <div class="pp-letter"><span>${earned ? 'גלויה מ' + collection.guide : 'בדרך לגלויה · ' + progress + ' מתוך ' + needed}</span>
+        <h1>${item.title}</h1><p>${copy}</p><div class="pp-actions">${actions}
+        ${revealed ? back(path + '/' + cardId, 'לצד הראשון') : ''}</div></div>
+    </article></div>`;
+}
+
 export function logbook() {
   const lastId = load(lastKey).track;
   const entries = Object.entries(tracks).map(([id, t]) => {
@@ -291,6 +347,7 @@ export function logbook() {
     '<div class="st-overview">' +
     scene({
       title: 'יומן <em>הטיסה שלך</em>',
+      action: launch('#passport', 'לדרכון התגליות'),
       original: true,
     }) +
     deck('ההתקדמות שלי', cards) +

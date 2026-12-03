@@ -67,6 +67,7 @@ export const areas = [
         topics: [
           researchTopic('word-relations', 'analogies'),
           researchTopic('word-detectives', 'context'),
+          researchTopic('logic-clues', 'logic'),
         ],
       },
     ],

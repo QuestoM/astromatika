@@ -16,6 +16,8 @@ let chapter = 0,
 function show() {
   page = Math.max(0, Math.min(page, pages.length - 1));
   paper.replaceChildren(...(pages[page] || []).map((item) => item.cloneNode(true)));
+  window.AstroVoice.setNarration({ id: 'book-' + chapter + '-' + page, speaker: 'luma', guideId: 'book',
+    text: title.textContent + '. ' + paper.innerText });
   document.getElementById('book-place').textContent = 'עמוד ' + (page + 1) + ' מתוך ' + pages.length;
   previous.setAttribute('aria-disabled', String(page === 0 && chapter === 0));
   next.setAttribute(

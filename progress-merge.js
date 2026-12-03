@@ -358,6 +358,27 @@ function researchProof(b = {}, l = {}, r = {}, guest) {
 }
 
 const phaseRank = (name, phases) => Math.max(0, phases.indexOf(name));
+// Two devices may investigate different follow-ups on the same already answered question.
+function retainExplorations(flight, snapshots) {
+  if (!Array.isArray(flight.results)) return flight;
+  const related = snapshots.filter(other => other && other.id === flight.id);
+  const results = flight.results.map((entry, i) => {
+    if (!entry || typeof entry !== 'object') return entry;
+    let explorations = entry.explorations;
+    for (const other of related) {
+      const peer = other.results?.[i];
+      if (!peer || peer.key !== entry.key || peer.variant !== entry.variant) continue;
+      for (const [path, record] of Object.entries(peer.explorations || {})) {
+        if (!['reason', 'transfer'].includes(path) || !record || typeof record !== 'object') continue;
+        const current = explorations?.[path];
+        if (!current || (!Number.isInteger(current.choice) && Number.isInteger(record.choice)))
+          explorations = { ...explorations, [path]: record };
+      }
+    }
+    return explorations ? { ...entry, explorations } : entry;
+  });
+  return { ...flight, results };
+}
 function mergeResearch(b, l, r, guest) {
   const out = fields(b, l, r, guest);
   out.version = 1;
@@ -377,7 +398,8 @@ function mergeResearch(b, l, r, guest) {
   out.runs = {};
   for (const mode of keys(b.stats, l.stats, r.stats, b.runs, l.runs, r.runs, b.last, l.last, r.last)) {
     const last = choose(b.last?.[mode], l.last?.[mode], r.last?.[mode], guest);
-    if (last) out.last[mode] = last;
+    const snapshots = [b, l, r].flatMap(s => [s.last?.[mode], s.runs?.[mode]]);
+    if (last) out.last[mode] = retainExplorations(last, snapshots);
     const completedIds = new Set([b, l, r].map((s) => s.last?.[mode]?.id).filter(Boolean));
     const rank = (x) => [
       n(x.index),
@@ -400,7 +422,7 @@ function mergeResearch(b, l, r, guest) {
         if (run.current?.phase !== 'feedback' && (local.current?.hinted || remote.current?.hinted))
           run = { ...run, current: { ...run.current, hinted: true } };
       }
-      out.runs[mode] = run;
+      out.runs[mode] = retainExplorations(run, snapshots);
     }
     if (b.stats?.[mode] || l.stats?.[mode] || r.stats?.[mode]) {
       const base = n(b.stats?.[mode]?.rounds);

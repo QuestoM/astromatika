@@ -30,68 +30,6 @@
   font-size: 0.94rem;
   line-height: 1.28;
 }
-/* One entrance, with room already reserved for the illustration. */
-.crew-appearance[data-speaker='kepler'] {
-  --gesture: crew-inspect;
-}
-.crew-appearance[data-speaker='roni'] {
-  --gesture: crew-listen;
-}
-.crew-appearance[data-speaker='luma'] {
-  --gesture: crew-emerge;
-}
-.crew-appearance[data-speaker='pip'] {
-  --gesture: crew-hop;
-}
-.crew-appearance[data-visit='guest'] {
-  --approach: -13px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  html:not([data-crew-quiet='true']) .crew-appearance .crew-face {
-    animation: var(--gesture) 0.46s ease-out both;
-  }
-}
-@keyframes crew-inspect {
-  from {
-    transform: translateX(var(--approach, 0)) rotate(7deg);
-  }
-  60% {
-    transform: rotate(-4deg);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes crew-listen {
-  from {
-    transform: translate(var(--approach, 0), 5px);
-  }
-  52% {
-    transform: rotate(-6deg);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes crew-emerge {
-  from {
-    transform: translate(var(--approach, 0), 13px) scale(0.94);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes crew-hop {
-  from {
-    transform: translate(var(--approach, -4px), 7px) rotate(-5deg);
-  }
-  52% {
-    transform: translateY(-5px) rotate(4deg);
-  }
-  to {
-    transform: none;
-  }
-}
 .crew-appearance[data-visit='guest'] {
   position: relative;
 }
@@ -103,14 +41,4 @@
   bottom: 0;
   inset-inline-start: 0;
   z-index: 1;
-}
-html[data-crew-quiet='true'] .crew-face {
-  animation: none;
-}
-
-.crew-appearance[data-speaker='nitza'] {
-  --gesture: crew-inspect;
-}
-.crew-appearance[data-speaker='lyra'] {
-  --gesture: crew-emerge;
 }

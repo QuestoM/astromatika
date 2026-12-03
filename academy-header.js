@@ -33,7 +33,7 @@
         '#log" data-nav="log" aria-label="יומן הטיסה">' +
         icon('log') +
         '<span class="ac-wide">יומן הטיסה</span><span class="ac-short">יומן</span></a></nav>' +
-        '<button type="button" class="ac-account" aria-label="חשבון האקדמיה"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3.7"/><path d="M4 21c0-5 3.5-8 8-8s8 3 8 8"/></svg><span>חשבון</span></button>' +
+        '<academy-voice></academy-voice><button type="button" class="ac-account" aria-label="חשבון האקדמיה"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3.7"/><path d="M4 21c0-5 3.5-8 8-8s8 3 8 8"/></svg><span>חשבון</span></button>' +
         '<div class="ac-tools"><button class="ac-trigger" type="button" aria-expanded="false" aria-controls="ac-tools-panel" aria-label="כלים ופעולות">' +
         '<img src="./assets/pilot.svg" width="27" height="27" alt=""><span class="ac-wide">כלים</span>' +
         icon('down') +
@@ -165,6 +165,8 @@
       const preference = this.menu.querySelector('#crew-visits');
       if (open && preference && globalThis.AstroCrew)
         preference.setAttribute('aria-checked', String(!globalThis.AstroCrew.quietMode()));
+      const follow = this.menu.querySelector('#voice-follow');
+      if (open && follow) follow.setAttribute('aria-checked', String(window.AstroVoice.follow));
       this.menu.hidden = !open;
       this.trigger.setAttribute('aria-expanded', String(open));
     }
@@ -238,6 +240,7 @@
       }
       if (globalThis.AstroCrew && ['home', 'log'].includes(context))
         actions.push(button('בדיחות וביקורי אורחים', 'crew-visits'));
+      actions.push(button('ליווי קולי אוטומטי במעבר בין מסכים', 'voice-follow'));
       this.menu.querySelector('h2').textContent = title;
       const menuItems = this.menu.querySelector('.ac-common-actions');
       menuItems.replaceChildren(
@@ -250,6 +253,14 @@
           }
           if (action.track) entry.dataset.track = action.track;
           entry.textContent = action.label;
+          if (action.id === 'voice-follow') {
+            entry.setAttribute('role', 'switch');
+            entry.setAttribute('aria-checked', String(window.AstroVoice.follow));
+            entry.addEventListener('click', () => {
+              window.AstroVoice.setFollow(!window.AstroVoice.follow);
+              entry.setAttribute('aria-checked', String(window.AstroVoice.follow));
+            });
+          }
           if (action.id === 'crew-visits') {
             entry.setAttribute('role', 'switch');
             entry.setAttribute('aria-label', action.label);

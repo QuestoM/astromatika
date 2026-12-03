@@ -2,7 +2,7 @@ import './viewport.js';
 import { tracks, catalogRoute } from './catalog.js';
 import { load, save, hasStorage } from './storage.js';
 import { icon } from './icons.js';
-import { home, areaView, library, logbook, gamePath, lastKey, fitDeck } from './views.js';
+import { home, areaView, library, logbook, passportView, gamePath, lastKey, fitDeck } from './views.js';
 
 const main = document.querySelector('#content');
 const styles = new Map();
@@ -51,7 +51,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    link.href = './' + id + '.css?v=' + (id === 'research' ? 4 : id === 'science' ? 9 : 8);
+    link.href = './' + id + '.css?v=' + (id === 'research' ? 5 : id === 'science' ? 9 : 8);
     styles.set(id, ready);
     document.head.append(link);
   }
@@ -79,7 +79,7 @@ async function render() {
   main.dataset.view = track ? 'game' : 'map';
   main.classList.toggle('sc-main', track?.style === 'science');
   document.body.classList.toggle('playing', !!track);
-  const title = track?.title || area?.node.title || (id === 'log' ? 'יומן הטיסה' : id === 'games' ? 'כל המשחקים' : 'מפת האקדמיה');
+  const title = track?.title || area?.node.title || (id === 'passport' ? 'דרכון התגליות' : id === 'log' ? 'יומן הטיסה' : id === 'games' ? 'כל המשחקים' : 'מפת האקדמיה');
   document.title = 'אסטרו־מתיקה · ' + title;
   const headerContext = area ? hash.split('/')[1] : id;
   const lastTrack = load(lastKey).track;
@@ -96,6 +96,17 @@ async function render() {
       }
     : null;
   document.querySelector('academy-header').setContext(headerContext, resume);
+  const areaId = area?.area.id || track?.area || (['morse','typing'].includes(id) ? 'skills' : null);
+  const guideId = areaId ? 'area-' + areaId : ({ map: 'home', content: 'home' }[id] || id);
+  const voice = window.AstroVoice;
+  const guide = window.AstroVoiceLines?.[guideId];
+  voice.setNarration({
+    id: area?.subject ? hash : guideId,
+    speaker: guide?.speaker || voice.speakerFor(areaId),
+    guideId,
+    text: area?.subject ? [area.node.title, area.node.description].filter(Boolean).join('. ') : guide?.text,
+    auto: !track,
+  });
   main.removeAttribute('aria-busy');
   if (track && window.AstroAccounts?.status().restoring) {
     main.innerHTML = '<div class="st-loading" role="status">מחכות לחיבור כדי לטעון את המשחק השמור בחשבון…</div>';
@@ -114,6 +125,10 @@ async function render() {
       const owner = window.AstroAccounts?.scope();
       dispose = mount(panel, {
         path: hash.split('/').slice(1),
+        setNarration: (context) => {
+          if (serial === generation) voice.setNarration({ guideId, ...context });
+        },
+        stopNarration: () => { if (serial === generation) voice.stop(); },
         setHeaderActions: (actions) => {
           if (serial === generation)
             document.querySelector('academy-header').setGameActions(actions);
@@ -138,6 +153,7 @@ async function render() {
     }
     main.removeAttribute('aria-busy');
   } else if (id === 'log') main.innerHTML = logbook();
+  else if (id === 'passport') main.innerHTML = passportView(hash.split('/').slice(1));
   else if (id === 'games') main.innerHTML = library(hash.split('/')[1]);
   else if (area) main.innerHTML = areaView(area);
   else if (['home', 'map', 'content'].includes(id)) main.innerHTML = home();
@@ -145,9 +161,15 @@ async function render() {
     main.innerHTML =
       '<div class="st-empty"><h1>הכתובת הזאת לא נמצאה במפה</h1><a href="#home">בחזרה למפת האקדמיה</a></div>';
   if (!track) {
+    const passportId = main.querySelector('[data-passport-voice]')?.dataset.passportVoice;
+    if (passportId) {
+      const speaker = voice.speakerFor(hash.split('/')[1]);
+      voice.setNarration({ id: passportId, speaker: window.AstroVoiceLines?.[passportId]?.speaker || speaker,
+        text: main.querySelector('.pp-letter')?.innerText, guideId: 'passport' });
+    }
     dispose = fitDeck(main);
     const crewSlot = main.querySelector('[data-area-host]');
-    if (crewSlot) globalThis.AstroCrew.show(crewSlot, crewSlot.dataset.areaHost, 'welcome', hash);
+    if (crewSlot) globalThis.AstroCrew.show(crewSlot, crewSlot.dataset.areaHost, crewSlot.hasAttribute('data-passport-crew') ? 'complete' : 'welcome', hash);
   }
   if (moving) {
     main.focus({ preventScroll: true });
@@ -181,6 +203,7 @@ window.addEventListener('pageshow', (e) => {
 window.addEventListener('academy-account-status', updateNote);
 function clearMounted(skipSave = false) {
   ++generation;
+  window.AstroVoice.stop();
   const old = dispose;
   dispose = undefined;
   discardOutgoing = skipSave;

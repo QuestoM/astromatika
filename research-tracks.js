@@ -35,6 +35,11 @@ export const research = {
       return { items: m.quantBank, guides: m.quantGuides };
     },
   },
+  logic: {
+    title: 'לשכת בלשי ההיגיון', subject: 'מסקנות מרמזים', art: 'analogy-observatory.webp',
+    intro: 'עקבי אחרי העדויות, סדרי את הרמזים וגלי מה חייב להיות נכון.',
+    color: '#495b88', symbol: '◇', load: () => import('./logic-bank.js').then(m => m.logicBank),
+  },
   ...schoolStations,
   expedition: {
     title: 'מסע חקר משולב',

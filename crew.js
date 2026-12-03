@@ -174,6 +174,7 @@
     const wrapper = document.createElement('div');
     wrapper.className = 'crew-appearance';
     wrapper.dataset.speaker = member.id;
+    wrapper.dataset.moment = moment;
     wrapper.dataset.visit = area === speaker ? 'host' : 'guest';
     const img = document.createElement('img');
     img.className = 'crew-face';
