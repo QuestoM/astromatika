@@ -148,7 +148,7 @@ function paint(focus = false) {
         : '') +
       (api.hasGuest() && !s.user
         ? '<label class="aa-check"><input type="checkbox" name="attach" ' +
-          (register || api.requestedGuestTransfer() ? 'checked' : '') +
+          (register || api.requestedGuestTransfer?.() ? 'checked' : '') +
           '> לצרף את ההתקדמות מהמכשיר הזה</label>'
         : '') +
       '<div class="aa-message" role="alert"></div><div class="aa-buttons"><button class="aa-primary" type="submit">' +
