@@ -57,9 +57,23 @@ jobs:
           app_location: dist-cloud
           skip_app_build: true
           api_location: api
-  pages:
+  pages_build:
     needs: cloud
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      artifact_name: ${{ steps.artifact.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/build-cloud.mjs dist-cloud --pages
+      - id: artifact
+        run: echo "name=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: dist-cloud
+  pages:
+    needs: pages_build
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -69,11 +83,8 @@ jobs:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - run: node scripts/build-cloud.mjs dist-cloud --pages
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist-cloud
       - id: publish
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.pages_build.outputs.artifact_name }}

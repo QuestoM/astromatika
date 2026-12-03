@@ -392,8 +392,17 @@ async function science(page, base, portrait, landscape) {
     '[data-sc="read-next"]',
   );
   assert.equal(await restored.inputValue(), chosen, 'lunar touch setting did not persist');
-  await page.setViewportSize(portrait);
-  await fits(page, 'resumed lunar bench');
+  for (let turn = 0; turn < 3; turn++) {
+    await page.setViewportSize(landscape);
+    await afterLayout(page);
+    await page.setViewportSize(portrait);
+    await fits(page, 'resumed lunar bench');
+  }
+  await tap(page, '[data-sc="enlarge"]');
+  await page.locator('.sc-theater').waitFor();
+  await tap(page, '[data-sc="enlarge"]');
+  await tap(page, '[data-sc="lesson-replay"]');
+  await page.locator('[data-phase="lesson-intro"]').waitFor();
 }
 async function book(page, base) {
   await page.goto(base + 'brand.html#science');
