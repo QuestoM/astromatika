@@ -339,7 +339,7 @@ test('research completed-flight identity prevents retired draft resurrection; co
     { ...l, last: { quant: { id: 'q1' } }, stats: { quant: { rounds: 1, best: 2 } } },
     { ...l, last: { quant: { id: 'q2' } }, stats: { quant: { rounds: 1, best: 4 } } },
   );
-  assert.deepEqual(merged.stats.quant, { rounds: 2, best: 4 });
+  assert.deepEqual(merged.stats.quant, { rounds: 2, best: 4, bestCorrect: 4 });
 });
 
 const scene = { id: 'sample', duration: 2, challenges: [{ answer: 0 }, { answer: 0 }, { answer: 0 }] };
@@ -465,4 +465,32 @@ test('switching curriculum parks the newest compatible classic Morse checkpoint 
   assert.deepEqual(m.run, guided);
   assert.deepEqual(m.legacyRun, advanced);
   assert.deepEqual(merge('morse', b, l, m), m);
+});
+
+test('research sync retains the highest actual score even when the merged notebook changes', () => {
+  const base = { version: 1, stats: {quant: {rounds: 1, best: 2}}, last: {
+    quant: {id: 'old', results: Array.from({length: 5}, () => ({correct: true})), clean: 2},
+  }};
+  const local = { ...base, stats: {quant: {rounds: 2, best: 3, bestCorrect: 3}},
+    last: {quant: {id: 'one', results: [], clean: 3}} };
+  const remote = { ...base, stats: {quant: {rounds: 2, best: 4}},
+    last: {quant: {id: 'two', results: [], clean: 4}} };
+  assert.deepEqual(merge('research', base, local, remote).stats.quant,
+    { rounds: 3, best: 4, bestCorrect: 5 });
+});
+
+test('an interrupted station tour merges without changing the mission or losing replay', () => {
+  const first = { id: 'first-visit', phase: 'intro', t: 0, params: { pulse: 0.5 } };
+  const base = sceneRecord({ lesson: first, mastered: true, clean: [1, 2] });
+  const a = { ...base, lesson: { ...first, phase: 'change', t: 5 } };
+  const b = { ...base, lesson: { ...first, phase: 'observe', t: 1.5 } };
+  const merged = (initial, local, remote) =>
+    merge('physics', scienceDoc(initial), scienceDoc(local), scienceDoc(remote)).scenes.sample;
+  assert.equal(merged(base, a, b).lesson.phase, 'change');
+  assert.deepEqual(merged(base, b, a).clean, [1, 2]);
+  const done = { ...a, lesson: { ...a.lesson, phase: 'done' } };
+  assert.equal(merged(base, a, done).lesson.phase, 'done');
+  const replay = { ...done, lesson: { ...first, id: 'a-replay' } };
+  assert.deepEqual(merged(done, replay, done).lesson, replay.lesson);
+  assert.equal(merged(a, done, { ...a, lesson: undefined }).lesson.phase, 'done');
 });

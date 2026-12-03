@@ -8,6 +8,7 @@ export const initialScience = (raw) => ({
 export const sceneRecord = (raw) => ({
   revision: raw?.revision || 0,
   reference: raw?.reference || null,
+  lesson: raw?.lesson || null,
   attempts: raw?.attempts || 0,
   discoveries: raw?.discoveries || 0,
   clean: [...new Set(raw?.clean || [])],
@@ -126,4 +127,23 @@ export function finishComparison(scene, record) {
     .map(Number);
   record.mastered ||= hasMastered(['prediction'], { prediction: record.clean.length }, 2);
   return true;
+}
+
+export const lessonPhases = ['intro', 'observe', 'change', 'repeat', 'explain', 'skipped', 'done'];
+export function lessonInProgress(lesson) {
+  return !!lesson && lessonPhases.slice(0, 5).includes(lesson.phase);
+}
+export function needsFirstLesson(scene, record) {
+  if (record.lesson || record.run || record.reference || record.mastered || record.guidedDone ||
+      record.attempts || record.discoveries || record.clean.length || record.history.length) return false;
+  if (record.free?.t) return false;
+  return scene.controls.every((c) => (record.free?.params?.[c.id] ?? c.value) === c.value);
+}
+export function startLesson(scene, replay = false) {
+  return {
+    id: replay ? globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random() : 'first-visit',
+    phase: 'intro',
+    t: 0,
+    params: settings(scene, scene.challenges[0].setup),
+  };
 }

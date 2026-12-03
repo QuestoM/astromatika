@@ -598,7 +598,7 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
 }
 </style>
 <link rel="stylesheet" href="./academy-header.css?v=4">
-<script src="./accounts.js?v=2"></script>
+<script src="./accounts.js?v=3"></script>
 <script src="./academy-header.js?v=11"></script>
 <link rel="stylesheet" href="./crew.css?v=2">
 <script src="./crew.js?v=2"></script>
@@ -1500,7 +1500,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
         for (const [i, entry] of choices.entries()) {
           const q = questions[i];
           const correct = entry.selected === q.answer;
-          history.push({ q, selected: entry.selected, correct, firstTry: correct && entry.firstTry === true });
+          history.push({ q, selected: entry.selected, correct, firstTry: correct && entry.firstTry === true, usedHint: entry.usedHint });
         }
         solved = !exam && history.length > index;
         mistakes = !exam && Array.isArray(draft.mistakes)
@@ -1514,7 +1514,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     function checkpoint() {
       if (!finished) return onCheckpoint({
         index, selected, mistakes, hintVisible, usedHint,
-        history: history.map(({ selected, firstTry }) => ({ selected, firstTry }))
+        history: history.map(({ selected, firstTry, usedHint }) => ({ selected, firstTry, usedHint }))
       });
     }
     let clickedFinish = false, endView = "summary", reviewIndex = 0, showSolution = false;
@@ -1549,7 +1549,8 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     };
     function result2() {
       const correct = history.filter((item) => item.correct).length;
-      return { world, level, score: correct * 10, firstTry: history.filter((item) => item.firstTry).length, mode };
+      const hinted = history.filter(item => item.usedHint === true).length;
+      return { world, level, correct, score: correct * 10, hinted, mode };
     }
     function finish() {
       if (finished) return;
@@ -1581,7 +1582,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       const q = questions[index];
       const correct = selected === q.answer;
       if (exam || correct) {
-        history.push({ q, selected, correct, firstTry: correct && !mistakes.length && !usedHint });
+        history.push({ q, selected, correct, firstTry: correct && !mistakes.length && !usedHint, usedHint });
         if (exam) {
           next();
           return;
@@ -1687,7 +1688,8 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
         return;
       }
       if (finished) {
-        const { score, firstTry } = result2();
+        const { score, correct, hinted } = result2();
+        const hintNote = hinted === 1 ? "ביקשת רמז בחידה אחת." : "ביקשת רמז ב־" + hinted + " חידות.";
         if (endView === "review") {
           const item = history[reviewIndex], problem = item.q;
           const body = showSolution
@@ -1710,7 +1712,8 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
         }
         dialog.innerHTML = `<div class="flight-stage">${head}<div class="flight-center"><section class="flight-result">
         <h2 class="flight-result-title" tabindex="-1">${exam ? "\u05D4\u05E9\u05DC\u05DE\u05EA \u05D0\u05EA \u05D8\u05D9\u05E1\u05EA \u05D4\u05DE\u05D1\u05D7\u05DF!" : daily ? "\u05D4\u05E9\u05DC\u05DE\u05EA \u05D0\u05EA \u05D4\u05D0\u05EA\u05D2\u05E8 \u05D4\u05D9\u05D5\u05DE\u05D9!" : "\u05D4\u05DE\u05E9\u05D9\u05DE\u05D4 \u05D4\u05D5\u05E9\u05DC\u05DE\u05D4!"}</h2>
-        <div class="flight-totals"><div><strong dir="ltr">+${score}</strong><span>\u05E0\u05E7\u05D5\u05D3\u05D5\u05EA \u05E0\u05D9\u05E1\u05D9\u05D5\u05DF</span></div><div><strong><bdi dir="ltr">${firstTry} / ${total}</bdi></strong><span>${exam ? "\u05EA\u05E9\u05D5\u05D1\u05D5\u05EA \u05E0\u05DB\u05D5\u05E0\u05D5\u05EA" : "פתרונות עצמאיים בניסיון ראשון"}</span></div></div>
+        <div class="flight-totals"><div><strong><bdi dir="ltr">${correct} / ${total}</bdi></strong><span>תשובות נכונות</span></div><div><strong dir="ltr">+${score}</strong><span>נקודות ניסיון</span></div></div>
+        ${hinted && history.every(item => typeof item.usedHint === "boolean") ? `<p class="flight-hint-note">${hintNote}</p>` : ""}
         <div class="flight-actions result-tools"><button data-action="${exam ? "review" : "quit"}" class="flight-primary">${exam ? "מחברת הפתרונות" : "למפת הכוכבים"} ${icon("back", 18)}</button><button data-action="${exam ? "quit" : "landing"}" class="flight-secondary">${exam ? "למפת הכוכבים" : "נחיתת בונוס"}</button></div>
         ${exam ? "" : '<button data-action="review" class="flight-secondary">מחברת הפתרונות</button><div data-completion-crew></div>'}
         </section></div></div>`;
@@ -1729,7 +1732,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
         const feedback = solved
           ? `<section class="flight-feedback flight-right" tabindex="-1"><div>${icon("check", 19)}<strong>נכון!</strong></div><details class="math-solution"><summary>דרך הפתרון</summary><p>${escape(q.explanation)}</p></details></section>`
           : mistakes.length && !hintVisible
-            ? `<section class="flight-feedback flight-again" tabindex="-1"><div>${icon("retry", 17)}<strong>נסי תשובה אחרת.</strong></div><p>${escape(q.hint)}</p></section>`
+            ? `<section class="flight-feedback flight-again" tabindex="-1"><div>${icon("retry", 17)}<strong>נסי תשובה אחרת.</strong></div></section>`
             : "";
         const options = q.options.map((opt, i) => {
           const css = solved && i === q.answer ? "is-correct" : mistakes.includes(i) ? "is-missed" : selected === i ? "is-selected" : "";
@@ -2129,7 +2132,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     if (!draft) return null;
     return JSON.stringify([draft.id, draft.seed, draft.day, draft.index, draft.selected ?? null,
       draft.mistakes || [], !!draft.hintVisible, !!draft.usedHint,
-      Array.isArray(draft.history) ? draft.history.map(e => [e?.selected, !!e?.firstTry]) : []]);
+      Array.isArray(draft.history) ? draft.history.map(e => [e?.selected, !!e?.firstTry, e?.usedHint]) : []]);
   }
   function dismissFlight(binding) {
     if (flight !== binding) return;

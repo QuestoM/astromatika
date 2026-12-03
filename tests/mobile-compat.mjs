@@ -289,7 +289,6 @@ async function research(page, base, portrait, landscape) {
   for (const [index, mode] of ['analogies', 'context', 'quant', 'expedition'].entries()) {
     await page.goto(base + '#' + mode);
     await tap(page, '[data-rq="start"]');
-    if (mode !== 'expedition') await tap(page, '[data-rq="try"]');
     await page.locator('.rq-play').waitFor();
     await page.setViewportSize(index % 2 ? landscape : portrait);
     await fits(page, mode + ' prompt');
@@ -340,6 +339,8 @@ async function science(page, base, portrait, landscape) {
   await page.locator('.sc-map').waitFor();
   await fits(page, 'physics atlas');
   await tap(page, '.sc-map-hero a[href="#physics/inertia"]');
+  await fits(page, 'guided tour introduction');
+  await tap(page, '[data-sc=lesson-skip]');
   await page.locator('canvas.sc-instrument').waitFor();
   await fits(page, 'physics bench');
   await tap(page, '[data-sc="pin"]');
@@ -364,6 +365,8 @@ async function science(page, base, portrait, landscape) {
   await page.goto(base + '#astronomy');
   await page.locator('.sc-map').waitFor();
   await tap(page, '.sc-map-hero a[href="#astronomy/lunar-phases"]');
+  await fits(page, 'guided tour introduction');
+  await tap(page, '[data-sc=lesson-skip]');
   const canvas = page.locator('.sc-instrument');
   await canvas.waitFor();
   const rect = await canvas.boundingBox(),

@@ -6,8 +6,8 @@ export const science = {
     accent: '#23796f',
     pale: '#d8efe6',
     first: 'inertia',
-    invitation: 'דחיפה אחת. מה יקרה כשתפסיקי לדחוף?',
-    primary: 'אל מסילת הניסוי',
+    invitation: 'ניצה תראה לך מה לחפש. תוכלי לדחוף מעבורת ולגלות מה קורה כשהמנוע כבה.',
+    primary: 'לסיור עם ניצה',
     noun: 'ניסויים',
     groups: [
       {
@@ -35,8 +35,8 @@ export const science = {
     accent: '#64529d',
     pale: '#ece5fa',
     first: 'lunar-phases',
-    invitation: 'הזיזי את הירח. מה תראי מכדור הארץ?',
-    primary: 'אל טלסקופ הירח',
+    invitation: 'עם לירה תראי את הירח משני מקומות ותגלי מתי רואים סהר ומתי ירח מלא.',
+    primary: 'לסיור עם לירה',
     noun: 'תצפיות',
     groups: [
       { name: 'השמיים שלנו', ids: ['lunar-phases', 'rotation', 'seasons'] },

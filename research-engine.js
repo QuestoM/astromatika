@@ -1,8 +1,14 @@
 import { recordAttempt, reviewPriority } from './mastery.js';
+import { bestCorrect, correctCount } from './research-score.js';
 import { domains } from './research-tracks.js';
 
 export function readResearch(raw = {}) {
   const s = raw?.version === 1 ? raw : {};
+  const runs = { ...s.runs };
+  for (const [mode, run] of Object.entries(runs)) {
+    if (run?.current?.phase === 'model')
+      runs[mode] = { ...run, current: { ...run.current, phase: 'question' } };
+  }
   return {
     version: 1,
     draws: s.draws || {},
@@ -12,7 +18,7 @@ export function readResearch(raw = {}) {
     skills: s.skills || {},
     due: s.due || {},
     taught: s.taught || {},
-    runs: s.runs || {},
+    runs,
     last: s.last || {},
     stats: s.stats || {},
     tick: s.tick || 0,
@@ -192,27 +198,16 @@ function drawQuestion(s, run, banks, random) {
   pool = least(pool, (q) => s.scenes[q.group] || 0);
   pool = least(pool, (q) => s.draws[q.key] || 0);
   const q = pick(pool, random);
-  const lessonKey = q.lesson ? q.group : q.skill;
-  const model = !mixed && (!s.taught[lessonKey] || s.due[q.skill]?.misses >= 2);
   run.current = {
     key: q.key,
     variant: s.revisits[q.key] || 0,
     order: shuffled([0, 1, 2, 3], random),
-    phase: model ? 'model' : 'question',
-    guided: model,
+    phase: 'question',
     hinted: false,
   };
   s.revisits[q.key] = run.current.variant + 1;
   s.draws[q.key] = s.scenes[q.group] = ++s.tick;
   for (const key of pairKeys(q)) s.pairs[key] = s.tick;
-}
-export function acceptModel(s, run, index) {
-  const c = run.current;
-  if (c.phase !== 'model') return false;
-  c.phase = 'question';
-  const q = index.byId.get(c.key);
-  s.taught[q.lesson ? q.group : q.skill] = true;
-  return true;
 }
 export function revealHint(run) {
   if (run.current?.phase !== 'question') return false;
@@ -239,6 +234,8 @@ export function answerQuestion(s, run, index, choice) {
   }
   e.proof[lvl] = proof;
   s.skills[q.skill] = e;
+  // Feedback after the choice teaches the item before it appears in a transfer task.
+  s.taught[q.lesson ? q.group : q.skill] = true;
   s.answers++;
   if (!correct || assisted)
     s.due[q.skill] = {
@@ -265,7 +262,11 @@ export function nextQuestion(s, run, banks, random = Math.random) {
   if (run.index === run.size) {
     const clean = run.results.filter((r) => r.correct && !r.assisted).length;
     const stats = s.stats[run.mode] || { rounds: 0, best: 0 };
-    s.stats[run.mode] = { rounds: stats.rounds + 1, best: Math.max(stats.best, clean) };
+    s.stats[run.mode] = {
+      rounds: stats.rounds + 1,
+      best: Math.max(stats.best, clean),
+      bestCorrect: Math.max(bestCorrect(s, run.mode), correctCount(run)),
+    };
     s.last[run.mode] = { id: run.id, results: run.results, focus: run.focus, clean };
     delete s.runs[run.mode];
     return true;

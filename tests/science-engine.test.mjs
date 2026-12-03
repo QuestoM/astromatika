@@ -11,6 +11,9 @@ import {
   commitPrediction,
   finishComparison,
   finishObservation,
+  startLesson,
+  needsFirstLesson,
+  lessonInProgress,
 } from '../science-engine.js';
 import { extraDiscoveries } from '../science-discoveries.js';
 
@@ -145,5 +148,30 @@ test('all 75 mystery settings remain hidden until the learner commits and surviv
       assert.ok(finishComparison(s, rec));
       assert.deepEqual(rec.clean, [r.index]);
     }
+  }
+});
+
+test('every beginner tour changes exactly one reachable setting and keeps earlier work', async () => {
+  const { scienceLessons } = await import('../science-lessons.js');
+  for (const s of scenes) {
+    const lesson = scienceLessons[s.id];
+    for (const field of ['intro', 'look', 'change', 'explain']) assert.ok(lesson[field]?.trim(), s.id);
+    const { a, b, changed } = scenario(s, { index: 0 });
+    assert.equal(changed.length, 1);
+    const initial = startLesson(s);
+    assert.ok(lessonInProgress(initial));
+    assert.deepEqual(initial.params, a);
+    assert.notDeepEqual(a, b);
+    assert.ok(needsFirstLesson(s, sceneRecord()));
+    assert.ok(needsFirstLesson(s, sceneRecord({ free: { t: 0, params: settings(s) } })));
+    for (const data of [
+      { free: { t: 0.6, params: a } }, { free: { t: 0, params: { [changed[0].id]:
+        a[changed[0].id] === changed[0].value ? b[changed[0].id] : a[changed[0].id] } } },
+      { run: { phase: 'predict' } }, { mastered: true }, { attempts: 1 }, { reference: a },
+      { lesson: initial }, { lesson: { ...initial, phase: 'done' } },
+      { lesson: { ...initial, phase: 'skipped' } },
+    ]) assert.equal(needsFirstLesson(s, sceneRecord(data)), false);
+    assert.notEqual(startLesson(s, true).id, initial.id);
+    assert.equal(lessonInProgress({ ...initial, phase: 'done' }), false);
   }
 });

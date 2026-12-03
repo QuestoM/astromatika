@@ -1,4 +1,5 @@
 // The map and journal only load metadata. Question banks load when a research game opens.
+import { bestCorrect, correctCount } from './research-score.js';
 import { schoolStations } from './school-tracks.js';
 export const research = {
   analogies: {
@@ -72,18 +73,19 @@ export function researchTracks() {
           const run = state.runs?.[mode],
             stats = state.stats?.[mode],
             total = mode === 'expedition' ? 20 : 5;
-          const best = Math.max(0, Math.min(total, Number(stats?.best) || 0));
-          const rounds = Math.max(0, Number(stats?.rounds) || 0);
+          const atResults = run?.results?.length === total && run.id !== state.last?.[mode]?.id;
+          const best = Math.min(total, Math.max(bestCorrect(state, mode), atResults ? correctCount(run) : 0));
+          const rounds = Math.max(state.last?.[mode] ? 1 : 0, Number(stats?.rounds) || 0) + Number(atResults);
           return {
             done: best,
             label: rounds
-              ? 'שיא עצמאי · ' + best + ' מתוך ' + total
+              ? 'שיא תשובות נכונות · ' + best + ' מתוך ' + total
               : run
                 ? 'סיבוב בתהליך'
                 : 'טרם הושלם סיבוב',
             detail: rounds ? 'סיבובים שהושלמו · ' + rounds : '',
             resume: !!run,
-            journal: run
+            journal: atResults ? 'למשוב ולתוצאות הסיבוב' : run
               ? 'אפשר להמשיך בחידה ' + Math.min(total, run.index + 1) + ' מתוך ' + total
               : rounds
                 ? 'סיבובים שהושלמו · ' + rounds

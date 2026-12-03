@@ -79,10 +79,12 @@ try {
   // A second instrument shares one physics document. Its writes and their
   // acknowledgements must not remount the experiment already open in tab one.
   await a.goto(fixture.base + '/#physics/inertia/mission');
+  await a.locator('[data-sc=lesson-skip]:visible').first().click();
   await a.locator('.sc-instrument').waitFor();
   const canvas = await a.locator('canvas.sc-instrument').first().elementHandle();
   const secondTab = await a.context().newPage();
   await secondTab.goto(fixture.base + '/#physics/lever-balance/mission');
+  await secondTab.locator('[data-sc=lesson-skip]:visible').first().click();
   await secondTab.locator('.sc-instrument').waitFor();
   await secondTab.evaluate(() => AstroAccounts.sync());
   await a.waitForFunction(() => AstroAccounts.load('astromatika.physics.v1').last === 'lever-balance');

@@ -72,9 +72,7 @@ async function play(page) {
   for (const mode of Object.keys(research)) {
     await page.goto(site.base + '/#' + mode);
     await page.locator('[data-rq=start]').click();
-    const example = page.locator('[data-rq=try]');
-    await example.or(page.locator('.rq-play')).first().waitFor();
-    if (await example.isVisible()) await example.click();
+    await page.locator('.rq-play').waitFor();
     const choices = page.locator('[data-rq=choices]');
     if (await choices.isVisible()) await choices.click();
     await page.locator('[data-choice]:visible').first().click();
@@ -86,8 +84,17 @@ async function play(page) {
   for (const [area, group] of Object.entries(science)) {
     for (const scene of await group.load()) {
       await page.goto(site.base + '/#' + area + '/' + scene.id + '/mission');
+      await page.locator('[data-sc=lesson-skip]:visible').first().click();
       await page.locator('[data-sc=play]:visible').first().click();
       await page.waitForFunction(([key, id]) => AstroAccounts.load(key).scenes?.[id]?.run?.phase === 'tune', [scienceKey(area), scene.id]);
+    }
+    // Leave one guided tour halfway through, alongside the already-started mission.
+    if (area === 'physics') {
+      await page.goto(site.base + '/#physics/' + group.first + '/mission');
+      await page.locator('academy-header .ac-trigger').click();
+      await page.getByRole('button', { name: 'הדרכה עם ' + group.host, exact: true }).click();
+      await page.locator('[data-sc=lesson-start]').click();
+      await page.locator('.sc-app[data-phase=lesson-observe]').waitFor();
     }
   }
   return runs;
@@ -110,10 +117,14 @@ async function verify(page, runs) {
   }
   for (const [area, group] of Object.entries(science)) {
     const record = await read(page, scienceKey(area));
-    for (const scene of await group.load())
+    for (const scene of await group.load()) {
+      const lesson = area === 'physics' && scene.id === group.first ? 'observe' : 'skipped';
+      assert.equal(record.scenes?.[scene.id]?.lesson?.phase, lesson, area + '/' + scene.id);
       assert.equal(record.scenes?.[scene.id]?.run?.phase, 'tune', area + '/' + scene.id);
+    }
     await page.goto(site.base + '/#' + area + '/' + group.first + '/mission');
-    await page.locator('[data-sc=predict]').first().waitFor();
+    if (area === 'physics') await page.locator('.sc-app[data-phase=lesson-observe]').waitFor();
+    else await page.locator('[data-sc=predict]').first().waitFor();
   }
 }
 

@@ -1,6 +1,8 @@
 // Inputs are decoded JSON snapshots. The base is the last mutually acknowledged
 // snapshot, never just the last local read. This module has no storage or network side effects.
+import { bestCorrect } from './research-score.js';
 import { foundationPhases } from './morse-intro.js';
+import { lessonPhases } from './science-engine.js?v=3';
 
 const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'station'];
 export const PROGRESS_KEYS = Object.freeze(domainNames.map((name) => 'astromatika.' + name + '.v1'));
@@ -411,6 +413,7 @@ function mergeResearch(b, l, r, guest) {
       out.stats[mode] = {
         rounds: max(base + newIds.size, l.stats?.[mode]?.rounds, r.stats?.[mode]?.rounds),
         best: max(b.stats?.[mode]?.best, l.stats?.[mode]?.best, r.stats?.[mode]?.best),
+        bestCorrect: max(...[b, l, r].map((s) => bestCorrect(s, mode))),
       };
     }
   }
@@ -507,6 +510,9 @@ function mergeScene(b = {}, l = b, r = b, guest) {
     if (l.run.helped || r.run.helped) run = { ...run, helped: true };
   }
   out.run = run || null;
+  if (b.lesson || l.lesson || r.lesson)
+    out.lesson = draft(b.lesson, l.lesson ?? b.lesson, r.lesson ?? b.lesson, guest, (x) => x.id,
+      (x) => [phaseRank(x.phase, lessonPhases), Number(x.t) || 0]) || null;
   const revision = max(b.revision, l.revision, r.revision);
   const sameContent = (s) => same({ ...out, revision: 0 }, { ...s, revision: 0 });
   out.revision = revision + (sameContent(l) || sameContent(r) ? 0 : 1);

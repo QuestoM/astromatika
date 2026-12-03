@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { schoolStations } from '../school-tracks.js';
-import { questionIndex, startFlight, readResearch, acceptModel, answerQuestion, nextQuestion } from '../research-engine.js';
+import { questionIndex, startFlight, readResearch, answerQuestion, nextQuestion } from '../research-engine.js';
 
 for (const [id, station] of Object.entries(schoolStations)) {
   test(id + ' has distinct playable choices and advances from examples to independent work', async () => {
@@ -23,8 +23,8 @@ for (const [id, station] of Object.entries(schoolStations)) {
           const q = index.byId.get(run.current.key);
           assert.equal(q.family, family);
           if (q.transfer) assert.equal(state.taught[q.group], true);
-          if (run.current.phase === 'model') acceptModel(state, run, index);
-          else independent++;
+          assert.equal(run.current.phase, 'question');
+          if (!run.current.hinted) independent++;
           answerQuestion(state, run, index, q.answer);
           levels.add(q.level);
           nextQuestion(state, run, index, () => 0.42);

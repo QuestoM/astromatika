@@ -175,7 +175,7 @@
   }
   let mergeModule;
   const merger = () =>
-    (mergeModule ??= import('./progress-merge.js?v=2').catch((err) => {
+    (mergeModule ??= import('./progress-merge.js?v=3').catch((err) => {
       mergeModule = null;
       throw err;
     }));

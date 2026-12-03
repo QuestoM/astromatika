@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { domains, research } from '../research-tracks.js';
+import { domains, research, researchTracks } from '../research-tracks.js';
 import {
   readResearch,
   startFlight,
-  acceptModel,
   answerQuestion,
   revealHint,
   nextQuestion,
@@ -27,8 +26,8 @@ function finish(s, mode, random, policy = 'clean') {
   while (s.runs[mode]) {
     const c = run.current,
       q = presented(index, c);
-    drawn.push({ ...q, variant: c.variant, model: c.phase === 'model' });
-    if (c.phase === 'model') acceptModel(s, run, index);
+    assert.equal(c.phase, 'question');
+    drawn.push({ ...q, variant: c.variant });
     if (policy === 'hint') revealHint(run);
     const selected = policy === 'miss' ? (q.answer + 1) % 4 : q.answer;
     assert.ok(answerQuestion(s, run, index, selected));
@@ -64,8 +63,7 @@ test('short flights change subject families and actual stems even after repeated
     const s = readResearch(),
       r = rng(1),
       visited = new Set();
-    let previous = new Set(),
-      models = 0;
+    let previous = new Set();
     for (let n = 0; n < 30; n++) {
       const round = finish(s, 'analogies', r, policy),
         ids = new Set(round.map((q) => q.id));
@@ -73,13 +71,12 @@ test('short flights change subject families and actual stems even after repeated
       assert.ok([...ids].every((id) => !previous.has(id)));
       round.forEach((q) => {
         visited.add(q.family);
-        models += Number(q.model);
       });
       previous = ids;
     }
     assert.equal(visited.size, Object.keys(banks.analogies.guides).length);
     if (policy !== 'clean') {
-      assert.ok(models > 12);
+      assert.ok(Object.keys(s.due).length > 0);
       assert.ok(Object.values(s.skills).every((e) => e.clean === 0));
     }
   }
@@ -120,7 +117,6 @@ test('returning to a passage changes its transfer exercise and the journal can r
     alternate = presented(index, c);
   assert.equal(alternate.context, original.context);
   assert.notDeepEqual(alternate.choices, original.choices);
-  acceptModel(s, run, index);
   answerQuestion(s, run, index, alternate.answer);
   assert.equal(run.results[0].correct, true);
   assert.deepEqual(presented(index, run.results[0]).choices, alternate.choices);
@@ -131,12 +127,10 @@ test('a miss is revisited on a different problem after an intervening decision',
     r = rng(3),
     flight = startFlight(s, 'quant', index, r);
   const first = presented(index, flight.current);
-  acceptModel(s, flight, index);
   answerQuestion(s, flight, index, (first.answer + 1) % 4);
   nextQuestion(s, flight, index, r);
   const middle = presented(index, flight.current);
   assert.notEqual(first.skill, middle.skill);
-  if (flight.current.phase === 'model') acceptModel(s, flight, index);
   answerQuestion(s, flight, index, middle.answer);
   nextQuestion(s, flight, index, r);
   const retest = presented(index, flight.current);
@@ -159,7 +153,6 @@ test('chosen topics survive a reload and independent work advances the next leve
       run = startFlight(state, mode, index, random);
       const q = presented(index, run.current);
       assert.equal(q.family, family);
-      if (run.current.phase === 'model') acceptModel(state, run, index);
       answerQuestion(state, run, index, q.answer);
       nextQuestion(state, run, index, random);
     }
@@ -182,8 +175,48 @@ test('a later mistake schedules review while preserving an already earned level'
   const run = startFlight(s, 'quant', index, random, 'quant/survey');
   const q = presented(index, run.current);
   s.skills[q.skill] = { attempts: 2, clean: 2, counts: { 1: 2 }, proof: { 1: ['first', 'second'] } };
-  acceptModel(s, run, index);
   answerQuestion(s, run, index, (q.answer + 1) % 4);
   assert.equal(s.skills[q.skill].counts[1], 2);
   assert.equal(s.due[q.skill].group, q.group);
+});
+
+test('all correct answers earn the full round score, with independent evidence kept separately', () => {
+  const s = readResearch(), random = rng(18);
+  const run = startFlight(s, 'quant', index, random);
+  const track = researchTracks().quant;
+  for (let i = 0; i < 5; i++) {
+    const c = run.current;
+    assert.equal(c.phase, 'question');
+    assert.ok(!c.hinted && !c.guided);
+    if (i === 0) revealHint(run);
+    assert.ok(answerQuestion(s, run, index, presented(index, c).answer));
+    if (i === 4) assert.equal(track.summary(s).done, 5, 'visible immediately after the fifth answer');
+    nextQuestion(s, run, index, random);
+  }
+  assert.deepEqual(s.stats.quant, { rounds: 1, best: 4, bestCorrect: 5 });
+  assert.equal(s.last.quant.clean, 4);
+  assert.equal(track.summary(readResearch(JSON.parse(JSON.stringify(s)))).done, 5);
+});
+
+test('a legacy notebook restores the full score before and after a later round replaces it', () => {
+  const legacy = readResearch({version: 1, stats: {quant: {rounds: 1, best: 3}}, last: {
+    quant: {id: 'old', clean: 3, results: Array.from({length: 5}, (_, i) => ({correct: true, assisted: i < 2}))},
+  }});
+  assert.equal(researchTracks().quant.summary(legacy).done, 5);
+  finish(legacy, 'quant', rng(19), 'miss');
+  assert.deepEqual(legacy.stats.quant, { rounds: 2, best: 3, bestCorrect: 5 });
+  assert.equal(legacy.last.quant.clean, 0);
+});
+
+test('an old guided round reopens on its actual question with previous assistance preserved', () => {
+  const s = readResearch();
+  const run = startFlight(s, 'context', index, rng(3));
+  Object.assign(run.current, {phase: 'model', guided: true});
+  const reopened = readResearch(s);
+  const restored = reopened.runs.context;
+  assert.equal(restored.current.phase, 'question');
+  assert.deepEqual(restored.current.order, run.current.order);
+  answerQuestion(reopened, restored, index, presented(index, restored.current).answer);
+  assert.equal(restored.results[0].assisted, true);
+  assert.equal(restored.results[0].correct, true);
 });

@@ -1,10 +1,10 @@
+import { correctCount } from './research-score.js';
 import { research } from './research-tracks.js';
 import {
   presented,
   questionIndex,
   readResearch,
   startFlight,
-  acceptModel,
   revealHint,
   answerQuestion,
   nextQuestion,
@@ -169,7 +169,7 @@ export function mountResearch(root, api, mode, banks) {
           Array.from({ length: run.size }, (_, i) => {
             const result = run.results[i];
             const status = result
-              ? result.correct && !result.assisted
+              ? result.correct
                 ? 'clean'
                 : 'practice'
               : i === run.index
@@ -279,15 +279,12 @@ export function mountResearch(root, api, mode, banks) {
   }
   function headerTools() {
     const actions = [];
-    if (!tool && view === 'flight' && run.current.phase === 'question' && !run.current.guided) {
-      actions.push({
-        label: hintTitle,
-        run: () =>
-          change((s, r) => {
-            revealHint(r);
-            tool = 'hint';
-          }),
-      });
+    if (!tool && view === 'flight' && run.current.phase === 'question') {
+      for (const [name, label] of [['hint', hintTitle], ['example', 'דוגמה פתורה']])
+        actions.push({ label, run: () => change((s, r) => {
+          revealHint(r);
+          tool = name;
+        }) });
     }
     if (!tool && view === 'welcome' && state.last[mode])
       actions.push({
@@ -338,6 +335,12 @@ export function mountResearch(root, api, mode, banks) {
             ? button('review-next', 'החידה הבאה ←', 'rq-primary')
             : button('close', 'לסיום', 'rq-primary')),
       );
+    } else if (tool === 'example' && current) {
+      const guide = current.lesson || banks[domain].guides[current.family];
+      head = progressHeader(domain, 'דוגמה פתורה');
+      body = documentView(domain, guide.title,
+        para(guide.example, null, 'rq-example') + para(guide.match, null, 'rq-example') + para(guide.explanation),
+        button('close', 'חזרה לחידה', 'rq-primary'));
     } else if (tool === 'hint' && current) {
       head = progressHeader(domain, meta.title);
       body = documentView(
@@ -357,18 +360,19 @@ export function mountResearch(root, api, mode, banks) {
         button('start', mode === 'expedition' ? 'למסע · 20 חידות' : 'לסיבוב · 5 חידות', 'rq-primary') +
         '</div><div class="rq-welcome-crew"></div></section>';
     } else if (view === 'result' && last) {
-      const right = last.results.filter((x) => x.correct).length;
+      const right = correctCount(last);
       head = progressHeader(mode, meta.title);
       body =
         '<section class="rq-launch rq-finish" style="--cover:url(' +
         art(mode) +
-        ')"><div class="rq-launch-copy"><h2>המסע הושלם!</h2><p>' +
+        ')"><div class="rq-launch-copy"><h2>' +
+        (right === last.results.length ? 'פתרת את כל החידות!' : 'המסע הושלם!') + '</h2><p>' +
         right +
         ' מתוך ' +
         last.results.length +
-        ' תשובות נכונות · ' +
-        last.clean +
-        ' באופן עצמאי</p>' + routeSelect() + '<div class="rq-actions">' +
+        ' תשובות נכונות' +
+        (right > 0 && last.clean === last.results.length ? ' · כולן בכוחות עצמך' : '') +
+        '</p>' + routeSelect() + '<div class="rq-actions">' +
         button('start', 'לסיבוב חדש', 'rq-primary') +
         button('review', 'מחברת הפתרונות') +
         '</div></div><div class="rq-welcome-crew"></div></section>';
@@ -377,26 +381,13 @@ export function mountResearch(root, api, mode, banks) {
       head = progressHeader(
         domain,
         mode === 'expedition' ? research[domain].subject : meta.title,
-        (c.phase === 'model'
-          ? 'דוגמה · '
-          : c.guided && c.phase === 'question'
-            ? 'תרגול יחד · '
-            : 'חידה ') +
+        'חידה ' +
           (run.index + 1) +
           ' מתוך ' +
           run.size,
         (run.index + Number(c.phase === 'feedback')) / run.size,
       );
-      if (c.phase === 'model') {
-        body = documentView(
-          domain,
-          g.title,
-          para(g.example, null, 'rq-example') +
-            (g.match ? para(g.match, null, 'rq-example') : '') +
-            para(g.explanation),
-          button('try', 'עכשיו תורי', 'rq-primary'),
-        );
-      } else if (c.phase === 'feedback') {
+      if (c.phase === 'feedback') {
         const eventTitle = c.correct
           ? c.hinted || c.guided
             ? 'פתרנו יחד!'
@@ -435,10 +426,6 @@ export function mountResearch(root, api, mode, banks) {
       head +
       body +
       '</section>';
-    if (c?.guided && c.phase === 'question' && !tool) {
-      const template = qsel('template');
-      if (template) template.innerHTML += guideClue(current);
-    }
     const character = qsel('.rq-welcome-crew');
     if (character)
       api.showCrew?.(
@@ -593,9 +580,6 @@ export function mountResearch(root, api, mode, banks) {
             tool = '';
             view = 'flight';
           });
-          break;
-        case 'try':
-          change((s, r) => acceptModel(s, r, index));
           break;
         case 'next':
           change((s, r) => {

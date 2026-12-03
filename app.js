@@ -51,7 +51,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    link.href = './' + id + '.css?v=' + (id === 'research' ? 3 : 8);
+    link.href = './' + id + '.css?v=' + (id === 'research' ? 4 : id === 'science' ? 9 : 8);
     styles.set(id, ready);
     document.head.append(link);
   }
