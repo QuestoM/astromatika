@@ -1,12 +1,15 @@
 // Inputs are decoded JSON snapshots. The base is the last mutually acknowledged
 // snapshot, never just the last local read. This module has no storage or network side effects.
 import { reviewDue, wordCounts } from './vocabulary-engine.js';
+import { mergeTimesProgress } from './times-progress.js';
+import { mergeFive } from './five-progress.js';
+import { mergeKnowledge } from './knowledge-progress.js';
 import { foundIds } from './secret-progress.js';
 import { bestCorrect } from './research-score.js';
 import { foundationPhases } from './morse-intro.js';
 import { lessonPhases } from './science-engine.js?v=3';
 
-const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets'];
+const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times'];
 export const PROGRESS_KEYS = Object.freeze(domainNames.map((name) => 'astromatika.' + name + '.v1'));
 const forbidden = new Set(['__proto__', 'constructor', 'prototype']);
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -177,7 +180,7 @@ function mergeTyping(b, l, r, guest) {
       (i) => Number.isInteger(i) && i >= 0 && i < 8,
     );
   out.best = max(b.best, l.best, r.best);
-  out.completed = passed.length;
+  out.completed = Math.min(8, max(passed.length, b.completed, l.completed, r.completed));
   const first = Array.from({ length: 8 }, (_, i) => i).find((i) => !passed.includes(i));
   out.level = first === undefined ? 8 : first + 1;
   const id = (x) => signature([x.stage, x.mode, x.lines]);
@@ -733,6 +736,8 @@ const mergers = {
   physics: mergeScience,
   astronomy: mergeScience,
   station: fields,
+  knowledge: (b, l, r) => mergeKnowledge(b, l, r),
+  five: (b, l, r) => mergeFive(b, l, r),
   secrets: (b, l, r) => ({ found: foundIds(b, l, r) }),
 };
 function mergeKey(key, base, local, remote, guest) {
@@ -743,6 +748,8 @@ function mergeKey(key, base, local, remote, guest) {
   const b = obj(base),
     l = keys(local).length ? obj(local) : b,
     r = keys(remote).length ? obj(remote) : b;
+  // Normalize compact time evidence even on the first one-sided legacy import.
+  if (domainNames[index] === 'times') return mergeTimesProgress(b, l, r);
   if (!keys(b).length && (!keys(l).length || !keys(r).length || same(l, r)))
     return copy(keys(r).length ? r : l);
   if (same(b, l) && same(b, r)) return copy(b);

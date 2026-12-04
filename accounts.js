@@ -10,12 +10,15 @@
     location.origin === CLOUD ||
     (['localhost', '127.0.0.1'].includes(location.hostname) &&
       window.__astroLocalAccounts === true);
-  const domains = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets'];
+  const domains = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times'];
+  const gated = document.documentElement.hasAttribute('data-academy-entry');
+  let verifiedId = null;
+  let checkingSession = onCloud;
   const keyFor = (d) => 'astromatika.' + d + '.v1',
     keys = domains.map(keyFor),
     allowed = new Set(keys);
-  const identityKey = 'astromatika.account.identity.v1',
-    preference = 'astromatika.account.use-cloud.v1';
+  const identityKey = 'astromatika.account.identity.v1';
+  const accountHostPreference = 'astromatika.account.use-cloud.v1';
   const manualLogin = 'astromatika.account.explicit-login.v1';
   const fallback = new Map();
   // WebKit charges UTF-16 storage against its quota. A full vocabulary
@@ -159,6 +162,18 @@
   const json = (value) =>
     value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const canPlay = () => onCloud && !!verifiedId && verifiedId === user?.id && !restoring && state !== 'reauth';
+  const readyToPlay = () => canPlay() && !document.querySelector('.aa-dialog[data-entry-required][open]');
+  function accessChanged() {
+    if (!gated) return;
+    const authenticated = !!verifiedId && verifiedId === user?.id;
+    let access = 'locked';
+    if (readyToPlay()) access = 'open';
+    else if (checkingSession || authenticated) access = 'checking';
+    if (document.documentElement.dataset.academyAccess === access) return;
+    document.documentElement.dataset.academyAccess = access;
+    window.dispatchEvent(new CustomEvent('academy-access-changed', { detail: { access } }));
+  }
   function status() {
     return {
       user: user && { ...user },
@@ -167,15 +182,18 @@
       at: lastSync,
       cloud: onCloud,
       restoring: restoring !== null,
+      canPlay: canPlay(),
       durable,
     };
   }
   // A confirmed expiry remains actionable even after reloading without a network.
   if (user && read(prefix(user.id, 'expired'), false)) state = 'reauth';
   function announce(next) {
+    if (next === 'reauth') verifiedId = null;
     if (next === 'reauth' && user) write(prefix(user.id, 'expired'), true);
-    if (state === next) return;
+    if (state === next) { accessChanged(); return; }
     state = next;
+    accessChanged();
     window.dispatchEvent(new CustomEvent('academy-account-status', { detail: status() }));
   }
   function changed(list) {
@@ -195,12 +213,14 @@
       }),
     );
     user = next;
+    if (!next) verifiedId = null;
     lastSync = 0;
     restoring = next?.id || null;
     if (next) {
       write(prefix(next.id, 'restoring'), true);
       write(identityKey, next);
     } else remove(identityKey);
+    accessChanged();
     window.dispatchEvent(new CustomEvent('academy-account-changed', { detail: status() }));
   }
   function load(k) {
@@ -255,7 +275,7 @@
   }
   let mergeModule;
   const merger = () =>
-    (mergeModule ??= import('./progress-merge.js?v=6').catch((err) => {
+    (mergeModule ??= import('./progress-merge.js?v=7').catch((err) => {
       mergeModule = null;
       throw err;
     }));
@@ -388,7 +408,7 @@
     }
   }
   function sync() {
-    if (!user || !onCloud || authBusy || state === 'reauth') return Promise.resolve();
+    if (!user || user.id !== verifiedId || !onCloud || authBusy || state === 'reauth') return Promise.resolve();
     if (inflight) return inflight;
     inflight = synchronize(user.id).finally(() => {
       inflight = null;
@@ -466,6 +486,8 @@
       const reply = await api(mode, { method: 'POST', body: { username: name, password } });
       const next = safeUser(reply.user);
       if (!next) throw Error('invalid_session');
+      verifiedId = next.id;
+      checkingSession = false;
       // Store the optional import durably before reading remote progress. A lost connection cannot discard it.
       if (attach && hasGameData(guest)) write(prefix(next.id, 'awaitingImport'), guest);
       remove(manualLogin);
@@ -485,7 +507,7 @@
   }
   async function finishArrival() {
     const id = scope();
-    if (id === 'guest' || authBusy) return;
+    if (id === 'guest' || id !== verifiedId || authBusy) return;
     await sync();
     if (scope() !== id || state === 'reauth') return;
     const guest = read(prefix(id, 'awaitingImport'), null);
@@ -498,6 +520,7 @@
     if (scope() === id && restoring === id && state !== 'reauth') {
       restoring = null;
       remove(prefix(id, 'restoring'));
+      accessChanged();
       window.dispatchEvent(new CustomEvent('academy-account-changed', { detail: status() }));
     }
   }
@@ -542,7 +565,7 @@
   }
   function routeOnCloud() {
     const leaf = location.pathname.split('/').at(-1);
-    const file = ['math.html', 'brand.html'].includes(leaf) ? leaf : '';
+    const file = ['index.html', 'math.html', 'brand.html'].includes(leaf) ? leaf : '';
     const params = new URLSearchParams(location.search),
       w = params.get('world'),
       m = params.get('mode');
@@ -556,17 +579,20 @@
       '/' + file + search + (/^#[a-zA-Z0-9/_-]{1,160}$/.test(location.hash) ? location.hash : '')
     );
   }
+  function accountDestination() {
+    const destination = new URL(routeOnCloud(), CLOUD);
+    destination.searchParams.set('account', '1');
+    destination.searchParams.set('take', 'none');
+    destination.searchParams.set('from', 'academy');
+    return destination.href;
+  }
   function handoff(attach) {
-    const target = routeOnCloud();
-    write(preference, true);
+    if (onPages) write(accountHostPreference, true);
     if (!attach) {
-      const dest = new URL(target, CLOUD);
-      dest.searchParams.set('account', '1');
-      dest.searchParams.set('take', 'none');
-      dest.searchParams.set('from', 'academy');
-      location.assign(dest.href);
+      location.assign(accountDestination());
       return;
     }
+    const target = routeOnCloud();
     window.dispatchEvent(new Event('academy-account-checkpoint'));
     const form = document.createElement('form');
     form.method = 'POST';
@@ -581,23 +607,8 @@
     document.body.append(form);
     form.submit();
   }
-  function returnToGuest() {
-    let source = false;
-    try {
-      source = sessionStorage.getItem('astromatika.from-pages') === '1';
-    } catch {}
-    if (!onCloud || user || !source) return false;
-    clearArrival();
-    try {
-      sessionStorage.removeItem('astromatika.from-pages');
-    } catch {}
-    const dest = new URL(routeOnCloud().slice(1), 'https://questom.github.io/astromatika/');
-    dest.searchParams.set('guest', '1');
-    location.replace(dest.href);
-    return true;
-  }
   function lastChance() {
-    if (!onCloud || !user || authBusy || !navigator.onLine || state === 'reauth') return;
+    if (!onCloud || !user || user.id !== verifiedId || authBusy || !navigator.onLine || state === 'reauth') return;
     const id = user.id;
     let left = 55000;
     for (const d of domains) {
@@ -618,25 +629,32 @@
       }).catch(() => {});
     }
   }
-  async function open() {
-    const ui = await import('./account-panel.js?v=3');
-    await ui.openAccountPanel();
+  async function open(options) {
+    const ui = await import('./account-panel.js?v=5');
+    await ui.openAccountPanel(options);
   }
-  // Only the first-party account origin receives credentials. GitHub Pages remains a public guest entry.
+  // Only the first-party account origin receives credentials or recovery contacts.
   const service = {
     scope,
     status,
+    canPlay,
+    readyToPlay,
     load,
     save,
     available: () => durable,
     open,
     sync: finishArrival,
     authenticate,
+    recovery: async (phone, nickname) => {
+      if (!onCloud) throw Error('host');
+      const body = nickname ? { phone, nickname } : { phone };
+      const receipt = await api('recovery', { method: 'POST', body });
+      if (receipt.accepted !== true) throw Error('unavailable');
+    },
     leave,
     expiredCopy,
     discardExpiredCopy,
     handoff,
-    returnToGuest,
     attachLocal,
     canImport,
     requestedGuestTransfer: () => hasGameData(transferredGuest() || {}),
@@ -647,24 +665,27 @@
   };
   window.AstroAccounts = Object.freeze(service);
   window.addEventListener('storage', (e) => {
-    if (!user && e.key === keyFor('secrets')) changed([e.key]);
+    if (!user && ['secrets','knowledge','five','times'].some(d=>e.key===keyFor(d))) changed([e.key]);
     if (!onCloud) return;
     if (e.key === identityKey) {
       const next = safeUser(read(identityKey));
+      verifiedId = null;
+      checkingSession = !!next;
+      accessChanged();
       if (!next && user) {
         clearProfile(user.id);
         return;
       }
       identity(next);
       announce(next ? 'checking' : 'guest');
-      if (next) finishArrival().catch(() => {});
+      if (next) verifySession().catch(() => {});
     } else if (user && e.key?.startsWith(prefix(user.id, ''))) {
       const k = e.key.slice(prefix(user.id, '').length);
       if (k === 'expired') {
         if (read(e.key, false)) announce('reauth');
         else if (state === 'reauth') {
           announce('checking');
-          finishArrival().catch(() => {});
+          verifySession().catch(() => {});
         }
       } else if (allowed.has(k)) {
         // A server acknowledgement changes only envelope metadata. Interrupting
@@ -678,9 +699,58 @@
       }
     }
   });
-  function retry() {
-    if (user && !authBusy && state !== 'reauth') finishArrival().catch(() => {});
+  let verification;
+  async function verifySession() {
+    if (!onCloud || authBusy) return;
+    if (!user && read(manualLogin, false)) {
+      checkingSession = false;
+      accessChanged();
+      return;
+    }
+    const epoch = scopeEpoch;
+    if (verification?.epoch === epoch) return verification.promise;
+    const request = (async () => {
+      try {
+        const next = safeUser((await api('session')).user);
+        if (scopeEpoch !== epoch || authBusy) return;
+        checkingSession = false;
+        if (next) {
+          verifiedId = next.id;
+          restoring = next.id;
+          write(prefix(next.id, 'restoring'), true);
+          remove(prefix(next.id, 'expired'));
+          identity(next);
+          announce('checking');
+          await finishArrival();
+        } else {
+          verifiedId = null;
+          announce(user ? 'reauth' : 'guest');
+        }
+      } catch (err) {
+        if (scopeEpoch !== epoch || authBusy) return;
+        checkingSession = false;
+        if (!verifiedId && user)
+          announce(err.http === 401 || read(prefix(user.id, 'expired'), false) ? 'reauth' : 'offline');
+        accessChanged();
+      }
+    })();
+    verification = { epoch, promise: request };
+    try { await request; }
+    finally { if (verification?.promise === request) verification = null; }
   }
+  function retry() {
+    if (!onCloud || authBusy) return;
+    if (!verifiedId) verifySession().catch(() => {});
+    else if (state !== 'reauth') finishArrival().catch(() => {});
+  }
+  window.addEventListener('academy-panel-closed', accessChanged);
+  window.addEventListener('pageshow', e => {
+    if (!e.persisted || !onCloud) return;
+    verifiedId = null;
+    checkingSession = true;
+    accessChanged();
+    verifySession().catch(() => {});
+  });
   window.addEventListener('online', retry);
   window.addEventListener('pagehide', lastChance);
   window.addEventListener('offline', () => {
@@ -688,7 +758,7 @@
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') retry();
-    else if (user && hasPending()) sync().catch(() => {});
+    else if (user && hasPending()) lastChance();
   });
   if (onCloud) {
     setInterval(() => {
@@ -697,11 +767,6 @@
     const query = new URL(location.href),
       arrival = query.searchParams.get('account') === '1';
     const fromPages = query.searchParams.get('from') === 'academy';
-    if (fromPages) {
-      try {
-        sessionStorage.setItem('astromatika.from-pages', '1');
-      } catch {}
-    }
     if (arrival || fromPages) {
       query.searchParams.delete('from');
       if (query.searchParams.get('take') === 'none') {
@@ -715,42 +780,17 @@
       history.replaceState(null, '', query.href);
     }
     const boot = async () => {
-      const epoch = scopeEpoch;
-      if (!user && read(manualLogin, false)) {
-        if (arrival) await open();
-        return;
-      }
-      try {
-        const data = await api('session'),
-          next = safeUser(data.user);
-        if (scopeEpoch !== epoch || authBusy) return;
-        if (next) {
-          remove(prefix(next.id, 'expired'));
-          identity(next);
-          announce('checking');
-          await finishArrival();
-        } else if (user) announce('reauth');
-      } catch (e) {
-        if (epoch === scopeEpoch && user)
-          announce(
-            e.http === 401 || read(prefix(user.id, 'expired'), false) ? 'reauth' : 'offline',
-          );
-      }
-      if (arrival) await open();
+      await verifySession();
+      if (arrival && (!gated || (canPlay() && hasGameData(transferredGuest() || {})))) await open();
     };
     if (document.readyState === 'loading')
       document.addEventListener('DOMContentLoaded', boot, { once: true });
     else boot();
-  } else if (onPages) {
-    const url = new URL(location.href);
-    if (url.searchParams.has('guest')) {
-      remove(preference);
-      url.searchParams.delete('guest');
-      history.replaceState(null, '', url.href);
-    } else if (read(preference, false) === true) {
-      const destination = new URL(routeOnCloud(), CLOUD);
-      destination.searchParams.set('from', 'academy');
-      location.replace(destination.href);
-    }
+  } else if (onPages && gated && read(accountHostPreference, false) === true &&
+      performance.getEntriesByType('navigation')[0]?.type !== 'back_forward' && !hasGameData(guestSnapshot())) {
+    // Only the host choice is remembered. Existing local work always gets its own transfer decision.
+    location.replace(accountDestination());
+    return;
   }
+  accessChanged();
 })();

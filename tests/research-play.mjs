@@ -1,3 +1,4 @@
+import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 import { domains, research, researchKey } from '../research-tracks.js';
 import { questionIndex, presented } from '../research-engine.js';
@@ -7,10 +8,10 @@ export async function checkResearch(browser, base) {
     await Promise.all(domains.map(async (id) => [id, await research[id].load()])),
   );
   const index = questionIndex(banks);
-  const p = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+  const p = await newSignedInPage(browser, base, { viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
-  const read = () => p.evaluate((key) => JSON.parse(localStorage.getItem(key)), researchKey);
+  const read = () => p.evaluate((key) => AstroAccounts.load(key), researchKey);
   const act = (name) => p.locator('[data-rq="' + name + '"]');
   async function openAnswer(value) {
     if (await act('choices').isVisible()) await act('choices').click();
@@ -57,7 +58,7 @@ export async function checkResearch(browser, base) {
       for (let turn = 0; turn < 20; turn++) {
         await p.waitForFunction(
           ({ key, turn }) => {
-            const r = JSON.parse(localStorage.getItem(key))?.runs?.expedition;
+            const r = AstroAccounts.load(key)?.runs?.expedition;
             return r?.index === turn && r.current.phase === 'question';
           },
           { key: researchKey, turn },

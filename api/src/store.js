@@ -32,12 +32,13 @@ export class AccountTable {
     try { return await this.client.getEntity(pk,rk); }
     catch (error) { if (statusOf(error) === 404) return null; throw error; }
   }
-  async list(pk, prefix='', limit=Infinity) {
+  async list(pk, prefix='', limit=Infinity, after='') {
     const escaped = pk.replaceAll("'","''");
     const filter = "PartitionKey eq '"+escaped+"'" + (prefix
       ? " and RowKey ge '"+prefix+"' and RowKey lt '"+prefix.slice(0,-1)+String.fromCharCode(prefix.charCodeAt(prefix.length-1)+1)+"'" : '');
+    const afterFilter=after ? " and RowKey gt '"+after.replaceAll("'","''")+"'" : '';
     const rows = [];
-    for await (const row of this.client.listEntities({queryOptions:{filter}})) {
+    for await (const row of this.client.listEntities({queryOptions:{filter:filter+afterFilter}})) {
       rows.push(row);
       if (rows.length>=limit) break;
     }

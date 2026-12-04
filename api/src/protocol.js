@@ -1,11 +1,12 @@
+import { validTimesDocument } from './times-document.js';
 import { gzip, gunzip } from 'node:zlib';
 import { promisify } from 'node:util';
 
 export const CLOUD_ORIGIN='https://agreeable-stone-0f5f9ac0f.8.azurestaticapps.net';
-export const DOMAINS=['progress','morse','typing','research','physics','astronomy','vocabulary','station','secrets'];
+export const DOMAINS=['progress','morse','typing','research','physics','astronomy','vocabulary','station','secrets','knowledge','five','times'];
 export const MAX_DOC=2*1024*1024;
 // The atlas can contain 5,000 scheduled words as well as the learner’s own study lists.
-export const docLimit=domain=>domain==='vocabulary'?3*1024*1024:MAX_DOC;
+export const docLimit=domain=>domain==='vocabulary'?3*1024*1024:domain==='times'?256*1024:MAX_DOC;
 const zip=promisify(gzip), unzip=promisify(gunzip);
 export class ApiError extends Error {
   constructor(status,code,extra,headers) { super(code); this.status=status;this.code=code;this.extra=extra;this.headers=headers; }
@@ -21,11 +22,15 @@ const topFields={
   vocabulary:'version words lists run parked finished last stats',
   station:'track updatedAt',
   secrets:'found',
+  knowledge:'explored solved proofs marks checkpoint',
+  five:'completed placement slots transfers',
+  times:'version facts sessions prefs',
 };
 export function validateDoc(domain,value) {
   if (!DOMAINS.includes(domain) || !plain(value)) fail(400,'invalid_progress');
   const fields=topFields[domain].split(' ');
   if(Object.keys(value).some(k=>!fields.includes(k)))fail(400,'invalid_progress');
+  if (domain === 'times' && !validTimesDocument(value)) fail(400,'invalid_progress');
   // Keep the JSON envelope compatible with all game versions while disallowing
   // object-prototype keys and pathological structures before compression.
   let nodes=0;

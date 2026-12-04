@@ -240,6 +240,7 @@
       }
       if (globalThis.AstroCrew && ['home', 'log'].includes(context))
         actions.push(button('בדיחות וביקורי אורחים', 'crew-visits'));
+      actions.push(link('יומן הכוכבים שלי', this.local + '#log/stars'));
       actions.push(button('ליווי קולי אוטומטי במעבר בין מסכים', 'voice-follow'));
       this.menu.querySelector('h2').textContent = title;
       const menuItems = this.menu.querySelector('.ac-common-actions');

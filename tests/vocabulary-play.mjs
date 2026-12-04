@@ -1,3 +1,4 @@
+import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 
 export async function checkVocabularyBulk(page) {
@@ -60,7 +61,7 @@ export async function checkVocabularyBulk(page) {
 }
 
 export async function checkVocabulary(browser, base, device = {}) {
-  const p = await browser.newPage({ ...device, viewport:{width:320,height:480}, reducedMotion:'reduce', hasTouch:true });
+  const p = await newSignedInPage(browser, base, { ...device, viewport:{width:320,height:480}, reducedMotion:'reduce', hasTouch:true });
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
   const key = 'astromatika.vocabulary.v1';

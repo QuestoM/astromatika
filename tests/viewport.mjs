@@ -1,3 +1,5 @@
+import { checkTimesRoom } from './times-play.mjs';
+import { newSignedInPage, registerSignedInSite, withSignedInAccounts } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -10,7 +12,12 @@ import { checkVocabulary } from './vocabulary-play.mjs';
 import { checkResearch } from './research-play.mjs';
 import { checkUnitWorkshop } from './unit-workshop-play.mjs';
 import { checkFivePuzzles } from './five-puzzles.mjs';
+import { checkFiveTransfer } from './five-transfer-play.mjs';
+import { checkFiveRoad } from './five-road-play.mjs';
+import { checkFiveInstruments } from './five-instruments-play.mjs';
 import { checkDiscoveries } from './discovery-play.mjs';
+import { checkKnowledge } from './knowledge-play.mjs';
+import { checkFeelings } from './feelings-play.mjs';
 
 const root = new URL('../', import.meta.url);
 const types = {
@@ -22,22 +29,23 @@ const types = {
   svg: 'image/svg+xml',
   woff2: 'font/woff2',
 };
-const server = createServer(async (req, res) => {
+const server = createServer(withSignedInAccounts(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
   try {
-    if (!/^(?:assets\/(?:voices\/)?)?[\w.-]+$/.test(path)) throw Error();
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|crew-gestures|vendor\/fflate)\/)?)?[\w.-]+$/.test(path)) throw Error();
     const content = await readFile(new URL(path, root));
     res.writeHead(200, { 'Content-Type': types[path.split('.').pop()] || 'text/plain' }).end(content);
   } catch {
     res.writeHead(404).end();
   }
-});
+}));
 let browser;
 try {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = process.env.ACADEMY_URL || 'http://127.0.0.1:' + server.address().port + '/';
+  if (!process.env.ACADEMY_URL) registerSignedInSite(base);
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
-  const page = await browser.newPage();
+  const page = await newSignedInPage(browser, base);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const viewports = [
@@ -55,6 +63,9 @@ try {
     ['#home', '.st-grid'],
     ['#games', '[data-library-area]'],
     ['#games/english', '[data-library-area]'],
+    ['#knowledge', '.kn-hall'],
+    ['#five', '[data-fr-screen="map"]'],
+    ['#five/balance', '[data-fr-screen="levels"]'],
     ['#physics', '.sc-map'],
     ['#astronomy', '.sc-map'],
     ['#area/thinking', '.st-grid'],
@@ -191,6 +202,12 @@ try {
   await checkVocabulary(browser, base);
   await checkFivePuzzles(browser, base);
   await checkDiscoveries(browser, base);
+  await checkKnowledge(browser, base);
+  await checkFiveRoad(browser, base);
+  await checkFiveInstruments(browser, base);
+  await checkFiveTransfer(browser, base);
+  await checkTimesRoom(browser, base);
+  await checkFeelings(browser, base);
   await checkUnitWorkshop(browser, base);
   await checkCrew(browser, base);
   await checkVoice(browser, base);

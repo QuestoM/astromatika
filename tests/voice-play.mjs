@@ -1,7 +1,8 @@
+import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 
 export async function checkVoice(browser, base) {
-  const page = await browser.newPage({ viewport: {width: 375, height: 667}, reducedMotion: 'reduce' });
+  const page = await newSignedInPage(browser, base, { viewport: {width: 375, height: 667}, reducedMotion: 'reduce' });
   try {
     const errors = [], requests = [];
     page.on('request', req => { if (req.url().includes('/assets/voices/')) requests.push(req.url()); });
@@ -54,7 +55,24 @@ export async function checkVoice(browser, base) {
       await hdr.locator('.av-mute[aria-pressed=true]').waitFor();
     }
     await page.reload();
+    await page.locator('.sc-map').waitFor();
+    await hdr.locator('img[data-speaker="lyra"]').waitFor();
     await hdr.locator('.av-mute[aria-pressed=true]').waitFor();
+    // During an Azure rollout, the Pages URL may briefly precede the
+    // corresponding Pages deployment. Exercise the backup with real audio.
+    const backup = await page.evaluate(() => {
+      const line = window.AstroVoiceLines.knowledge;
+      window.AstroVoiceLines = Object.freeze({ ...window.AstroVoiceLines,
+        'rollout-test': { ...line, src: './rollout-test-primary.mp3', backupSrc: line.src } });
+      window.AstroVoice.setNarration({ id: 'rollout-test', speaker: line.speaker });
+      return new URL(line.src, location.href).href;
+    });
+    await hdr.locator('.av-play').click();
+    await page.waitForFunction(url => {
+      const audio = window.testAcademyAudio;
+      return !audio.paused && audio.currentSrc === url && audio.currentTime > 0;
+    }, backup);
+    await hdr.locator('.av-mute').click();
     await page.goto(base + 'math.html?world=0');
     const panel = page.locator('dialog[open]');
     await panel.locator('academy-voice .av-play').click();

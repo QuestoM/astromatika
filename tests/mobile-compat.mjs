@@ -1,9 +1,16 @@
+import { checkTimesRoom } from './times-play.mjs';
+import { newSignedInPage, registerSignedInSite, withSignedInAccounts } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { chromium, webkit, devices } from 'playwright';
 import { checkVocabulary } from './vocabulary-play.mjs';
 import { checkDiscoveries } from './discovery-play.mjs';
+import { checkKnowledge } from './knowledge-play.mjs';
+import { checkFiveTransfer } from './five-transfer-play.mjs';
+import { checkFiveRoad } from './five-road-play.mjs';
+import { checkFiveInstruments } from './five-instruments-play.mjs';
+import { checkFeelings } from './feelings-play.mjs';
 
 const root = new URL('../', import.meta.url);
 const fileTypes = {
@@ -12,14 +19,15 @@ const fileTypes = {
   css: 'text/css',
   svg: 'image/svg+xml',
   webp: 'image/webp',
+  mp3: 'audio/mpeg',
   woff2: 'font/woff2',
   json: 'application/json',
 };
 
 async function serve() {
-  const server = createServer(async (req, res) => {
+  const server = createServer(withSignedInAccounts(async (req, res) => {
     const name = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
-    if (!/^(?:assets\/)?[\w.-]+$/.test(name)) {
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|crew-gestures|vendor\/fflate)\/)?)?[\w.-]+$/.test(name)) {
       res.writeHead(404).end();
       return;
     }
@@ -33,7 +41,7 @@ async function serve() {
     } catch {
       res.writeHead(404).end();
     }
-  });
+  }));
   await new Promise((resolve, reject) =>
     server.once('error', reject).listen(0, '127.0.0.1', resolve),
   );
@@ -137,6 +145,7 @@ async function openHelp(page, label) {
 }
 async function inspectHome(page, base) {
   await page.goto(base + '#home');
+  await page.waitForFunction(() => window.AstroAccounts?.readyToPlay(), undefined, {timeout:30_000});
   await page.locator('.st-grid').waitFor();
   const seen = new Set();
   for (let i = 0; i < 20; i++) {
@@ -222,7 +231,7 @@ async function typing(page, base, portrait, landscape) {
   await fits(page, 'completed touch practice');
   await tap(page, '[data-ty="next-practice"]');
   assert.match(await page.locator('.ty-console h2').innerText(), /שורת הבית/);
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('astromatika.typing.v1')));
+  const saved = await page.evaluate(() => AstroAccounts.load('astromatika.typing.v1'));
   assert.deepEqual(saved.practiced, [0]);
   assert.deepEqual(saved.passed, []);
 }
@@ -464,20 +473,25 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
   const browser = await engine.launch();
   let phase = 'launch';
   try {
-    const context = await browser.newContext({
+    const page = await newSignedInPage(browser, base, {
       ...descriptor,
       viewport: portrait,
       screen: portrait,
       locale: 'he-IL',
       reducedMotion: 'reduce',
     });
-    const page = await context.newPage();
     const errors = [];
-    page.setDefaultTimeout(6500);
+    page.setDefaultTimeout(12_000);
     page.on('pageerror', (e) => errors.push(e.message));
     const flows = {
       home: () => inspectHome(page, base),
       discoveries: () => checkDiscoveries(browser, base, { ...descriptor, viewport: portrait, screen: portrait }, landscape),
+      times: () => checkTimesRoom(browser, base, { ...descriptor, viewport: portrait, screen: portrait }, landscape),
+      fiveTransfer: () => checkFiveTransfer(browser, base, { ...descriptor, viewport: landscape, screen: landscape }),
+      fiveInstruments: () => checkFiveInstruments(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
+      fiveRoad: () => checkFiveRoad(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
+      knowledge: () => checkKnowledge(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
+      feelings: () => checkFeelings(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
       typing: () => typing(page, base, portrait, landscape),
       morse: () => morse(page, base, portrait, landscape, engine === chromium),
       research: () => research(page, base, portrait, landscape),
@@ -503,6 +517,7 @@ const base = (process.env.ACADEMY_URL || 'http://127.0.0.1:' + server.address().
   /\/?$/,
   '/',
 );
+if (server) registerSignedInSite(base);
 try {
   const attempts = await Promise.allSettled([
     runProfile(

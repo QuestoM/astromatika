@@ -63,11 +63,14 @@ export async function checkVocabularyAccounts(browser, base, options = {}) {
     await page.goto(base);
     return page;
   };
-  const login = (p, mode, [name, password], attach = false) =>
-    p.evaluate(
+  const login = async (p, mode, [name, password], attach = false) => {
+    await p.evaluate(
       ([mode, name, password, attach]) => AstroAccounts.authenticate(mode, name, password, attach),
       [mode, name, password, attach],
     );
+    await p.reload();
+    await p.waitForFunction(()=>AstroAccounts.readyToPlay());
+  };
   const a = await device(),
     b = await device();
   const home = async (p) => {
@@ -77,12 +80,14 @@ export async function checkVocabularyAccounts(browser, base, options = {}) {
     await p.locator('.vw-app[data-view=home]').waitFor();
   };
   try {
+    await login(a, 'register', credentials);
+    assert.equal(await a.evaluate(() => AstroAccounts.status().durable), true);
     await home(a);
     await action(a, 'lists');
     await action(a, 'new-list');
     await form(a, 'name', 'name', 'הכוכבים שלי');
     await add(a, 'orbital kite', 'עפיפון מסלולי');
-    const id = Object.keys((await read(a)).lists)[0];
+    const id = Object.keys((await read(a)).lists).find(key=>key!=='library');
     const guestWord = await practice(a, true);
     const guestRecord = (await read(a)).words[guestWord.word];
     assert.equal(guestRecord.stage, 1);
@@ -98,25 +103,13 @@ export async function checkVocabularyAccounts(browser, base, options = {}) {
     await a.reload();
     await a.locator('.vw-app[data-view=home]').waitFor();
     assert.equal((await read(a)).words[guestWord.word].due, guestRecord.due);
-    // A learner who practiced the entire library across four devices still
-    // has room to attach a guest save, go offline and use another list.
-    const library = fullVocabularyHistory();
-    await a.evaluate(
-      ([key, library]) => {
-        const guest = AstroAccounts.load(key);
-        AstroAccounts.save(key, {
-          ...guest,
-          words: { ...library.words, ...guest.words },
-          lists: { ...library.lists, ...guest.lists },
-          finished: { ...library.finished, ...guest.finished },
-          stats: { ...guest.stats, rounds: library.stats.rounds + guest.stats.rounds },
-        });
-      },
-      [key, library],
-    );
-    await login(a, 'register', credentials, true);
-    assert.equal(await a.evaluate(() => AstroAccounts.status().durable), true);
-
+    const library=fullVocabularyHistory();
+    await a.evaluate(([key,lib])=>{
+      const local=AstroAccounts.load(key);
+      AstroAccounts.save(key,{...local,words:{...lib.words,...local.words},lists:{...lib.lists,...local.lists},
+        finished:{...lib.finished,...local.finished},stats:{...local.stats,rounds:lib.stats.rounds+local.stats.rounds}});
+    },[key,library]);
+    await sync(a);
     await login(b, 'login', credentials);
     for (const p of [a, b]) {
       await home(p);
@@ -143,7 +136,7 @@ export async function checkVocabularyAccounts(browser, base, options = {}) {
     await sync(a);
     await a.evaluate(() => AstroAccounts.leave());
     assert.equal(await a.evaluate(() => AstroAccounts.scope()), 'guest');
-    assert.equal((await read(a)).lists[id].name, 'הכוכבים שלי');
+    assert.equal((await read(a)).lists?.[id], undefined);
     await login(a, 'login', credentials);
     await sync(b);
     for (const p of [a, b]) {
@@ -166,7 +159,7 @@ export async function checkVocabularyAccounts(browser, base, options = {}) {
       assert.equal(await p.evaluate(() => AstroAccounts.status().durable), true);
     }
     console.log(
-      'PASS: vocabulary guest list, due dates, two offline edits, both round checkpoints, logout and second-device restoration.',
+      'PASS: vocabulary study list and full library, due dates, two offline edits, both round checkpoints, logout and second-device restoration.',
     );
   } finally {
     await a.context().close();

@@ -1,0 +1,260 @@
+import { facts } from './knowledge-bank.js';
+import { everyday, places } from './knowledge-everyday.js';
+import { topics } from './knowledge-meta.js';
+import { cases, timelines, gameOptions, knowledgeGuideLines } from './knowledge-games.js';
+import { knowledgeNarration, topicSpeakers } from './knowledge-narration.js';
+import { readKnowledge, recordKnowledge } from './knowledge-progress.js';
+import { createKnowledgeLayout } from './knowledge-layout.js';
+
+const byId = new Map([...facts, ...cases, ...timelines].map(item => [item.id, item]));
+const guides = new Map(knowledgeGuideLines.map(line => [line.id, line]));
+const homes = { luma:'classroom', nitza:'physics', lyra:'astronomy', roni:'skills', kepler:'thinking', pip:'english' };
+const names = { luma:'לומה', nitza:'ניצה', lyra:'לירה', roni:'רוני', kepler:'קפלר', pip:'פיפ' };
+const escape = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const button = (action, text, cls = '', extra = '') => '<button type="button" class="' + cls + '" data-kn="' + action + '" ' + extra + '>' + escape(text) + '</button>';
+const link = (href,text) => '<a class="kn-link" href="'+escape(href)+'">'+escape(text)+'</a>';
+const topicArt = topic => './assets/knowledge/' + topic + '.webp';
+const variants = { cards:facts, time:timelines, case:cases };
+const modeNames = { cards:'אולם התגליות', time:'מכונת הזמן', case:'בלשיות הראיות' };
+const firstStage = { cards:'intro', time:'order', case:'investigate' };
+const validStages = { cards:['intro','read','try','quiz','correct','learn'], time:['order','finish'], case:['investigate','interpret','finish'] };
+const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+
+function hash(text) {
+  let n = 2166136261;
+  for (let i = 0; i < text.length; i++) n = Math.imul(n ^ text.charCodeAt(i), 16777619);
+  return n >>> 0;
+}
+function mix(items, salt, key) {
+  return items.map(item=>({item,r:hash(salt+'/'+key(item))})).sort((a,b)=>a.r-b.r).map(x=>x.item);
+}
+// Interleave topics in the mixed deck so one collection cannot occupy every early turn.
+function deck(mode, filter, salt, progress) {
+  let cards = variants[mode];
+  if (filter === 'favorites') cards = cards.filter(item=>progress.favorites.includes(item.id));
+  else if (Object.hasOwn(places,filter)) cards = cards.filter(item=>everyday[item.id]?.place===filter);
+  else if (filter !== 'all') cards = cards.filter(item=>item.topic===filter);
+  const buckets = new Map();
+  for (const item of mix(cards,salt,x=>x.id)) {
+    if (!buckets.has(item.topic)) buckets.set(item.topic,[]);
+    buckets.get(item.topic).push(item);
+  }
+  const ordered=[];
+  const groups=mix([...buckets.keys()],String(salt)+'g',x=>x);
+  const longest=Math.max(0,...[...buckets.values()].map(a=>a.length));
+  for (let i=0;i<longest;i++) for (const topic of groups) {
+    const item=buckets.get(topic)[i]; if (item) ordered.push(item);
+  }
+  return ordered;
+}
+function makeState(mode, filter, salt, id) {
+  return {mode, filter, seed:salt, id, stage:firstStage[mode], picks:[], misses:0};
+}
+function restore(raw) {
+  if (!raw || !Object.hasOwn(variants,raw.mode) || !variants[raw.mode].some(i=>i.id===raw.id) ||
+      !validStages[raw.mode].includes(raw.stage) || !Number.isInteger(raw.seed)) return null;
+  return {...makeState(raw.mode, Object.hasOwn(topics,raw.filter) || Object.hasOwn(places,raw.filter) || raw.filter==='favorites' ? raw.filter : 'all', raw.seed, raw.id),
+    stage:raw.stage, misses:Math.max(0,Number(raw.misses)||0),
+    picks:Array.isArray(raw.picks) ? raw.picks.filter(Number.isInteger).slice(0,3) : []};
+}
+const galleryButton = (action,title,detail,topic) => '<button class="kn-gate" type="button" data-kn="'+action+'"><img src="'+topicArt(topic)+'" alt=""><span><strong>'+title+'</strong><small>'+detail+'</small></span><i aria-hidden="true">←</i></button>';
+function guideById(id) {
+  const line=guides.get(id);
+  return line ? {id:line.id,speaker:line.character,text:line.text} : undefined;
+}
+
+export function mountKnowledge(root, api) {
+  const layout = createKnowledgeLayout();
+  let progress=readKnowledge(), state=null, screen='hub', feedback='', pending=false, disposed=false;
+  const history=restore(progress.resume);
+  const [path, id]=api.path || [];
+  const go = (hash, push=false) => {
+    if (location.hash !== hash) window.history[push?'pushState':'replaceState'](window.history.state,'',hash);
+  };
+  function start(mode,filter='all',target) {
+    const salt=seed(), options=deck(mode,filter,salt,progress);
+    const first=target || options.find(c=>mode==='cards' ? !progress.explored.includes(c.id) : !progress.proofs[c.id]?.length) || options[0];
+    if (!first) { screen='empty'; state=null; return; }
+    screen='play'; state=makeState(mode,filter,salt,first.id);
+  }
+  if (path==='resume' && history) {state=history; screen='play';}
+  else if (path==='card' && facts.some(f=>f.id===id)) {
+    if (history?.id===id) {state=history;screen='play';} else start('cards','all',byId.get(id));
+  } else if (path==='favorites') start('cards','favorites');
+  else if (path==='explore' || path==='time' || path==='case') start(path==='explore'?'cards':path);
+  const host = speaker => '<span class="kn-host" data-companion-area="'+homes[speaker]+'" data-companion-topic="knowledge"></span>';
+  const source = item => item.source ? '<a class="kn-source" href="'+escape(item.source)+'" target="_blank" rel="noopener noreferrer">למקור התגלית ↗</a>' : '';
+  function hub() {
+    const saved=restore(progress.resume);
+    return '<div class="kn-hall"><div class="kn-hall-paint"><div class="kn-hall-scene"></div><div class="kn-hall-copy"><span>ידע כללי באקדמיה</span><h1 tabindex="-1">בית הסקרנות</h1><p>מה תרצי לגלות היום?</p>'+host('kepler')+'</div></div>'+
+      '<div class="kn-gates">'+galleryButton('cards','אולם התגליות',facts.length+' תגליות בתשעה נושאים','ocean')+
+      galleryButton('time','מכונת הזמן','סדרי שלושה רגעים וגלי את הקשר ביניהם','heritage')+
+      galleryButton('case','בלשיות הראיות','בחרי בדיקה ופענחי מה היא מגלה','invention')+
+      '<a class="kn-gate" href="#knowledge/feelings"><img src="./assets/knowledge/feelings.webp" alt=""><span><strong>מחליפות עדשה</strong><small>רגע מחיי חברות, וכמה דרכים לראות אותו</small></span><i aria-hidden="true">←</i></a>'+'</div>'+
+      '<div class="kn-hall-tools">'+(saved ? button('resume','המשיכי מהמקום שעצרת','kn-primary') : '')+
+      button('favorites','המדף שלי · '+progress.favorites.length,'kn-quiet')+link('#log/stars','יומן הכוכבים')+'</div></div>';
+  }
+  function note() {
+    return '<div class="kn-feedback" role="status" aria-live="polite">'+escape(feedback)+'</div>';
+  }
+  function selectTopic() {
+    return '<label class="kn-select">אוסף <select data-kn-filter><option value="all">כל הנושאים</option>'+
+      '<optgroup label="איפה אפגוש את זה?">'+Object.entries(places).map(([key,name])=>'<option value="'+key+'" '+(state.filter===key?'selected':'')+'>'+name+'</option>').join('')+'</optgroup><optgroup label="נושאים">'+
+      Object.entries(topics).map(([key,name])=>'<option value="'+key+'" '+(state.filter===key?'selected':'')+'>'+name+'</option>').join('')+
+      '</optgroup>'+(state.filter==='favorites'?'<option value="favorites" selected>המדף שלי</option>':'')+'</select></label>';
+  }
+  function choices(options, selected = []) {
+    return '<div class="kn-options">'+options.map(({label,i}) => button('answer',label,'kn-answer',
+      'data-n="'+i+'" '+(selected.includes(i)?'disabled':''))).join('')+'</div>';
+  }
+  function factView(f) {
+    const favorite=progress.favorites.includes(f.id);
+    const fav=button('favorite',favorite?'♥ שמורה':'♡ לשמור','kn-heart','aria-pressed="'+favorite+'" aria-label="'+(favorite?'הסרה מהמדף':'שמירה במדף')+'"');
+    const choice=state.stage==='quiz', finished=['learn','correct'].includes(state.stage);
+    let title=f.title, copy='', actions='', play='';
+    if (state.stage==='intro') {
+      const opened = progress.explored.includes(f.id), solved = progress.solved.includes(f.id);
+      copy=opened ? 'התגלית כבר ביומן שלך.' : 'פתיחה ראשונה מוסיפה כוכב ליומן שלך.';
+      actions=button('reveal',opened?'לקרוא שוב':'לפתוח את התגלית','kn-primary')+button('quiz',solved?'לתרגל שוב':'לקפוץ לחידה','kn-quiet');
+    } else if (state.stage==='read') {
+      copy=f.body; actions=button('quiz','לנסות את החידה','kn-primary')+(everyday[f.id]?button('try','לנסות '+places[everyday[f.id].place],'kn-quiet'):'')+source(f);
+    } else if (state.stage==='try' && everyday[f.id]) {
+      title='לנסות '+places[everyday[f.id].place];copy=everyday[f.id].text;actions=button('quiz','לנסות את החידה','kn-primary')+button('read-again','חזרה לתגלית','kn-quiet');
+    } else if (choice) {
+      title=f.question;
+      play=choices(f.answers.map((label,i)=>({label,i})));
+    } else if (finished) {
+      title=state.stage==='correct'?'פיצחת את החידה!':'מה אפשר ללמוד מזה?';
+      copy=f.why;
+      play='<div class="kn-result-answer">'+escape(f.answers[f.correct])+'</div>';
+      actions=source(f);
+    }
+    return {title,copy,play,actions,pin:fav,narration:state.stage==='intro'?guideById('knowledge-explore'):state.stage==='try'?{id:'try-'+f.id,speaker:topicSpeakers[f.topic],text:copy}:
+      knowledgeNarration(f,choice?'quiz':finished?'why':'know')};
+  }
+  function gameView(item) {
+    const end=state.stage==='finish';
+    let title=item.title, copy='', play='', actions='';
+    if (end) {
+      copy=item.why;
+      play=state.mode==='time' ? '<div class="kn-chain kn-timeline-end">'+item.steps.map((s,i)=>'<span>'+ (i+1) +' · '+escape(s)+'</span>').join('')+'</div>' : '';
+      actions=source(item);
+    } else if (state.mode==='time') {
+      copy=item.prompt;
+      play='<p class="kn-prompt">בחרי את התחנה ה'+['ראשונה','שנייה','שלישית'][state.picks.length]+'.</p>'+
+        choices(gameOptions(item,'order'),state.picks);
+    } else if (state.stage==='investigate') {
+      title=item.question; copy=item.story;
+      play=choices(gameOptions(item,'investigate'),state.picks);
+    } else {
+      title='איזו מסקנה נתמכת בראיה?';copy=item.observation;
+      play=choices(gameOptions(item,'interpret'),state.picks);
+    }
+    return {title,copy,play,actions,pin:'',narration:guideById(item.id+(end?'-result':state.stage==='interpret'?'-interpret':''))};
+  }
+  function render(focus=false) {
+    if (disposed) return;
+    let body, reading;
+    if (screen==='hub') {body=hub();reading=guideById('knowledge');}
+    else if (screen==='empty') {
+      body='<section class="kn-empty"><h1 tabindex="-1">המדף שלי</h1><p>לב ליד תגלית שומר אותה כאן. מה תרצי לחקור קודם?</p>'+button('cards','לבחירת תגלית','kn-primary')+button('hub','לבית הסקרנות','kn-quiet')+'</section>';
+      reading=guideById('knowledge-shelf');
+    } else {
+      const item=byId.get(state.id), speaker=topicSpeakers[item.topic];
+      const {title,copy,play,actions,pin,narration}=state.mode==='cards' ? factView(item) : gameView(item);
+      reading=narration;
+      const sub=state.mode==='cards'?topics[item.topic]:item.title;
+      const eligible = state.mode==='cards' ? !progress.solved.includes(item.id) : !progress.proofs[item.id]?.length;
+      const earning = eligible && state.stage==='quiz' ? 'שני כוכבים על פתרון עצמאי' : eligible && ['order','investigate','interpret'].includes(state.stage) ? 'שלושה כוכבים על השלמה ראשונה' : '';
+      body='<div class="kn-bar">'+button('hub','בית הסקרנות','kn-back')+
+        (state.mode==='cards' ? selectTopic() : '<b>'+modeNames[state.mode]+'</b>')+(pin||'')+'</div>'+
+        '<div class="kn-exhibit"><aside class="kn-plate"><img src="'+topicArt(item.topic)+'" alt=""><div><span>'+escape(sub)+'</span><small>'+names[speaker]+'</small></div>'+
+        (['intro','read','finish','correct','learn'].includes(state.stage)?host(speaker):'')+'</aside>'+
+        '<section class="kn-paper" aria-label="'+escape(title)+'"><div class="kn-window"><div class="kn-passage"><h1 tabindex="-1">'+escape(title)+'</h1>'+
+        (copy?'<p>'+escape(copy)+'</p>':'')+(play||'')+'</div></div>'+
+        '<nav class="kn-page-nav" aria-label="עמודי התרגיל" hidden><button type="button" data-kn-page="-1" aria-label="לעמוד הקודם בתרגיל">→ הקודם</button><small role="status"></small><button type="button" data-kn-page="1" aria-label="לעמוד הבא בתרגיל">המשך ←</button></nav>'+
+        note()+(actions?'<div class="kn-controls">'+actions+'</div>':'')+'</section></div>'+
+        '<nav class="kn-footer" aria-label="ניווט במשחק">'+link('#log/stars',earning||'יומן הכוכבים')+
+        button('next', ['correct','learn','finish','read'].includes(state.stage)?'הבאה ←':'דלגי להבא ←','kn-next')+'</nav>';
+    }
+    const attrs=screen==='play' ? ' data-kn-id="'+escape(state.id)+'" data-kn-mode="'+escape(state.mode)+'"' : '';
+    root.innerHTML='<div class="kn-room" data-stage="'+(screen==='play'?state.stage:screen)+'"'+attrs+'>'+body+'</div>';
+    layout.attach(root.firstElementChild);
+    if (reading) api.setNarration({...reading, auto:screen==='play' && state.stage!=='intro'});
+    if (focus) root.querySelector('h1')?.focus({preventScroll:true});
+  }
+  async function persist(change={}) {
+    if (!state) return;
+    const result=await recordKnowledge(state.id,{...change,resume:{...state,picks:[...state.picks]}});
+    progress=result;
+    if (result.awarded) feedback=result.awarded===1?'נוסף כוכב ליומן שלך.':'נוספו '+result.awarded+' כוכבים ליומן שלך.';
+  }
+  function advance() {
+    const list=deck(state.mode,state.filter,state.seed,progress);
+    if (!list.length) {state=null;screen='empty';return;}
+    const i=list.findIndex(item=>item.id===state.id);
+    state=makeState(state.mode,state.filter,state.seed,list[(i+1)%list.length].id);
+  }
+  async function act(action,number) {
+    feedback='';
+    if (action==='hub') {state=null;screen='hub';go('#knowledge');return;}
+    if (action==='resume') {state=restore(progress.resume); if(state){screen='play';go('#knowledge/resume',true);}return;}
+    if (['cards','case','time','favorites'].includes(action)) {
+      start(action==='favorites'?'cards':action,action==='favorites'?'favorites':'all');
+      go(screen==='empty'?'#knowledge/favorites':'#knowledge/resume',true);
+      return persist();
+    }
+    if (!state) return;
+    const item=byId.get(state.id);
+    if (action==='next') {advance();return persist();}
+    if (action==='favorite') return persist({favorite:!progress.favorites.includes(item.id)});
+    if (action==='reveal' && state.stage==='intro') {state.stage='read';return persist({explored:true});}
+    if(action==='try' && state.stage==='read' && everyday[item.id]) {state.stage='try';return persist();}
+    if(action==='read-again' && state.stage==='try') {state.stage='read';return persist();}
+    if (action==='quiz' && ['intro','read','try'].includes(state.stage)) {state.stage='quiz';return persist();}
+    if (action!=='answer' || !Number.isInteger(number)) return;
+    if (state.stage==='quiz') {
+      const right=number===item.correct;
+      state.stage=right?'correct':'learn';return persist({solved:right});
+    }
+    if (!['order','investigate','interpret'].includes(state.stage) || state.picks.includes(number)) return;
+    const correct=state.stage==='order'?state.picks.length:state.stage==='investigate'?item.correct:0;
+    if (number!==correct) {
+      state.misses++;
+      if (state.stage!=='order') state.picks.push(number);
+      feedback=state.stage==='order'?'התחנה הזאת מגיעה בזמן אחר. נסי להשוות מה חייב לקרות קודם.':
+        state.stage==='investigate'?'איזו בדיקה משווה את הדברים שחשובים לשאלה? אפשר לנסות שוב.':'בדקי מה נמדד בפועל. איזו מסקנה נשענת עליו?';
+      return persist();
+    }
+    if (state.stage==='order') {
+      state.picks.push(number);
+      if (state.picks.length<3) {feedback='התחנה במקומה.';return persist();}
+    } else if (state.stage==='investigate') {state.stage='interpret';state.picks=[];return persist();}
+    state.stage='finish';return persist({proof:state.mode==='case'?'case':'timeline'});
+  }
+  async function handle(event) {
+    const target=event.target.closest('button[data-kn],select[data-kn-filter]');
+    if (!target || pending || disposed || (event.type==='change')!==(target.tagName==='SELECT')) return;
+    pending=true;
+    const isFilter=target.tagName==='SELECT', action=target.dataset.kn;
+    try {
+      if (isFilter) {feedback='';start('cards',target.value);await persist();}
+      else await act(action,Number(target.dataset.n));
+      if (!disposed) {
+        render(!['favorite','answer'].includes(action) || ['learn','correct','finish','interpret'].includes(state?.stage));
+        if (action==='favorite') root.querySelector('[data-kn=favorite]')?.focus({preventScroll:true});
+        else if (action==='answer' && !['learn','correct','finish','interpret'].includes(state?.stage))
+          root.querySelector('[data-kn=answer]:not(:disabled)')?.focus({preventScroll:true});
+      }
+    } finally {pending=false;}
+  }
+  root.addEventListener('click',handle);root.addEventListener('change',handle);
+  if (state && path!=='resume') {
+    go('#knowledge/resume');
+    persist().catch(() => {});
+  }
+  render();
+  function dispose() {disposed=true;layout.destroy();root.removeEventListener('click',handle);root.removeEventListener('change',handle);}
+  dispose.refreshProgress=()=>{progress=readKnowledge(); if(!pending)render();};
+  return dispose;
+}

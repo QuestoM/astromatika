@@ -14,16 +14,17 @@
   }
   let muted = stored(muteKey), follow = stored(followKey), active = false, epoch = 0, timer;
   let page = { id: 'home', speaker: 'kepler' }, layers = new Map(), current = page;
-  let notice = '', utterance;
+  let notice = '', utterance, asideSpeaker;
   const audio = new Audio();
   audio.preload = 'none';
   const line = (id) => Object.hasOwn(window.AstroVoiceLines || {}, id) ? window.AstroVoiceLines[id] : null;
   function changed() {
-    document.documentElement.dataset.voiceSpeaker = active ? current.speaker : '';
+    document.documentElement.dataset.voiceSpeaker = active ? asideSpeaker || current.speaker : '';
     window.dispatchEvent(new Event('academy-voice-change'));
   }
   function stop() {
     ++epoch;
+    asideSpeaker = undefined;
     clearTimeout(timer);
     audio.onended = audio.onerror = null;
     audio.pause();
@@ -62,17 +63,23 @@
     notice = message;
     changed();
   }
-  function play(guide = false) {
+  function tryAside(context) {
+    if (!follow || muted || active || layers.size || current.silent || document.hidden || !line(context.id)?.src) return;
+    play(false, context);
+  }
+  function play(guide = false, aside) {
     stop();
     if (muted || current.silent) return;
+    const context = aside || current;
+    asideSpeaker = aside?.speaker;
     const token = epoch;
-    const exact = line(current.recordingId) || line(current.id);
-    const base = Object.keys(areas).find(k => areas[k] === current.speaker);
-    const fallback = line(current.guideId) || line('area-' + base);
+    const exact = line(context.recordingId) || line(context.id);
+    const base = Object.keys(areas).find(k => areas[k] === context.speaker);
+    const fallback = line(context.guideId) || line('area-' + base);
     // Static dialogue has a recording. Changing values, shuffled options and fresh feedback
     // can use the device's Hebrew reader. Never read values from inputs or player profiles.
     const voice = hebrewVoice();
-    const text = current.text || exact?.text;
+    const text = context.text || exact?.text;
     const playable = guide ? fallback || exact : exact?.src ? exact : (!voice || !text ? fallback : null);
     function speak() {
       if (epoch !== token || muted || utterance) return;
@@ -96,15 +103,23 @@
     active = true;
     if (!guide && playable !== exact && text) notice = 'הסבר קולי על הפעילות';
     changed();
-    audio.src = playable.src;
     audio.onended = () => finish(token);
-    audio.onerror = () => { if (epoch === token) { audio.onerror = null; speak(); } };
-    const started = audio.play();
-    started?.catch(error => {
-      if (epoch !== token || utterance || !active) return;
-      if (error.name === 'NotAllowedError') finish(token, 'אפשר ללחוץ על הדמות כדי להתחיל להאזין.');
-      else speak();
-    });
+    function startRecording(src, backupSrc) {
+      let handled = false;
+      const failed = error => {
+        if (handled || epoch !== token || utterance || !active) return;
+        handled = true;
+        audio.onerror = null;
+        if (aside && error?.name === 'NotAllowedError') finish(token);
+        else if (error?.name === 'NotAllowedError') finish(token, 'אפשר ללחוץ על הדמות כדי להתחיל להאזין.');
+        else if (backupSrc) startRecording(backupSrc);
+        else speak();
+      };
+      audio.onerror = () => failed();
+      audio.src = src;
+      audio.play()?.catch(failed);
+    }
+    startRecording(playable.src, playable.backupSrc);
   }
   // BufferSource.start takes an explicit duration, so adjacent words in a pack never play.
   let wordContext, wordSource;
@@ -306,7 +321,7 @@
   }
   customElements.define('academy-voice', VoiceControls);
   window.AstroVoice = Object.freeze({
-    setNarration, clearLayer, stop, play, playEnglish, setFollow, speakerFor: area => areas[area] || 'kepler',
+    setNarration, clearLayer, stop, play, tryAside, playEnglish, setFollow, speakerFor: area => areas[area] || 'kepler',
     get muted() { return muted; }, get follow() { return follow; },
   });
   window.addEventListener('storage', (e) => {

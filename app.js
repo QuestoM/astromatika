@@ -3,6 +3,9 @@ import './viewport.js';
 import { tracks, catalogRoute } from './catalog.js';
 import { load, save, hasStorage } from './storage.js';
 import { icon } from './icons.js';
+import { knowledgeKey } from './knowledge-progress.js';
+import { fiveKey } from './five-progress.js';
+import { timesKey } from './times-progress.js';
 import { secretKey } from './secret-progress.js';
 import { home, areaView, library, logbook, passportView, gamePath, lastKey, fitDeck } from './views.js';
 
@@ -29,7 +32,7 @@ function updateNote() {
   };
   let note = account?.user
     ? cloudMessage[account.sync] || 'החשבון מחובר'
-    : 'ההתקדמות נשמרת בדפדפן הזה';
+    : 'נדרשת כניסה לחשבון';
   if (!hasStorage()) {
     note = 'האחסון חסום. ההתקדמות זמינה עד היציאה מהדף.';
     if (account?.user) {
@@ -64,6 +67,13 @@ function sectionFocus(target) {
 }
 async function render() {
   const serial = ++generation;
+  if (!window.AstroAccounts?.readyToPlay()) {
+    clearMounted(true);
+    current = '';
+    main.replaceChildren();
+    document.body.classList.remove('playing');
+    return;
+  }
   const hash = location.hash.slice(1) || 'home';
   const id = hash.split('/')[0];
   const track = Object.hasOwn(tracks, id) && tracks[id].loader ? tracks[id] : null;
@@ -79,6 +89,8 @@ async function render() {
     return;
   }
   main.dataset.view = track ? 'game' : 'map';
+  main.classList.toggle('fr-main', id === 'five');
+  main.classList.toggle('kn-main', id === 'knowledge');
   main.classList.toggle('sc-main', track?.style === 'science');
   document.body.classList.toggle('playing', !!track);
   const title = track?.title || area?.node.title || (id === 'passport' ? 'דרכון התגליות' : id === 'log' ? 'יומן הטיסה' : id === 'games' ? 'כל המשחקים' : 'מפת האקדמיה');
@@ -169,7 +181,7 @@ async function render() {
         '<div class="st-loading"><h2>המשחק לא נטען</h2><p>בדקי את החיבור ונסי שוב.</p><button type="button" data-retry>טעינה מחדש</button></div>';
     }
     main.removeAttribute('aria-busy');
-  } else if (id === 'log') main.innerHTML = logbook();
+  } else if (id === 'log') main.innerHTML = logbook(...hash.split('/').slice(1));
   else if (id === 'passport') main.innerHTML = passportView(hash.split('/').slice(1));
   else if (id === 'games') main.innerHTML = library(hash.split('/')[1]);
   else if (area) main.innerHTML = areaView(area);
@@ -180,6 +192,7 @@ async function render() {
   if (!track) {
     const passportId = main.querySelector('[data-passport-voice]')?.dataset.passportVoice;
     if (passportId) {
+      if (passportId === 'academy-stars') document.title = 'אסטרו־מתיקה · יומן הכוכבים שלי';
       if (passportId === 'secret-pocket') document.title = 'אסטרו־מתיקה · מגירת המציאות';
       const [, area, stamp] = hash.split('/');
       openPostcard(area, stamp);
@@ -203,14 +216,16 @@ document.addEventListener('click', (e) => {
     sectionFocus(main);
     return;
   }
-  if (a?.dataset.track && !window.AstroAccounts?.status().restoring && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey))
+  if (a?.dataset.track && window.AstroAccounts?.readyToPlay() && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey))
     save(lastKey, { track: a.dataset.track });
   if (e.target.closest('[data-retry]')) location.reload();
 });
 main.addEventListener('change', (event) => {
+  if (event.target.matches('[data-star-destination]')) location.hash = event.target.value;
   if (event.target.matches('[data-library-area]'))
     location.hash = 'games' + (event.target.value ? '/' + event.target.value : '');
 });
+window.addEventListener('academy-access-changed', render);
 window.addEventListener('hashchange', render);
 window.addEventListener('stationstorageerror', updateNote);
 function refreshOverview() {
@@ -219,7 +234,7 @@ function refreshOverview() {
 // For signed-in profiles the account service reports only real progress changes.
 // Guests receive native storage events for ordinary games, too.
 window.addEventListener('storage', e => {
-  if (window.AstroAccounts?.status().user || e.key === secretKey) return;
+  if (window.AstroAccounts?.status().user || [secretKey, knowledgeKey, fiveKey, timesKey].includes(e.key)) return;
   if (!e.key || e.key === lastKey || Object.values(tracks).some(t => t.storage === e.key)) refreshOverview();
 });
 window.addEventListener('pageshow', (e) => {
@@ -241,7 +256,6 @@ function clearMounted(skipSave = false) {
 window.addEventListener('academy-account-changing', () => clearMounted());
 window.addEventListener('academy-account-changed', () => {
   updateNote();
-  render();
 });
 window.addEventListener('academy-account-checkpoint', () => {
   if (Object.hasOwn(tracks, current.split('/')[0])) {
@@ -252,7 +266,7 @@ window.addEventListener('academy-account-checkpoint', () => {
 window.addEventListener('academy-progress-updated', (e) => {
   const active = tracks[current.split('/')[0]];
   if (!active) {
-    if (e.detail.keys.every(k => k === secretKey) && !['passport', 'passport/pocket'].includes(current)) return;
+    if (e.detail.keys.every(k => k === secretKey) && !['home', 'map', 'content', 'passport', 'passport/pocket', 'log', 'log/stars'].includes(current)) return;
     refreshOverview();
     return;
   }

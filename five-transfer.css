@@ -1,0 +1,46 @@
+.ft-page { display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(5px,1.5dvh,16px);height:100%;min-height:0;color:#28334c; }
+.ft-nav,.ft-actions { display:flex;align-items:center;justify-content:space-between;gap:8px; }
+.ft-nav span,.ft-actions small { color:#585377;font-weight:650;font-size:.9rem; }
+.ft-page button,.ft-page input { font:inherit; }
+.ft-page button { border:1px solid #c9c1d4;border-radius:10px;background:#fffdf8;color:#352d50;cursor:pointer;min-height:39px;padding:5px 14px;font-weight:600; }
+.ft-page .ft-primary { background:#494a79;color:#fff;border-color:#414571; }
+.ft-page :is(button,input):focus-visible { outline:3px solid #4c79b5;outline-offset:1px; }
+.ft-sheet { min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);border:1px solid #d9cdb8;border-radius:20px;overflow:hidden;background:#fffaf0; }
+.ft-illustration { background:linear-gradient(0deg,#1e2d4d77,transparent 60%),var(--ft-art) center/cover; }
+.ft-work { align-self:center;min-width:0;padding:clamp(9px,3dvh,30px) clamp(12px,3vw,45px); }
+.ft-work small { color:#725235;font-weight:650; }
+.ft-work h1 { color:#2d3556;line-height:1.15;margin:5px 0 12px;font-size:clamp(1.25rem,3.3vw,2.6rem); }
+.ft-work .ft-prompt { margin:0;line-height:1.55;font-size:clamp(1rem,1.8vw,1.33rem); }
+.ft-options { display:grid;gap:6px; }
+.ft-options button,.ft-equation { text-align:center; background:#fffdf8; }
+.ft-math { font-family:'Courier New',monospace; font-weight:700;letter-spacing:.015em; }
+.ft-equation { color:#324758;background:#e8eeea;border:1px solid #c2d1cb;border-radius:9px;padding:7px;margin-bottom:8px; }
+.ft-form label { font-weight:650; }
+.ft-form > div { display:flex;gap:8px;margin-top:5px; }
+.ft-form input { min-width:0;max-width:9em;border:1px solid #9386a6;border-radius:8px;padding:4px 9px;color:#282941;background:white; }
+.ft-feedback { font-size:.93rem;color:#574164;line-height:1.25; }
+.ft-feedback:not(:empty) { margin-top:6px; }
+.ft-actions { justify-content:flex-start; }
+.ft-actions small { margin-inline-start:auto; }
+@media(max-width:650px) { .ft-sheet{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;}.ft-work{padding:12px 14px;}.ft-work h1{margin:4px 0 7px;} }
+@media(max-height:540px) { .ft-sheet{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);}.ft-illustration,.ft-work>small{display:none;}.ft-work{padding:5px 12px;}.ft-page{gap:3px;}.ft-page button{min-height:31px;padding:3px 9px;}.ft-work .ft-prompt{line-height:1.3;font-size:1rem;}.ft-work h1{font-size:1.18rem;margin:0 0 5px;}.ft-equation{padding:3px;margin-bottom:5px;}.ft-options{gap:3px;}.ft-feedback{font-size:.85rem;}.ft-feedback:not(:empty){margin-top:3px;} }
+
+/* Phone keyboards resize the visual viewport while portrait media queries stay unchanged. */
+.ft-dismiss { display:none; }
+#content.fr-main:has(.ft-page[data-ft-keyboard]) { padding-block:0; }
+body:has(.ft-page[data-ft-keyboard]) .station-footer { display:none; }
+.ft-page[data-ft-keyboard] { grid-template: minmax(0,1fr) / minmax(0,1fr); gap:0; }
+.ft-page[data-ft-keyboard] :is(.ft-nav,.ft-actions,.ft-illustration,.ft-work>small,.ft-work>h1) { display:none; }
+.ft-page[data-ft-keyboard] .ft-sheet { grid-template:minmax(0,1fr) / minmax(0,1fr); border-radius:8px; }
+.ft-page[data-ft-keyboard] .ft-work {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 5px; padding:2px 5px;
+}
+.ft-page[data-ft-keyboard] .ft-dismiss { display:inline-flex; align-items:center; }
+.ft-page[data-ft-keyboard] button { min-height:31px; padding:3px 7px; font-size:14px; }
+.ft-page[data-ft-keyboard] .ft-equation { margin:0; padding:4px 2px; font-size:clamp(12px,2.3vw,16px); }
+.ft-page[data-ft-keyboard] .ft-form { display:flex; grid-column:1/-1; gap:6px; align-items:center; }
+.ft-page[data-ft-keyboard] .ft-form label { flex:none; font-size:14px; }
+.ft-page[data-ft-keyboard] .ft-form label span { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+.ft-page[data-ft-keyboard] .ft-form > div { margin:0; gap:5px; flex:1; }
+.ft-page[data-ft-keyboard] .ft-form input { width:5em; flex:1; min-height:34px; font-size:16px; }
+.ft-page[data-ft-keyboard] .ft-feedback { grid-column:1/-1; margin:0; color:#533867; font-size:13px; line-height:1.18; }

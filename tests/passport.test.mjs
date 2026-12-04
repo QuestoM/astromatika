@@ -99,3 +99,11 @@ test('postcard invitations belong to the learner who crossed a milestone and sur
   save(watch,3);
   assert.match(resultPostcard('thinking','flight-c').href,/thinking\/second$/);
 });
+
+test('Kepler rewards mastered five-unit levels and unique finished museum challenges without counting navigation or optional reflection', () => {
+  const five='astromatika.five.v1', knowledge='astromatika.knowledge.v1';
+  assert.equal(passportProgress('thinking',docs({[five]:{placement:{graph:2}},
+    [knowledge]:{explored:['a','b'],proofs:{'feel-a':['reflection']}}})),0);
+  assert.equal(passportProgress('thinking',docs({[five]:{completed:{graph:[0,0,2],invalid:[0]}},
+    [knowledge]:{solved:['fact-a','fact-a'],proofs:{'case-a':['case','case'],'time-a':['timeline'],'feel-a':['reflection']}}})),5);
+});

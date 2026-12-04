@@ -1,10 +1,11 @@
+import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 import { research, researchKey } from '../research-tracks.js';
 import { presented, questionIndex } from '../research-engine.js';
 
 async function researchFlight(page, base, requestHint) {
   const index = questionIndex({ analogies: await research.analogies.load() });
-  const read = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)), researchKey);
+  const read = () => page.evaluate(k => AstroAccounts.load(k), researchKey);
   const action = name => page.locator('[data-rq="' + name + '"]');
   await page.goto(base + '#analogies');
   await action('start').click();
@@ -107,7 +108,7 @@ async function mathFlight(page, base, requestHint) {
 export async function checkFivePuzzles(browser, base) {
   for (const requestHint of [false, true]) {
     // Both learners start with no prior flights or journal scores.
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const page = await newSignedInPage(browser, base, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     try {
       await researchFlight(page, base, requestHint);
       await mathFlight(page, base, requestHint);

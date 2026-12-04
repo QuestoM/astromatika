@@ -5,6 +5,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fitCloudAudio } from '../scripts/cloud-guide-audio.mjs';
+import { routeCloudGuides } from '../scripts/cloud-library-guides.mjs';
+
+test('the account site can stream new learning clips during and after a Pages deployment', () => {
+  const file = 'assets/guides/know-example.0123456789abcdef.mp3';
+  const local = { existing: { src: './assets/voices/home.mp3' }, guide: { src: './' + file } };
+  const sha = 'a'.repeat(40);
+  const transformed = JSON.parse(routeCloudGuides(JSON.stringify(local), sha));
+  assert.deepEqual(transformed.existing, local.existing);
+  assert.equal(transformed.guide.src, 'https://questom.github.io/astromatika/' + file);
+  assert.equal(transformed.guide.backupSrc, 'https://raw.githubusercontent.com/QuestoM/astromatika/' + sha + '/' + file);
+  assert.equal(JSON.parse(routeCloudGuides(JSON.stringify(local))).guide.backupSrc, undefined);
+});
 
 const hasEncoder = ['ffmpeg', 'ffprobe'].every(tool => spawnSync(tool, ['-version']).status === 0);
 test('an oversized account build compacts long guides and preserves English packs and short cues', {

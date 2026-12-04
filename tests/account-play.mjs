@@ -146,12 +146,12 @@ const action = (p, id) =>
     .click();
 async function openAccount(p) {
   await go(p);
-  await p.locator('academy-header .ac-account').click();
+  await p.waitForFunction(()=>document.querySelector('.aa-dialog[open]') || window.AstroAccounts?.readyToPlay());
+  if (!await dialog(p).isVisible()) await p.locator('academy-header .ac-account').click();
   await dialog(p).waitFor();
 }
 async function fromPages(p, attach) {
   await go(p, '/', true);
-  await p.locator('academy-header .ac-account').click();
   await dialog(p).locator('[data-aa=with-guest]').waitFor();
   check(
     (await dialog(p).locator('[type=password]').count()) === 0,
@@ -170,19 +170,6 @@ async function fromPages(p, attach) {
   } else await act;
   await p.waitForURL((u) => u.origin === base);
   await dialog(p).locator('form[data-kind=login]').waitFor();
-}
-async function returnedToPages(p) {
-  await p.waitForURL(
-    (u) => u.origin === new URL(pagesHome).origin && u.pathname.startsWith('/astromatika/'),
-  );
-  await p.waitForFunction(
-    () => window.AstroAccounts?.onPages && !new URL(location.href).searchParams.has('guest'),
-  );
-  await p.reload({ waitUntil: 'domcontentloaded' });
-  check(
-    new URL(p.url()).origin === new URL(pagesHome).origin,
-    'Returning guest was automatically redirected back to the account origin.',
-  );
 }
 async function closeAccount(p) {
   await action(p, 'close');
@@ -212,7 +199,7 @@ async function formSubmit(p, mode, secret, expectedStatus) {
   return response;
 }
 async function signed(p) {
-  await dialog(p).getByRole('button', { name: 'למשחק', exact: true }).waitFor();
+  await dialog(p).getByRole('button', { name: 'למשחק', exact: true }).waitFor({timeout:45000});
   await dialog(p).getByRole('button', { name: 'למשחק', exact: true }).click();
   await p.locator('dialog.aa-dialog[open]').waitFor({ state: 'hidden' });
   check(
@@ -240,6 +227,7 @@ async function syncProfile(p) {
   await closeAccount(p);
 }
 async function visibleMath(p, selector) {
+  await p.locator(selector).first().waitFor({state:'attached'});
   const option = () => p.locator(selector + ':visible').first();
   if (await option().isVisible()) return option();
   const controls = p.locator('dialog[open] .sheet-nav:visible button');
@@ -329,27 +317,20 @@ async function assertGuestHere(p) {
     'The signed-out header still names the test account.',
   );
 }
-async function signOut(p, returnPages = false) {
+async function assertLocked(p) {
+  await dialog(p).waitFor();
+  check(!await p.evaluate(()=>AstroAccounts.readyToPlay()),'A signed-out page unlocked gameplay.');
+  check((await dialog(p).locator('[data-aa=close]').count())===0,'The entrance offered a guest bypass.');
+}
+async function signOut(p) {
   await openAccount(p);
   await action(p, 'logout');
-  if (returnPages) {
-    await returnedToPages(p);
-    const cloudProbe = await p.context().newPage();
-    try {
-      await go(cloudProbe);
-      await assertGuestHere(cloudProbe);
-    } finally {
-      await cloudProbe.close();
-    }
-  } else {
-    await dialog(p).locator('form[data-kind=login]').waitFor();
-    await closeAccount(p);
-    await p.reload({ waitUntil: 'domcontentloaded' });
-    await assertGuestHere(p);
-  }
+  await dialog(p).locator('form[data-kind=login]').waitFor();
+  await p.reload({waitUntil:'domcontentloaded'});
+  await assertGuestHere(p);
+  await assertLocked(p);
 }
 async function expireSession(p) {
-  await go(p);
   const status = await p.evaluate(
     async (id) =>
       (
@@ -366,21 +347,17 @@ async function expireSession(p) {
   await p.waitForFunction(() => AstroAccounts.status().sync === 'reauth');
 }
 async function leaveUnsentDraft(p, world) {
+  await p.route('**/api/academy/progress/progress', route=>route.abort());
   await go(p, '/math.html?world=' + world);
   await (await visibleMath(p, '[data-level="0"]')).click();
   await p.locator('.flight-dialog[open]').waitFor();
-  await go(p);
-  await p.waitForFunction(() => AstroAccounts.status().sync === 'reauth');
-  check(
-    await p.evaluate(
-      ([key, w]) => !!AstroAccounts.load(key).drafts?.[w + '-0'],
-      [legacyKey, world],
-    ),
-    'An unsynced game checkpoint was not retained across a reload.',
-  );
+  check(await p.evaluate(([key,w])=>!!AstroAccounts.load(key).drafts?.[w+'-0'],[legacyKey,world]),
+    'The game did not retain the signed-in draft.');
+  await expireSession(p);
+  await p.unroute('**/api/academy/progress/progress');
 }
 async function expiredOptions(p) {
-  await p.locator('academy-header .ac-account').click();
+  await dialog(p).waitFor();
   await dialog(p).locator('[data-aa=forget]').waitFor();
   await action(p, 'forget');
   await dialog(p)
@@ -393,7 +370,6 @@ async function expiredOptions(p) {
   );
 }
 async function reauthPrivacy(p, observer) {
-  await expireSession(p);
   await leaveUnsentDraft(p, 1);
   await expiredOptions(p);
   await action(p, 'login');
@@ -410,24 +386,23 @@ async function reauthPrivacy(p, observer) {
     'Reauthentication did not preserve and send the pending draft.',
   );
 
-  await expireSession(p);
   await leaveUnsentDraft(p, 2);
   const sibling = await p.context().newPage();
   await go(sibling);
   await sibling.waitForFunction(() => AstroAccounts.status().sync === 'reauth');
   await expiredOptions(p);
-  await closeAccount(p);
+  await action(p,'login');
   check(
     await p.evaluate((key) => !!AstroAccounts.load(key).drafts?.['2-0'], legacyKey),
     'Cancelling discard lost an unsent draft.',
   );
+  await p.reload();
+  await expiredOptions(p);
   await p.context().setOffline(true);
   try {
-    await expiredOptions(p);
     await action(p, 'discard');
     await dialog(p).locator('form[data-kind=login]').waitFor();
     await sibling.waitForFunction(() => AstroAccounts.scope() === 'guest');
-    await closeAccount(p);
   } finally {
     await p.context().setOffline(false);
   }
@@ -449,7 +424,7 @@ async function run(browser) {
   const a = await device(browser),
     b = await device(browser, true),
     c = await device(browser);
-  milestone('read a legacy guest badge before registration');
+  milestone('seed a pre-account badge and verify the mandatory entrance');
   await seedLegacy(
     a,
     {
@@ -464,11 +439,18 @@ async function run(browser) {
     },
     !!pages,
   );
-  await badgeState(a, 50, { first: true, world: false, exam: false }, !!pages);
+  await assertLocked(a);
   milestone('register with a generated six-digit password and adopt the existing guest save');
   const vocabulary = pages && fixture ? fullVocabularyHistory() : {version:1,lists:{}};
   vocabulary.lists.stars = {id:'stars',name:'מילים מהבית',entries:[{id:'word-star',en:'star',he:'כוכב'}],updated:1};
-  await a.evaluate(value => AstroAccounts.save('astromatika.vocabulary.v1',value),vocabulary);
+  await a.evaluate(value => localStorage.setItem('astromatika.vocabulary.v1',JSON.stringify(value)),vocabulary);
+  if (pages && fixture) await a.evaluate(() => {
+    const seed=(key,doc)=>localStorage.setItem('astromatika.'+key+'.v1',JSON.stringify(doc));
+    seed('knowledge',{explored:['nat-leaf-sugar'],solved:['nat-leaf-sugar'],marks:{'nat-leaf-sugar':{at:1,on:true}},
+      proofs:{'feel-silent-wave':['reflection']}});
+    seed('five',{transfers:['balance/0/1'],slots:{'graph/0/free':{id:'0001800000000000-legacy-five',at:1,rev:1,draft:{settings:{x:-2,y:4}}}}});
+    seed('times',{version:1,facts:{'6x7':{known:true,stamps:[],cert:[],recent:[[1700000000000,'entry-import',4]],setback:0}}});
+  });
   if (pages) await fromPages(a, true);
   else await openAccount(a);
   await action(a, 'register');
@@ -511,6 +493,17 @@ async function run(browser) {
   if (pages && fixture) check(await b.evaluate(() =>
     Object.keys(AstroAccounts.load('astromatika.vocabulary.v1').words).length === 5000),
     'The compressed Pages handoff did not restore the complete guest notebook.');
+  if (pages && fixture) check(await b.evaluate(async () => {
+    const {readKnowledge, completedFeelings} = await import('./knowledge-progress.js');
+    const {readFive} = await import('./five-progress.js');
+    const {academyStars} = await import('./academy-stars.js');
+    const areas = academyStars(AstroAccounts.load).areas;
+    const road = readFive();
+    return readKnowledge().favorites.includes('nat-leaf-sugar') && completedFeelings().has('silent-wave') &&
+      areas.find(area => area.id === 'knowledge').stars === 3 && areas.find(area => area.id === 'feelings').stars === 3 &&
+      areas.find(area => area.id === 'times').stars === 1 && areas.find(area => area.id === 'five').stars === 2 && road.transfers.includes('balance/0/1') &&
+      road.drafts['graph/0/free']?.settings?.x === -2;
+  }), 'The guest achievements, free math instrument, or learning stars did not cross from Pages to the account host.');
   await badgeState(b, 50, { first: true, world: false, exam: false });
 
   milestone('complete two normal game levels and sync the earned world badge back to device one');
@@ -560,24 +553,17 @@ async function run(browser) {
     },
     !!pages,
   );
-  await badgeState(c, 30, { first: true, world: false, exam: true }, !!pages);
+  await assertLocked(c);
   if (pages) {
     await fromPages(c, false);
     check(
       (await dialog(c).locator('[name=attach]').count()) === 0,
       'Skipping handoff still staged the other guest.',
     );
-    await closeAccount(c);
-    await returnedToPages(c);
-    await badgeState(c, 30, { first: true, world: false, exam: true }, true);
-    await fromPages(c, true);
+
   } else await openAccount(c);
-  check(
-    (await dialog(c).locator('[name=attach]').isVisible()) &&
-      (await dialog(c).locator('[name=attach]').isChecked()) === !!pages,
-    'Existing-account sign-in did not respect the explicit guest transfer choice.',
-  );
-  if (pages) await dialog(c).locator('[name=attach]').uncheck();
+  if (!pages) check((await dialog(c).locator('[name=attach]').isVisible()) &&
+    !(await dialog(c).locator('[name=attach]').isChecked()),'Unrelated legacy save was preselected.');
   await formSubmit(c, 'login', password, 200);
   await signed(c);
   await syncProfile(c);
@@ -585,26 +571,16 @@ async function run(browser) {
   await syncProfile(a);
   await badgeState(a, 150, { world: true, exam: false });
 
-  milestone('log out, reload and verify original guest versus blank-device state');
+  milestone('sign out, reload and verify the entrance and original legacy save');
+  await signOut(c);
   if (pages) {
-    const newTab = await c.context().newPage();
-    await newTab.goto(pagesHome);
-    await newTab.waitForURL((u) => u.origin === base);
-    await newTab.waitForFunction((id) => window.AstroAccounts?.scope() === id, createdId);
-    check(
-      (await dialog(newTab).count()) === 0,
-      'Automatic Pages return unexpectedly opened a login dialog.',
-    );
-    await signOut(newTab, true);
-    await badgeState(newTab, 30, { first: true, world: false, exam: true }, true);
-    await newTab.close();
-  } else {
-    await signOut(c);
-    await badgeState(c, 30, { first: true, world: false, exam: true });
+    await go(c,'/?guest=1',true);
+    await assertLocked(c);
   }
+  check(await c.evaluate(k=>JSON.parse(localStorage.getItem(k))?.xp===30,legacyKey),'The preexisting guest save was altered.');
   milestone('reauthenticate pending work, then explicitly clear a separate unsynced draft offline');
   await reauthPrivacy(b, a);
-  await badgeState(b, 0, { first: false, world: false, exam: false });
+  await assertLocked(b);
 
   milestone('delete only the newly registered QA account through the profile');
   await openAccount(a);
@@ -613,21 +589,9 @@ async function run(browser) {
   check((await confirmation.json()).ok === true, 'Deletion was not acknowledged.');
   deleteAcknowledged = true;
   await dialog(a).locator('.aa-message').filter({ hasText: 'נמחק' }).waitFor();
-  await closeAccount(a);
-  if (pages) {
-    await returnedToPages(a);
-    const cloudProbe = await a.context().newPage();
-    try {
-      await go(cloudProbe);
-      await assertGuestHere(cloudProbe);
-    } finally {
-      await cloudProbe.close();
-    }
-  } else {
-    await a.reload({ waitUntil: 'domcontentloaded' });
-    await assertGuestHere(a);
-  }
-  await badgeState(a, 50, { first: true, world: false, exam: false }, !!pages);
+  await a.reload({waitUntil:'domcontentloaded'});
+  await assertGuestHere(a);
+  await assertLocked(a);
   await openAccount(b);
   await formSubmit(b, 'login', password, 401);
   await dialog(b).locator('.aa-message').filter({ hasText: 'שגויים' }).waitFor();
@@ -742,6 +706,7 @@ try {
   });
   await run(browser);
 } catch (error) {
+  if (fixture && error?.name==='TimeoutError') console.error(error.message.split('Call log:')[1]?.split('\n').slice(0,3).join('\n') || error.stack?.split('\n').slice(0,4).join('\n'));
   failure = 'Account UI failed during ' + step + ': ' + sanitized(error);
 } finally {
   try {

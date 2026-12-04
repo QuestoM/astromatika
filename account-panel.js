@@ -16,6 +16,8 @@ const syncText = {
 };
 const messages = {
   invalid_username: 'בחרי כינוי בן 2–24 תווים, ובו לפחות אות אחת בעברית או באנגלית.',
+  invalid_phone: 'כתבי מספר טלפון שאפשר לחזור אליו, כולל קידומת.',
+  invalid_nickname: 'אפשר להשאיר את הכינוי ריק או לכתוב עד 24 תווים.',
   invalid_password: 'בחרי סיסמה של 6 עד 128 תווים.',
   username_taken: 'הכינוי הזה כבר תפוס. אפשר לבחור כינוי אחר או להיכנס.',
   invalid_credentials: 'הכינוי או הסיסמה שגויים. נסי שוב.',
@@ -46,7 +48,7 @@ function style() {
   stylesheet = new Promise((resolve, reject) => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('./accounts.css?v=1', import.meta.url);
+    link.href = new URL('./accounts.css?v=2', import.meta.url);
     link.dataset.accountCss = '';
     link.onload = resolve;
     link.onerror = () => {
@@ -60,7 +62,7 @@ function style() {
 }
 function signInMode() {
   const s = api.status();
-  return s.user ? (s.sync === 'reauth' ? 'expired' : 'profile') : 'login';
+  return s.user ? (s.canPlay ? 'profile' : 'expired') : 'login';
 }
 function compact() {
   if (!dialog) return;
@@ -73,6 +75,8 @@ function compact() {
       go.textContent =
         field.name === 'username'
           ? 'לסיסמה ←'
+          : field.name === 'nickname' ? 'לטלפון ←'
+          : mode === 'recovery' ? 'שליחת הבקשה'
           : mode === 'register'
             ? 'יצירת חשבון'
             : mode === 'delete'
@@ -86,7 +90,7 @@ function compact() {
   dialog.style.setProperty('--aa-top', Math.max(0, window.visualViewport?.offsetTop || 0) + 'px');
 }
 function close() {
-  if (!busy) dialog?.close();
+  if (!busy && (!dialog?.hasAttribute('data-entry-required') || api.canPlay())) dialog?.close();
 }
 function promptMessage(text) {
   const el = dialog.querySelector('.aa-message');
@@ -99,12 +103,13 @@ function paint(focus = false) {
   let title = 'חשבון האקדמיה',
     body = '';
   if (mode === 'gate') {
-    title = 'לקחת את ההתקדמות שלך?';
-    body =
-      '<p>החשבון נפתח בגרסה המסונכרנת של האקדמיה. אפשר לקחת לשם את המשחקים ששמרת כאן.</p><div class="aa-buttons">' +
-      button('with-guest', 'המשך עם ההתקדמות', true) +
-      button('no-guest', 'המשך בלי להעביר') +
-      '</div>';
+    const hasSave = api.hasGuest();
+    title = 'ברוכות הבאות לאסטרו־מתיקה';
+    body = '<p>נכנסות לחשבון האקדמיה כדי להמשיך למשחק שבחרת ולשמור את ההתקדמות בכל המשחקים.</p>' +
+      (hasSave ? '<p>מצאנו משחקים ששמרת בדפדפן הזה. לקחת אותם איתך?</p>' : '') +
+      '<div class="aa-buttons">' +
+      (hasSave ? button('with-guest', 'המשך עם ההתקדמות', true) : '') +
+      button('no-guest', hasSave ? 'המשך בלי להעביר' : 'לכניסה או להרשמה', !hasSave) + '</div>';
   } else if (mode === 'expired') {
     title = 'החיבור לחשבון פג';
     body =
@@ -113,7 +118,7 @@ function paint(focus = false) {
       '</b> עדיין שמורה במכשיר הזה. כדי לסנכרן אותה צריך להיכנס שוב.</p><div class="aa-message" role="alert"></div>' +
       '<div class="aa-buttons">' +
       button('login', 'כניסה מחדש', true) +
-      button('forget', 'יציאה מהמכשיר') +
+      (s.sync === 'reauth' ? button('forget', 'יציאה מהמכשיר') : '') +
       '</div>';
   } else if (mode === 'discard' && discardTarget) {
     title = 'למחוק את העותק המקומי?';
@@ -157,7 +162,18 @@ function paint(focus = false) {
       (s.user
         ? button('expired', 'חזרה')
         : button(register ? 'login' : 'register', register ? 'יש לי חשבון' : 'יצירת חשבון חדש')) +
-      '</div></form>';
+      '</div>' + (!register ? button('recovery', 'שכחתי שם משתמש או סיסמה') : '') + '</form>';
+  } else if (mode === 'recovery') {
+    title = 'שחזור גישה לחשבון';
+    body = '<form data-kind="recovery"><p>השאירי טלפון של הורה או מבוגר אחראי כדי שצוות האקדמיה יוכל לחזור אליו ולעזור.</p>' +
+      '<div class="aa-fields"><label>כינוי באקדמיה (אם זכור לך)<input name="nickname" autocomplete="username" maxlength="24" dir="auto"></label>' +
+      '<label>טלפון של הורה או מבוגר אחראי<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" required dir="ltr"></label></div>' +
+      '<div class="aa-message" role="alert"></div><div class="aa-buttons"><button type="submit" class="aa-primary">שליחת הבקשה</button>' +
+      button('login', 'בחזרה לכניסה') + '</div></form>';
+  } else if (mode === 'received') {
+    title = 'הבקשה התקבלה';
+    body = '<p role="status">צוות האקדמיה יוכל לחזור למספר שנמסר כדי לעזור בשחזור הגישה.</p><div class="aa-buttons">' +
+      button('login', 'בחזרה לכניסה', true) + '</div>';
   } else if (mode === 'delete') {
     title = 'מחיקת החשבון';
     body =
@@ -174,7 +190,7 @@ function paint(focus = false) {
       '</b> ואותה סיסמה.</p><p class="aa-status" role="status">' +
       syncText[s.sync] +
       '</p><div class="aa-buttons">' +
-      button('close', 'למשחק', true) +
+      (s.canPlay ? button('close', 'למשחק', true) : button('restore', 'טעינת ההתקדמות', true)) +
       '</div>';
   } else {
     title = s.user?.name ? 'החשבון של ' + s.user.name : 'חשבון האקדמיה';
@@ -194,11 +210,12 @@ function paint(focus = false) {
     '<div class="aa-inner"><header><h2 id="aa-title" tabindex="-1">' +
     e(title) +
     '</h2><academy-voice></academy-voice>' +
-    button('close', 'סגירה') +
+    (dialog.hasAttribute('data-entry-required') ? '' : button('close', 'סגירה')) +
     '</header>' +
     body +
     '<button type="button" data-aa="key-next" class="aa-key-next">הבא ←</button></div>';
-  window.AstroVoice.setNarration({ id: 'account', speaker: 'roni', auto: false }, dialog);
+  const narration = mode === 'gate' ? 'account-gate' : mode === 'recovery' ? 'account-recovery' : 'account';
+  window.AstroVoice?.setNarration({ id: narration, speaker: 'roni', auto: false }, dialog);
   if (mode === 'profile') {
     const imp = dialog.querySelector('[data-aa=import]');
     imp.hidden = true;
@@ -235,13 +252,9 @@ async function action(fn) {
     buttons.forEach((b) => (b.disabled = false));
   }
 }
-export async function openAccountPanel() {
+export async function openAccountPanel({ required = false } = {}) {
   await style();
-  if (!api.onCloud && (!api.onPages || !api.hasGuest())) {
-    api.handoff(false);
-    return;
-  }
-  if (dialog?.open) return;
+  if (dialog?.open || (required && api.canPlay())) return;
   if (!dialog) {
     dialog = document.createElement('dialog');
     dialog.className = 'aa-dialog';
@@ -252,13 +265,24 @@ export async function openAccountPanel() {
     // password-manager and text-editing keyboard behavior to the browser.
     for (const type of ['keydown', 'keyup'])
       dialog.addEventListener(type, (ev) => ev.stopPropagation());
+    function restoreEntryFocus() {
+      if (dialog.open && dialog.hasAttribute('data-entry-required') && !dialog.contains(document.activeElement))
+        dialog.querySelector('h2')?.focus({ preventScroll: true });
+    }
+    for (const event of ['load','pageshow','hashchange'])
+      window.addEventListener(event, () => requestAnimationFrame(restoreEntryFocus));
     dialog.addEventListener('cancel', (ev) => {
-      if (busy) ev.preventDefault();
+      if (busy || (dialog.hasAttribute('data-entry-required') && !api.canPlay())) {
+        ev.preventDefault();
+        restoreEntryFocus();
+      }
     });
     dialog.addEventListener('close', () => {
       version++;
-      window.AstroVoice.clearLayer(dialog);
-      if (!api.returnToGuest()) from?.focus?.({ preventScroll: true });
+      window.AstroVoice?.clearLayer(dialog);
+      dialog.removeAttribute('data-entry-required');
+      window.dispatchEvent(new Event('academy-panel-closed'));
+      if (from?.isConnected && from.getClientRects().length) from.focus?.({ preventScroll: true });
     });
     dialog.addEventListener('click', (ev) => {
       const key = ev.target.closest('[data-aa]')?.dataset.aa;
@@ -270,6 +294,9 @@ export async function openAccountPanel() {
             dialog.dataset.entry = 'password';
             form.password.focus();
           }
+        } else if (dialog.dataset.entry === 'nickname') {
+          dialog.dataset.entry = 'phone';
+          form.phone.focus();
         } else if (form?.reportValidity()) {
           form.requestSubmit();
         }
@@ -297,11 +324,14 @@ export async function openAccountPanel() {
         action(async () => {
           api.discardExpiredCopy(discardTarget?.id);
           discardTarget = null;
-          if (!api.returnToGuest()) {
-            mode = 'login';
-            paint(true);
-          }
+          dialog.toggleAttribute('data-entry-required', document.documentElement.hasAttribute('data-academy-entry'));
+          mode = 'login';
+          paint(true);
         });
+        return;
+      }
+      if (key === 'restore') {
+        action(async () => { await api.sync(); mode = api.status().sync === 'reauth' ? 'expired' : 'signed'; paint(true); });
         return;
       }
       if (key === 'sync') {
@@ -322,10 +352,9 @@ export async function openAccountPanel() {
       if (key === 'logout') {
         action(async () => {
           await api.leave();
-          if (!api.returnToGuest()) {
-            mode = 'login';
-            paint(true);
-          }
+          dialog.toggleAttribute('data-entry-required', document.documentElement.hasAttribute('data-academy-entry'));
+          mode = 'login';
+          paint(true);
         });
         return;
       }
@@ -341,9 +370,16 @@ export async function openAccountPanel() {
       ev.preventDefault();
       const f = ev.target;
       if (busy) return;
+      if (f.dataset.kind === 'recovery') {
+        const phone = f.phone.value.trim();
+        const nickname = f.nickname.value.trim();
+        action(async () => { await api.recovery(phone, nickname); mode = 'received'; paint(true); });
+        return;
+      }
       if (f.dataset.kind === 'delete') {
         action(async () => {
           await api.leave(f.password.value, true);
+          dialog.toggleAttribute('data-entry-required', document.documentElement.hasAttribute('data-academy-entry'));
           mode = 'login';
           paint(true);
           promptMessage('החשבון נמחק.');
@@ -362,6 +398,12 @@ export async function openAccountPanel() {
         paint(true);
       });
     });
+    window.addEventListener('academy-access-changed', () => {
+      if (dialog?.open && !api.canPlay() && document.documentElement.hasAttribute('data-academy-entry')) {
+        dialog.setAttribute('data-entry-required', '');
+        if (!busy && ['profile','signed','delete'].includes(mode)) { mode = signInMode(); paint(true); }
+      }
+    });
     window.addEventListener('academy-account-status', () => {
       if (dialog?.open) {
         if (!busy && mode === 'profile' && api.status().sync === 'reauth') {
@@ -375,7 +417,7 @@ export async function openAccountPanel() {
     });
     window.addEventListener('academy-account-changed', () => {
       if (dialog?.open && !busy) {
-        mode = signInMode();
+        mode = dialog.hasAttribute('data-entry-required') && api.canPlay() ? 'signed' : signInMode();
         paint(true);
       }
     });
@@ -384,6 +426,7 @@ export async function openAccountPanel() {
     window.addEventListener('resize', compact);
   }
   from = document.activeElement;
+  dialog.toggleAttribute('data-entry-required', document.documentElement.hasAttribute('data-academy-entry') && !api.canPlay());
   mode = api.onCloud ? signInMode() : 'gate';
   paint();
   dialog.showModal();
