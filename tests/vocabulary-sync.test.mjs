@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {inflateRawSync} from 'node:zlib';
+import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 import {
   addEntry,
@@ -9,8 +11,8 @@ import {
   removeEntry,
   vocabularyState,
 } from '../vocabulary-engine.js';
-import { importGuestProgress, mergeProgressKey } from '../progress-merge.js';
-import { docLimit, validateDoc, encodeDoc, decodeDoc } from '../api/src/protocol.js';
+import { PROGRESS_KEYS, importGuestProgress, mergeProgressKey } from '../progress-merge.js';
+import { DOMAINS, docLimit, validateDoc, encodeDoc, decodeDoc } from '../api/src/protocol.js';
 import { fullVocabularyHistory } from './vocabulary-capacity.mjs';
 import { handoff } from '../api/src/handoff.js';
 
@@ -142,6 +144,7 @@ test('resume a copied checkpoint once, preserve other pending rounds and close a
 });
 
 test('a fully practiced 5,000-word library fits the production account format and Pages guest handoff', async () => {
+  assert.deepEqual(PROGRESS_KEYS,DOMAINS.map(name=>'astromatika.'+name+'.v1'));
   const value = fullVocabularyHistory();
   assert.equal(Object.keys(value.words).length, 5000);
   assert.ok(Buffer.byteLength(JSON.stringify(value)) < docLimit('vocabulary'));
@@ -159,5 +162,13 @@ test('a fully practiced 5,000-word library fits the production account format an
     }),
   );
   assert.equal(arrival.status, 200);
-  assert.ok(arrival.body.includes('astromatika.vocabulary.v1'));
+  const transfer = new Map();
+  runInNewContext(arrival.body.match(/<script>([\s\S]*?)<\/script>/)[1], {
+    URL,sessionStorage:{setItem:(k,v)=>transfer.set(k,v)},
+    location:{origin:'https://example.invalid',replace(){}},
+  });
+  const stored = transfer.get('astromatika.arrival.v1');
+  assert.ok(stored.startsWith('~deflate1:') && stored.length < 500000);
+  const restored=JSON.parse(inflateRawSync(Buffer.from(stored.slice('~deflate1:'.length),'base64')).toString());
+  assert.deepEqual(restored[key],value);
 });

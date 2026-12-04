@@ -3,6 +3,7 @@
 // npm run test:accounts -- --base=https://HOST  same UI flow on the deployed account host
 // Add --pages=https://questom.github.io/astromatika/ to test the Pages handoff.
 // With --pages only, both public origins are mapped to the loopback fixture.
+import { fullVocabularyHistory } from './vocabulary-capacity.mjs';
 import { randomBytes, randomInt } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { chromium, request as requestFactory } from 'playwright';
@@ -465,9 +466,9 @@ async function run(browser) {
   );
   await badgeState(a, 50, { first: true, world: false, exam: false }, !!pages);
   milestone('register with a generated six-digit password and adopt the existing guest save');
-  await a.evaluate(() => AstroAccounts.save('astromatika.vocabulary.v1', {
-    version:1,lists:{stars:{id:'stars',name:'מילים מהבית',entries:[{id:'word-star',en:'star',he:'כוכב'}],updated:1}},
-  }));
+  const vocabulary = pages && fixture ? fullVocabularyHistory() : {version:1,lists:{}};
+  vocabulary.lists.stars = {id:'stars',name:'מילים מהבית',entries:[{id:'word-star',en:'star',he:'כוכב'}],updated:1};
+  await a.evaluate(value => AstroAccounts.save('astromatika.vocabulary.v1',value),vocabulary);
   if (pages) await fromPages(a, true);
   else await openAccount(a);
   await action(a, 'register');
@@ -507,6 +508,9 @@ async function run(browser) {
   );
   check(await b.evaluate(() => AstroAccounts.load('astromatika.vocabulary.v1').lists?.stars?.entries?.[0]?.he === 'כוכב'),
     'The guest vocabulary list did not reach the signed-in second device.');
+  if (pages && fixture) check(await b.evaluate(() =>
+    Object.keys(AstroAccounts.load('astromatika.vocabulary.v1').words).length === 5000),
+    'The compressed Pages handoff did not restore the complete guest notebook.');
   await badgeState(b, 50, { first: true, world: false, exam: false });
 
   milestone('complete two normal game levels and sync the earned world badge back to device one');

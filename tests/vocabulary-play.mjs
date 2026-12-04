@@ -1,17 +1,82 @@
 import assert from 'node:assert/strict';
 
+export async function checkVocabularyBulk(page) {
+  const key = 'astromatika.vocabulary.v1';
+  const app = page.locator('.vw-app');
+  const action = name => app.locator('[data-action="' + name + '"]').click();
+  const view = name => page.locator('.vw-app[data-view="' + name + '"]').waitFor();
+  const field = app.locator('textarea[data-field=bulk]');
+  const read = () => page.evaluate(k => AstroAccounts.load(k), key);
+  const scope = await page.evaluate(() => AstroAccounts.scope());
+  await page.reload();
+  await view('home');
+  await action('lists');
+  await action('new-list');
+  await app.locator('[data-field=name]').fill('ניסוי הדבקה');
+  await app.locator('[type=submit]').click();
+  await view('list');
+  const listId = Object.values((await read()).lists).find(list => list.name === 'ניסוי הדבקה' && !list.deleted).id;
+  const entries = async () => (await read()).lists[listId].entries;
+  async function review(text) {
+    await field.fill(text);
+    await action('bulk-check');
+    await view('bulk-review');
+  }
+  await action('bulk');
+  await review('moon');
+  await action('bulk-save');
+  await view('list');
+  const seed = await entries();
+  assert.deepEqual(seed.map(w => w.id), ['word-moon']);
+
+  const invalid = 'MOON\nFOX\norbit marble → גולת מסלול\nfox - שועל\nmissinggloss';
+  await action('bulk');
+  await review(invalid);
+  assert.ok(await app.locator('[data-status=invalid]').first().isVisible());
+  assert.equal(await app.locator('[data-action=bulk-save]:enabled').count(), 0);
+  assert.deepEqual(await entries(), seed);
+  await action('bulk-edit');
+  assert.equal(await field.inputValue(), invalid);
+  const corrected = invalid.replace('missinggloss', 'paper comet\tשביט נייר');
+  await review(corrected);
+  await action('bulk-save');
+  await view('list');
+  const imported = await entries();
+  assert.deepEqual(imported.map(w => w.he), ['ירח', 'שועל', 'גולת מסלול', 'שביט נייר']);
+  assert.deepEqual(imported.slice(0, 2).map(w => w.id), ['word-moon', 'word-fox']);
+  assert.ok(imported.slice(2).every(w => w.id.startsWith('custom-')));
+  await action('bulk');
+  await review(corrected);
+  assert.ok(await app.locator('[data-status=duplicate]').first().isVisible());
+  assert.equal(await app.locator('[data-action=bulk-save]:enabled').count(), 0);
+  await page.reload();
+  await view('home');
+  await action('lists');
+  await app.locator('[data-list="' + listId + '"]').click();
+  await view('list');
+  assert.equal(await page.evaluate(() => AstroAccounts.scope()), scope);
+  assert.deepEqual(await entries(), imported);
+  return { listId, imported };
+}
+
 export async function checkVocabulary(browser, base, device = {}) {
   const p = await browser.newPage({ ...device, viewport:{width:320,height:480}, reducedMotion:'reduce', hasTouch:true });
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
   const key = 'astromatika.vocabulary.v1';
   const read = () => p.evaluate(k => window.AstroAccounts.load(k),key);
-  const receiveOtherProgress = () => p.evaluate(key => {
+  const receiveOtherProgress = (switchRound = false) => p.evaluate(([key, switchRound]) => {
     const doc = AstroAccounts.load(key);
     doc.stats = { ...doc.stats, rounds:(doc.stats?.rounds || 0) + 1 };
+    if (switchRound) {
+      const otherId = Object.keys(doc.parked)[0];
+      doc.parked[doc.run.id] = doc.run;
+      doc.run = doc.parked[otherId];
+      delete doc.parked[otherId];
+    }
     AstroAccounts.save(key, doc);
     window.dispatchEvent(new CustomEvent('academy-progress-updated', { detail:{ keys:[key], scope:AstroAccounts.scope() } }));
-  }, key);
+  }, [key, switchRound]);
   const find = name => p.locator('.vw-app [data-action="'+name+'"]');
   const field = name => p.locator('.vw-app [data-field="'+name+'"]');
   const act = async name => {await find(name).click();};
@@ -42,7 +107,7 @@ export async function checkVocabulary(browser, base, device = {}) {
     await p.evaluate(() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     const clipped = await p.locator('.vw-app').evaluate(app => {
       const inside = app.getBoundingClientRect(), bad=[];
-      for (const el of app.querySelectorAll('button:not([disabled]),input,select,a,.vw-prompt strong,.vw-word strong')) {
+      for (const el of app.querySelectorAll('button:not([disabled]),input,textarea,select,a,.vw-prompt strong,.vw-word strong')) {
         if (el.offsetParent===null) continue;
         const r=el.getBoundingClientRect();
         const x=r.left+r.width/2,y=r.top+r.height/2;
@@ -87,9 +152,10 @@ export async function checkVocabulary(browser, base, device = {}) {
     await field('answer').tap();await keyboard(108);await fits();
     assert.ok(await p.locator('.vw-prompt strong').isVisible());
     assert.ok(await field('answer').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16));
-    await p.keyboard.insertText(first.en.slice(0,2));
-    await receiveOtherProgress();
+    await p.keyboard.insertText(first.en[0]);
+    await receiveOtherProgress(true);
     assert.ok(await field('answer').evaluate(el => el === document.activeElement));
+    await p.keyboard.insertText(first.en[1]);
     await keyboard(null);
     await p.reload();await act('resume');
     assert.equal(await field('answer').inputValue(),first.en.slice(0,2));
@@ -145,6 +211,7 @@ export async function checkVocabulary(browser, base, device = {}) {
     await fits();await p.locator('[data-answer="'+long.current.correctIndex+'"]').click();
     await find('advance').waitFor();await fits();
     assert.equal(await p.locator('.vw-word strong').textContent(),gloss);
+    await checkVocabularyBulk(p);
     assert.deepEqual(errors,[]);
   } finally {await p.close();}
 }

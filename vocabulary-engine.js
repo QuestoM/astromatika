@@ -68,10 +68,48 @@ export function addEntry(list, en, he, inventory, now = Date.now()) {
       list.entries.some(w => normalize(w.en) === normalize(en) && normalize(w.he) === normalize(he))) return null;
   const canonical = inventory.find(w => normalize(w.en) === normalize(en) && normalize(w.he) === normalize(he));
   const id = canonical?.id || customWordId(en,he);
+  return appendEntry(list, en, he, id, now);
+}
+function appendEntry(list, en, he, id, now) {
   const entry = {id, en, he, updated:Math.max(now,(list.removed?.[id] || 0) + 1)};
   list.entries.push(entry);
   list.updated = Math.max(list.updated,entry.updated);
   return entry;
+}
+// Preserve source line numbers for correction in the original pasted sheet.
+export function parseVocabularyPaste(text, list, inventory) {
+  const dictionary = new Map(inventory.map(w => [normalize(w.en), w]));
+  const pair = (en, he) => JSON.stringify([normalize(en), normalize(he)]);
+  const existing = new Set((list?.entries || []).map(w => pair(w.en, w.he)));
+  const result = {rows:[], added:0, duplicates:0, invalid:0};
+  for (const [index, raw] of String(text).split(/\r\n?|\n/).entries()) {
+    if (!raw.trim()) continue;
+    const parts = raw.split(/\t|→|=>|\s+[-–—]\s+/u).map(part => part.trim());
+    const en = parts[0], known = dictionary.get(normalize(en));
+    const he = parts.length === 1 ? known?.he || '' : parts[1];
+    const row = {line:index+1, en, he, status:'new'};
+    if (parts.length > 2) row.reason = 'צריך מפריד אחד בין המילה לפירוש.';
+    else if (!en || !/\p{Script=Latin}/u.test(en) || /\p{Script=Hebrew}/u.test(en)) row.reason = 'כתבו קודם את המילה באנגלית.';
+    else if (!he) row.reason = 'צריך להוסיף פירוש למילה.';
+    else if (en.length > 80 || he.length > 160) row.reason = 'אפשר עד 80 תווים באנגלית ו־160 בפירוש.';
+    if (row.reason) {row.status='invalid';result.invalid++;}
+    else if (existing.has(pair(en,he))) {row.status='duplicate';result.duplicates++;}
+    else {
+      existing.add(pair(en,he));
+      row.id = known && normalize(known.he) === normalize(he) ? known.id : customWordId(en,he);
+      result.added++;
+    }
+    result.rows.push(row);
+  }
+  return result;
+}
+export function importVocabularyPaste(text, list, inventory, now = Date.now()) {
+  const result = parseVocabularyPaste(text, list, inventory);
+  if (result.invalid || list.deleted) return result;
+  for (const row of result.rows) {
+    if (row.status === 'new') appendEntry(list, row.en, row.he, row.id, now);
+  }
+  return result;
 }
 export function removeEntry(list, id, now = Date.now()) {
   const entry = list.entries.find(word => word.id === id);

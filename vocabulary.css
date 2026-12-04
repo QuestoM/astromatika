@@ -66,10 +66,10 @@
   .vw-app input,.vw-app select {font-size:16px;}
 }
 @media(max-height:520px) {
-  .academy-shell:has(.vw-app input) {grid-template-rows:minmax(0,1fr);}
-  .academy-shell:has(.vw-app input) > :is(academy-header,.station-footer),
-  .academy-shell:has(.vw-app input) .st-crumbs {display:none;}
-  .academy-shell:has(.vw-app input) #content {grid-template-rows:minmax(0,1fr);padding-block:0;}
+  .academy-shell:has(.vw-app :is(input,textarea)) {grid-template-rows:minmax(0,1fr);}
+  .academy-shell:has(.vw-app :is(input,textarea)) > :is(academy-header,.station-footer),
+  .academy-shell:has(.vw-app :is(input,textarea)) .st-crumbs {display:none;}
+  .academy-shell:has(.vw-app :is(input,textarea)) #content {grid-template-rows:minmax(0,1fr);padding-block:0;}
 }
 
 .vw-app header:has(progress) {display:flex;align-items:center;justify-content:space-between;gap:10px;}
@@ -79,4 +79,16 @@
 }
 @container wordAtlas (max-width:500px) and (min-height:390px) {
   .vw-welcome img {display:block;grid-row:1;width:100%;max-height:24cqh;margin-inline:auto;}
+}
+
+
+.vw-app .vw-paste {display:flex;align-items:stretch;flex-direction:column;min-height:0;}
+.vw-paste textarea {width:100%;height:clamp(70px,26cqh,170px);resize:none;border:1px solid #c8baac;border-radius:8px;padding:8px;font:inherit;font-size:16px;}
+.vw-import-row {border-bottom:1px solid #ded5c8;}
+.vw-import-row small {flex:none;}
+.vw-import-row[data-status=invalid] {color:#8a2819;}
+@container wordAtlas (max-height:175px) {
+  .vw-app[data-view=bulk] header,.vw-app[data-view=bulk] .vw-import-help {display:none;}
+  .vw-app .vw-paste {gap:2px;font-size:12px;}
+  .vw-paste textarea {min-height:28px;height:clamp(28px,41cqh,70px);padding:3px;}
 }

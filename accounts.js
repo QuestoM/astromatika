@@ -402,7 +402,7 @@
   function transferredGuest() {
     try {
       const raw = sessionStorage.getItem('astromatika.arrival.v1');
-      if (raw !== null) return json(JSON.parse(raw));
+      if (raw !== null) return json(JSON.parse(raw.startsWith(compressed) ? unpack(raw) : raw));
     } catch {}
     return null;
   }

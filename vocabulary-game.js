@@ -1,7 +1,7 @@
 import { vocabularyRecordings } from './vocabulary-narration.js';
 import {
   activeLists, addEntry, advanceRound, answerTurn, beginRound, contextSentence, modes, newList, normalize,
-  parkRound, removeEntry, resumeParkedRound, spelling, vocabularyState, wordPool,
+  importVocabularyPaste, parseVocabularyPaste, parkRound, removeEntry, resumeParkedRound, spelling, vocabularyState, wordPool,
 } from './vocabulary-engine.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
@@ -47,13 +47,24 @@ export function mountVocabulary(root, api, inventory) {
   let state = vocabularyState(api.load()), view = api.path?.[0] === 'resume' && state.run ? 'play' : 'home';
   let listId = '', band = 0, topic = '', mode = 'mixed', choicePage = -1;
   let search = '', page = 0, word = null, origin = 'browse', addingTo = '', inputEn = '', editing = null;
+  let bulkText = '', bulkPreview;
   let busy = false, disposed = false, notice = '', phaseBeforeForm = 'lists';
   const query = css => root.querySelector(css);
   const list = () => state.lists[listId];
   const runWord = () => state.run?.wordSnapshots.find(w => w.id === state.run.current.key);
+  function readForCurrentView() {
+    const fresh = vocabularyState(api.load());
+    const id = view === 'play' && state.run?.id;
+    // Each device may be playing a different saved round. Keep its open card
+    // on screen when synchronization selects the other device's round.
+    if (id && fresh.run?.id !== id && fresh.parked[id]) resumeParkedRound(fresh, id);
+    return fresh;
+  }
   const filterList = () => activeLists(state);
   const pageRows = () => {
     if (view === 'lists') return filterList();
+    if (view === 'bulk-review') return [...bulkPreview.rows.filter(row => row.status === 'invalid'),
+      ...bulkPreview.rows.filter(row => row.status !== 'invalid')];
     if (view === 'saved') return [state.run, ...Object.values(state.parked || {})].filter(Boolean);
     const entries = view === 'list' ? list()?.entries || [] : inventory;
     const needle = normalize(search);
@@ -87,6 +98,9 @@ export function mountVocabulary(root, api, inventory) {
     page = Math.min(Math.max(page, 0), pages - 1);
     host.innerHTML = data.slice(page * size, (page + 1) * size).map(row => view === 'lists'
       ? '<button class="vw-row" data-list="' + esc(row.id) + '"><strong>' + esc(row.name) + '</strong><small>' + row.entries.length + ' מילים</small></button>'
+      : view === 'bulk-review' ? '<div class="vw-row vw-import-row" data-status="' + row.status +
+        '"><small>שורה ' + row.line + '</small>' + (row.reason ? '<span>' + esc(row.reason) + '</span>' :
+        en(row.en) + '<span>' + esc(row.he) + '</span>' + (row.status === 'duplicate' ? '<small>כפילות</small>' : '')) + '</div>'
       : view === 'saved' ? '<button class="vw-row" data-saved="' + esc(row.id) + '"><strong>' +
         esc(row.source === 'core' ? 'מסע המילים' : state.lists[row.listId]?.name || 'הרשימה שלי') + '</strong><span>' +
         esc(modes[row.mode]) + ' · ' + (row.index + 1) + ' / ' + row.items.length + '</span></button>'
@@ -142,7 +156,14 @@ export function mountVocabulary(root, api, inventory) {
       '<div class="vw-filters">' + searchBar() + bandSelect() + topicSelect() + '</div>' + pager + footer(btn(addingTo?'list':'home',addingTo?'חזרה לרשימה':'חזרה לאטלס'))];
     if (view === 'lists') return ['הרשימות שלי', pager + footer(btn('new-list','יצירת רשימה',true) + btn('home','חזרה לאטלס'))];
     if (view === 'list') return [list()?.name || 'רשימה', pager + footer(
-      (list()?.entries.length ? btn('study-list','תרגול הרשימה',true) : '') + btn('list-tools','כלים לרשימה') + btn('lists','לכל הרשימות'))];
+      (list()?.entries.length ? btn('study-list','תרגול הרשימה',true) : '') + btn('bulk','הדבקת כמה מילים') + btn('list-tools','כלים לרשימה') + btn('lists','לכל הרשימות'))];
+    if (view === 'bulk') return ['הדבקת כמה מילים', '<p class="vw-import-help">כל מילה בשורה משלה. בין האנגלית לפירוש כותבים רווח, מקף ורווח. גם חץ או טאב מתאימים. למילה מהמילון מספיק השם באנגלית.</p>' +
+      '<label class="vw-paste">מילים להוספה<textarea data-field="bulk" dir="auto" spellcheck="false" placeholder="hello&#10;moon fox - שועל ירח">' + esc(bulkText) + '</textarea></label>' +
+      footer(btn('bulk-check','בדיקת המילים',true) + (list() && !list().deleted ? btn('list','חזרה לרשימה') : btn('lists','בחירת רשימה אחרת')))];
+    if (view === 'bulk-review') return ['בדיקת המילים', '<p class="vw-import-counts">להוספה · ' + bulkPreview.added +
+      '　כפילויות · ' + bulkPreview.duplicates + '　לתיקון · ' + bulkPreview.invalid + '</p>' + pager +
+      footer((bulkPreview.added && !bulkPreview.invalid ? btn('bulk-save','הוספה לרשימה',true) : '') +
+        btn('bulk-edit',bulkPreview.invalid ? 'תיקון השורות' : 'עריכת ההדבקה') + btn('list','חזרה לרשימה'))];
     if (view === 'list-tools') return [list()?.name || 'רשימה', footer(btn('pick-word','הוספה מהמילון',true) + btn('new-entry','הוספת מילה שלי') +
       btn('rename','שינוי שם הרשימה') + btn('confirm-delete','מחיקת הרשימה') + btn('list','חזרה לרשימה'))];
     if (view === 'name') return [editing ? 'שינוי שם הרשימה' : 'רשימה חדשה',
@@ -245,7 +266,7 @@ export function mountVocabulary(root, api, inventory) {
     const privateText = view === 'play' && state.run.wordSnapshots.some(w => !byId.has(w.id));
     const cue = view === 'play' ? c.phase === 'feedback' ? (c.correct ? 'correct' : 'again') :
       c.phase === 'revealed' ? 'revealed' : c.mode === 'listen' && personalAudio(w) ? 'personal' : c.mode :
-      ({home:'welcome', compare:'again', setup:'setup', browse:'browse', lists:'lists', list:'lists', 'list-tools':'lists', name:'lists',
+      ({home:'welcome', compare:'again', setup:'setup', browse:'browse', bulk:'lists', 'bulk-review':'lists', lists:'lists', list:'lists', 'list-tools':'lists', name:'lists',
         'confirm-delete':'lists', 'entry-en':'lists', 'entry-he':'lists', 'choose-list':'lists', saved:'saved', results:'results'})[view];
     // Global narration may use a browser-provided voice. Only local English playback receives personal words.
     const guideId = cue ? 'vocabulary-pip-' + cue : 'area-english';
@@ -267,7 +288,7 @@ export function mountVocabulary(root, api, inventory) {
     try {
       const apply = () => {
         if (disposed) return;
-        state = vocabularyState(api.load());
+        state = readForCurrentView();
         if (checkpoint && stamp(state.run) !== expected) {
           notice = 'המסע עודכן. המשכנו מהכרטיס השמור.';
           view = state.run ? 'play' : state.last ? 'results' : 'home';
@@ -319,8 +340,9 @@ export function mountVocabulary(root, api, inventory) {
     } catch {if (stillHere()) message('ההשמעה לא הצליחה. אפשר לנסות שוב.');}
   }
   root.addEventListener('input', e => {
+    if (e.target.dataset.field === 'bulk') bulkText=e.target.value;
     if (e.target.dataset.field === 'answer' && view === 'play' && !busy && !disposed) {
-      const latest = vocabularyState(api.load());
+      const latest = readForCurrentView();
       if (latest.run && stamp(latest.run) === stamp(state.run)) {
         latest.run.current.draft = e.target.value;
         latest.run.updated = Date.now();
@@ -418,6 +440,23 @@ export function mountVocabulary(root, api, inventory) {
       case 'sound': sound();break;
       case 'lists': page=0;search='';addingTo='';go('lists');break;
       case 'list': page=0;search='';addingTo='';go('list');break;
+      case 'bulk': case 'bulk-edit': go('bulk');break;
+      case 'bulk-check':
+        if (!list() || list().deleted) {message('הרשימה נמחקה. ההדבקה תישמר כאן גם אם תבחרו רשימה אחרת.');break;}
+        if (!bulkText.trim()) {message('הדביקו לפחות מילה אחת כדי לבדוק את הרשימה.');break;}
+        bulkPreview=parseVocabularyPaste(bulkText,list(),inventory);
+        page=0;go('bulk-review');break;
+      case 'bulk-save':
+        mutate(()=>{
+          const target=list();
+          if (!target || target.deleted) {
+            view='bulk';notice='הרשימה נמחקה. הטקסט שהודבק עדיין כאן ואפשר להעתיק אותו לרשימה אחרת.';return;
+          }
+          const result=importVocabularyPaste(bulkText,target,inventory);
+          if (result.invalid) {bulkPreview=result;page=0;view='bulk-review';return;}
+          bulkText='';bulkPreview=null;page=0;view='list';
+          notice='מילים שנוספו · ' + result.added + '　כפילויות שדולגו · ' + result.duplicates;
+        });break;
       case 'list-tools': go('list-tools');break;
       case 'browse': case 'pick-word':
         addingTo=b.dataset.action==='pick-word'?listId:'';band=0;topic='';search='';page=0;go('browse');break;
@@ -456,10 +495,16 @@ export function mountVocabulary(root, api, inventory) {
   const dispose = () => { disposed = true; observer.disconnect(); abort.abort(); };
   dispose.refreshProgress = () => {
     const previous = state;
-    state = vocabularyState(api.load());
+    state = readForCurrentView();
     // Same-profile synchronization can arrive between the two personal-card fields.
     // Keep the actual input element, selection and IME composition until submission.
-    if (['name', 'entry-en', 'entry-he'].includes(view)) return;
+    if (['name', 'entry-en', 'entry-he', 'bulk'].includes(view)) return;
+    if (view === 'bulk-review') {
+      if (!list() || list().deleted) {
+        view='bulk';notice='הרשימה נמחקה. אפשר לבחור רשימה אחרת להדבקה.';
+      } else bulkPreview=parseVocabularyPaste(bulkText,list(),inventory);
+      render();return;
+    }
     if (view === 'browse') { rows(); return; }
     if (view === 'play') {
       if (state.last?.id === previous.run?.id && state.run?.id !== previous.run?.id) view = 'results';

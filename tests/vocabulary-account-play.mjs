@@ -71,7 +71,9 @@ export async function checkVocabularyAccounts(browser, base, options = {}) {
   const a = await device(),
     b = await device();
   const home = async (p) => {
-    await p.goto(base + '/#english-vocabulary');
+    const entry = base + '/#english-vocabulary';
+    if (p.url() === entry) await p.reload();
+    else await p.goto(entry);
     await p.locator('.vw-app[data-view=home]').waitFor();
   };
   try {

@@ -145,6 +145,18 @@
     changed();
     return true;
   }
+  async function playLocalEnglish(text, token) {
+    if (!wordContext || epoch !== token || muted || document.hidden) return false;
+    try {
+      // Only the fixed synthesis engine is fetched. A family's words stay on the device.
+      const { renderPersonalPronunciation } = await import('./personal-pronunciation.js');
+      if (epoch !== token || muted || document.hidden) return false;
+      const bytes = await renderPersonalPronunciation(text);
+      if (epoch !== token || muted || document.hidden) return false;
+      const buffer = await wordContext.decodeAudioData(bytes);
+      return playWordBuffer(buffer, 0, buffer.duration, token);
+    } catch { finish(token); return false; }
+  }
   async function speakPersonalWord(text, token) {
     if (epoch !== token || muted || document.hidden) return false;
     let voice;
@@ -157,23 +169,20 @@
         utterance.lang = voice.lang;
         utterance.voice = voice;
         utterance.rate = .85;
-        utterance.onend = utterance.onerror = () => finish(token);
-        window.speechSynthesis.speak(utterance);
+        utterance.onend = () => finish(token);
+        utterance.onerror = async () => {
+          if (epoch !== token) return;
+          utterance = null;
+          if (!await playLocalEnglish(text, token))
+            finish(token, 'ההקראה לא הצליחה. אפשר לנסות שוב או לפתוח את המילה הכתובה.');
+        };
         active = true;
         changed();
+        window.speechSynthesis.speak(utterance);
         return true;
       } catch { finish(token); }
     }
-    if (!wordContext) return false;
-    try {
-      // Only the fixed synthesis engine is fetched. A family's words stay on the device.
-      const { renderPersonalPronunciation } = await import('./personal-pronunciation.js');
-      if (epoch !== token || muted || document.hidden) return false;
-      const bytes = await renderPersonalPronunciation(text);
-      if (epoch !== token || muted || document.hidden) return false;
-      const buffer = await wordContext.decodeAudioData(bytes);
-      return playWordBuffer(buffer, 0, buffer.duration, token);
-    } catch { finish(token); return false; }
+    return playLocalEnglish(text, token);
   }
   async function playEnglish(value) {
     const text = String(value || '').trim();

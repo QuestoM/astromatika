@@ -3124,7 +3124,7 @@ cupboard	ארון
 surgical	כירורגי
 elderly	זקן
 crop	יבול
-dove	יונה
+dove	צלל או צללה למים (צורת עבר של dive)
 lizard	לטאה
 tab	לשונית
 comb	מסרק
@@ -3759,7 +3759,7 @@ assess	להעריך
 librarian	ספרן
 suffice	להספיק
 jug	קנקן
-duplicate	להעתיק
+duplicate	עותק נוסף
 capitalism	קפיטליזם
 livestock	מקנה
 dictate	להכתיב
