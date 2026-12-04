@@ -83,6 +83,8 @@ export async function checkScience(browser, base) {
     assert.ok((await page.locator('.sc-panel h2').innerText()).includes('?'), 'The tour opens with its investigation question');
     await action('lesson-start').click();
     await phase('observe').waitFor();
+    assert.ok((await page.locator('.sc-instrument').getAttribute('aria-label')).includes(
+      (await page.locator('.sc-panel template').evaluate(el=>el.content.querySelector('p').textContent))));
     await action('play').click();
     await phase('change').waitFor();
     assert.ok(await action('lesson-run').isEnabled(), 'Assisted target placement is always available');

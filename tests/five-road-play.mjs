@@ -130,8 +130,14 @@ export async function checkFiveRoad(browser, base, profile = {}) {
     assert.deepEqual((await summary()).placement,{balance:2});
     assert.deepEqual((await summary()).completed,{});
     assert.equal(await page.locator('[data-fr-level][data-open="true"]').count(),3);
+    await activate(page.locator('[data-fr-level="2"]'));
+    await page.locator('[data-five-example-step="0"]').waitFor();
+    assert.equal(await page.locator('[data-five-orientation]').count(),0,'the tier demonstrated in placement opens its worked example directly');
+    await act('exit');
+    await page.locator('[data-fr-screen="levels"]').waitFor();
     await activate(advanced);
-    await stage('intro'); await act('begin');
+    await page.locator('[data-five-orientation="mission"]').waitFor();
+    await act('begin');
     for(let i=0;i<3;i++) await solveModel('practice',2,i,false);
     await stage('summary');
     await activate(page.getByRole('button',{name:'למפת השלבים',exact:true}));
@@ -143,6 +149,8 @@ export async function checkFiveRoad(browser, base, profile = {}) {
     assert.equal(await page.locator('[data-fr-level][data-open="true"]').count(),3);
     await activate(advanced);
     await stage('intro');
+    await page.locator('[data-five-example-step="0"]').waitFor();
+    assert.equal(await page.locator('[data-five-orientation]').count(),0,'a mastered level reopens its worked example directly');
     assert.deepEqual((await summary()).completed,{balance:[2]},'replaying does not duplicate mastery');
     await page.goto(base+'#five/graph/play/3');
     await page.locator('[data-fr-screen="jump"]').waitFor();

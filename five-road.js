@@ -168,7 +168,8 @@ export function mountFiveRoad(root, api) {
         return tail;
       }
       root.replaceChildren();
-      gameDispose = mountFiveGame(root, api, {gameId:game.id, level, mode, draft, onSave, onFinish,
+      const familiar=progress.completed[game.id]?.includes(level) || (progress.placement[game.id] || 0)>level;
+      gameDispose = mountFiveGame(root, api, {gameId:game.id, level, mode, draft, familiar, onSave, onFinish,
         onExit:async () => {await tail; if (!disposed && sameAccount()) location.hash = gameHref(game.id);}});
     } catch (error) {
       if (disposed) return;

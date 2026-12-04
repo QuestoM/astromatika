@@ -19,11 +19,14 @@ import { knowledgeGuideLines } from '../knowledge-games.js';
 import { companionLines } from '../companion-lines.js';
 import { everyday } from '../knowledge-everyday.js';
 import { fiveVoices } from '../five-voices.js';
-import { balanceVoiceLines } from '../five-balance.js';
+import { balanceVoiceLines, balanceLesson } from '../five-balance.js';
+import { makeFiveProblem } from '../five-model.js';
 import { walkthroughVoiceLines } from '../five-walkthrough-voices.js';
+import { orientationContent, orientationVoiceLines } from '../five-orientation-content.js';
+import { balanceOrientation, balanceFirstVoiceLines } from '../five-balance-orientation.js';
 import { fiveRoadGuides } from '../five-road-lines.js';
 import { feelingsGuideLines } from '../feelings-narration.js';
-import { mathTransferLines } from '../math-transfer-lines.js';
+import { mathTransferLines, transferProblems } from '../math-transfer-lines.js';
 import { timesVoices } from '../times-voices.js';
 import { duoVoiceLines } from '../middot-duo-content.js';
 import { middotVoiceLines } from '../middot-cards.js';
@@ -160,6 +163,42 @@ test('each worked math example, balance operation and independent solving step h
     urls.add(lines[id].src);
   }
   assert.equal(urls.size, steps.length, 'Each step resolves to its own recorded words');
+});
+
+test('every novice mission, picture legend, prediction and observed outcome plays its own Kepler cue', () => {
+  const intros = [...Object.values(orientationContent),
+    ...[0, 1, 2].map(level => balanceOrientation(level)), balanceOrientation(0, 'free')];
+  const authored = new Map([...orientationVoiceLines, ...balanceFirstVoiceLines].map(line => [line.id, line]));
+  const used = new Set();
+  for (const scene of intros) {
+    const { mission, try: prediction, feedback } = scene.voice;
+    assert.equal(feedback.length, scene.choices.length);
+    const terms = scene.legend.map(term => term.voiceId);
+    assert.equal(scene.voice.legend, terms[0], mission);
+    const ids = [mission, ...terms, prediction, ...feedback];
+    assert.equal(new Set(ids).size, ids.length, mission);
+    for (const id of ids) {
+      const cue = authored.get(id);
+      assert.equal(cue?.character, 'kepler', id);
+      assertRecording({ id, speaker: cue.character, text: cue.text });
+      used.add(id);
+    }
+  }
+  const firstBalanceFrame = balanceLesson(makeFiveProblem('balance', 0, 7))[0];
+  const bridge = authored.get(firstBalanceFrame.voiceId);
+  assert.equal(bridge?.id, 'five-first-balance-to-x');
+  assertRecording({ id: bridge.id, speaker: 'kepler', text: bridge.text });
+  used.add(bridge.id);
+  assert.deepEqual(used, new Set(authored.keys()), 'Every primer cue belongs to a playable scene');
+});
+
+test('each real-life math story has a separate opening recording before symbolic choices', () => {
+  for (const p of transferProblems) {
+    const id = p.id + '-story';
+    assertRecording({ id, speaker: 'kepler', text: p.title + '. ' + p.story + ' ' + p.question });
+    assert.notEqual(lines[id].src, lines[p.id].src, id);
+    assert.notEqual(lines[id].src, lines[p.id + '-why'].src, id);
+  }
 });
 
 test('each ordered multiplication has a question-only recording and a separate product recording', () => {

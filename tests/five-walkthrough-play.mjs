@@ -6,8 +6,10 @@ import { newSignedInPage } from './signed-in-fixture.mjs';
 // the accompanying text said weights had been removed from both pans.
 function observeLesson() {
   const NativeAudio = window.Audio;
+  window.lessonAudioStarts=0;
   window.Audio = class extends NativeAudio {
     constructor(...args) { super(...args); window.lessonAudio = this; }
+    play() { window.lessonAudioStarts++;return super.play(); }
   };
   const proto = CanvasRenderingContext2D.prototype;
   const observe = (name, callback) => {
@@ -17,15 +19,17 @@ function observeLesson() {
       return original.apply(this, args);
     };
   };
-  observe('setTransform', ctx => { ctx.canvas.lessonPaint = {labels:[], rectangles:[], disks:[], stars:0}; });
-  observe('beginPath', ctx => { ctx.lessonPoints = 0; ctx.lessonCircle = null; });
-  observe('moveTo', ctx => { ctx.lessonPoints++; });
-  observe('lineTo', ctx => { ctx.lessonPoints++; });
+  observe('setTransform', ctx => { ctx.canvas.lessonPaint = {labels:[], rectangles:[], disks:[], segments:[], stars:0}; });
+  observe('beginPath', ctx => { ctx.lessonPoints = []; ctx.lessonCircle = null; });
+  for(const name of ['moveTo','lineTo']) observe(name,(ctx,x,y)=>{ ctx.lessonPoints.push({x,y}); });
+  observe('stroke',ctx=>{
+    if(ctx.lessonPoints?.length===2) ctx.canvas.lessonPaint?.segments.push(ctx.lessonPoints);
+  });
   observe('arc', (ctx, x, y, r) => { ctx.lessonCircle = {x,y,r}; });
   observe('fill', ctx => {
     const paint = ctx.canvas.lessonPaint;
     if (!paint) return;
-    if (ctx.lessonPoints === 10) paint.stars++;
+    if (ctx.lessonPoints.length === 10) paint.stars++;
     if (ctx.lessonCircle) paint.disks.push(ctx.lessonCircle);
   });
   observe('fillRect', (ctx, x, y) => {
@@ -70,13 +74,17 @@ async function expectDrawing(page, id, expected) {
   assert.ok(accessible?.length > 10, id+' has a spoken equivalent for its diagram');
   const {labels,rectangles,disks,stars} = paint;
   if (id === 'balance') {
-    const weights = labels.filter(v => /^(?:x|\d+)$/.test(v.text));
+    const weights = labels.filter(v => /^(?:x|\?|\d+)$/.test(v.text));
     // Geometry can wrap parcels above the weights on a small phone.
     const pan = right => weights.filter(v => (v.x > width/2) === right).map(v => v.text).sort();
     assert.deepEqual(pan(false), [...expected[0]].sort(), 'visible left pan');
     assert.deepEqual(pan(true), [...expected[1]].sort(), 'visible right pan');
     assert.equal(groups, expected[2], 'matched partitions on both pans');
-    assert.ok(labels.some(v => v.text === '='), 'balanced during every operation');
+    if (expected.length===4) {
+      const beam=paint.segments.find(([a,b])=>a.x<width*.3 && b.x>width*.7 && b.x-a.x<width*.5);
+      assert.ok(beam,'one rigid support extends between the two pans');
+      assert.equal(Math.sign(beam[1].y-beam[0].y),expected[3],'the physical beam tips towards the heavier pan');
+    } else assert.ok(labels.some(v => v.text === '='), 'balanced during every operation');
     return;
   }
   if (id === 'chance') return assert.deepEqual([stars,stars+disks.length],expected,'actual stars / visible tokens');
@@ -105,8 +113,8 @@ async function expectDrawing(page, id, expected) {
   }
 }
 
-async function expectReadable(page) {
-  const clips=await page.locator('.fl-lesson-card, .fl-lesson figcaption').evaluateAll(panels=>{
+async function expectReadable(page, panels='.fl-lesson-card, .fl-lesson figcaption') {
+  const clips=await page.locator(panels).evaluateAll(panels=>{
     const clipped=[];
     for(const panel of panels){
       const bounds=panel.getBoundingClientRect(), tree=document.createTreeWalker(panel,NodeFilter.SHOW_TEXT);
@@ -133,6 +141,20 @@ async function reachable(control) {
   }), 'lesson control has an unobstructed hit target inside the screen: '+await control.innerText());
 }
 
+async function checkBothOrientations(page, inspect) {
+  const portrait=page.viewportSize(), landscape={width:568,height:320};
+  for (const viewport of [landscape,portrait]) {
+    await page.setViewportSize(viewport);
+    await page.waitForFunction(({width,height})=>{
+      const visible=window.visualViewport, fitted=getComputedStyle(document.documentElement).getPropertyValue('--visible-height');
+      return Math.abs(innerWidth-width)<2 && (!visible || Math.abs(visible.height-height)<2 && Math.abs(visible.width-width)<2)
+        && (!fitted || Math.abs(parseFloat(fitted)-height)<2);
+    },viewport);
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+    await inspect();
+  }
+}
+
 async function listenTo(page, tap, id) {
   const button=page.locator('.fl-voice .av-play');
   await tap(button);
@@ -146,6 +168,175 @@ async function listenTo(page, tap, id) {
 
 async function readOwnDraft(page, key) {
   return page.evaluate(async key => (await import('./five-progress.js')).readFive().drafts[key],key);
+}
+
+// Fixed, directly observable first-visit experiments. The real instrument is
+// used both before a guess and after it, with no practice problem answer on it.
+const firstVisits = {
+  balance:{goal:/קופס/,objects:[/קופס/,/משקולת/,/מוט/],correct:0,before:[['?','?'],['8'],0,0],after:[['?','?'],['8','2'],0,1]},
+  linear:{goal:/רכיב|אופניים|לרכוב/,objects:[/סרגל|ציר/,/נקוד/,/מרחק/],correct:1,before:[0,4],after:[1,6]},
+  graph:{goal:/כתובת|חביל|שליח/,objects:[/אופקי|ימינה|ימין/,/אנכי|למעלה/,/סמן|נקוד|עיגול/],correct:0,before:[0,0],after:[1,0]},
+  scale:{goal:/תכנית|דגם/,objects:[/תכנית/,/דגם/,/משבצ|אריח|רוחב/],correct:1,before:[2,3],after:[4,3]},
+  chance:{goal:/שק|אסימונ|הגרל/,objects:[/כוכב/,/עיגול|עגול/,/שק|אסימונ/],correct:0,before:[1,4],after:[2,4]},
+  growth:{goal:/אריח|דגם/,objects:[/אריח/,/שלב/,/שורה|תוספת|כמות/],correct:1,before:[1,3],after:[2,5]},
+};
+
+async function expectPictured(page, lab) {
+  const canvas=page.locator('[data-five-orientation] canvas');
+  const visible=await canvas.evaluate(el=>{
+    let r=el.getBoundingClientRect(), top=Math.max(0,r.top), bottom=Math.min(innerHeight,r.bottom);
+    let left=Math.max(0,r.left), right=Math.min(innerWidth,r.right);
+    for(let p=el.parentElement;p;p=p.parentElement){
+      const box=p.getBoundingClientRect(), style=getComputedStyle(p);
+      if(style.overflowY!=='visible'){top=Math.max(top,box.top);bottom=Math.min(bottom,box.bottom);}
+      if(style.overflowX!=='visible'){left=Math.max(left,box.left);right=Math.min(right,box.right);}
+    }
+    return {width:right-left,height:bottom-top};
+  });
+  assert.ok(visible.width>=140 && visible.height>=70,lab+' legend objects have a visible diagram: '+JSON.stringify(visible));
+}
+
+async function checkFirstVisit(page,id,level,tap,hasTouch) {
+  const stage=k=>page.locator('[data-five-orientation="'+k+'"]');
+  const act=k=>page.locator('[data-five-act="'+k+'"]');
+  const choice=i=>page.locator('[data-five-orientation-choice="'+i+'"]');
+  const reading=page.locator('[data-five-reading]');
+  const key=id+'/'+(level-1)+'/practice';
+  const goByKeyboard=async control=>{
+    await page.locator('[data-five-orientation] [data-five-focus]').focus();
+    for(let i=0;i<10 && !(await control.evaluate(el=>el===document.activeElement));i++) await page.keyboard.press('Tab');
+    assert.ok(await control.evaluate(el=>el===document.activeElement),'control is reachable by tabbing from the reading heading');
+    await page.keyboard.press('Enter');
+  };
+  await stage('mission').waitFor();
+  let quiet=await page.evaluate(()=>window.lessonAudioStarts);
+  const mission=stage('mission'), goal=page.locator('[data-five-orientation-goal]');
+  assert.match(await page.locator('[data-five-orientation-question]').innerText(),/\?/);
+  assert.match(await goal.innerText(),firstVisits[id].goal);
+  assert.match(await mission.innerText(),/קפלר.*מדריך/, 'guide identifies himself in readable text');
+  assert.doesNotMatch(await mission.innerText(),/\bx\s*=|\d+x\b|\b\d+\s*=\s*\d+\b/,'concrete goal before algebra');
+  assert.equal(await page.locator('.fl-lesson-equation:visible, [data-five-example-step], [data-five-knob], [data-five-option]').count(),0);
+  await expectReadable(page,'.fl-orient-card, .fl-orientation figcaption');
+  await reachable(act('orientation-next'));
+  if (level===3) {
+    await tap(act('orientation-worked')); // Express route for a returning learner.
+    return;
+  }
+  const model=firstVisits[id];
+  await expectDrawing(page,id,model.before);
+  if (id==='graph') {
+    await tap(act('begin'));
+    await page.locator('[data-five-stage=model] [data-five-knob=x]').waitFor();
+    await page.reload();await page.locator('[data-five-stage=model] [data-five-knob=x]').waitFor();
+    quiet=await page.evaluate(()=>window.lessonAudioStarts);
+    assert.equal(await page.locator('[data-five-orientation]').count(),0,'skipping stays skipped on reload');
+    await tap(act('review-example'));
+    await tap(act('orientation-open'));await mission.waitFor();
+  }
+  if (hasTouch) await tap(act('orientation-next'));else await goByKeyboard(act('orientation-next'));
+  const legend=stage('legend');
+  await legend.waitFor();
+  const keyNames=legend.locator('.fl-orient-key dt');
+  const meanings=legend.locator('.fl-orient-key dd');
+  assert.ok(await keyNames.count()>=2 && await keyNames.count()===await meanings.count(),'pictured objects each have a named explanation');
+  const objects=legend.locator('[data-five-orientation-object]');
+  assert.equal(await objects.count(),await keyNames.count());
+  const definitions=[];
+  for(let i=0;i<await objects.count();i++){
+    await tap(objects.nth(i));
+    assert.equal(await objects.nth(i).getAttribute('aria-pressed'),'true');
+    const description=legend.locator('dd:visible');
+    assert.equal(await description.count(),1);
+    definitions.push(await description.innerText());
+    await expectPictured(page,id+' item '+i);
+    if (id==='balance') assert.equal(await page.locator('[data-five-canvas]').getAttribute('data-balance-highlight'),
+      ['box','weight','beam'][i],'picture points to the selected part');
+    await expectReadable(page,'.fl-orient-card, .fl-orientation figcaption');
+  }
+  const dictionary=[...(await keyNames.allInnerTexts()),...definitions].join(' ');
+  for(const object of model.objects) assert.match(dictionary,object,id+' explains a visible part');
+  if (id==='balance') {
+    await page.reload();await legend.waitFor();
+    assert.equal(await objects.last().getAttribute('aria-pressed'),'true','last inspected object survives reload');
+    quiet=await page.evaluate(()=>window.lessonAudioStarts);
+  }
+  await expectReadable(page,'.fl-orient-card, .fl-orientation figcaption');
+  await tap(act('orientation-next'));
+  await stage('try').waitFor();
+  if (id==='balance') {
+    await page.reload();await stage('try').waitFor();
+    quiet=await page.evaluate(()=>window.lessonAudioStarts);
+    await expectDrawing(page,id,model.before);
+  }
+  if (hasTouch && id==='balance') await checkBothOrientations(page,async()=>{
+    await expectReadable(page,'.fl-orient-card, .fl-orientation figcaption');
+    await reachable(choice(0));await reachable(choice(1));await expectDrawing(page,id,model.before);
+  });
+  await reachable(choice(0));await reachable(choice(1));
+  let firstResponse;
+  for(const index of [1-model.correct,model.correct]){
+    const guess=choice(index);
+    await guess.waitFor();
+    if (hasTouch) await tap(guess);else await goByKeyboard(guess);
+    await stage('feedback').waitFor();
+    await expectDrawing(page,id,model.after);
+    const response=await page.locator('[data-five-orientation-response]').innerText();
+    assert.ok(response.length>20 && (await reading.innerText()).length>4,'prediction gets a visible explanation and resulting observation');
+    assert.doesNotMatch(response,/טעית|נכשלת|הפסדת/);
+    if(firstResponse)assert.notEqual(response,firstResponse,'feedback explains the selected prediction');
+    firstResponse=response;
+    const attempt=(await readOwnDraft(page,key)).attempts[0];
+    assert.deepEqual(attempt,{complete:false,hint:false,mistakes:0},'no prediction is graded or assisted');
+    await expectReadable(page,'.fl-orient-card, .fl-orientation figcaption');
+    if(index!==model.correct){
+      await tap(act('orientation-retry'));await stage('try').waitFor();
+      await expectDrawing(page,id,model.before);
+    }
+  }
+  assert.equal(await page.evaluate(()=>window.lessonAudioStarts),quiet,'the whole experiment works in silence');
+  if(id==='balance')await listenTo(page,tap,'five-first-balance-1-a');
+  await tap(act('orientation-worked'));
+}
+
+// Checkpoints from the last release have no orientation key. A change to
+// first-time teaching must not restart a child's solved questions or worked example.
+async function legacyCheckpoints(page,base) {
+  const key='balance/0/practice';
+  for (const phase of ['intro','value']) {
+    await page.goto(base+'#five');
+    await page.locator('[data-fr-screen=map]').waitFor();
+    const record=await page.evaluate(async phase=>{
+      const progress=await import('./five-progress.js');
+      const attemptId=progress.newFiveAttempt();
+      const attempts=[
+        {complete:phase==='value',mistakes:0,hint:false},
+        {complete:false,mistakes:phase==='value'?1:0,hint:false},
+        {complete:false,mistakes:0,hint:false},
+      ];
+      const draft={schema:1,gameId:'balance',level:0,mode:'practice',seeds:[476,1477,2478],
+        index:phase==='value'?1:0,phase,settings:{mass:4},attempts,variant:'default',views:{},
+        exampleStep:2,reviewing:false,answer:phase==='value'?'6':'',samples:{draws:0,wins:0}};
+      await progress.saveFiveDraft('balance',0,'practice',attemptId,draft);
+      return {...draft,attemptId};
+    },phase);
+    await page.goto(base+'#five/balance/play/1');
+    const lesson=phase==='intro'?'[data-five-example-step="2"]':'[data-five-stage=value] input[data-five-answer]';
+    await page.locator(lesson).waitFor();
+    await page.reload();await page.locator(lesson).waitFor();
+    assert.equal(await page.locator('[data-five-orientation]').count(),0,'previously saved work opens at its original checkpoint');
+    if (phase==='intro') await expectDrawing(page,'balance',lessons[0].frames[2]);
+    else assert.equal(await page.locator(lesson).inputValue(),'6','typed answer survives release migration');
+    const help=page.locator('.fl-head [data-five-guide]');
+    await reachable(help);await help.click();
+    await page.locator('[data-five-orientation=mission]').waitFor();
+    const back=phase==='intro'?'orientation-worked':'orientation-return';
+    await page.locator('[data-five-act="'+back+'"]').click();
+    await page.locator(lesson).waitFor();
+    if(phase==='value')assert.equal(await page.locator(lesson).inputValue(),'6');
+    const saved=await readOwnDraft(page,key);
+    for(const field of ['attemptId','index','phase','settings','attempts','seeds','answer','exampleStep'])
+      assert.deepEqual(saved[field],record[field],'restores original '+field);
+  }
 }
 
 export async function checkFiveWalkthrough(browser, base, profile={}) {
@@ -181,6 +372,7 @@ export async function checkFiveWalkthrough(browser, base, profile={}) {
         await tap(page.locator('[data-fr-game=balance]'));
         await tap(page.locator('[data-fr-level="1"]'));
       } else await page.goto(base+'#five/'+id+'/play/'+level);
+      await checkFirstVisit(page,id,level,tap,profile.hasTouch);
       await frame(0).waitFor();
       await page.evaluate(()=>{delete crypto.getRandomValues;});
       assert.equal(Number(await frame(0).getAttribute('data-five-example-count')),frames.length,id);
@@ -202,14 +394,9 @@ export async function checkFiveWalkthrough(browser, base, profile={}) {
           await page.reload();await frame(step).waitFor();
           await expectDrawing(page,id,expected);
           if (profile.hasTouch) {
-            const portrait=page.viewportSize(), landscape={width:568,height:320};
-            for (const viewport of [landscape,portrait]) {
-              await page.setViewportSize(viewport);
-              await page.waitForFunction(width=>Math.abs(innerWidth-width)<2,viewport.width);
-              await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
-              await expectReadable(page);await reachable(act('demo'));
-              await expectDrawing(page,id,expected);
-            }
+            await checkBothOrientations(page,async()=>{
+              await expectReadable(page);await reachable(act('demo'));await expectDrawing(page,id,expected);
+            });
           }
           await tap(act('demo-back'));await frame(1).waitFor();await expectDrawing(page,id,frames[1]);
           await tap(act('demo'));await frame(2).waitFor();
@@ -252,6 +439,19 @@ export async function checkFiveWalkthrough(browser, base, profile={}) {
         assert.deepEqual((await readOwnDraft(page,key)).attempts[0],{hint:false,mistakes:0,complete:true});
       }
     }
+    await legacyCheckpoints(page,base);
+    // A direct external link has no previous map visit, stored practice or
+    // in-memory lesson state. It should introduce the same guide and tools.
+    const cold=await newSignedInPage(browser,base,{...profile,locale:'he-IL',reducedMotion:'reduce'});
+    try {
+      await cold.goto(base+'#five/linear/play/1');
+      const intro=cold.locator('[data-five-orientation=mission]');
+      await intro.waitFor();
+      assert.match(await intro.innerText(),/אופניים|לרכוב/);
+      assert.equal(await cold.locator('[data-five-example-step]').count(),0);
+      await cold.getByRole('button',{name:'הכירי את הכלים'}).click();
+      assert.ok(await cold.locator('[data-five-orientation=legend] dt').count()>=2);
+    } finally {await cold.close();}
     assert.deepEqual(errors,[]);
   } finally {await page.close();}
 }

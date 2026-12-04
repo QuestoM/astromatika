@@ -61,9 +61,18 @@ export async function checkFiveInstruments(browser,base,profile={}) {
           }
         }
         await timer.waitFor();assert.equal(await timer.inputValue(),'2');
+        await tap(act('guide'));
+        const mission=page.locator('[data-five-orientation="mission"]');
+        await mission.waitFor();
+        assert.match(await mission.innerText(),/מרוץ/,'the optional guide describes the active pursuit');
+        await tap(act('orientation-return'));
+        assert.equal(await tab('race').getAttribute('aria-pressed'),'true');
+        assert.equal(await timer.inputValue(),'2','returning from the optional guide keeps the time on the track');
       }
     }
     await page.goto(base+'#five/graph/play/1');
+    await page.locator('[data-five-orientation="mission"]').waitFor();
+    await tap(act('orientation-worked'));
     const example = page.locator('[data-five-example-scene]');
     await example.waitFor();
     assert.equal(await example.getAttribute('data-five-example-scene'),'start');

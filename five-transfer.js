@@ -10,7 +10,7 @@ const action = (name, label, primary=false) => '<button type="button" data-ft="'
 export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
   if (!document.querySelector('link[data-ft-style]')) {
     const css = document.createElement('link');
-    css.rel='stylesheet'; css.href=new URL('./five-transfer.css',import.meta.url); css.dataset.ftStyle='';
+    css.rel='stylesheet'; css.href=new URL('./five-transfer.css?v=2',import.meta.url); css.dataset.ftStyle='';
     document.head.append(css);
   }
   const cards = transferProblems.filter(p => p.game === gameId && p.level === level);
@@ -21,6 +21,7 @@ export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
   const first = cards.find(p => !progress.transfers.includes([gameId,level,p.index].join('/')));
   let index = draft?.index ?? first?.index ?? 0;
   let phase = draft?.step === 'answer' ? 'answer' : 'brief';
+  let reviewingStory = false, writtenAnswer = '';
   let attempt = draft?.attemptId || newFiveAttempt();
   const scope = () => window.AstroAccounts?.scope() || 'guest';
   const owner = scope();
@@ -46,19 +47,23 @@ export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
   function render(focus=false) {
     if (!active()) return;
     const p = cards[index];
+    const screen = reviewingStory ? 'brief' : phase;
     let work, controls;
-    if (phase==='brief') {
-      work = '<h1 tabindex="-1">'+clean(p.title)+'</h1><p class="ft-prompt">'+clean(p.prompt)+'</p>';
-      controls = action('models','לבחירת המשוואה',true) + action('next','לחידה האחרת');
-    } else if (phase==='equation') {
-      work = '<h1 tabindex="-1">איזו משוואה מתארת את הסיפור?</h1><div class="ft-options">'+
+    if (screen==='brief') {
+      work = '<h1 tabindex="-1">'+clean(p.title)+'</h1><p class="ft-prompt">'+clean(p.story)+'</p>'+
+        '<p class="ft-question">'+clean(p.question)+'</p>';
+      controls = reviewingStory ? action('resume',phase==='answer'?'בחזרה לתשובה שלי':'בחזרה למשוואות',true) :
+        action('models','להפוך את הסיפור למשוואה',true) + action('next','לחידה האחרת');
+    } else if (screen==='equation') {
+      work = '<h1 tabindex="-1">איזו משוואה מתארת את הסיפור?</h1>'+
+        '<p class="ft-unknown"><bdi dir="ltr">x</bdi> מסמן את '+clean(p.unknown)+'.</p><div class="ft-options">'+
         p.options.map((eq,i) => '<button type="button" data-ft="pick" data-index="'+i+'" aria-label="'+clean(readEquation(eq))+'">'+model(eq)+'</button>').join('')+'</div>';
       controls = action('brief','חזרה לסיפור');
-    } else if (phase==='answer') {
-      work = '<h1 tabindex="-1">מה הערך של <bdi dir="ltr">x</bdi>?</h1><div class="ft-equation">'+model(p.model)+'</div>'+
+    } else if (screen==='answer') {
+      work = '<h1 tabindex="-1">'+clean(p.question)+'</h1><div class="ft-equation">'+model(p.model)+'</div>'+
         '<button type="button" class="ft-dismiss" data-ft="dismiss">סגירת מקלדת</button>' +
         '<form class="ft-form"><label for="ft-answer"><span>התשובה שלך · </span>'+clean(p.unit)+'</label>'+
-        '<div><input type="text" id="ft-answer" autocomplete="off" dir="ltr" maxlength="14" inputmode="'+(p.answer<0?'text':'numeric')+'">'+
+        '<div><input type="text" id="ft-answer" autocomplete="off" dir="ltr" maxlength="14" value="'+clean(writtenAnswer)+'" inputmode="'+(p.answer<0?'text':'numeric')+'">'+
         '<button type="submit" class="ft-primary">לבדיקה</button></div></form>';
       controls = action('brief','חזרה לסיפור');
     } else {
@@ -66,13 +71,13 @@ export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
       work = '<h1 tabindex="-1">'+clean(p.title)+'</h1><div class="ft-equation">'+model(checked)+'</div><p class="ft-prompt">'+clean(p.why)+'</p>';
       controls = action('next','לחידה האחרת',true);
     }
-    const stage = {brief:'הסיפור',equation:'בונות משוואה',answer:'פותרות',done:'בודקות בסיפור'}[phase];
-    root.innerHTML = '<section class="ft-page" data-ft-phase="'+phase+'" data-transfer-id="'+p.id+'" aria-label="אתגר מהחיים">'+
+    const stage = {brief:'הסיפור',equation:'בונות משוואה',answer:'פותרות',done:'בודקות בסיפור'}[screen];
+    root.innerHTML = '<section class="ft-page" data-ft-phase="'+screen+'" data-transfer-id="'+p.id+'" aria-label="אתגר מהחיים">'+
       '<header class="ft-nav">'+action('exit','→ לשלבי המשחק')+'<span>אתגר מהחיים · '+(index+1)+' מתוך 2</span></header>'+
       '<article class="ft-sheet" style="--ft-art:url(./assets/'+art[gameId]+'.webp)"><div class="ft-illustration" aria-hidden="true"></div>'+
       '<div class="ft-work"><small>'+stage+'</small>'+work+'<div class="ft-feedback" role="status">'+clean(feedback)+'</div></div></article>'+
       '<footer class="ft-actions">'+controls+(phase==='done'?'<small>★ '+(fresh?'נוספו 2 כוכבים':'ההישג כבר ביומן')+'</small>':'')+'</footer></section>';
-    speak(phase==='done' ? p.id+'-why' : phase==='answer' ? 'five-transfer-solve' : p.id);
+    speak(screen==='brief' ? p.id+'-story' : screen==='done' ? p.id+'-why' : screen==='answer' ? 'five-transfer-solve' : p.id);
     fitKeyboard();
     if (focus) root.querySelector('h1')?.focus({preventScroll:true});
   }
@@ -99,7 +104,11 @@ export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
     try {
       if (name==='exit') {await tail; if(active()) onExit(); return;}
       feedback='';
-      if (name==='brief') phase='brief';
+      if (name==='brief') {
+        if (phase==='answer') writtenAnswer=root.querySelector('#ft-answer').value;
+        reviewingStory=true;
+      }
+      if (name==='resume') reviewingStory=false;
       if (name==='models') phase='equation';
       if (name==='pick' && phase==='equation') {
         if (Number(target.dataset.index)!==p.correct) return mistake('בדקי מה כל מספר בסיפור מייצג. אפשר לבחור שוב.');
@@ -124,7 +133,7 @@ export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
           const old=attempt;
           await write(() => finishFive(gameId,level,'transfer',old,false));
         }
-        index=1-index; attempt=newFiveAttempt(); phase='brief'; fresh=false;
+        index=1-index; attempt=newFiveAttempt(); phase='brief'; fresh=false; writtenAnswer=''; reviewingStory=false;
         await checkpoint();
       }
       render(true);
