@@ -21,6 +21,7 @@ export function readResearch(raw = {}) {
     runs,
     last: s.last || {},
     stats: s.stats || {},
+    ...(s.units && { units: s.units }),
     tick: s.tick || 0,
     answers: s.answers || 0,
   };

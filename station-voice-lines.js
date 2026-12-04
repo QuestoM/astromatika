@@ -12,6 +12,7 @@ const sciencePrompts = {
 };
 
 export const stationVoiceLines = {
+  'physics-locked': 'התחנה הזאת עוד סגורה. בחרי ניסוי פתוח, ופענחי בו שתי תחזיות שונות בעצמך כדי לקבל חותם. החותמים שלך פותחים עוד מכשירים.',
   ...Object.fromEntries(['physics', 'astronomy'].flatMap((area) =>
     Object.entries(sciencePrompts).map(([phase, text]) => [area + '-' + phase, text]))),
   'morse-welcome': 'כאן רוני, מתחנת הקשר על הירח. במורס אפשר לדבר בהבזקים. נתחיל מהבזק אחד, ואז יגיע תורך להחזיר לי אות.',

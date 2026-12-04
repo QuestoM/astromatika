@@ -1,6 +1,8 @@
+import { instrumentData } from './physics-instrument-data.js';
 // Hebrew field notes, keyed by the same stable scene IDs as the science models.
 // Keep the observation, source label and URL separate so translations can reuse the references.
 export const extraDiscoveries = {
+  ...Object.fromEntries(Object.entries(instrumentData).map(([id,data])=>[id,{title:data.concept,text:data.extra,source:'OpenStax · College Physics',url:data.url}])),
   rotation: {
     title: 'שש־עשרה זריחות',
     text: 'תחנת החלל מקיפה את כדור הארץ בערך פעם ב־90 דקות. ביממה אחת הצוות שלה יכול לראות 16 זריחות ו־16 שקיעות.',

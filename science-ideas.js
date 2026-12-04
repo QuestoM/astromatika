@@ -1,5 +1,7 @@
+import { instrumentData } from './physics-instrument-data.js';
 // Plain-language conceptual keys, available on demand beside each instrument's assumptions.
 export const ideas = {
+  ...Object.fromEntries(Object.entries(instrumentData).map(([id,data])=>[id,data.idea])),
   inertia:
     'מהירות מתארת כמה מהר ולאיזה כיוון גוף נע. כשאין כוח שקול, המהירות נשמרת גם אחרי שהדחיפה נגמרת.',
   'force-mass':

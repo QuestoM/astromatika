@@ -49,6 +49,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Ensure the Azure guide encoder is available
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
       - run: node scripts/build-cloud.mjs dist-cloud
       - uses: Azure/static-web-apps-deploy@v1
         with:

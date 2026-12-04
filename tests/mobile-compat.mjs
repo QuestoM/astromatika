@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { chromium, webkit, devices } from 'playwright';
+import { checkVocabulary } from './vocabulary-play.mjs';
 
 const root = new URL('../', import.meta.url);
 const fileTypes = {
@@ -338,6 +339,14 @@ async function science(page, base, portrait, landscape, chromiumTouch) {
   await page.goto(base + '#physics');
   await page.locator('.sc-map').waitFor();
   await fits(page, 'physics atlas');
+  await page.locator('[data-group]').selectOption('1');
+  await tap(page, '.sc-locked[data-station="free-fall"]');
+  await page.locator('.sc-app[data-phase="locked"]').waitFor();
+  await fits(page, 'locked physics station');
+  await page.setViewportSize(landscape);
+  await fits(page, 'locked physics station in landscape');
+  await tap(page, '.sc-station-head a');
+  await page.setViewportSize(portrait);
   await tap(page, '.sc-map-hero a[href="#physics/inertia"]');
   await fits(page, 'guided tour introduction');
   await tap(page, '[data-sc=lesson-skip]');
@@ -466,6 +475,7 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
       typing: () => typing(page, base, portrait, landscape),
       morse: () => morse(page, base, portrait, landscape, engine === chromium),
       research: () => research(page, base, portrait, landscape),
+      vocabulary: () => checkVocabulary(browser, base, descriptor),
       science: () => science(page, base, portrait, landscape, engine === chromium),
       book: () => book(page, base),
     };

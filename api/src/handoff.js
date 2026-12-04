@@ -1,7 +1,7 @@
 // One top-level, user-initiated navigation. The enclosed guest save only enters this tab's storage.
 const pages = 'https://questom.github.io';
 const domains = new Set(
-  ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'station'].map(
+  ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station'].map(
     (k) => 'astromatika.' + k + '.v1',
   ),
 );

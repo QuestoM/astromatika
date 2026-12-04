@@ -6,7 +6,9 @@ import { checkBeginnerEntry } from './morse-entry.mjs';
 import { checkVoice } from './voice-play.mjs';
 import { checkCrew } from './crew-experience.mjs';
 import { checkScience } from './science-play.mjs';
+import { checkVocabulary } from './vocabulary-play.mjs';
 import { checkResearch } from './research-play.mjs';
+import { checkUnitWorkshop } from './unit-workshop-play.mjs';
 import { checkFivePuzzles } from './five-puzzles.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -185,7 +187,9 @@ try {
   }
   await checkScience(browser, base);
   await checkResearch(browser, base);
+  await checkVocabulary(browser, base);
   await checkFivePuzzles(browser, base);
+  await checkUnitWorkshop(browser, base);
   await checkCrew(browser, base);
   await checkVoice(browser, base);
   console.log('Verified six guides, spaced guest visits, quiet mode, reduced motion and brand chapter');

@@ -1,3 +1,5 @@
+import { instrumentTours } from './physics-instrument-tours.js';
+import { instrumentData } from './physics-instrument-data.js';
 // The tour uses the real settings and instrument from each station's first experiment.
 import { physicsLessons } from './science-tour-physics.js';
 
@@ -68,4 +70,5 @@ export const astronomyLessons = {
   },
 };
 
-export const scienceLessons = { ...physicsLessons, ...astronomyLessons };
+export const scienceLessons = { ...physicsLessons, ...astronomyLessons,
+  ...Object.fromEntries(Object.entries(instrumentTours).map(([id,lesson])=>[id,{...lesson,focus:instrumentData[id].focus}])) };

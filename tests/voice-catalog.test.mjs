@@ -21,16 +21,25 @@ function assertRecording({ id, text, speaker }) {
   assert.equal(clip.speaker, speaker, id);
 }
 
-test('every registered recording has its own packaged MP3 and spoken text', async () => {
+test('every registered recording resolves to a packaged MP3 with the same speaker and text', async () => {
   const packaged = new Set(await readdir(new URL('../assets/voices/', import.meta.url)));
+  const referenced = new Set();
   for (const [id, clip] of Object.entries(lines)) {
     assert.match(id, /^[a-z][a-z0-9-]*$/, id);
     assert.ok(speakers.has(clip.speaker), id);
     assert.match(clip.text, /[א-ת]/, id);
-    assert.equal(clip.src, './assets/voices/' + id + '.mp3');
-    assert.ok(packaged.delete(id + '.mp3'), id);
+    const match = /^\.\/assets\/voices\/([a-z][a-z0-9-]*)\.mp3$/.exec(clip.src);
+    assert.ok(match, id);
+    const canonical = lines[match[1]];
+    assert.ok(canonical, id);
+    assert.equal(canonical.src, clip.src, id);
+    assert.equal(canonical.text, clip.text, id);
+    assert.equal(canonical.speaker, clip.speaker, id);
+    const filename = match[1] + '.mp3';
+    assert.ok(packaged.has(filename), id);
+    referenced.add(filename);
   }
-  assert.equal(packaged.size, 0, 'Unregistered audio files increase the public download without a player');
+  assert.deepEqual(packaged, referenced, 'Every packaged recording has a player');
 });
 
 test('every science tour step and welcome is recorded for the right guide', () => {

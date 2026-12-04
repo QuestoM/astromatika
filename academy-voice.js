@@ -27,6 +27,12 @@
     clearTimeout(timer);
     audio.onended = audio.onerror = null;
     audio.pause();
+    if (wordSource) {
+      wordSource.onended = null;
+      try { wordSource.stop(); } catch {}
+      wordSource.disconnect();
+      wordSource = null;
+    }
     if (utterance) {
       utterance.onend = utterance.onerror = null;
       try { window.speechSynthesis?.cancel(); } catch {}
@@ -99,6 +105,96 @@
       if (error.name === 'NotAllowedError') finish(token, 'אפשר ללחוץ על הדמות כדי להתחיל להאזין.');
       else speak();
     });
+  }
+  // BufferSource.start takes an explicit duration, so adjacent words in a pack never play.
+  let wordContext, wordSource;
+  const wordBuffers = new Map();
+  async function getWordBuffer(src) {
+    if (!wordBuffers.has(src)) {
+      const loading = fetch(src).then(response => {
+        if (!response.ok) throw new Error('pronunciation pack');
+        return response.arrayBuffer();
+      }).then(bytes => wordContext.decodeAudioData(bytes)).catch(error => {
+        wordBuffers.delete(src);
+        throw error;
+      });
+      // Keep only a few decoded packs on small phones.
+      if (wordBuffers.size >= 3) wordBuffers.delete(wordBuffers.keys().next().value);
+      wordBuffers.set(src, loading);
+    }
+    return wordBuffers.get(src);
+  }
+  function playWordBuffer(buffer, start, end, token) {
+    if (epoch !== token || muted || document.hidden) return false;
+    const duration = Math.min(buffer.duration, end) - start;
+    if (!(duration > 0)) return false;
+    const source = wordContext.createBufferSource();
+    source.buffer = buffer;
+    source.connect(wordContext.destination);
+    source.onended = () => {
+      source.disconnect();
+      if (wordSource === source) wordSource = null;
+      finish(token);
+    };
+    try { source.start(0, start, duration); } catch {
+      source.disconnect();
+      return false;
+    }
+    wordSource = source;
+    active = true;
+    changed();
+    return true;
+  }
+  async function speakPersonalWord(text, token) {
+    if (epoch !== token || muted || document.hidden) return false;
+    let voice;
+    try {
+      voice = window.speechSynthesis?.getVoices().find(v => v.localService && /^en(?:-|_|$)/i.test(v.lang));
+    } catch {}
+    if (voice && window.SpeechSynthesisUtterance) {
+      try {
+        utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = voice.lang;
+        utterance.voice = voice;
+        utterance.rate = .85;
+        utterance.onend = utterance.onerror = () => finish(token);
+        window.speechSynthesis.speak(utterance);
+        active = true;
+        changed();
+        return true;
+      } catch { finish(token); }
+    }
+    if (!wordContext) return false;
+    try {
+      // Only the fixed synthesis engine is fetched. A family's words stay on the device.
+      const { renderPersonalPronunciation } = await import('./personal-pronunciation.js');
+      if (epoch !== token || muted || document.hidden) return false;
+      const bytes = await renderPersonalPronunciation(text);
+      if (epoch !== token || muted || document.hidden) return false;
+      const buffer = await wordContext.decodeAudioData(bytes);
+      return playWordBuffer(buffer, 0, buffer.duration, token);
+    } catch { finish(token); return false; }
+  }
+  async function playEnglish(value) {
+    const text = String(value || '').trim();
+    if (!text || muted || document.hidden) return false;
+    stop();
+    const token = epoch;
+    try {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) return speakPersonalWord(text, token);
+      wordContext ||= new Context();
+      // iOS needs the resume call in the tap handler, before fetching the word.
+      const [module] = await Promise.all([import('./english-pronunciations.js'), wordContext.resume()]);
+      const clips = await module.loadEnglishPronunciations();
+      if (epoch !== token || muted) return false;
+      const clip = clips[module.normalizeEnglishWord(text)];
+      if (clip) {
+        const buffer = await getWordBuffer(clip.src);
+        if (playWordBuffer(buffer, clip.start, clip.end, token)) return true;
+      }
+    } catch {}
+    return speakPersonalWord(text, token);
   }
   function toggle() {
     if (active) return stop();
@@ -201,7 +297,7 @@
   }
   customElements.define('academy-voice', VoiceControls);
   window.AstroVoice = Object.freeze({
-    setNarration, clearLayer, stop, play, setFollow, speakerFor: area => areas[area] || 'kepler',
+    setNarration, clearLayer, stop, play, playEnglish, setFollow, speakerFor: area => areas[area] || 'kepler',
     get muted() { return muted; }, get follow() { return follow; },
   });
   window.addEventListener('storage', (e) => {

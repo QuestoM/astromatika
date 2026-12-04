@@ -15,7 +15,7 @@ async function readRecord(db,a,domain,initialHead){
     // The manifest and all chunks are committed in one table transaction.
     // A later transaction may finish between our independent GETs.
     if(parts.some(p=>!p||p.rev!==h.rev||p.owner!==a.id))continue;
-    return {rev:h.rev,value:await decodeDoc(parts)};
+    return {rev:h.rev,value:await decodeDoc(parts,domain)};
   }
   fail(503,'busy',undefined,{'Retry-After':'2'});
 }
@@ -29,7 +29,7 @@ export async function getProgress(db,auth,versions){
 export async function putProgress(db,auth,domain,body){
   if(!Object.hasOwn(body,'base')||!(body.base===null||(Number.isSafeInteger(body.base)&&body.base>0)))fail(400,'invalid_revision');
   validateDoc(domain,body.value);
-  const parts=await encodeDoc(body.value),pk=auth.a.partitionKey,uid=auth.a.id;
+  const parts=await encodeDoc(body.value,domain),pk=auth.a.partitionKey,uid=auth.a.id;
   for(let i=0;i<10;i++){
     const [a,h]=await Promise.all([accountGuard(db,pk,uid),db.get(pk,headerKey(domain))]);
     if(h&&h.owner!==uid)fail(401,'not_authenticated');

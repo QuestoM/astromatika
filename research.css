@@ -739,3 +739,8 @@
   margin-inline-start: auto;
   flex-shrink: 0;
 }
+
+.rq-unit-model { display: flex; margin-block: .65em; border: 1px solid #a16e48; border-radius: .35em; overflow: hidden; }
+.rq-unit-model span { flex: 1; min-width: 0; text-align: center; padding: .4em .12em; background: #ffe6c2; }
+.rq-unit-model span + span { border-inline-start: 1px solid #a16e48; }
+.rq-unit-model span:empty { min-height: 1.25em; }

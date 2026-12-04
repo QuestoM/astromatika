@@ -2,8 +2,10 @@ import { gzip, gunzip } from 'node:zlib';
 import { promisify } from 'node:util';
 
 export const CLOUD_ORIGIN='https://agreeable-stone-0f5f9ac0f.8.azurestaticapps.net';
-export const DOMAINS=['progress','morse','typing','research','physics','astronomy','station'];
+export const DOMAINS=['progress','morse','typing','research','physics','astronomy','vocabulary','station'];
 export const MAX_DOC=2*1024*1024;
+// The atlas can contain 5,000 scheduled words as well as the learner’s own study lists.
+export const docLimit=domain=>domain==='vocabulary'?3*1024*1024:MAX_DOC;
 const zip=promisify(gzip), unzip=promisify(gunzip);
 export class ApiError extends Error {
   constructor(status,code,extra,headers) { super(code); this.status=status;this.code=code;this.extra=extra;this.headers=headers; }
@@ -14,8 +16,9 @@ const topFields={
   progress:'version xp missions exams dailyDate sound completed drafts lastMission awards',
   morse:'version completed deliveries foundation evidence accessMethod legacyRun pausedCourse certified credential speed channel run practiceKeys xp percent',
   typing:'version completed level passed practiced selected best weak checks hints run',
-  research:'version draws revisits pairs scenes skills due taught runs last stats tick answers',
+  research:'version draws revisits pairs scenes skills due taught runs last stats tick answers units',
   physics:'version scenes last lastMode', astronomy:'version scenes last lastMode',
+  vocabulary:'version words lists run parked finished last stats',
   station:'track updatedAt',
 };
 export function validateDoc(domain,value) {
@@ -26,7 +29,7 @@ export function validateDoc(domain,value) {
   // object-prototype keys and pathological structures before compression.
   let nodes=0;
   const visit=(v,depth)=>{
-    if(++nodes>200000||depth>48)fail(413,'progress_too_large');
+    if(++nodes>(domain==='vocabulary'?350000:200000)||depth>48)fail(413,'progress_too_large');
     if(v===null||typeof v==='boolean'||typeof v==='string'||(typeof v==='number'&&Number.isFinite(v)))return;
     if(Array.isArray(v)){for(const x of v)visit(x,depth+1);return;}
     if(!plain(v))fail(400,'invalid_progress');
@@ -37,9 +40,9 @@ export function validateDoc(domain,value) {
   };
   visit(value,0);
 }
-export async function encodeDoc(value) {
+export async function encodeDoc(value,domain) {
   const data=Buffer.from(JSON.stringify(value));
-  if(data.length>MAX_DOC)fail(413,'progress_too_large');
+  if(data.length>docLimit(domain))fail(413,'progress_too_large');
   const b64=(await zip(data,{level:6})).toString('base64');
   // Azure Edm.String has a 64 KiB UTF-16 property limit. Eight 20k ASCII
   // pieces per row stay under 320 KiB UTF-16 and 1 MiB per entity.
@@ -52,10 +55,10 @@ export async function encodeDoc(value) {
   }
   return groups;
 }
-export async function decodeDoc(groups) {
+export async function decodeDoc(groups,domain) {
   const chunks=[];
   for(const row of groups)for(let i=0;typeof row['c'+i]==='string';i++)chunks.push(row['c'+i]);
-  return JSON.parse((await unzip(Buffer.from(chunks.join(''),'base64'),{maxOutputLength:MAX_DOC})).toString('utf8'));
+  return JSON.parse((await unzip(Buffer.from(chunks.join(''),'base64'),{maxOutputLength:docLimit(domain)})).toString('utf8'));
 }
 export async function readJson(req,limit) {
   const length=Number(req.headers.get('content-length'));

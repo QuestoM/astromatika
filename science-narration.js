@@ -12,12 +12,13 @@ function spokenMeasurement(line) {
     .replaceAll('°', ' מעלות').replaceAll('%', ' אחוז').replaceAll(' · ', '. ');
 }
 
-export function scienceVoice({ area, scene, book, notebookScene, overlay, lesson, run, listening }) {
+export function scienceVoice({ area, scene, book, notebookScene, overlay, lesson, run, listening, locked }) {
   const speaker = area === 'physics' ? 'nitza' : 'lyra';
   const line = (phase, auto = true) => stationLine(area + '-' + phase, speaker, auto);
   const authored = (id, text, auto = true, guide) => ({
     id, text, speaker, auto, ...(guide ? { guideId: area + '-' + guide } : {}),
   });
+  if (locked) return line('locked');
   if (listening) return { id: area + '-receiver', speaker, text: '', silent: true };
   if (book || overlay === 'book') {
     if (!notebookScene) return line('notebook');

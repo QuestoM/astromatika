@@ -465,6 +465,9 @@ async function run(browser) {
   );
   await badgeState(a, 50, { first: true, world: false, exam: false }, !!pages);
   milestone('register with a generated six-digit password and adopt the existing guest save');
+  await a.evaluate(() => AstroAccounts.save('astromatika.vocabulary.v1', {
+    version:1,lists:{stars:{id:'stars',name:'מילים מהבית',entries:[{id:'word-star',en:'star',he:'כוכב'}],updated:1}},
+  }));
   if (pages) await fromPages(a, true);
   else await openAccount(a);
   await action(a, 'register');
@@ -502,6 +505,8 @@ async function run(browser) {
     (await sessionUser(b)) === createdId,
     'The second device is signed in to a different account.',
   );
+  check(await b.evaluate(() => AstroAccounts.load('astromatika.vocabulary.v1').lists?.stars?.entries?.[0]?.he === 'כוכב'),
+    'The guest vocabulary list did not reach the signed-in second device.');
   await badgeState(b, 50, { first: true, world: false, exam: false });
 
   milestone('complete two normal game levels and sync the earned world badge back to device one');

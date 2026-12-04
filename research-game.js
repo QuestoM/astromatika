@@ -132,6 +132,7 @@ const sheet = (blocks) =>
 export function mountResearch(root, api, mode, banks) {
   const index = questionIndex(banks),
     meta = research[mode];
+  const workshop = banks[mode]?.workshop;
   const hintTitle = meta.area === 'english' ? 'רמז מפיפ' : meta.area === 'classroom' ? 'רמז מלומה' : 'רמז מקפלר';
   const abort = new AbortController(),
     options = { signal: abort.signal };
@@ -162,6 +163,14 @@ export function mountResearch(root, api, mode, banks) {
     api.save(state);
     run = null;
     view = 'welcome';
+  }
+  if (workshop && location.hash.startsWith('#class-measure/units/')) {
+    const requested = location.hash.split('/')[2];
+    if (Object.hasOwn(workshop.unitLessons, requested)) {
+      workshop.unitAction(state, 'open', requested);
+      api.save(state);
+      history.replaceState(history.state, '', '#class-measure');
+    }
   }
   root.classList.add('rq-host');
   function progressHeader(domain, title, counter, ratio = 0) {
@@ -194,7 +203,8 @@ export function mountResearch(root, api, mode, banks) {
           (steps || '<progress max="1" value="' + ratio + '" aria-label="התקדמות בסיבוב"></progress>') +
           '</div>'
         : '') +
-      (run?.current?.inquiry ? button('inquiry-close', 'חזרה לסיבוב') : '') +
+      (workshop && state.units?.open ? button('unit-close', 'חזרה לסדנה') :
+        run?.current?.inquiry ? button('inquiry-close', 'חזרה לסיבוב') : '') +
       '</header>'
     );
   }
@@ -280,8 +290,53 @@ export function mountResearch(root, api, mode, banks) {
         '<option value="' + escape(value) + '">' + escape(label) + '</option>'
       ).join('') + '</select></label>';
   }
+  function workshopView() {
+    const { unitStage, unitLessons, unitVoice } = workshop;
+    const stage = unitStage(state.units);
+    if (!stage) {
+      const cards = Object.entries(unitLessons).map(([id, lesson]) => {
+        const done = Object.keys(state.units?.topics?.[id]?.proofs || {}).length;
+        return '<p>' + button('unit-open-' + id, lesson.title + (done ? ' · ' + done + '/3' : '')) + '</p>';
+      }).join('');
+      return { body: documentView(mode, 'מה מעניין אותך למדוד?', cards, '') };
+    }
+    const { topic, lesson, phase, task, sample, record } = stage;
+    const choice = Number.isInteger(record.choice) ? record.choice : null;
+    let blocks, action;
+    if (phase === 'intro') {
+      const scale = '<div class="rq-unit-model" aria-hidden="true">' +
+        lesson.model.map(piece => '<span>' + escape(piece) + '</span>').join('') + '</div>';
+      blocks = para(lesson.intro) + scale + para(lesson.caption);
+      action = button('unit-next', 'ננסה יחד', 'rq-primary');
+    } else if (phase === 'guide' || phase === 'try') {
+      blocks = para(task.prompt, {}, 'rq-prompt') +
+        task.choices.map((label, i) => '<p>' + button('unit-answer-' + i, label) + '</p>').join('');
+      action = '';
+    } else {
+      blocks = para('בחרת · ' + task.choices[choice]) +
+        para('הפתרון · ' + task.choices[task.answer], {}, 'rq-correct') + para(task.why);
+      const next = phase === 'guide-result' && choice !== task.answer ? 'ננסה שוב יחד' : 'למקרה חדש';
+      action = button('unit-next', next, 'rq-primary');
+    }
+    const phaseNames = { intro: 'הדגמה', guide: 'ניסיון יחד', 'guide-result': 'מה ראינו?', try: 'עכשיו בעצמך', result: 'מה גילינו?' };
+    return {
+      body: documentView(mode, phaseNames[phase] + ' · ' + lesson.title, blocks,
+        action + button('unit-map', 'ליחידות נוספות')),
+      line: unitVoice(topic, phase, sample),
+    };
+  }
+
   function headerTools() {
     const actions = [];
+    if (workshop && state.units?.open) { api.setHeaderActions?.([]); return; }
+    if (workshop && !tool) actions.push({
+      label: 'להכיר את יחידות המידה',
+      run: () => change((s, r) => {
+        if (r?.current.phase === 'question') revealHint(r);
+        const q = r && presented(index, r.current);
+        workshop.unitAction(s, q ? 'open' : 'map', q && workshop.unitTopicFor(q.family));
+      }),
+    });
     if (!tool && view === 'flight' && run.current.phase === 'question') {
       for (const [name, label] of [['hint', hintTitle], ['example', 'דוגמה פתורה']])
         actions.push({ label, run: () => change((s, r) => {
@@ -316,7 +371,12 @@ export function mountResearch(root, api, mode, banks) {
     let body = '',
       head = '',
       domain = current?.domain || mode;
-    if (tool === 'review' && last) {
+    if (workshop && state.units?.open) {
+      head = progressHeader(mode, 'מעבדת היחידות');
+      const page = workshopView();
+      body = page.body;
+      recording = page.line;
+    } else if (tool === 'review' && last) {
       const entry = last.results[reviewAt],
         q = presented(index, entry);
       head = progressHeader(
@@ -370,6 +430,7 @@ export function mountResearch(root, api, mode, banks) {
         '</h1>' +
         para(meta.intro) + routeSelect() +
         button('start', mode === 'expedition' ? 'למסע · 20 חידות' : 'לסיבוב · 5 חידות', 'rq-primary') +
+        (workshop ? button('unit-map', 'להכיר את היחידות') : '') +
         '</div><div class="rq-welcome-crew"></div></section>';
     } else if (view === 'result' && last) {
       const right = correctCount(last);
@@ -450,7 +511,8 @@ export function mountResearch(root, api, mode, banks) {
           eventTitle,
           blocks,
           button('next', run.index + 1 === run.size ? 'לתוצאות' : 'לחידה הבאה ←', 'rq-primary') +
-            button('inquiry-choose', 'לחקור עוד'),
+            button('inquiry-choose', 'לחקור עוד') +
+            (workshop ? button('unit-open-' + workshop.unitTopicFor(current.family), 'לחקור את יחידת המידה') : ''),
           c.correct ? 'rq-good' : 'rq-again',
         );
       } else {
@@ -478,8 +540,10 @@ export function mountResearch(root, api, mode, banks) {
       );
     headerTools();
     layout();
-    api.setNarration?.({ ...narrateResearch(root, mode, view, tool || c?.inquiry || c?.phase, current?.id),
-      ...(recording ? { recordingId: recording.id } : {}) });
+    const localWorkshop = workshop && state.units?.open;
+    const narration = localWorkshop && recording ? recording :
+      narrateResearch(root, mode, view, localWorkshop ? 'unit-map' : tool || c?.inquiry || c?.phase, current?.id);
+    api.setNarration?.({ ...narration, ...(recording ? { recordingId: recording.id } : {}) });
     if (focus) {
       const target = [
         qsel('.rq-document h2'),
@@ -582,12 +646,13 @@ export function mountResearch(root, api, mode, banks) {
   }
   async function change(operation) {
     if (changing || disposed) return;
-    const expected = stamp(run);
+    const checkpoint = (r, s) => stamp(r) + (workshop ? JSON.stringify(s.units || {}) : '');
+    const expected = checkpoint(run, state);
     changing = true;
     const apply = () => {
       const fresh = readResearch(api.load()),
         live = fresh.runs[mode];
-      if (stamp(live) === expected) {
+      if (checkpoint(live, fresh) === expected) {
         operation(fresh, live);
         api.save(fresh);
       } else {
@@ -621,6 +686,11 @@ export function mountResearch(root, api, mode, banks) {
             if (record && !Number.isInteger(record.choice)) record.choice = choice;
           } else answerQuestion(s, r, index, choice);
         });
+        return;
+      }
+      if (workshop && b.dataset.rq?.startsWith('unit-')) {
+        const [, action, arg] = b.dataset.rq.split('-');
+        change(s => workshop.unitAction(s, action, action === 'answer' ? Number(arg) : arg));
         return;
       }
       switch (b.dataset.rq) {
@@ -700,6 +770,11 @@ export function mountResearch(root, api, mode, banks) {
         e.target.closest('academy-header,input,select,textarea')
       )
         return;
+      if (workshop && state.units?.open && e.key === 'Escape') {
+        e.preventDefault();
+        change(s => workshop.unitAction(s, 'close'));
+        return;
+      }
       if (e.key === 'Escape' && tool) {
         e.preventDefault();
         openTool('');
