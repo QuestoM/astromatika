@@ -438,6 +438,31 @@
   font-weight: 600;
   font-size: 14px;
 }
+.sc-target {
+  display: block;
+  color: #4d4860;
+  font-size: 0.9em;
+  font-weight: 500;
+}
+.sc-target[data-reached='true'] { color: #236044; }
+.sc-target[data-reached='true']::before { content: '✓ '; }
+.sc-sides {
+  display: inline-flex;
+  gap: 3px;
+}
+.sc-app .sc-sides button {
+  padding: 4px 7px;
+  min-height: 32px;
+  border: 1px solid #7d91a3;
+  background: #233648;
+  color: #fff;
+  font-size: 13px;
+}
+.sc-app .sc-sides button[aria-pressed='true'] {
+  background: #d9f3eb;
+  border-color: #d9f3eb;
+  color: #174b41;
+}
 .sc-control output {
   font-size: 14px;
   color: var(--science);

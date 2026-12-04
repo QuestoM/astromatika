@@ -26,109 +26,179 @@ function star(c,x,y,r) {
   c.closePath();c.fillStyle=amber;c.fill();
 }
 function priceChart(c,w,h,p,r) {
-  const race=p.g.race;
-  const lanes=race?Math.min(58,Math.max(24,h*.23)):0;
-  const padL=30,padR=12,top=17+lanes,bottom=h-27,xd=12;
+  const race=p.g.race, compact=h<140;
+  const font=clamp(Math.min(w*.034,h*.078),10,17);
+  const mark=clamp(Math.min(w*.019,h*.052),4,10);
+  const lanes=race?clamp(h*.24,22,80):0;
+  const padL=2.6*font,padR=1.55*font,top=font+5+lanes,bottom=h-(compact?font*1.95:font*2.6),xd=12;
   const configure=!race&&(p.free||p.level===2);
   const maxValue=configure?108:Math.max(p.g.base+p.g.rate*xd,(r.head||0)+(p.g.otherRate||0)*xd);
   const maxY=10*Math.ceil(maxValue/10);
   const X=x=>padL+(w-padL-padR)*x/xd,Y=y=>bottom-(bottom-top)*y/maxY;
   if(race){
-    const head=r.head;
-    const finish=Math.max(r.r*xd,head+p.g.otherRate*xd);
+    const finish=Math.max(r.r*xd,r.head+p.g.otherRate*xd);
     for(const [i,d,color] of [[0,r.value,amber],[1,r.other,violet]]){
-      const y=7+i*lanes*.43, from=padL, to=w-padR;
-      stroke(c,[[from,y+2],[to,y+2]],'#99afb466',1.5);
-      for(let j=0;j<=4;j++){const x=from+(to-from)*j/4;stroke(c,[[x,y],[x,y+4]],'#bbcaca',1);}
-      // Distinct player markers and lane names support monochrome vision.
+      const y=mark+2+i*lanes*.51, from=padL, to=w-padR;
+      stroke(c,[[from,y],[to,y]],'#99afb499',2);
+      for(let j=0;j<=4;j++){const x=from+(to-from)*j/4;stroke(c,[[x,y-2],[x,y+2]],'#bbcaca',1);}
+      // A circle and a diamond identify each runner even in monochrome.
       const x=from+(to-from)*d/finish;
-      if(i===0)disk(c,x,y+1,4.7,color,'#253448');
-      else{c.fillStyle=color;c.save();c.translate(x,y+1);c.rotate(Math.PI/4);c.fillRect(-4,-4,8,8);c.restore();}
-      label(c,i?'ב׳':'א׳',padL-13,y+2,{size:10,color});
+      if(i===0)disk(c,x,y,mark,color,'#253448');
+      else{c.fillStyle=color;c.save();c.translate(x,y);c.rotate(Math.PI/4);c.fillRect(-mark*.78,-mark*.78,mark*1.56,mark*1.56);c.restore();}
+      label(c,i?'ב׳':'א׳',font,y,{size:font,color});
     }
   }
   for(let j=0;j<=4;j++){
     const y=maxY*j/4;
-    stroke(c,[[padL,Y(y)],[w-padR,Y(y)]],'#8aafc233');
-    if(j===0||j===4||j===2)label(c,Number(y.toFixed(1)),padL-5,Y(y),{size:10,color:soft,align:'right'});
+    stroke(c,[[padL,Y(y)],[w-padR,Y(y)]],'#8aafc244');
+    if(j===0||j===4||j===2&&bottom-top>=4*font) label(c,Number(y.toFixed(1)),padL-5,Y(y),{size:font,color:soft,align:'right'});
   }
   for(let x=0;x<=xd;x+=2){
-    stroke(c,[[X(x),top],[X(x),bottom]],'#8aafc222');
-    label(c,x,X(x),bottom+10,{size:10,color:soft});
+    stroke(c,[[X(x),top],[X(x),bottom]],'#8aafc233');
+    label(c,x,X(x),bottom+font*.68,{size:font,color:soft});
   }
-  stroke(c,[[padL,top],[padL,bottom],[w-padR,bottom]],'#b3cbd0',1.4);
-  label(c,race?'מ׳':'₪',padL-13,top-8,{size:10,color:soft});label(c,race?'שנ׳':'ק״מ',w-12,h-7,{size:10,color:soft});
-  stroke(c,[[X(0),Y(r.f)],[X(xd),Y(r.f+r.r*xd)]],amber,3);
+  stroke(c,[[padL,top],[padL,bottom],[w-padR,bottom]],'#b3cbd0',1.7);
+  label(c,race?'מ׳':'₪',padL-4,top-font*.68,{size:font,color:soft});
+  label(c,race?'שנ׳':'ק״מ',w-padR,compact?h-font*.4:h-font*.55,{size:font,color:soft});
+  if(!configure)stroke(c,[[X(r.d),bottom],[X(r.d),Y(r.value)]],soft,2,[4,4]);
+  stroke(c,[[X(0),Y(r.f)],[X(xd),Y(r.f+r.r*xd)]],amber,clamp(mark*.55,3,5));
   if(r.other!==null){
-    stroke(c,[[X(0),Y(r.head)],[X(xd),Y(r.head+p.g.otherRate*xd)]],violet,3,[7,3]);
-    disk(c,X(r.d),Y(r.other),4,violet,'#182e43');
+    stroke(c,[[X(0),Y(r.head)],[X(xd),Y(r.head+p.g.otherRate*xd)]],violet,clamp(mark*.55,3,5),[7,4]);
+    disk(c,X(r.d),Y(r.other),mark*1.3,violet,'#182e43');
   }
   if(configure && !p.free){
     for(const [x,y] of [[p.g.x1,p.g.y1],[p.g.x2,p.g.y2]]){
-      stroke(c,[[X(x)-5,Y(y)-5],[X(x)+5,Y(y)+5]],mint,2.5);
-      stroke(c,[[X(x)+5,Y(y)-5],[X(x)-5,Y(y)+5]],mint,2.5);
+      const cx=X(x),cy=Y(y);
+      for(const [color,width] of [['#163542',5],[mint,2.8]]){
+        stroke(c,[[cx-mark,cy-mark],[cx+mark,cy+mark]],color,width);
+        stroke(c,[[cx+mark,cy-mark],[cx-mark,cy+mark]],color,width);
+      }
     }
   }
-  if(!configure){stroke(c,[[X(r.d),bottom],[X(r.d),Y(r.value)]],soft,1,[3,3]);disk(c,X(r.d),Y(r.value),5,amber,'#263448');}
+  if(!configure)disk(c,X(r.d),Y(r.value),mark*.82,amber,'#263448');
+}
+// Parcel seams and the handled, sloped masses stay distinguishable in monochrome.
+function parcel(c,x,y,size,value) {
+  const left=x-size*.43, top=y-size*.84, width=size*.86, height=size*.82;
+  box(c,left,top,width,height,size*.08,'#bb8354','#ffdc9e');
+  const band=Math.max(2,size*.1);
+  c.fillStyle='#eed19c';c.fillRect(x-band/2,top+1,band,height*.20);
+  stroke(c,[[left+2,top+height*.22],[left+width-2,top+height*.22]],'#805538',Math.max(1,size*.026));
+  label(c,value,x,top+height*.6,{size:Math.max(9,size*.42),color:'#182a39',weight:750});
+}
+function massWeight(c,x,y,size,amount) {
+  const top=y-size*.84;
+  c.beginPath();c.ellipse(x,top+size*.17,size*.14,size*.12,0,0,Math.PI*2);
+  c.strokeStyle='#d0e5e6';c.lineWidth=Math.max(1.5,size*.042);c.stroke();
+  c.beginPath();c.moveTo(x-size*.28,top+size*.22);c.lineTo(x+size*.28,top+size*.22);
+  c.lineTo(x+size*.45,y-size*.035);c.lineTo(x-size*.45,y-size*.035);c.closePath();
+  c.fillStyle='#bed7d5';c.fill();c.strokeStyle='#e1eeec';c.lineWidth=1;c.stroke();
+  label(c,amount,x,top+size*.59,{size:Math.max(9,size*.36),color:'#193844',weight:750});
+}
+function balanceCargo(c,x,bottom,width,height,boxes,weights,groups,opened,mass) {
+  const items=[...Array.from({length:boxes},()=>({parcel:true})),...weights.map(value=>({value}))];
+  if(!items.length)return;
+  let cols=1,size=0;
+  for(let n=1;n<=items.length;n++) {
+    // Each outlined division corresponds to exactly one matched portion.
+    if(groups && n!==groups)continue;
+    const rows=Math.ceil(items.length/n);
+    const candidate=Math.min(width/(n+.14),height/(rows*.89+.08),112);
+    if(candidate>size){cols=n;size=candidate;}
+  }
+  const dx=groups?width/cols:size;
+  items.forEach((item,i)=>{
+    const row=Math.floor(i/cols),at=i%cols,rowLength=Math.min(cols,items.length-row*cols);
+    const px=x+(at-(rowLength-1)/2)*dx,py=bottom-row*size*.89;
+    if(groups) {
+      const bandW=Math.min(dx*.95,size*1.04);
+      box(c,px-bandW/2,py-size*.94,bandW,size*.94,Math.min(7,size*.13),'#2b4b57','#7cafa6');
+    }
+    if(item.parcel)parcel(c,px,py,size,opened?mass:'x');
+    else massWeight(c,px,py,size,item.value);
+  });
+}
+function balanceText(c,text,x,y,maxWidth,size,color=ink) {
+  c.font='650 '+size+'px Rubik, system-ui, sans-serif';
+  const fitted=Math.min(size,size*maxWidth/Math.max(1,c.measureText(text).width));
+  label(c,text,x,y,{size:fitted,color,weight:650});
 }
 function balances(c,w,h,p,r){
-  const cx=w/2,half=Math.min(w*.27,150),cy=h*.57;
-  const delta=clamp((r.l-r.r)/Math.max(9,(r.l+r.r)/3),-1,1)*Math.min(h*.13,22);
-  const base=h-9;
-  stroke(c,[[cx,cy-3],[cx,base-3]],'#8aa5ba',7);
-  stroke(c,[[cx-26,base],[cx+26,base]],'#bbcbcf',5);
-  stroke(c,[[cx-half,cy+delta],[cx+half,cy-delta]],'#f0d19d',5);
-  disk(c,cx,cy,5,'#b7a183','#2b4156');
-  const drawPan=(x,y,boxes,units,color,side)=>{
-    const panW=Math.min(w*.39,165),panY=y-7,itemsY=panY-18;
-    stroke(c,[[x,y+2],[x,panY]],color,3);
-    stroke(c,[[x-panW/2,panY-4],[x-panW*.40,panY+1],[x+panW*.40,panY+1],[x+panW/2,panY-4]],color,3);
-    const itemW=Math.min(17,(panW-37)/Math.max(1,boxes));
-    const totalW=boxes*itemW+(units?27:0);
-    const left=x-totalW/2;
-    for(let i=0;i<boxes;i++) {
-      const xx=left+i*itemW;
-      box(c,xx,itemsY,itemW-2,17,2,'#946a4f',amber);
-      stroke(c,[[xx+2,itemsY+3],[xx+itemW-4,itemsY+13]],'#e5ba83',1);
-    }
-    if(units){
-      const xx=left+boxes*itemW;
-      box(c,xx,itemsY+1,26,16,4,'#5a6285',violet);
-      label(c,units,xx+13,itemsY+9,{size:11});
-    }
-    label(c,side,x,h-13,{size:12,color});
+  const cx=w/2, span=w*.235, panWidth=w*.435, compact=h<110;
+  const legendH=compact?0:clamp(h*.11,19,35);
+  if(legendH) {
+    c.fillStyle='#20333f';c.fillRect(0,0,w,legendH);
+    balanceText(c,'קופסה סגורה: x   ·   משקולת: מסה ביחידות',cx,legendH/2,w-14,clamp(w*.027,12,18),'#e8efee');
+  }
+  const headerSize=clamp(Math.min(h*.10,w*.042),11,22);
+  const headerY=legendH+headerSize*.76, cargoTop=headerY+headerSize*.7+2;
+  const axisY=h*(compact ? .79 : .78), footY=h-2;
+  const maxTilt=Math.max(2,Math.min(h*.085,23));
+  const delta=clamp((r.l-r.r)/Math.max(7,(r.l+r.r)/3),-1,1)*maxTilt;
+  const armWidth=clamp(w*.009,3.5,9);
+  const post=clamp(h*.062,4,20);
+  const metal='#aac4c7';
+  const pivotWidth=Math.min(33,w*.061,h*.13);
+  c.beginPath();c.moveTo(cx,axisY-2);c.lineTo(cx-pivotWidth,footY-2);
+  c.lineTo(cx+pivotWidth,footY-2);c.closePath();c.fillStyle='#77969d';c.fill();
+  stroke(c,[[cx-pivotWidth*1.35,footY-2],[cx+pivotWidth*1.35,footY-2]],'#d0dcda',clamp(h*.021,2,6));
+  stroke(c,[[cx-span,axisY+delta],[cx+span,axisY-delta]],'#dfbc89',armWidth);
+  disk(c,cx,axisY,Math.max(3,armWidth*.8),'#e1d7b2','#425766');
+  const pan=(x,tilt,boxes,weights,labelText,accent)=>{
+    balanceText(c,labelText,x,headerY,panWidth*.95,headerSize,accent);
+    const y=axisY+tilt-post;
+    stroke(c,[[x,y],[x,axisY+tilt]],metal,Math.max(2,armWidth*.6));
+    const depth=clamp(h*.035,2,10);
+    const left=x-panWidth*.5, right=x+panWidth*.5;
+    c.beginPath();c.moveTo(left,y-depth);c.lineTo(right,y-depth);
+    c.lineTo(right-panWidth*.085,y+1);c.lineTo(left+panWidth*.085,y+1);c.closePath();
+    c.fillStyle='#68858d';c.fill();stroke(c,[[left,y-depth],[right,y-depth]],accent,Math.max(2,armWidth*.45));
+    const bottom=y-depth-2;
+    balanceCargo(c,x,bottom,panWidth*.91,Math.max(11,bottom-cargoTop),boxes,weights,r.groups,r.substituted,r.m);
   };
-  drawPan(cx-half,cy+delta,r.lb,r.lu,amber,'כתום');
-  drawPan(cx+half,cy-delta,r.rb,r.ru,violet,'סגול');
+  pan(cx-span,delta,r.lb,r.knownLeft,'כף שמאל',amber);
+  pan(cx+span,-delta,r.rb,r.knownRight,'כף ימין',mint);
+  const sign=r.l===r.r?'=':r.l>r.r?'>':'<';
+  const size=clamp(Math.min(w*.049,h*.13),12,32), signY=axisY-post-size*.92;
+  disk(c,cx,signY,size*.58,'#162b37','#637e88');
+  label(c,sign,cx,signY,{size,color:r.l===r.r?mint:amber,weight:750});
 }
 function mapGeometry(w,h) {
-  const left=22,right=w-18,top=14,bottom=h-16;
-  return {X:x=>left+(right-left)*(x+5)/10,Y:y=>bottom-(bottom-top)*(y+5)/10,
+  const font=clamp(Math.min(w*.033,h*.072),10,17);
+  const left=font*2.3,right=w-font*1.65,top=font*1.4,bottom=h-font*1.8;
+  return {font,X:x=>left+(right-left)*(x+5)/10,Y:y=>bottom-(bottom-top)*(y+5)/10,
     xValue:x=>clamp(Math.round((x-left)*10/(right-left)-5),-5,5),
     yValue:y=>clamp(Math.round((bottom-y)*10/(bottom-top)-5),-5,5)};
 }
 function gridMap(c,w,h,p,r) {
-  const {X,Y}=mapGeometry(w,h);
+  const {X,Y,font}=mapGeometry(w,h);
   for(let n=-5;n<=5;n++){
     const key=n===0;
-    stroke(c,[[X(n),Y(-5)],[X(n),Y(5)]],key?'#b4d8d9':'#88b4c23b',key?1.6:1);
-    stroke(c,[[X(-5),Y(n)],[X(5),Y(n)]],key?'#b4d8d9':'#88b4c23b',key?1.6:1);
+    stroke(c,[[X(n),Y(-5)],[X(n),Y(5)]],key?'#c2dfe0':'#88b4c244',key?2:1);
+    stroke(c,[[X(-5),Y(n)],[X(5),Y(n)]],key?'#c2dfe0':'#88b4c244',key?2:1);
     if(n===-5||n===0||n===5||n===-2||n===2){
-      label(c,n,X(n),h-6,{size:10,color:soft});
-      if(n)label(c,n,11,Y(n),{size:10,color:soft});
+      label(c,n,X(n),h-font*.61,{size:font,color:soft});
+      if(n&&(Math.abs(n)===5||h>=105))label(c,n,font,Y(n),{size:font,color:soft});
     }
   }
   const G=([x,y])=>[X(x),Y(y)];
+  const radius=clamp(Math.min(w*.018,h*.049),4,11);
+  const station=(point,letter,color)=>{
+    const [x,y]=G(point);
+    disk(c,x,y,radius*.82,color);
+    const nameX=x+(point[0]<5?1:-1)*(radius+font*.48);
+    label(c,letter,nameX,y-radius*.55,{color,size:font+2,weight:750});
+  };
   if(p.level>0&&!p.free){
     if(p.level===2){
       stroke(c,[G(p.g.start),G(p.g.far)],amber,2,[5,4]);
-      disk(c,...G(p.g.far),5,violet); label(c,'ב',X(p.g.far[0])+7,Y(p.g.far[1])-4,{color:violet,size:13});
+      station(p.g.far,'ב',violet);
     } else stroke(c,[G(p.g.start),[X(r.x),Y(r.y)]],amber,2,[5,4]);
-    disk(c,...G(p.g.start),5,amber);label(c,'א',X(p.g.start[0])+8,Y(p.g.start[1])-4,{color:amber,size:13});
+    station(p.g.start,'א',amber);
   }
   const x=X(r.x),y=Y(r.y);
-  disk(c,x,y,7,'#275151',mint);disk(c,x,y,2,mint);
-  label(c,'X',w-6,Y(0)-7,{size:10,color:ink});label(c,'Y',X(0)-8,8,{size:10,color:ink});
+  disk(c,x,y,radius,'#275151',mint);disk(c,x,y,Math.max(2,radius*.32),mint);
+  label(c,'X',w-font*.6,Y(0)-font*.6,{size:font,color:ink});label(c,'Y',X(0)-font*.8,font*.6,{size:font,color:ink});
 }
 function tiles(c,x,y,cols,rows,unit,fill,inkEdge,highlight) {
   if(!cols||!rows||unit<=0)return;
@@ -138,46 +208,55 @@ function tiles(c,x,y,cols,rows,unit,fill,inkEdge,highlight) {
   c.strokeStyle=inkEdge;c.lineWidth=1.4;c.strokeRect(x,y,cols*unit,rows*unit);
 }
 function scalePlan(c,w,h,p,r){
-  const left=w*.21,right=w*.70,base=h-25;
-  const unit=Math.max(2,Math.min((w*.54-14)/Math.max(7,r.w),(h-48)/Math.max(6,r.h),16));
+  const font=clamp(Math.min(w*.036,h*.093),11,20);
+  const left=w*.20,right=w*.70,base=h-font*2.15;
+  // Keep the plan and the expanding model on one unit grid, even as the child
+  // changes a slider. A fixed reference is crucial when comparing perimeter.
+  const maxW=p.free?Math.max(r.w,p.g.w):Math.max(r.w,p.solution.width);
+  const maxH=p.free?Math.max(r.h,p.g.h):Math.max(r.h,p.solution.height);
+  const unit=Math.max(.65,Math.min((w*.35-8)/p.g.w,(w*.56-8)/maxW,(base-7)/maxH,64));
   const original={x:left-p.g.w*unit/2,y:base-p.g.h*unit},newX=right-r.w*unit/2;
   tiles(c,original.x,original.y,p.g.w,p.g.h,unit,'#af844e',amber);
   tiles(c,newX,base-r.h*unit,r.w,r.h,unit,'#4d9691',mint);
-  label(c,'תכנית '+p.g.w+' × '+p.g.h,left,h-11,{size:11,color:amber});
-  label(c,'דגם '+r.w+' × '+r.h,right,h-11,{size:11,color:mint});
-  stroke(c,[[w*.38,14],[w*.38,h-20]],'#adc2ca7a',1,[3,5]);
+  const dimensions=(a,b)=>'\u2066'+a+' × '+b+'\u2069';
+  label(c,'תכנית '+dimensions(p.g.w,p.g.h),left,h-font*.78,{size:font,color:amber});
+  label(c,'דגם '+dimensions(r.w,r.h),right,h-font*.78,{size:font,color:mint});
+  stroke(c,[[w*.39,7],[w*.39,base]],'#adc2ca7a',1,[3,5]);
 }
 function bags(c,w,h,p,r) {
+  const font=clamp(Math.min(w*.036,h*.095),11,20);
   const draw=(x,ww,stars,total,name)=>{
-    const top=12,bottom=h-22;
+    const top=5,bottom=h-font*1.9;
     box(c,x,top,ww,bottom-top,10,'#253b50','#9bb0be');
-    const cols=Math.max(1,Math.ceil(Math.sqrt(Math.max(1,total)*ww/Math.max(16,bottom-top))));
+    const cols=Math.max(1,Math.min(Math.max(1,total),Math.ceil(Math.sqrt(Math.max(1,total)*ww/Math.max(16,bottom-top)))));
     const rows=Math.max(1,Math.ceil(total/cols)),dx=(ww-12)/cols,dy=(bottom-top-10)/rows;
-    const radius=Math.max(2,Math.min(dx*.32,dy*.36,12));
+    const radius=Math.max(2,Math.min(dx*.4,dy*.41,42));
     for(let i=0;i<total;i++){
       const xx=x+6+(i%cols+.5)*dx, yy=top+5+(Math.floor(i/cols)+.5)*dy;
-      if(i<stars)star(c,xx,yy,radius);else{disk(c,xx,yy,radius*.72,'#856da2',violet);}
+      if(i<stars)star(c,xx,yy,radius);else{disk(c,xx,yy,radius*.72,'#967bad',violet);}
     }
-    label(c,name,x+ww/2,h-10,{size:12,color:soft});
+    label(c,name,x+ww/2,h-font*.71,{size:font,color:ink});
   };
   if(r.dual || p.level===1&&!p.free){
     const refStars=r.dual?p.g.a:p.g.unitStar,refTotal=r.dual?p.g.aN:p.g.unitStar+p.g.unitDot;
-    draw(w*.05,w*.42,refStars,refTotal,r.dual?'שק א׳':'שק לדוגמה');
-    draw(w*.53,w*.42,r.star,r.total,r.dual?'שק ב׳':'השק שלך');
-  } else draw(w*.20,w*.60,r.star,r.total,'שק ההגרלה');
+    draw(w*.04,w*.44,refStars,refTotal,r.dual?'שק א׳':'שק לדוגמה');
+    draw(w*.52,w*.44,r.star,r.total,r.dual?'שק ב׳':'השק שלך');
+  } else draw(w*.13,w*.74,r.star,r.total,'שק ההגרלה');
 }
 function tileWorkshop(c,w,h,p,r) {
   const N=r.n,rect=r.rect,lin=p.level===0&&!p.free;
   const cols=rect?N+r.k:lin?Math.max(p.g.start,p.g.step):r.side;
   const rows=rect||lin?N:r.side;
-  const unit=Math.max(2,Math.min((w*.78)/cols,(h-42)/rows,20));
-  const left=(w-cols*unit)/2,top=(h-rows*unit)/2-4;
+  const font=clamp(Math.min(w*.035,h*.095),11,20);
+  const availableH=h-font*2.1-5;
+  const unit=Math.max(.65,Math.min((w*.88)/cols,availableH/rows,75));
+  const left=(w-cols*unit)/2,top=5+(availableH-rows*unit)/2;
   if(lin){
     for(let row=0;row<rows;row++) tiles(c,left,top+row*unit,row===0?p.g.start:p.g.step,1,unit,row===rows-1?'#ae8254':'#4e928e',row===rows-1?amber:mint);
   }else{
     tiles(c,left,top,cols,rows,unit,'#4e928e',mint,(x,y)=>(x===cols-1||y===rows-1)?'#c08a4c':'');
   }
-  label(c,'שלב '+N,w/2,h-10,{color:soft,size:11});
+  label(c,'שלב '+N,w/2,h-font*.72,{color:ink,size:font});
 }
 const diagrams={linear:priceChart,balance:balances,graph:gridMap,scale:scalePlan,chance:bags,growth:tileWorkshop};
 export function drawFive(canvas,p,reading) {
@@ -195,6 +274,12 @@ export function drawFive(canvas,p,reading) {
   c.fillStyle=gradient;c.fillRect(0,0,w,h);
   c.save();c.lineJoin='round';c.lineCap='round';
   diagrams[p.id](c,w,h,p,reading.result);c.restore();
+  if(p.id==='balance') {
+    const r=reading.result;
+    Object.assign(canvas.dataset,{balanceStage:r.stage,balanceLeftBoxes:r.lb,balanceLeftUnits:r.lu,
+      balanceRightBoxes:r.rb,balanceRightUnits:r.ru,balanceGroups:r.groups});
+    canvas.setAttribute('aria-label',reading.description);
+  }
 }
 export function pointOnFiveMap(canvas,event) {
   const bounds=canvas.getBoundingClientRect(),m=mapGeometry(bounds.width,bounds.height);

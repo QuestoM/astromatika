@@ -1,4 +1,5 @@
 import { fraction } from './five-model.js';
+import { balanceAlgebraView } from './five-balance.js';
 
 const mult=(k,x='x')=>k===1?x:k+x;
 const add=(a,b)=>b<0?a+' − '+Math.abs(b):a+' + '+b;
@@ -36,16 +37,16 @@ export function fiveAlgebra(p) {
       break;
     case 'balance': {
       const l=expr(g.leftBoxes,g.leftUnits),r=expr(g.rightBoxes,g.rightUnits);
-      variable='x הוא המסה של קופסה. כל קופסה תורמת אותה מסה לכף שעליה היא מונחת.';
+      variable='x מייצג את המסה של קופסה אחת. כל הקופסאות זהות. על המשקולות כתובה המסה שלהן ביחידות.';
       equations=opts(l+' = '+r,expr(g.leftBoxes,-g.leftUnits)+' = '+r,l+' = '+expr(g.rightBoxes,g.rightUnits+1));
       const gap=g.leftBoxes-g.rightBoxes;
       if(g.rightBoxes){
         operation('איזו פעולה תשאיר קופסאות רק באגף השמאלי?','להחסיר '+mult(g.rightBoxes)+' משני האגפים','להחסיר '+mult(g.leftBoxes)+' רק מימין','להוסיף '+mult(g.rightBoxes)+' לשני האגפים',expr(gap,g.leftUnits)+' = '+g.rightUnits);
-        reduced+='   ⇒   '+mult(gap)+' = '+g.rightUnits+' − '+g.leftUnits;
+        reduced+='   ⇒   '+mult(gap)+' = '+(g.rightUnits-g.leftUnits);
       } else {
-        operation('איך מסירים את המשקולות החופשיות שבאגף השמאלי?','להחסיר '+g.leftUnits+' משני האגפים','להוסיף '+g.leftUnits+' לשני האגפים','להחסיר '+g.leftUnits+' רק משמאל',mult(g.leftBoxes)+' = '+g.rightUnits+' − '+g.leftUnits);
+        operation('איך מסירים את המשקולות החופשיות שבאגף השמאלי?','להחסיר '+g.leftUnits+' משני האגפים','להוסיף '+g.leftUnits+' לשני האגפים','להחסיר '+g.leftUnits+' רק משמאל',mult(g.leftBoxes)+' = '+(g.rightUnits-g.leftUnits));
       }
-      target=g.mass;verify=g.leftBoxes+' × '+target+' + '+g.leftUnits+' = '+(g.leftBoxes*target+g.leftUnits)+' = '+g.rightBoxes+' × '+target+' + '+g.rightUnits;
+      target=g.mass;verify=balanceAlgebraView(p,'proof').equation;
       break;
     }
     case 'graph': {

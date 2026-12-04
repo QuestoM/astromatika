@@ -1,4 +1,4 @@
-@import url('./five.css?v=1');
+@import url('./five.css?v=2');
 
 #content.fr-main, #content[data-view="game"]:has(.fr-road, .fr-loading) {
   grid-template-rows: minmax(0,1fr);

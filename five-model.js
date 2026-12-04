@@ -1,8 +1,13 @@
+import { balanceInstrument } from './five-balance.js';
+
 // Each generator makes a solvable integer model first, then describes it in context.
 // The renderer, touch controls, feedback and assessment all read that same model.
 const money = n => n + ' ₪';
 const pair = (x, y) => '\u2066(' + x + ', ' + y + ')\u2069';
 export { pair as coordinatePair };
+export const starCount = n => n === 1 ? 'כוכב אחד' : n + ' כוכבים';
+export const dotCount = n => n === 1 ? 'עיגול אחד' : n + ' עיגולים';
+export const tileCount = n => n === 1 ? 'אריח אחד' : n + ' אריחים';
 
 function randomFor(seed) {
   let state = seed >>> 0;
@@ -70,16 +75,16 @@ function balance(level, rand, free) {
   const rightUnits = leftUnits + (leftBoxes-rightBoxes)*mass;
   const g={mass,leftBoxes,rightBoxes,leftUnits,rightUnits};
   if (level===2 && !free) {
-    return {g, controls:[control('boxes','הסירי קופסאות מכל צד',0,rightBoxes,0),control('units','הסירי יחידות מכל צד',0,leftUnits,0)],
-      prompt:'הכפות מאוזנות. הסירי משני הצדדים כמויות שוות עד שבכתומה יישארו רק קופסאות ובסגולה רק משקולות.',
-      hint:'הסירי קודם את הקופסאות המשותפות לשתי הכפות, ואחר כך את כל המשקולות החופשיות שבכתומה.',
+    return {g, controls:[control('boxes','קופסאות שמסירים מכל כף',0,rightBoxes,0),control('units','יחידות שמסירים מכל כף',0,leftUnits,0)],
+      prompt:'הכפות מאוזנות. הסירי משני הצדדים כמויות שוות עד שבשמאל יישארו רק קופסאות ובימין רק משקולות.',
+      hint:'הסירי קודם את הקופסאות המשותפות לשתי הכפות, ואחר כך משקולות במסה הידועה שנותרה בשמאל.',
       solution:{boxes:rightBoxes,units:leftUnits}};
   }
-  return {g, controls:[control('mass','מסה של קופסה (יח׳)',1,12,free?mass-1:1),
-    ...(free?[control('weight','משקולות בכף הסגולה',0,rightUnits+12,rightUnits)]:[])],
-    prompt: free?'שני את המסה של כל קופסה והוסיפי משקולות לכף הסגולה. כמה דרכים תמצאי לאזן את הכפות?':
-      'כל הקופסאות זהות והמספר ליד המשקולת מציין יחידות מסה. מצאי את המסה לקופסה שתאזן את שתי הכפות.',
-    hint: level===0?'הפחיתי מסכום הכף הסגולה את המשקולות החופשיות שבכתומה, וחלקי במספר הקופסאות.':
+  return {g, controls:[control('mass','ההשערה שלי לקופסה (יח׳)',1,12,free?mass-1:1),
+    ...(free?[control('weight','משקולות בכף הימנית',0,rightUnits+12,rightUnits)]:[])],
+    prompt: free?'שני את המסה של כל קופסה ושני את המשקולות בכף הימנית. כמה דרכים תמצאי לאזן את הכפות?':
+      'על כל קופסה מסומן x. המספר שעל המשקולת הוא המסה שלה ביחידות. איזו מסה תציבי בכל קופסה כדי לאזן את הכפות?',
+    hint: level===0?'הורידי ממסת המשקולות שבימין את המסה הידועה שבשמאל. את מה שנשאר חלקי בין הקופסאות הזהות.':
       'דמייני שמסירים מכל כף אותו מספר קופסאות, ואז אותה כמות משקולות. מה נשאר?',
     solution:{mass,...(free?{weight:rightUnits}:{})}};
 }
@@ -147,13 +152,13 @@ function chance(level, rand, free) {
     const m=rand(2,3),stars=g.unitStar*m,dots=g.unitDot*m;
     g.total=stars+dots;
     return {g,controls:[control('star','כוכבים בשק',0,g.total,0),control('dot','עיגולים בשק',0,g.total,1)],
-      prompt:'בשק הדוגמה '+g.unitStar+' כוכבים ו־'+g.unitDot+' עיגולים. בני שק של '+g.total+' אסימונים ובו אותו סיכוי לכוכב.',
+      prompt:'בשק הדוגמה יש '+starCount(g.unitStar)+' וגם '+dotCount(g.unitDot)+'. בני שק של '+g.total+' אסימונים ובו אותו סיכוי לכוכב.',
       hint:'בררי פי כמה גדול השק החדש מהשק לדוגמה. גם מספר הכוכבים וגם מספר העיגולים צריכים לגדול באותו יחס.',
       solution:{star:stars,dot:dots}};
   }
   g.aN=rand(3,6);g.a=rand(1,g.aN-1);g.bN=rand(3,7);g.b=rand(1,g.bN-1);
   return {g, controls:[control('star','כוכבים בשק ב׳',0,g.bN,0)],
-    prompt:'שולפות פעם אחת מכל שק. בשק א׳ '+g.a+' כוכבים מתוך '+g.aN+'. כווני את שק ב׳ כך שהסיכוי לשני כוכבים יהיה '+fraction(g.a*g.b,g.aN*g.bN)+'.',
+    prompt:'שולפות פעם אחת מכל שק. בשק א׳ יש '+starCount(g.a)+' מתוך '+g.aN+'. כווני את שק ב׳ כך שהסיכוי לשני כוכבים יהיה '+fraction(g.a*g.b,g.aN*g.bN)+'.',
     hint:'לכל תוצאה משק א׳ יש כמה אפשרויות משק ב׳. מכפלת מספרי הכוכבים מחולקת במכפלת גדלי השקים.',
     solution:{star:g.b}};
 }
@@ -163,7 +168,7 @@ function growth(level, rand, free) {
   const offset=rand(0,3),g={n,start,step,extra,offset};
   return {g, controls:[control('n','שלב הבנייה',1,9,1),...(free?[control('extra','תוספת לרוחב',0,4,extra)]:[])],
     prompt:free?'בני חצר מאריחים. השווי בין שלבים מרובעים למלבנים שיש להם תוספת קבועה ברוחב.':
-      level===0?'בשלב 1 יש '+start+' אריחים. מוסיפות '+step+' בכל שלב. באיזה שלב יהיו '+(start+(n-1)*step)+' אריחים?':
+      level===0?'בשלב 1 יש '+tileCount(start)+'. מוסיפות '+step+' בכל שלב. באיזה שלב יהיו '+(start+(n-1)*step)+' אריחים?':
       level===1?'בשלב 1 אורך צלע הריבוע '+(1+offset)+'. בכל שלב מוסיפות שורה ועמודה. באיזה שלב יתווספו '+(2*(n+offset)-1)+' אריחים לעומת קודמו?':
       'גובה החצר שווה למספר השלב והרוחב גדול ממנו ב־'+extra+'. מצאי את השלב שבו '+n*(n+extra)+' אריחים.',
     hint:level===0?'בין השלב הראשון לשלב הנוכחי יש צעד אחד פחות ממספר השלב.':
@@ -203,7 +208,7 @@ export function seedsForFlight(id,level,entropy=()=>crypto.getRandomValues(new U
 export function readFive(p, raw) {
   const s=cleanSettings(p,raw),g=p.g;
   const matched=Object.entries(p.solution).every(([k,v])=>s[k]===v);
-  let reading='', result={}, explanation='';
+  let reading='', result={}, explanation='', description;
   switch(p.id) {
     case 'linear': {
       const configure=!g.race&&(p.free||p.level===2);
@@ -219,12 +224,12 @@ export function readFive(p, raw) {
       break;
     }
     case 'balance': {
-      const lb=g.leftBoxes-(s.boxes||0),rb=g.rightBoxes-(s.boxes||0),lu=g.leftUnits-(s.units||0),ru=(s.weight??g.rightUnits)-(s.units||0);
-      const m=s.mass??g.mass,l=lb*m+lu,r=rb*m+ru;
-      result={lb,rb,lu,ru,m,l,r};
-      reading=p.level===2&&!p.free?'כתום: '+lb+' קופסאות + '+lu+'   ·   סגול: '+rb+' קופסאות + '+ru:
-        'כף כתומה '+l+'   ·   כף סגולה '+r+' יחידות';
-      explanation='אחרי הסרת המשותף נשארות '+(g.leftBoxes-g.rightBoxes)+' קופסאות מול '+(g.rightUnits-g.leftUnits)+' יחידות מסה. לכן לכל קופסה '+g.mass+' יחידות.';
+      const view=balanceInstrument(p,s);
+      result=view.result; reading=view.reading;
+      description=view.description;
+      explanation=result.stage==='cancel'
+        ? 'המחוונים מסירים משתי הכפות כמות זהה. כך נשמר האיזון. עכשיו על הכפות · '+reading+'.'
+        : 'המחוון מציב מסה של '+result.m+' בכל קופסה. יחד עם המשקולות, סך המסה הוא '+result.l+' בשמאל ו־'+result.r+' בימין.';
       break;
     }
     case 'graph': {
@@ -247,10 +252,10 @@ export function readFive(p, raw) {
       const total=dual?g.bN:p.level===1&&!p.free?s.star+s.dot:g.n;
       const good=dual?s.star*g.a:s.star,all=dual?total*g.aN:total;
       result={dual,total,star:s.star,good,all};
-      reading=total===0?'השק ריק. הוסיפי אסימון כדי להגריל.':(dual?'סיכוי לשני כוכבים ':'סיכוי לכוכב ')+fraction(good,all)+'   ·   '+total+' אסימונים'+(dual?' בשק ב׳':' בשק');
+      reading=total===0?'השק ריק. הוסיפי אסימון כדי להגריל.':(dual?'סיכוי לשני כוכבים ':'סיכוי לכוכב ')+fraction(good,all)+'   ·   '+(total===1?'אסימון אחד':total+' אסימונים')+(dual?' בשק ב׳':' בשק');
       explanation=dual?'בחירה מכל שק יוצרת '+(g.aN*g.bN)+' זוגות שווי סיכוי. ב־'+(g.a*g.b)+' מהם נבחר כוכב בשני השקים.':
         p.level===1?'היחס בין הכוכבים לכלל האסימונים נשאר '+fraction(g.unitStar,g.unitStar+g.unitDot)+', גם לאחר שהגדלנו את השק.':
-        g.target+' אסימוני כוכב מתוך '+g.n+' נותנים סיכוי '+fraction(g.target,g.n)+'. בהגרלה יחידה כל אחת מהתוצאות עדיין אפשרית.';
+        'בשק יש '+starCount(g.target)+' מתוך '+g.n+' אסימונים. הסיכוי לכוכב הוא '+fraction(g.target,g.n)+'. בהגרלה יחידה כל אחת מהתוצאות עדיין אפשרית.';
       break;
     }
     case 'growth': {
@@ -259,14 +264,14 @@ export function readFive(p, raw) {
       const total=rect?n*(n+k):p.level===0?g.start+(n-1)*g.step:side*side;
       const added=rect?2*n+k-1:p.level===0?g.step:2*side-1;
       result={n,k,side,total,added,rect};
-      reading='בשלב '+n+': '+total+' אריחים'+(n===1?'':'   ·   נוספו '+added);
+      reading='בשלב '+n+': '+tileCount(total)+(n===1?'':'   ·   נוספו '+added);
       explanation=p.level===0?'מתחילות ב־'+g.start+' ומוסיפות '+g.step+' בכל מעבר. לשלב '+g.n+' עשינו '+(g.n-1)+' מעברים.':
         p.level===1?'בשלב '+g.n+' הצלע באורך '+(g.n+g.offset)+'. למסגרת החדשה שורה של '+(g.n+g.offset)+' וטור חדש באורך '+(g.n+g.offset-1)+', יחד '+(2*(g.n+g.offset)-1)+' אריחים.':
         'בשלב '+g.n+' לחצר יש '+g.n+' שורות של '+(g.n+g.extra)+' אריחים. המכפלה היא '+g.n*(g.n+g.extra)+'.';
       break;
     }
   }
-  return {s,result,reading,explanation,correct:matched&&!p.free};
+  return {s,result,reading,explanation,correct:matched&&!p.free, ...(description ? {description} : {})};
 }
 
 export function sampleBag(p,raw,repetitions,random=Math.random) {

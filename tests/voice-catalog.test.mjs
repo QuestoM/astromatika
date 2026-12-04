@@ -19,6 +19,8 @@ import { knowledgeGuideLines } from '../knowledge-games.js';
 import { companionLines } from '../companion-lines.js';
 import { everyday } from '../knowledge-everyday.js';
 import { fiveVoices } from '../five-voices.js';
+import { balanceVoiceLines } from '../five-balance.js';
+import { walkthroughVoiceLines } from '../five-walkthrough-voices.js';
 import { fiveRoadGuides } from '../five-road-lines.js';
 import { feelingsGuideLines } from '../feelings-narration.js';
 import { mathTransferLines } from '../math-transfer-lines.js';
@@ -145,6 +147,19 @@ test('every companion line and game mission has the matching character and packa
   for (const { id, character: speaker, text } of guides)
     assertRecording({ id, speaker, text });
   assert.equal(lines['academy-stars']?.speaker, 'lyra');
+});
+
+test('each worked math example, balance operation and independent solving step has its own Kepler recording', () => {
+  const phases = ['equation', 'operation', 'value', 'peek', 'tip', 'guided', 'retry', 'proof', 'summary', 'glossary'];
+  const steps = [...balanceVoiceLines, ...walkthroughVoiceLines,
+    ...phases.map(phase => fiveVoices.find(line => line.id === 'five-phase-' + phase))];
+  const urls = new Set();
+  for (const { id, character, text } of steps) {
+    assert.equal(character, 'kepler', id);
+    assertRecording({ id, speaker: character, text });
+    urls.add(lines[id].src);
+  }
+  assert.equal(urls.size, steps.length, 'Each step resolves to its own recorded words');
 });
 
 test('each ordered multiplication has a question-only recording and a separate product recording', () => {
