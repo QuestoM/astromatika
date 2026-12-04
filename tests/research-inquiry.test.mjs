@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { research } from '../research-tracks.js';
+import { questionIndex } from '../research-engine.js';
+import { createInquiry } from '../research-inquiry.js';
+import { recordedExplanation, recordedQuestion, researchRecordings } from '../research-narration.js';
+import { makeContextVariant } from '../bank-context.js';
+
+test('every scored question supports an explainable concept check and a distinct same-skill transfer', async () => {
+  for (const [domain, station] of Object.entries(research)) {
+    if (!station.load) continue;
+    const bank = await station.load();
+    const index = questionIndex({[domain]: bank});
+    for (const q of index.byDomain[domain]) {
+      const guide = bank.guides[q.family];
+      const reason = createInquiry(index, q, guide, 'reason');
+      const transfer = createInquiry(index, q, guide, 'transfer');
+      assert.ok(reason.prompt && reason.context && reason.explanation && reason.choices[reason.answer], q.key);
+      assert.equal(new Set(reason.choices).size, 4, q.key);
+      assert.equal(transfer.skill, q.skill);
+      assert.notEqual(transfer.group, q.group);
+      assert.notEqual(transfer.context + transfer.prompt, q.context + q.prompt);
+      assert.equal(createInquiry(index, q, guide, 'transfer', {key: transfer.key}), transfer);
+    }
+  }
+});
+
+test('context inference uses the particular clue and distinct meanings of the current passage', () => {
+  const q = makeContextVariant('context-tool-strainer-1', 405);
+  assert.ok(q.inquiry.context.includes(q.clue));
+  assert.match(q.inquiry.choices[q.inquiry.answer], /נוזל/);
+});
+
+test('recorded questions preserve the displayed puzzle, independent of option order', async () => {
+  const ids = new Set();
+  for (const [domain, station] of Object.entries(research)) {
+    assert.ok(researchRecordings.some(line => line.id === 'research-' + domain + '-welcome'));
+    if (!['class-clock','class-measure','logic','english-radio','english-words'].includes(domain)) continue;
+    const bank = await station.load();
+    for (const item of bank.items) {
+      const q = {...item, domain};
+      const clip = recordedQuestion(q);
+      assert.match(clip.id, /^[a-z][a-z0-9-]+$/);
+      assert.ok(clip.text.includes(q.prompt));
+      q.choices.forEach(option => assert.ok(clip.text.includes(option)));
+      assert.equal(recordedQuestion({...q, choices:[...q.choices].reverse()}).id, clip.id);
+      assert.notEqual(recordedQuestion({...q, prompt:q.prompt+'!'}).id, clip.id);
+      assert.ok(!ids.has(clip.id));
+      ids.add(clip.id);
+    }
+  }
+});
+
+test('visible clues entail a unique ordering or elimination answer', async () => {
+  const { items } = await research.logic.load();
+  const permutations = arr => arr.length ? arr.flatMap(x => permutations(arr.filter(y => x !== y)).map(rest => [x,...rest])) : [[]];
+  for (const q of items.filter(q => q.family !== 'rule')) {
+    const [a,b,c,d] = q.choices;
+    const mentioned = pair => q.context.includes(pair);
+    if (q.family === 'eliminate') {
+      const possible = q.choices.filter(x => {
+        if (q.level === 1) return mentioned(a + ', ' + c + ' ו' + d) && ![a,c,d].includes(x);
+        if (q.level === 2) return mentioned(a + ' ו' + b + ' הודפסו') && mentioned(b + ' ו' + c + ' הוקפו')
+          && [a,b].includes(x) && [b,c].includes(x);
+        return mentioned(a + ' או ' + b) && [x === a || x === b, x === b, x === c].filter(Boolean).length === 2;
+      });
+      assert.deepEqual(possible,[q.choices[q.answer]]);
+    } else {
+      const possible = permutations(q.choices).filter(order => {
+        const pos = x => order.indexOf(x);
+        if (q.level === 1) return mentioned(b + ' עבר אחרי ' + a) && pos(a) < pos(b);
+        if (q.level === 2) return mentioned(b + ' עבר לפני ' + c) && mentioned(a + ' עבר לפני ' + b)
+          && pos(a) < pos(b) && pos(b) < pos(c) && pos(d) === 3;
+        return mentioned(c + ' עבר מיד אחרי ' + b) && mentioned(a + ' עבר לפני ' + c)
+          && pos(c) === pos(b)+1 && pos(a) < pos(c) && pos(d) === 3;
+      });
+      assert.ok(possible.length);
+      if (q.level === 1)
+        assert.deepEqual(q.choices.filter(x => possible.every(o => o.indexOf(x) < o.indexOf(b))), [q.choices[q.answer]]);
+      else assert.deepEqual([...new Set(possible.map(o => o[q.level === 2 ? 0 : 1]))],[q.choices[q.answer]]);
+    }
+  }
+});
+
+test('stable post-answer recordings share only identical explanations in the same voice', async () => {
+  const clips = new Map();
+  for (const [domain, station] of Object.entries(research)) {
+    if (!station.load) continue;
+    const recordable = ['english-words', 'english-radio', 'class-clock', 'class-measure', 'logic'].includes(domain);
+    const bank = await station.load();
+    for (const item of bank.items) {
+      const q = { ...item, domain }, clip = recordedExplanation(q);
+      if (!recordable) { assert.equal(clip, null); continue; }
+      assert.equal(clip.text, q.explanation.trim());
+      assert.notEqual(recordedQuestion(q).id, clip.id);
+      assert.deepEqual(recordedExplanation({ ...q, correct: false, choice: 1 }), clip);
+      assert.deepEqual(recordedExplanation({ ...q, correct: true, choice: 0 }), clip);
+      assert.notEqual(recordedExplanation({ ...q, explanation: q.explanation + '!' }).id, clip.id);
+      if (clips.has(clip.id)) assert.deepEqual(clips.get(clip.id), clip);
+      clips.set(clip.id, clip);
+    }
+  }
+  assert.equal(clips.size, new Set([...clips.values()].map(clip => clip.speaker + '/' + clip.text)).size);
+});

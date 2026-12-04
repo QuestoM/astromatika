@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+
+export async function checkVoice(browser, base) {
+  const page = await browser.newPage({ viewport: {width: 375, height: 667}, reducedMotion: 'reduce' });
+  try {
+    const errors = [], requests = [];
+    page.on('request', req => { if (req.url().includes('/assets/voices/')) requests.push(req.url()); });
+    page.on('pageerror', error => errors.push(error.message));
+    // Observe real HTMLMediaElement playback even though the player doesn't add it to the DOM.
+    await page.addInitScript(() => {
+      const RealAudio = window.Audio;
+      window.Audio = class extends RealAudio {
+        constructor(...args) { super(...args); window.testAcademyAudio = this; }
+      };
+    });
+    const hdr = page.locator('academy-header academy-voice');
+    for (const [route, speaker] of [
+      ['area/thinking','kepler'], ['area/english','pip'], ['area/classroom','luma'],
+      ['area/skills','roni'], ['physics','nitza'], ['astronomy','lyra'],
+    ]) {
+      await page.goto(base + '#' + route);
+      await page.waitForFunction(() => !document.querySelector('main[aria-busy]'));
+      await hdr.locator('img[data-speaker="' + speaker + '"]').waitFor();
+      if (speaker === 'kepler') assert.equal(requests.length, 0, 'A first visit is quiet and downloads no recordings');
+      await hdr.locator('.av-play').click();
+      await page.waitForFunction(() => window.testAcademyAudio?.currentTime > 0 && !window.testAcademyAudio?.paused);
+      assert.match(await page.evaluate(() => window.testAcademyAudio.currentSrc), /\/assets\/voices\//);
+      await hdr.locator('.av-mute').click();
+      assert.equal(await page.evaluate(() => window.testAcademyAudio.paused), true);
+      assert.equal(await hdr.locator('.av-mute').getAttribute('aria-pressed'), 'true');
+    }
+    await page.reload();
+    await hdr.locator('.av-mute[aria-pressed=true]').waitFor();
+    await page.goto(base + 'math.html?world=0');
+    const panel = page.locator('dialog[open]');
+    await panel.locator('academy-voice .av-play').click();
+    await page.waitForFunction(() => !window.testAcademyAudio.paused);
+    await panel.locator('[data-level="0"]').click();
+    const flight = page.locator('.flight-dialog[open]');
+    await flight.locator('academy-voice .av-mute').click();
+    assert.equal(await page.evaluate(() => window.AstroVoice.muted), true);
+    assert.equal(await page.evaluate(() => window.testAcademyAudio.paused), true);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+}

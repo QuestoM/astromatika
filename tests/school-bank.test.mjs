@@ -35,3 +35,82 @@ for (const [id, station] of Object.entries(schoolStations)) {
     }
   });
 }
+
+test('new school calculations agree with the quantities and times shown to the child', async () => {
+  const quantities = (text) => [...text.matchAll(/\d+/g)].map(match => Number(match[0]));
+  const minutes = (token) => {
+    const [hours, mins] = token.split(':').map(Number);
+    assert.ok(hours >= 0 && hours < 24 && mins >= 0 && mins < 60);
+    return hours * 60 + mins;
+  };
+  const schedule = await schoolStations['class-clock'].load();
+  for (const q of schedule.items.filter(q => ['timetable', 'countdown'].includes(q.family))) {
+    const times = Array.from(q.context.matchAll(/\d\d:\d\d/g), match => minutes(match[0]));
+    const durations = quantities(q.context.replace(/\d\d:\d\d/g, ''));
+    let correct;
+    if (q.family === 'countdown') {
+      correct = times[0] - durations.reduce((sum, value) => sum + value, 0);
+    } else {
+      const departures = times.slice(0, 4);
+      const referenceTime = times[4];
+      correct = q.level === 3
+        ? departures.filter(t => t + durations[0] <= referenceTime).at(-1)
+        : departures.find(t => t >= referenceTime + (durations[0] || 0));
+    }
+    assert.equal(minutes(q.choices[q.answer]), correct, q.id);
+  }
+  const workshop = await schoolStations['class-measure'].load();
+  for (const q of workshop.items.filter(q => ['ruler', 'balance'].includes(q.family))) {
+    const [a, b, c] = quantities(q.context);
+    let correct;
+    if (q.family === 'ruler') correct = [b - a, a + b, c + (b - a)][q.level - 1];
+    else {
+      const net = c - a;
+      const one = net / b;
+      correct = [net, one, c - one][q.level - 1];
+    }
+    assert.equal(quantities(q.choices[q.answer])[0], correct, q.id);
+  }
+});
+
+test('English sequence missions depend on the actual order in each dispatch', async () => {
+  const { items } = await schoolStations['english-radio'].load();
+  const actions = {
+    'fold the map': 'לקפל את המפה', 'close the bag': 'לסגור את התיק',
+    'clean the lens': 'לנקות את העדשה', 'take a photo': 'לצלם תמונה',
+    'plant the seed': 'לטמון את הזרע', 'water the soil': 'להשקות את האדמה',
+    'write your name': 'לכתוב את שמך', 'send the letter': 'לשלוח את המכתב',
+    'open the tent': 'לפתוח את האוהל', 'unroll the mat': 'לפרוש את המחצלת',
+    'fill the cup': 'למלא את הספל', 'ring the bell': 'לצלצל בפעמון',
+  };
+  for (const q of items.filter(q => q.family === 'sequence')) {
+    const instruction = q.context.toLowerCase();
+    const mentioned = Object.keys(actions).filter(action => instruction.includes(action))
+      .sort((a, b) => instruction.indexOf(a) - instruction.indexOf(b));
+    assert.equal(mentioned.length, 2, q.id);
+    if (instruction.startsWith('before you') || instruction.includes('only after')) mentioned.reverse();
+    const expected = mentioned.map(action => actions[action]).join(', ואז ');
+    assert.equal(q.choices[q.answer], expected, q.id);
+  }
+});
+
+test('all eight added topics offer three levels, six settings and a separate worked inquiry', async () => {
+  const additions = {
+    'english-words': ['places', 'stargazing'], 'english-radio': ['questions', 'sequence'],
+    'class-clock': ['timetable', 'countdown'], 'class-measure': ['ruler', 'balance'],
+  };
+  for (const [station, topics] of Object.entries(additions)) {
+    const bank = await schoolStations[station].load();
+    for (const family of topics) {
+      const items = bank.items.filter(q => q.family === family);
+      for (const level of [1, 2, 3]) {
+        assert.equal(new Set(items.filter(q => q.level === level).map(q => q.scene)).size, 6);
+      }
+      const { example, explanation, inquiry } = bank.guides[family];
+      assert.ok(example && explanation && inquiry.context && inquiry.prompt && inquiry.explanation);
+      assert.equal(new Set(inquiry.choices).size, 4);
+      assert.ok(inquiry.choices[inquiry.answer]);
+      assert.ok(items.every(q => q.context !== inquiry.context));
+    }
+  }
+});

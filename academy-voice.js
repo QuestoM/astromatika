@@ -1,0 +1,218 @@
+// One player across the academy, including the controls inside native modal dialogs.
+(() => {
+  const crew = {
+    kepler: 'פרופסור קפלר', roni: 'רוני', nitza: 'ניצה', lyra: 'לירה', luma: 'לומה', pip: 'פיפ',
+  };
+  const areas = { thinking: 'kepler', skills: 'roni', physics: 'nitza', astronomy: 'lyra', classroom: 'luma', english: 'pip' };
+  const muteKey = 'astromatika.audio.muted.v1';
+  const followKey = 'astromatika.audio.follow.v1';
+  function stored(key) {
+    try { return localStorage.getItem(key) === '1'; } catch { return false; }
+  }
+  function store(key, value) {
+    try { localStorage.setItem(key, value ? '1' : '0'); } catch {}
+  }
+  let muted = stored(muteKey), follow = stored(followKey), active = false, epoch = 0, timer;
+  let page = { id: 'home', speaker: 'kepler' }, layers = new Map(), current = page;
+  let notice = '', utterance;
+  const audio = new Audio();
+  audio.preload = 'none';
+  const line = (id) => Object.hasOwn(window.AstroVoiceLines || {}, id) ? window.AstroVoiceLines[id] : null;
+  function changed() {
+    document.documentElement.dataset.voiceSpeaker = active ? current.speaker : '';
+    window.dispatchEvent(new Event('academy-voice-change'));
+  }
+  function stop() {
+    ++epoch;
+    clearTimeout(timer);
+    audio.onended = audio.onerror = null;
+    audio.pause();
+    if (utterance) {
+      utterance.onend = utterance.onerror = null;
+      try { window.speechSynthesis?.cancel(); } catch {}
+      utterance = null;
+    }
+    active = false;
+    notice = '';
+    changed();
+  }
+  function mute(value, persist = true) {
+    muted = Boolean(value);
+    if (persist) store(muteKey, muted);
+    if (muted) stop();
+    window.dispatchEvent(new CustomEvent('academy-audio-mute', { detail: { muted } }));
+    changed();
+  }
+  function hebrewVoice() {
+    try {
+      const voices = window.speechSynthesis?.getVoices().filter(v => /^(he|iw)(-|_|$)/i.test(v.lang));
+      return voices?.find(v => v.localService) || voices?.[0];
+    } catch { return null; }
+  }
+  function finish(token, message = '') {
+    if (epoch !== token) return;
+    active = false;
+    utterance = null;
+    notice = message;
+    changed();
+  }
+  function play(guide = false) {
+    stop();
+    if (muted || current.silent) return;
+    const token = epoch;
+    const exact = line(current.recordingId) || line(current.id);
+    const base = Object.keys(areas).find(k => areas[k] === current.speaker);
+    const fallback = line(current.guideId) || line('area-' + base);
+    // Static dialogue has a recording. Changing values, shuffled options and fresh feedback
+    // can use the device's Hebrew reader. Never read values from inputs or player profiles.
+    const voice = hebrewVoice();
+    const text = current.text || exact?.text;
+    const playable = guide ? fallback || exact : exact?.src ? exact : (!voice || !text ? fallback : null);
+    function speak() {
+      if (epoch !== token || muted || utterance) return;
+      if (!voice || !text || !window.SpeechSynthesisUtterance) {
+        finish(token, text || fallback?.text || 'ההקראה אינה זמינה כרגע.');
+        return;
+      }
+      try {
+        utterance = new SpeechSynthesisUtterance(text);
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+        utterance.rate = 0.94;
+        utterance.onend = () => finish(token);
+        utterance.onerror = () => finish(token, text);
+        active = true;
+        changed();
+        window.speechSynthesis.speak(utterance);
+      } catch { finish(token, text); }
+    }
+    if (!playable?.src) return speak();
+    active = true;
+    if (!guide && playable !== exact && text) notice = 'הסבר קולי על הפעילות';
+    changed();
+    audio.src = playable.src;
+    audio.onended = () => finish(token);
+    audio.onerror = () => { if (epoch === token) { audio.onerror = null; speak(); } };
+    const started = audio.play();
+    started?.catch(error => {
+      if (epoch !== token || utterance || !active) return;
+      if (error.name === 'NotAllowedError') finish(token, 'אפשר ללחוץ על הדמות כדי להתחיל להאזין.');
+      else speak();
+    });
+  }
+  function toggle() {
+    if (active) return stop();
+    if (muted) mute(false);
+    play();
+  }
+  function refresh() {
+    const next = [...layers.values()].at(-1) || page;
+    if (['id','text','speaker','guideId','recordingId','silent','auto'].every(k => next[k] === current[k])) return;
+    stop();
+    current = next;
+    changed();
+    if (follow && !muted && !current.silent && current.auto !== false && !document.hidden)
+      timer = setTimeout(play, 350);
+  }
+  function setNarration(context, owner) {
+    const next = { ...context, speaker: Object.hasOwn(crew, context.speaker) ? context.speaker : 'kepler' };
+    if (owner) layers.set(owner, next);
+    else page = next;
+    refresh();
+  }
+  function clearLayer(owner) {
+    layers.delete(owner);
+    refresh();
+  }
+  function setFollow(value) {
+    follow = Boolean(value);
+    store(followKey, follow);
+    if (follow) { if (muted) mute(false); play(); } else stop();
+    changed();
+  }
+  const speakerIcon = '<path d="M3 9h4l5-4v14l-5-4H3z"/>';
+  const waves = '<path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>';
+  const cross = '<path d="m16 9 5 6m0-6-5 6"/>';
+  class VoiceControls extends HTMLElement {
+    connectedCallback() {
+      if (this.listening) return;
+      this.innerHTML = '<button type="button" class="av-play"><img width="32" height="32" alt=""><i aria-hidden="true"></i><span class="av-label" aria-hidden="true">להאזנה</span></button>' +
+        '<button type="button" class="av-mute"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></svg></button>' +
+        '<div class="av-notice" popover="manual" hidden><span role="status"></span><button type="button" aria-label="סגירת הודעת ההקראה">סגירה</button></div>';
+      this.play = this.querySelector('.av-play');
+      this.sound = this.querySelector('.av-mute');
+      this.play.addEventListener('click', toggle);
+      this.sound.addEventListener('click', () => mute(!muted));
+      this.querySelector('.av-notice button').addEventListener('click', () => {
+        if (active) { notice = ''; changed(); } else stop();
+        this.play.focus({ preventScroll: true });
+      });
+      this.listening = () => this.update();
+      window.addEventListener('academy-voice-change', this.listening);
+      window.addEventListener('resize', this.listening);
+      window.visualViewport?.addEventListener('resize', this.listening);
+      this.update();
+    }
+    disconnectedCallback() {
+      window.removeEventListener('academy-voice-change', this.listening);
+      window.removeEventListener('resize', this.listening);
+      window.visualViewport?.removeEventListener('resize', this.listening);
+      this.listening = null;
+    }
+    update() {
+      const face = this.play.querySelector('img');
+      if (face.dataset.speaker !== current.speaker) {
+        face.dataset.speaker = current.speaker;
+        face.src = './assets/crew-' + current.speaker + '.webp';
+      }
+      this.play.disabled = !!current.silent;
+      const playLabel = current.silent ? 'ההקראה מושהית בזמן פענוח האות' :
+        active ? 'עצירת ההקראה' : (muted ? 'הפעלת קול והקראה' : 'להאזנה') + ' · ' + crew[current.speaker];
+      this.play.querySelector('.av-label').textContent = active ? 'לעצירה' : 'להאזנה';
+      this.play.title = playLabel;
+      this.play.setAttribute('aria-label', playLabel);
+      this.play.setAttribute('aria-pressed', String(active));
+      const muteLabel = muted ? 'החזרת כל הצלילים' : 'השתקת כל הצלילים';
+      this.sound.title = muteLabel;
+      this.sound.setAttribute('aria-label', muteLabel);
+      if (this.sound.getAttribute('aria-pressed') !== String(muted)) {
+        this.sound.setAttribute('aria-pressed', String(muted));
+        this.sound.firstElementChild.innerHTML = speakerIcon + (muted ? cross : waves);
+      }
+      const message = this.querySelector('.av-notice');
+      const dialog = [...document.querySelectorAll('dialog[open]')].at(-1);
+      const visible = Boolean(notice) && (dialog ? dialog.contains(this) : !this.closest('dialog'));
+      if (!visible) {
+        if (message.hidePopover && message.matches(':popover-open')) message.hidePopover();
+        message.hidden = true;
+        return;
+      }
+      message.querySelector('span').textContent = notice;
+      message.hidden = false;
+      if (message.showPopover && !message.matches(':popover-open')) message.showPopover();
+      const rect = this.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      const left = viewport?.offsetLeft || 0, top = viewport?.offsetTop || 0;
+      const width = viewport?.width || innerWidth, height = viewport?.height || innerHeight;
+      const box = message.getBoundingClientRect();
+      message.style.left = Math.max(left + 6, Math.min(rect.right - box.width, left + width - box.width - 6)) + 'px';
+      message.style.top = Math.max(top + 6, Math.min(rect.bottom + 4, top + height - box.height - 6)) + 'px';
+    }
+  }
+  customElements.define('academy-voice', VoiceControls);
+  window.AstroVoice = Object.freeze({
+    setNarration, clearLayer, stop, play, setFollow, speakerFor: area => areas[area] || 'kepler',
+    get muted() { return muted; }, get follow() { return follow; },
+  });
+  window.addEventListener('storage', (e) => {
+    if (e.key === muteKey || e.key === null) mute(stored(muteKey), false);
+    if (e.key === followKey || e.key === null) { follow = stored(followKey); if (!follow) stop(); changed(); }
+  });
+  window.addEventListener('pageshow', e => {
+    if (e.persisted) { mute(stored(muteKey), false); follow = stored(followKey); changed(); }
+  });
+  window.addEventListener('pagehide', stop);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  window.addEventListener('academy-account-changing', stop);
+  hebrewVoice();
+})();

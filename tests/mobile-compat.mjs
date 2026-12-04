@@ -334,7 +334,7 @@ async function research(page, base, portrait, landscape) {
     await page.setViewportSize(portrait);
   }
 }
-async function science(page, base, portrait, landscape) {
+async function science(page, base, portrait, landscape, chromiumTouch) {
   await page.goto(base + '#physics');
   await page.locator('.sc-map').waitFor();
   await fits(page, 'physics atlas');
@@ -366,6 +366,35 @@ async function science(page, base, portrait, landscape) {
   await page.locator('.sc-map').waitFor();
   await tap(page, '.sc-map-hero a[href="#astronomy/lunar-phases"]');
   await fits(page, 'guided tour introduction');
+  await tap(page, '[data-sc=lesson-start]');
+  await tap(page, '[data-sc=play]');
+  const tourSlider = await findOnPages(page, '.sc-visible [data-param=phase]', '[data-sc=read-next]');
+  const box = await tourSlider.boundingBox();
+  const sliderX = step => 8 + (box.width - 16) * step / 7;
+  if (chromiumTouch) {
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      for (const step of [0, 1, 2, 3]) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: step ? 'touchMove' : 'touchStart',
+          touchPoints: [{ x: box.x + sliderX(step), y: box.y + box.height / 2 }],
+        });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+      await cdp.detach();
+    }
+  } else {
+    await tourSlider.tap({ position: { x: sliderX(3), y: box.height / 2 } });
+  }
+  assert.equal(await tourSlider.inputValue(), '3');
+  assert.match(await page.locator('.sc-reading').innerText(), /ירח מתמלא.*85%/);
+  await page.reload();
+  await page.locator('[data-phase=lesson-change]').waitFor();
+  assert.match(await page.locator('.sc-reading').innerText(), /ירח מתמלא.*85%/);
+  await tap(page, '[data-sc=lesson-run]');
+  await page.locator('[data-phase=lesson-explain]').waitFor();
+  assert.match(await page.locator('.sc-reading').innerText(), /ירח מלא.*100%/);
   await tap(page, '[data-sc=lesson-skip]');
   const canvas = page.locator('.sc-instrument');
   await canvas.waitFor();
@@ -437,7 +466,7 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
       typing: () => typing(page, base, portrait, landscape),
       morse: () => morse(page, base, portrait, landscape, engine === chromium),
       research: () => research(page, base, portrait, landscape),
-      science: () => science(page, base, portrait, landscape),
+      science: () => science(page, base, portrait, landscape, engine === chromium),
       book: () => book(page, base),
     };
     for (const [name, go] of Object.entries(flows)) {

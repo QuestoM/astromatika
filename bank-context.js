@@ -1554,6 +1554,7 @@ export function makeContextVariant(id, variantIndex = 0) {
   const transferIndex = combination % 3;
   const triple = triples[Math.floor(combination / 3) % triples.length];
   let foilExamples = Math.floor(combination / (3 * triples.length));
+  const meaningsToCompare = triple.map(slot => meanings[concept.foils[slot]].explanation);
   const choices = triple.map((slot) => {
     const foil = meanings[concept.foils[slot]];
     const sentence = foil.scenes[foilExamples % 3][1];
@@ -1561,6 +1562,7 @@ export function makeContextVariant(id, variantIndex = 0) {
     return sentence.replaceAll('@', word);
   });
   const answer = (ordinal + variant) % 4;
+  meaningsToCompare.splice(answer, 0, concept.explanation);
   choices.splice(answer, 0, concept.scenes[transferIndex][1].replaceAll('@', word));
   return {
     id,
@@ -1573,6 +1575,12 @@ export function makeContextVariant(id, variantIndex = 0) {
     choices,
     answer,
     clue,
+    inquiry: {
+      context: context + ' הרמז שנבדוק: ״' + clue + '״.',
+      prompt: 'איזו משמעות של ' + word + ' נתמכת בפרט הזה?',
+      choices: meaningsToCompare, answer,
+      explanation: 'בסיפור המלא הביטוי ״' + clue + '״ הוא הראיה. ' + concept.explanation,
+    },
     hint: concept.hint,
     explanation: 'הרמז הוא ״' + clue + '״. ' + concept.explanation,
   };

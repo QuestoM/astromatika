@@ -51,6 +51,15 @@ async function researchFlight(page, base, requestHint) {
   assert.equal(last.results.filter(item => item.correct).length, 5);
   assert.equal(last.clean, requestHint ? 4 : 5);
   assert.equal((await read()).stats.analogies.bestCorrect, 5);
+  const postcard = page.locator('.rq-finish .ac-postcard');
+  await postcard.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForURL(url => url.hash === '#passport/thinking/first');
+  await page.locator('.pp-letter').waitFor();
+  assert.equal(await page.locator('.ac-trigger[data-new-postcard]').count(), 0);
+  await page.reload();
+  await page.locator('.pp-letter').waitFor();
+  assert.equal(await page.locator('.ac-menu .ac-postcard').count(), 0);
   await page.locator('academy-header [data-nav=log]').click();
   const card = page.locator('.st-card[data-track=analogies]');
   await card.waitFor({ state: 'attached' });
@@ -92,6 +101,7 @@ async function mathFlight(page, base, requestHint) {
   assert.match(await total.innerText(), /5\s*\/\s*5/);
   assert.match(await total.innerText(), /תשובות נכונות/);
   assert.equal(await page.locator('.flight-hint-note').count(), Number(requestHint));
+  assert.equal(await page.locator('.flight-result .ac-postcard').count(), 0, 'The second thinking round does not repeat the first invitation');
 }
 
 export async function checkFivePuzzles(browser, base) {

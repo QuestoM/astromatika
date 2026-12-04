@@ -71,3 +71,164 @@ for (const [family, { title, small, large, factor, objects, example, explanation
     }
   }
 }
+
+clock.guides.timetable = {
+  title: 'בוחרות נסיעה לפי לוח',
+  example: 'הקרון יוצא ב־09:10, ב־09:25 וב־09:40. הגעת לרציף ב־09:18. הקרון הראשון שתספיקי אליו יוצא ב־09:25.',
+  explanation: 'מאתרות את שעת ההגעה על ציר הזמן ומתקדמות ליציאה הבאה בלוח. כשיש פגישה בקצה השני, בודקות גם מתי הנסיעה מסתיימת.',
+};
+const services = [
+  ['forest', 'רכבת היער', 'הסיור בין הצמרות', 8 * 60 + 5, 15],
+  ['moon', 'מעבורת הירח', 'ההליכה אל המכתש', 9 * 60 + 25, 12],
+  ['reef', 'סירת השונית', 'התצפית בדגים', 10 * 60 + 42, 10],
+  ['hill', 'רכבל ההר', 'המפגש בפסגה', 11 * 60 + 35, 20],
+  ['museum', 'אוטובוס המוזיאון', 'הסדנה בגלריה', 13 * 60 + 50, 8],
+  ['star', 'קרון המצפה', 'התצפית בכוכבים', 18 * 60 + 15, 25],
+];
+for (const [i, [scene, name, event, first, gap]] of services.entries()) {
+  const departures = Array.from({ length: 4 }, (_, j) => first + gap * j);
+  const choices = departures.map(time);
+  const board = 'בלוח של ' + name + ' רשומות היציאות ' + choices.join(', ') + '. ';
+  const entry = { family: 'timetable', scene: 'timetable-' + scene, choices };
+  const arrive = departures[i % 3] + 3;
+  const startWalk = departures[i % 2] + 2, walk = gap + 2;
+  const latest = 1 + i % 2, trip = 12 + i * 3;
+  const deadline = departures[latest] + trip + 4;
+  clock.items.push(
+    { ...entry, id: 'timetable-' + scene + '-1', level: 1,
+      context: board + 'הגעת לרציף בשעה ' + time(arrive) + '.',
+      prompt: 'מהי היציאה הראשונה שתספיקי אליה?', answer: i % 3 + 1,
+      hint: 'אתרי בלוח את היציאה הראשונה שמגיעה אחרי שעת ההגעה שלך.',
+      explanation: 'בשעה ' + time(arrive) + ' היציאה של ' + choices[i % 3] + ' כבר עברה. הבאה היא ' + choices[i % 3 + 1] + '.' },
+    { ...entry, id: 'timetable-' + scene + '-2', level: 2,
+      context: board + 'יצאת ברגל לרציף ב־' + time(startWalk) + '. ההליכה נמשכת ' + walk + ' דקות.',
+      prompt: 'מהי היציאה הראשונה שתספיקי אליה?', answer: i % 2 + 2,
+      hint: 'חשבי באיזו שעה תגיעי לרציף. רק אז בדקי את לוח היציאות.',
+      explanation: 'תגיעי ב־' + time(startWalk + walk) + '. היציאה הקודמת כבר עברה, והראשונה שעדיין מחכה לך בלוח היא ' + choices[i % 2 + 2] + '.' },
+    { ...entry, id: 'timetable-' + scene + '-3', level: 3,
+      context: board + 'משך הנסיעה הוא ' + trip + ' דקות. צריך להגיע לפעילות ״' + event + '״ עד השעה ' + time(deadline) + '.',
+      prompt: 'מהי היציאה המאוחרת ביותר שתביא אותך בזמן?', answer: latest,
+      hint: 'החסירי את זמן הנסיעה משעת היעד. חפשי בלוח את היציאה האחרונה לפני הזמן שמצאת או בדיוק בו.',
+      explanation: 'צריך לצאת עד ' + time(deadline - trip) + '. היציאה של ' + choices[latest] + ' תגיע ב־' + time(departures[latest] + trip) + '. הבאה תגיע אחרי שעת היעד.' },
+  );
+}
+
+clock.guides.countdown = {
+  title: 'מתכננות מהסוף להתחלה',
+  example: 'השיגור ב־11:00. קודם צריך עשר דקות לבדיקה ועוד חמש דקות לחגירת החגורות. מתחילות ב־10:45.',
+  explanation: 'מסדרות את הפעולות על ציר הזמן. כשמבקשים את שעת ההתחלה האחרונה האפשרית, הולכות לאחור משעת היעד.',
+};
+const preparations = [
+  ['concert', 'ההופעה', 'לכוון את הכלים', 'לפרוש את התווים'],
+  ['race', 'המרוץ', 'לבדוק את האופניים', 'לחבוש קסדה'],
+  ['picnic', 'הפיקניק', 'לארוז כריכים', 'למלא בקבוקים'],
+  ['video', 'ההקרנה', 'למתוח את המסך', 'לכוון את המקרן'],
+  ['sail', 'ההפלגה', 'לסדר את החבלים', 'ללבוש חגורות הצלה'],
+  ['fair', 'היריד', 'לפרוש מפות על הדוכנים', 'להציב את השלטים'],
+];
+for (const [i, [scene, event, taskA, taskB]] of preparations.entries()) {
+  const deadline = 60 * (9 + i) + 5 * (i % 3);
+  const a = 10 + i * 2, b = 4 + i, reserve = 5 + i;
+  for (const level of [1, 2, 3]) {
+    const total = a + (level >= 2 ? b : 0) + (level === 3 ? reserve : 0);
+    const answer = deadline - total;
+    let context = 'שעת הפתיחה של ' + event + ' היא ' + time(deadline) + '. דרושות ' + a + ' דקות כדי ' + taskA + '.';
+    if (level >= 2) context += ' אחר כך דרושות ' + b + ' דקות כדי ' + taskB + '.';
+    if (level === 3) context += ' הצוות רוצה לסיים את ההכנות לפחות ' + reserve + ' דקות לפני הפתיחה.';
+    clock.items.push({
+      id: 'countdown-' + scene + '-' + level, scene: 'countdown-' + scene, family: 'countdown', level,
+      context, prompt: 'באיזו שעה לכל המאוחר נתחיל בהכנות?',
+      choices: [answer, deadline, deadline + total, level === 1 ? answer - 5 : answer + b].map(time), answer: 0,
+      hint: 'סמני את שעת הפתיחה. לכי אחורה בזמן דרך כל מה שצריך לקרות לפניה.',
+      explanation: (level === 1 ? 'צריך לפנות ' + a + ' דקות.' :
+        'שתי ההכנות נמשכות יחד ' + (a + b) + ' דקות.' + (level === 3 ? ' עם הזמן הפנוי צריך לפנות ' + total + ' דקות.' : '')) +
+        ' אם נתחיל ב־' + time(answer) + ', נהיה מוכנות ב־' + time(answer + (level === 1 ? a : a + b)) + '.',
+    });
+  }
+}
+
+measure.guides.ruler = {
+  title: 'סרגל שמתחיל באמצע',
+  example: 'קצה אחד של סרט מונח על הסימון 4 ס״מ, והקצה השני על 11 ס״מ. בין הקצוות יש שבעה מרווחים של סנטימטר.',
+  explanation: 'הסימונים מתארים מיקום. אורך הוא המרחק בין שני מיקומים. כשמזיזים את שני הקצוות יחד, האורך נשמר.',
+};
+const lengths = [['strip', 'רצועת נייר'], ['ribbon', 'סרט בד'], ['straw', 'קש שתייה'],
+  ['ruler', 'מקל עץ'], ['cord', 'שרוך נעל'], ['pipe', 'צינור גמיש']];
+for (const [i, [scene, object]] of lengths.entries()) {
+  const origin = i + 2, length = i + 8, end = origin + length, move = 2 * i + 3;
+  const at = (n) => n + ' ס״מ';
+  const entry = { family: 'ruler', scene: 'ruler-' + scene };
+  measure.items.push(
+    { ...entry, id: 'ruler-' + scene + '-1', level: 1,
+      context: 'הנחנו ' + object + ' לאורך סרגל. הקצוות נמצאים בסימונים ' + at(origin) + ' ו־' + at(end) + '.',
+      prompt: 'מה האורך בין שני הקצוות?', choices: [length, end, end + origin, length + 1].map(at), answer: 0,
+      hint: 'ספרי את המרווחים מהמקום שבו מתחיל החפץ עד למקום שבו הוא מסתיים.',
+      explanation: 'הקצה מתחיל ב־' + at(origin) + '. מן הסימון הזה עד ' + at(end) + ' עוברים ' + length + ' מרווחים של סנטימטר.' },
+    { ...entry, id: 'ruler-' + scene + '-2', level: 2,
+      context: 'האורך של ' + object + ' הוא ' + at(length) + '. הנחנו קצה אחד על ' + at(origin) + ' ויישרנו את החפץ לעבר המספרים הגדלים.',
+      prompt: 'על איזה סימון יגיע הקצה השני?', choices: [end, length, length - origin, end + 1].map(at), answer: 0,
+      hint: 'התחילי בסימון הנתון והתקדמי ממנו כאורך החפץ.',
+      explanation: 'מתחילות בסימון ' + origin + ', מתקדמות ' + length + ' מרווחים ומגיעות לסימון ' + at(end) + '.' },
+    { ...entry, id: 'ruler-' + scene + '-3', level: 3,
+      context: 'הקצוות של ' + object + ' נמצאים על ' + at(origin) + ' ו־' + at(end) + '. הזזנו את החפץ בלי למתוח אותו. כעת הקצה הראשון על ' + at(origin + move) + '.',
+      prompt: 'על איזה סימון נמצא כעת הקצה השני, בכיוון המספרים הגדלים?', choices: [end + move, end, length, end + move + origin].map(at), answer: 0,
+      hint: 'האורך נשמר בזמן ההזזה. בדקי בכמה עבר הקצה הראשון והזיזי באותו מרחק את הקצה השני.',
+      explanation: 'הקצה הראשון התקדם ' + at(move) + '. גם הקצה השני התקדם ' + at(move) + ', מן הסימון ' + end + ' לסימון ' + (end + move) + '.' },
+  );
+}
+
+measure.guides.balance = {
+  title: 'מפענחות את המשקל',
+  example: 'קופסה ריקה שוקלת 20 גרם. עם שתי גולות זהות המשקל מראה 50 גרם. שתי הגולות יחד שוקלות 30 גרם, וכל אחת 15 גרם.',
+  explanation: 'המספר על המשקל כולל את הכלי. מחסרות את מסת הכלי כדי למצוא את התכולה. כשהפריטים זהים אפשר לחלק את התכולה למספר הפריטים.',
+};
+const collections = [
+  ['beads', 'חרוזים'], ['coins', 'מטבעות'], ['blocks', 'קוביות'], ['marbles', 'גולות'], ['buttons', 'כפתורים'], ['clips', 'אטבים'],
+];
+for (const [i, [scene, objects]] of collections.entries()) {
+  const tare = 18 + 3 * i, unit = 4 + i, count = 3 + i % 3, net = unit * count, gross = tare + net;
+  const grams = (n) => n + ' גרם';
+  const entry = { family: 'balance', scene: 'balance-' + scene };
+  const context = 'קופסה ריקה שוקלת ' + grams(tare) + '. אחרי שמניחים בה ' + count + ' ' + objects +
+    ' בעלי מסה שווה, המשקל מראה ' + grams(gross) + '.';
+  measure.items.push(
+    { ...entry, id: 'balance-' + scene + '-1', level: 1,
+      context, prompt: 'כמה שוקלת כל התכולה יחד?', choices: [net, gross, gross + tare, unit].map(grams), answer: 0,
+      hint: 'בשקילה השנייה נכללה גם הקופסה הריקה. כמה גרמים הוספנו לה?',
+      explanation: 'מתוך ' + grams(gross) + ', הקופסה עצמה שוקלת ' + grams(tare) + '. נשארים ' + grams(net) + ' לתכולה.' },
+    { ...entry, id: 'balance-' + scene + '-2', level: 2,
+      context, prompt: 'כמה שוקל פריט אחד מתוך הקופסה?', choices: [unit, count + unit, net, gross].map(grams), answer: 0,
+      hint: 'מצאי את המשקל של כל הפריטים בלי הקופסה, ואחר כך חלקי אותו שווה בשווה.',
+      explanation: 'כל התכולה שוקלת ' + grams(net) + '. מחלקות ל־' + count + ' פריטים שווים ומקבלות ' + grams(unit) + ' לפריט.' },
+    { ...entry, id: 'balance-' + scene + '-3', level: 3,
+      context: context + ' הוצאנו פריט אחד והשארנו את כל השאר בקופסה.',
+      prompt: 'מה יראה עכשיו המשקל?', choices: [gross - unit, net - unit, gross - count, gross + unit].map(grams), answer: 0,
+      hint: 'מצאי כמה שוקל פריט אחד. המשקל ממשיך לשקול גם את הקופסה.',
+      explanation: 'משקל הפריטים יחד הוא ' + grams(net) + ', כלומר ' + grams(unit) + ' לפריט. הורדנו פריט אחד מהמשקל הקודם, ונשארו ' + grams(gross - unit) + '.' },
+  );
+}
+
+clock.guides.timetable.inquiry = {
+  context: 'שתי רכבות יוצאות לאותו יעד. המקומית יוצאת ב־09:00 ונוסעת 45 דקות. המהירה יוצאת ב־09:15 ונוסעת 20 דקות.',
+  prompt: 'באיזו רכבת נגיע קודם?',
+  choices: ['במהירה, כי תגיע ב־09:35', 'במקומית, כי היא יוצאת קודם', 'שתיהן יגיעו ב־09:45', 'צריך לדעת את אורך המסילה'],
+  answer: 0, explanation: 'המקומית תגיע ב־09:45. המהירה יוצאת מאוחר יותר אבל תגיע ב־09:35, עשר דקות לפניה.',
+};
+clock.guides.countdown.inquiry = {
+  context: 'נשארו 12 דקות לפתיחת הדוכן. תליית השלט נמשכת 7 דקות וסידור התגיות 8 דקות. לומה מתחילה לתלות את השלט ופיפ מתחיל לסדר את התגיות באותו רגע.',
+  prompt: 'כמה דקות יישארו מרגע ששניהם יסיימו עד לפתיחה?',
+  choices: ['3 דקות', '4 דקות', '5 דקות', 'יחסרו 3 דקות'], answer: 1,
+  explanation: 'הם עובדים במקביל. השלט מוכן אחרי 7 דקות, והתגיות אחרי 8. לאחר 8 דקות הכול מוכן, ונשארות 4 דקות לפתיחה.',
+};
+measure.guides.ruler.inquiry = {
+  context: 'תחילת הסרגל נשברה. עדיין אפשר לקרוא את כל הסימונים מ־6 ס״מ עד 20 ס״מ.',
+  prompt: 'איך אפשר לבדוק בעזרתו אם אורך העיפרון בדיוק 10 ס״מ?',
+  choices: ['להצמיד את הקצה הראשון ל־6 ולבדוק אם השני על 10', 'להצמיד את שני הקצוות לסימון 10', 'להצמיד את הקצה הראשון ל־6 ולבדוק אם השני על 16', 'אפשר למדוד רק בסרגל שמתחיל באפס'],
+  answer: 2, explanation: 'בין 6 ל־16 יש עשרה מרווחים של סנטימטר. אפשר להתחיל בכל סימון קריא כל עוד נשאר מקום לחפץ.',
+};
+measure.guides.balance.inquiry = {
+  context: 'לומה שקלה קערה ריקה ולחצה על כפתור האיפוס כשהקערה על המשקל. הצג הראה 0. היא הוסיפה לקערה אגוזים והצג הראה 120 גרם.',
+  prompt: 'מה שוקל 120 גרם?',
+  choices: ['רק הקערה', 'הקערה והאגוזים יחד', 'כל אגוז בפני עצמו', 'כל האגוזים יחד'], answer: 3,
+  explanation: 'אחרי האיפוס המשקל מודד את התוספת לקערה. האגוזים הם הדבר היחיד שהתווסף מאז האיפוס.',
+};

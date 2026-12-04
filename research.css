@@ -735,3 +735,7 @@
   border-radius: 3px;
   background: #965b31;
 }
+.rq-head [data-rq="inquiry-close"] {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}

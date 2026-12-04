@@ -1,3 +1,5 @@
+import { typingVoice } from './station-narration.js';
+
 // Physical positions on the Israeli Hebrew keyboard (SI 1452).
 // See https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/blob/master/symbols/il
 const rows = [
@@ -607,7 +609,7 @@ export function mountTyping(root, api) {
       (screen === 'ready' || (screen === 'result' && (result.success || !result.check)))
     )
       return '<aside class="ty-art ty-meeting"><div data-ty-crew></div></aside>';
-    return '<aside class="ty-art"><div class="ty-static-crew"><img src="./assets/crew-roni.webp" alt=""><span><b>רוני</b><small>אלחוטנית התחנה</small></span></div></aside>';
+    return '<aside class="ty-art"><div class="ty-static-crew"><img data-voice-speaker="roni" src="./assets/crew-roni.webp" alt=""><span><b>רוני</b><small>אלחוטנית התחנה</small></span></div></aside>';
   }
   function mapPanel() {
     return (
@@ -710,6 +712,11 @@ export function mountTyping(root, api) {
          ${guided ? mapPanel() : screen === 'active' ? '' : flightArt()}</div>`;
     root.innerHTML = `<section class="ty-lab" lang="he" dir="rtl"><div class="ty-frame">${topBar()}${room}</div></section>`;
     refreshCrew();
+    if (page === 'guide' && guidePage > 0) {
+      api.setNarration?.({ id: 'typing-guide-' + guidePage, text: guide[guidePage - 1][1], speaker: 'roni', auto: false });
+    } else {
+      api.setNarration?.(typingVoice({ page, screen, stage: selected, mode: run?.mode }));
+    }
     const commands = [
       ['tools', 'כלי ההקלדה'],
       ['pause', 'הפסקה ושמירת המקום'],

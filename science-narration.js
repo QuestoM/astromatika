@@ -1,0 +1,55 @@
+import { scienceLessons } from './science-lessons.js';
+import { ideas } from './science-ideas.js';
+import { stationLine } from './station-narration.js';
+
+function spokenMeasurement(line) {
+  return line.replaceAll('מ׳/שנ׳', 'מטר לשנייה').replaceAll('מ׳/ש׳', 'מטר לשנייה')
+    .replaceAll('מ׳ לשנייה', 'מטר לשנייה').replaceAll(' מ׳', ' מטר').replaceAll('שנ׳', 'שניות')
+    .replaceAll('ק״ג/מ״ק', 'קילוגרם למטר מעוקב').replaceAll('ק״ג', 'קילוגרם')
+    .replaceAll('ס״מ', 'סנטימטר').replaceAll('י״א', 'יחידות אסטרונומיות')
+    .replaceAll('Hz', 'הרץ').replaceAll('Ω', 'אוהם').replace(/(\d) K\b/g, '$1 קלווין')
+    .replace(/(\d) A\b/g, '$1 אמפר').replaceAll('°C', ' מעלות צלזיוס')
+    .replaceAll('°', ' מעלות').replaceAll('%', ' אחוז').replaceAll(' · ', '. ');
+}
+
+export function scienceVoice({ area, scene, book, notebookScene, overlay, lesson, run, listening }) {
+  const speaker = area === 'physics' ? 'nitza' : 'lyra';
+  const line = (phase, auto = true) => stationLine(area + '-' + phase, speaker, auto);
+  const authored = (id, text, auto = true, guide) => ({
+    id, text, speaker, auto, ...(guide ? { guideId: area + '-' + guide } : {}),
+  });
+  if (listening) return { id: area + '-receiver', speaker, text: '', silent: true };
+  if (book || overlay === 'book') {
+    if (!notebookScene) return line('notebook');
+    return authored(area + '-' + notebookScene.id + '-fact', notebookScene.fact.text, true, 'notebook');
+  }
+  if (!scene) {
+    const id = 'area-' + area;
+    return authored(id, globalThis.AstroVoiceLines?.[id]?.text || 'בחרי תחנה ונתחיל בחקירה.');
+  }
+  const stationId = area + '-' + scene.id;
+  if (overlay === 'model') return authored(stationId + '-model', spokenMeasurement(ideas[scene.id] + ' ' + scene.modelNote));
+  if (overlay === 'fact') return authored(stationId + '-fact', scene.fact.text);
+  if (overlay === 'compare') return line('compare');
+  const challenge = run && scene.challenges[run.index];
+  if (overlay === 'hint' && challenge) {
+    const firstHint = scene.challenges.findIndex((other) => other.hint === challenge.hint);
+    return authored(stationId + '-hint-' + firstHint, spokenMeasurement(challenge.hint));
+  }
+  if (lesson) {
+    if (lesson.phase === 'repeat') return line('repeat', false);
+    const step = lesson.phase === 'observe' ? 'look' : lesson.phase;
+    return authored('tour-' + scene.id + '-' + step, scienceLessons[scene.id][step]);
+  }
+  if (!run) return line('free');
+  if (run.phase === 'reveal') return line('repeat', false);
+  if (run.phase === 'tune') return authored(stationId + '-adjust-' + run.index, spokenMeasurement(challenge.task), run.guided, 'tune');
+  if (run.phase === 'predict') {
+    const clue = challenge.observation ? 'המדידה המסתורית. ' + challenge.observation + '. ' : '';
+    // Every option is spoken in display order. Correctness and help text are unavailable to this line.
+    const prompt = clue + challenge.predict + ' האפשרויות הן: ' + challenge.choices.join('. או, ') + '.';
+    return authored(stationId + '-predict-' + run.index, spokenMeasurement(prompt), true, challenge.kind === 'mystery' ? 'mystery' : 'predict');
+  }
+  if (run.phase === 'result') return authored(stationId + '-explain-' + run.index, spokenMeasurement(challenge.why), true, 'result');
+  return line(run.phase, run.guided || run.phase === 'result');
+}

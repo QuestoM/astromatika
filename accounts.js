@@ -175,7 +175,7 @@
   }
   let mergeModule;
   const merger = () =>
-    (mergeModule ??= import('./progress-merge.js?v=3').catch((err) => {
+    (mergeModule ??= import('./progress-merge.js?v=4').catch((err) => {
       mergeModule = null;
       throw err;
     }));
@@ -539,7 +539,7 @@
     }
   }
   async function open() {
-    const ui = await import('./account-panel.js?v=2');
+    const ui = await import('./account-panel.js?v=3');
     await ui.openAccountPanel();
   }
   // Only the first-party account origin receives credentials. GitHub Pages remains a public guest entry.

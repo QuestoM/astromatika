@@ -597,12 +597,14 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
   .hero{flex:1 1 auto;height:auto;min-height:0;max-height:min(43dvh,450px);background-color:#14213f;background-size:auto 100%;background-position:left center}
 }
 </style>
-<link rel="stylesheet" href="./academy-header.css?v=4">
-<script src="./accounts.js?v=3"></script>
-<script src="./academy-header.js?v=11"></script>
-<link rel="stylesheet" href="./crew.css?v=2">
-<script src="./crew.js?v=2"></script>
+<link rel="stylesheet" href="./academy-header.css?v=5">
+<script src="./accounts.js?v=4"></script>
+<script src="./voice-lines.js?v=1"></script><script src="./academy-voice.js?v=1"></script><script src="./academy-header.js?v=12"></script>
+<link rel="stylesheet" href="./crew.css?v=3">
+<script src="./crew.js?v=3"></script>
 <script src="./math-field.js?v=1"></script>
+<script type="module" src="./passport-cue.js"></script>
+<script src="./math-narration.js?v=1"></script>
 <style>
 .hero.crew-hero{
   background:linear-gradient(270deg,#17223efa 8%,#16223ee8 33%,#16223e70 63%,#16223e18),
@@ -1434,7 +1436,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     return out;
   }
   function chirp(setting, complete = false) {
-    if (!setting) return;
+    if (!setting || window.AstroVoice.muted) return;
     if (typeof setting === "function") {
       setting(complete ? "complete" : "correct");
       return;
@@ -1443,6 +1445,8 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     if (!Audio) return;
     try {
       const ctx = new Audio();
+      const silence = () => { if (window.AstroVoice.muted && ctx.state !== 'closed') { window.removeEventListener('academy-audio-mute', silence); ctx.close().catch(() => {}); } };
+      window.addEventListener('academy-audio-mute', silence);
       const notes = complete ? [523, 659, 784, 1047] : [587, 740];
       notes.forEach((hz, i) => {
         const oscillator = ctx.createOscillator();
@@ -1457,8 +1461,10 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
         gain.connect(ctx.destination);
         oscillator.start(start2);
         oscillator.stop(start2 + 0.2);
-        if (i === notes.length - 1) oscillator.onended = () => ctx.close().catch(() => {
-        });
+        if (i === notes.length - 1) oscillator.onended = () => {
+          window.removeEventListener('academy-audio-mute', silence);
+          if (ctx.state !== 'closed') ctx.close().catch(() => {});
+        };
       });
     } catch {
     }
@@ -1521,6 +1527,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     let completionCrew = null;
     const dialog = document.createElement("dialog");
     dialog.className = "flight-dialog";
+    dialog.addEventListener('close', () => window.AstroVoice.clearLayer(dialog), {once:true});
     dialog.dir = "rtl";
     dialog.setAttribute("aria-label", title);
     dialog.tabIndex = -1;
@@ -1674,14 +1681,41 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     }
     window.addEventListener("resize",scheduleFit);
     document.fonts?.ready.then(() => { if (dialog.open) scheduleFit(); });
+    const guides = ['math-sequence', 'math-operation', 'math-machine', 'math-path'];
     function render(scroll = true) {
       drawFlight(scroll);
+      const q = questions[index];
+      const worldGuide = field ? 'math-field' : guides[q?.world] || 'math-map';
+      let id = exitPrompt ? 'math-pause' : finished ? 'math-result' :
+        solved ? 'math-correct' : hintVisible ? 'math-hint' : mistakes.length ? 'math-retry' : worldGuide;
+      let text = '';
+      if (finished && endView === 'review') text = dialog.querySelector('.flight-review-body')?.innerText;
+      else if (finished && endView === 'summary') text = dialog.querySelector('.flight-totals')?.innerText;
+      else if (!finished && !exitPrompt) {
+        text = solved ? 'נכון! ' + q.explanation : hintVisible ? q.hint : [
+          q.prompt, q.display, q.pairs?.map(([input, output]) => 'קלט ' + input + ' פלט ' + output).join('. '),
+          q.diagram?.bottom && 'בשורה התחתונה ' + q.diagram.bottom.join(', '),
+          q.diagram?.top && 'בשורה העליונה ' + q.diagram.top.join(', '), q.diagram?.operationLabel,
+          'האפשרויות הן ' + q.options.join('. '),
+        ].filter(Boolean).join('. ');
+      }
+      let recordingId, guideId = id;
+      if (q && !finished && !exitPrompt && !solved) {
+        const guide = window.AstroMathVoice.guide(q, field);
+        if (window.AstroVoiceLines?.[guide.id]?.text === guide.text) guideId = guide.id;
+        if (hintVisible) {
+          const hint = window.AstroMathVoice.hint(q);
+          if (window.AstroVoiceLines?.[hint.id]?.text === q.hint) recordingId = hint.id;
+        }
+      }
+      window.AstroVoice.setNarration({ id: text ? 'math-question-' + index + '-' + id : id,
+        recordingId, guideId, speaker: 'kepler', text }, dialog);
       fitFlightSheet();
     }
     function drawFlight(scroll = true) {
       if (checkpoint() === false) return;
       const q = questions[index];
-      const head = `<header class="flight-head"><div class="flight-id"><span class="flight-id-icon">${icon("orbit", 27)}</span><strong>${escape(title)}</strong></div><button class="flight-exit" data-action="exit">${icon("exit", 17)} <span>\u05D7\u05D6\u05E8\u05D4 \u05DC\u05D1\u05E1\u05D9\u05E1</span></button></header>`;
+      const head = `<header class="flight-head"><div class="flight-id"><span class="flight-id-icon">${icon("orbit", 27)}</span><strong>${escape(title)}</strong></div><academy-voice></academy-voice><button class="flight-exit" data-action="exit">${icon("exit", 17)} <span>\u05D7\u05D6\u05E8\u05D4 \u05DC\u05D1\u05E1\u05D9\u05E1</span></button></header>`;
       const status = `<div class="flight-sr" aria-live="polite" aria-atomic="true"></div>`;
       if (exitPrompt) {
         dialog.innerHTML = `<div class="flight-stage">${head}<div class="flight-center"><section class="flight-pause"><span class="flight-emblem">${icon("flag", 36)}</span><h2>\u05DC\u05D7\u05D6\u05D5\u05E8 \u05DC\u05D1\u05E1\u05D9\u05E1?</h2><p>החידה תישמר להמשך.</p><div class="flight-actions"><button class="flight-primary" data-action="stay">להמשיך לפתור ${icon("back", 18)}</button><button class="flight-secondary" data-action="quit">\u05D7\u05D6\u05E8\u05D4 \u05DC\u05D1\u05E1\u05D9\u05E1</button></div></section></div></div>`;
@@ -1717,6 +1751,8 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
         <div class="flight-actions result-tools"><button data-action="${exam ? "review" : "quit"}" class="flight-primary">${exam ? "מחברת הפתרונות" : "למפת הכוכבים"} ${icon("back", 18)}</button><button data-action="${exam ? "quit" : "landing"}" class="flight-secondary">${exam ? "למפת הכוכבים" : "נחיתת בונוס"}</button></div>
         ${exam ? "" : '<button data-action="review" class="flight-secondary">מחברת הפתרונות</button><div data-completion-crew></div>'}
         </section></div></div>`;
+        const invitation = window.AstroPostcards?.resultPostcard("thinking", [mode, world, level, seed].join("-"));
+        if (invitation) dialog.querySelector(".flight-result-title").after(invitation);
         const crewSlot = dialog.querySelector("[data-completion-crew]");
         if (crewSlot) {
           if (!completionCrew) {
@@ -1916,6 +1952,12 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close();
     });
     dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    const voice = document.createElement('academy-voice');
+    const banner = dialog.querySelector('.ap-world-banner, .ap-intro');
+    if (banner) banner.prepend(voice);
+    window.AstroVoice.setNarration({ id: 'math-panel-' + label, speaker:'kepler', guideId:'math-map',
+      text: [label, dialog.querySelector('.ap-intro p')?.textContent].filter(Boolean).join('. ') }, dialog);
+    dialog.addEventListener('close', () => window.AstroVoice.clearLayer(dialog), { once:true });
     dialog.showModal();
     return dialog;
   }
@@ -1943,6 +1985,8 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     select.value = initialField ? "field" : "classic";
     function renderLevels() {
       const field = select.value === "field", info = field ? station : w;
+      window.AstroVoice.setNarration({ id: field ? 'math-field' : ['math-sequence','math-operation','math-machine','math-path'][world],
+        speaker:'kepler' }, dialog);
       dialog.querySelector("[data-example]").innerHTML = `<p class="ap-world-desc">${info.intro}</p><bdi dir="ltr">${info.example}</bdi><p>${info.solution}</p>`;
       dialog.querySelector(".ap-levels").innerHTML = info.levels.map((description, level) => {
         const key = draftKey(world, level, "practice", field);
@@ -2003,6 +2047,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
   };
   var icon2 = (name) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons2[name] + "</svg>";
   document.querySelectorAll("[data-icon]").forEach((el) => el.innerHTML = icon2(el.dataset.icon));
+  window.AstroVoice.setNarration({id:'math-map', speaker:'kepler'});
   var worlds4 = [
     { name: "\u05DB\u05D5\u05DB\u05D1 \u05D4\u05E1\u05D3\u05E8\u05D5\u05EA", description: "\u05D2\u05DC\u05D9 \u05D0\u05D9\u05D6\u05D4 \u05DE\u05E1\u05E4\u05E8 \u05DE\u05D2\u05D9\u05E2 \u05D1\u05EA\u05D5\u05E8.", accent: "#9973bd", ink: "#76559a", mist: "#f0e9f8" },
     { name: "\u05DB\u05D5\u05DB\u05D1 \u05D4\u05E4\u05E2\u05D5\u05DC\u05D5\u05EA", description: "\u05E4\u05E2\u05E0\u05D7\u05D9 \u05D0\u05EA \u05E9\u05E4\u05EA \u05D4\u05E1\u05D9\u05DE\u05E0\u05D9\u05DD.", accent: "#5e9eaa", ink: "#31727e", mist: "#e4f2f2" },
@@ -2187,6 +2232,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       },
       onFinish(result) {
         if (!unchanged() || stats.drafts[key]?.id !== id) return false;
+        const awardPostcard = window.AstroPostcards?.watchPostcards("thinking", storeKey);
         binding.finished = true;
         stats.awards[id] = {score:result.score, mode, day, ...(mode === "practice" ? {levelKey:key} : {})};
         delete stats.drafts[key];
@@ -2196,7 +2242,8 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
         if (mode === "practice") stats.completed[key] = true;
         if (mode === "exam") stats.exams++;
         if (mode === "daily") stats.dailyDate = day;
-        save();
+        if (awardPostcard) awardPostcard(stats, save);
+        else save();
         refresh();
         return true;
       },
