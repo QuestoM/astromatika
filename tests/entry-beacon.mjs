@@ -1,5 +1,24 @@
 import assert from 'node:assert/strict';
 
+export async function checkRepeatedEscapes(page) {
+  const panel = page.locator('.aa-dialog[open]');
+  await panel.evaluate(el => {
+    el.dataset.testCloses='0';
+    el.addEventListener('close',()=>{el.dataset.testCloses=String(Number(el.dataset.testCloses)+1);},{once:true});
+  });
+  for (let i=0;i<20;i++) {
+    await page.keyboard.press('Escape');
+    const protectedPanel = await page.evaluate(() => {
+      const dialog = document.querySelector('.aa-dialog');
+      return Boolean(dialog.open && dialog.matches(':modal') && dialog.dataset.testCloses==='0' &&
+        dialog.contains(document.activeElement) && !AstroAccounts.canPlay() &&
+        document.documentElement.dataset.academyAccess==='locked' &&
+        !document.querySelector('#content > *, #worlds [data-world], .flight-dialog[open]'));
+    });
+    assert.ok(protectedPanel,'Escape '+(i+1)+' dismissed or lost focus on the required entrance');
+  }
+}
+
 export async function checkEntryBeacon(browser, base, compact = false) {
   const context = await browser.newContext({viewport:compact ? {width:320,height:480} : {width:1280,height:800},
     isMobile:compact,hasTouch:compact,locale:'he-IL',reducedMotion:compact ? 'reduce' : 'no-preference'});
@@ -17,6 +36,8 @@ export async function checkEntryBeacon(browser, base, compact = false) {
     const name=form.locator('[name=username]'), password=form.locator('[name=password]');
     const offer=dialog.locator('[data-aa=beacon]');
     await offer.waitFor();
+    assert.equal(await page.evaluate(()=>navigator.userActivation.hasBeenActive),false);
+    await checkRepeatedEscapes(page);
     assert.equal(await name.evaluate(el=>getComputedStyle(el).textAlign),'right');
     assert.equal(await name.evaluate(el=>getComputedStyle(el,'::placeholder').textAlign),'right');
     assert.equal(await offer.locator('img').evaluate(async el=>{await el.decode();return el.naturalWidth>0;}),true);
@@ -80,6 +101,16 @@ export async function checkEntryBeacon(browser, base, compact = false) {
     } else await page.keyboard.press('Escape');
     await form.waitFor();assert.equal(await name.inputValue(),'נועה');assert.equal(await password.inputValue(),'space x');
     assert.equal(await dialog.locator('.eb-game').count(),0);
+    await checkRepeatedEscapes(page);
+    // A platform dismissal bypassing the cancel event must restore the same form.
+    await page.evaluate(()=>new Promise(done=>{
+      const el=document.querySelector('.aa-dialog');
+      el.addEventListener('close',()=>requestAnimationFrame(done),{once:true});
+      el.close();
+    }));
+    assert.ok(await form.isVisible());
+    assert.equal(await password.inputValue(),'space x');
+    await checkRepeatedEscapes(page);
     assert.equal(await page.evaluate(()=>AstroAccounts.canPlay()),false);
     assert.deepEqual(await page.evaluate(()=>[localStorage,sessionStorage].map(store=>Object.entries(store).sort())),before);
     assert.deepEqual(writes,[]);assert.deepEqual(audio,[]);

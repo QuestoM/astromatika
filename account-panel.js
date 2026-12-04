@@ -105,8 +105,15 @@ function compact() {
   // The top layer layout viewport is taller than the visual viewport on iOS with an open keyboard.
   dialog.style.setProperty('--aa-top', Math.max(0, window.visualViewport?.offsetTop || 0) + 'px');
 }
+function entryLocked() {
+  return dialog.hasAttribute('data-entry-required') && !api.canPlay();
+}
+function updateClosePolicy() {
+  if (entryLocked()) dialog.setAttribute('closedby', 'none');
+  else dialog.removeAttribute('closedby');
+}
 function close() {
-  if (!busy && (!dialog?.hasAttribute('data-entry-required') || api.canPlay())) dialog?.close();
+  if (!busy && !entryLocked()) dialog.close();
 }
 function promptMessage(text) {
   const el = dialog.querySelector('.aa-message');
@@ -114,6 +121,7 @@ function promptMessage(text) {
 }
 function paint(focus = false) {
   if (!dialog) return;
+  updateClosePolicy();
   exitBeacon();
   const epoch = ++version,
     s = api.status();
@@ -290,17 +298,39 @@ export async function openAccountPanel({ required = false } = {}) {
     }
     for (const event of ['load','pageshow','hashchange'])
       window.addEventListener(event, () => requestAnimationFrame(restoreEntryFocus));
+    // Some browsers ignore cancel.preventDefault() on repeated close requests
+    // without a new user activation. Handle the key before the native watcher,
+    // including the brief moment in which a removed game control loses focus.
+    function guardEscape(ev) {
+      if (ev.key !== 'Escape' || ev.isComposing || !dialog.open || !(closeBeacon || busy || entryLocked())) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.type === 'keydown') {
+        if (closeBeacon) exitBeacon(true);
+        else restoreEntryFocus();
+      }
+    }
+    window.addEventListener('keydown', guardEscape, true);
+    window.addEventListener('keyup', guardEscape, true);
     dialog.addEventListener('cancel', (ev) => {
       if (closeBeacon) {ev.preventDefault();exitBeacon(true);return;}
-      if (busy || (dialog.hasAttribute('data-entry-required') && !api.canPlay())) {
+      if (busy || entryLocked()) {
         ev.preventDefault();
         restoreEntryFocus();
       }
     });
     dialog.addEventListener('close', () => {
+      if (dialog.open) return;
+      if (entryLocked()) {
+        dialog.showModal();
+        if (closeBeacon) exitBeacon(true);
+        restoreEntryFocus();
+        return;
+      }
       exitBeacon();version++;
       window.AstroVoice?.clearLayer(dialog);
       dialog.removeAttribute('data-entry-required');
+      updateClosePolicy();
       window.dispatchEvent(new Event('academy-panel-closed'));
       if (from?.isConnected && from.getClientRects().length) from.focus?.({ preventScroll: true });
     });
@@ -435,6 +465,7 @@ export async function openAccountPanel({ required = false } = {}) {
     window.addEventListener('academy-access-changed', () => {
       if (dialog?.open && !api.canPlay() && document.documentElement.hasAttribute('data-academy-entry')) {
         dialog.setAttribute('data-entry-required', '');
+        updateClosePolicy();
         if (!busy && ['profile','signed','delete'].includes(mode)) { mode = signInMode(); paint(true); }
       }
     });

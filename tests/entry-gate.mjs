@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { localAccountSite } from './account-local-fixture.mjs';
-import { checkEntryBeacon } from './entry-beacon.mjs';
+import { checkEntryBeacon, checkRepeatedEscapes } from './entry-beacon.mjs';
 
 const site = await localAccountSite();
 const publicBase = 'https://questom.github.io/astromatika/';
@@ -66,6 +66,7 @@ async function checkPublic(browser) {
     assert.equal(cloudNavigation, undefined);
     await modal(page).locator('[data-eb=leave]').click();
     await locked(page);
+    await checkRepeatedEscapes(page);
     await page.goto(publicBase + 'original/AstroMatika.html?mode=exam#exam');
     await page.waitForURL(publicBase + 'math.html?mode=exam#exam');
     await locked(page);
@@ -164,6 +165,11 @@ async function checkAuthentication(browser) {
     await world.waitFor();
     assert.equal(await modal(page).count(), 0);
     await page.keyboard.press('Escape');
+    await page.evaluate(() => AstroAccounts.open());
+    await modal(page).waitFor();
+    await page.keyboard.press('Escape');
+    await modal(page).waitFor({state:'hidden'});
+    assert(await page.evaluate(()=>AstroAccounts.readyToPlay()));
     await page.evaluate(() => AstroAccounts.open());
     await modal(page).locator('[data-aa=logout]').tap();
     await locked(page);
