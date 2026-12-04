@@ -36,7 +36,7 @@ export async function checkFiveRoad(browser, base, profile = {}) {
       },height);
       const compact=page.locator('[data-five-keyboard]');
       await compact.waitFor();
-      assert.equal(await compact.locator('.fl-expression').innerText(),algebra.reduced);
+      assert.equal(await compact.locator('.fl-expression').textContent(),algebra.reduced);
       for(const selector of ['.fl-expression','[data-five-answer]','[data-five-act="answer"]','[data-five-act="dismiss-keyboard"]']) {
         const reachable=await compact.locator(selector).evaluate(node=>{
           const r=node.getBoundingClientRect(), v=visualViewport;

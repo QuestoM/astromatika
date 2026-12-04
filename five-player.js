@@ -173,9 +173,14 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
   }
   function proofBody(){
     return '<section class="fl-paper fl-proof"><div class="fl-note"><span>בדיקה בהצבה</span><h2 data-five-focus tabindex="-1">הדגם והמשוואה מתאימים!</h2></div>'+
-      '<div class="fl-expression">'+math(algebra.verify)+'</div><p>'+esc(readFive(p,p.solution).explanation)+'</p>'+
+      '<div class="fl-expression">'+math(algebra.verify)+'</div><p>'+esc(proofExplanation())+'</p>'+
       '<p class="fl-token">'+(current().hint||current().mistakes?'פתרת את המשימה אחרי תרגול.':'פתרת את המשימה בכוחות עצמך.')+'</p></section>'+
       '<footer class="fl-foot">'+button('model-peek','ראי את הבדיקה בדגם')+button('next',run.index===2?'לסיכום':'למשימה הבאה','fl-primary')+'</footer>';
+  }
+  function proofExplanation(){
+    if(gameId!=='balance')return readFive(p,p.solution).explanation;
+    const {m,l}=balanceAlgebraView(p,'proof').result;
+    return 'הצבנו '+m+' יחידות מסה בכל קופסה במאזניים המקוריים. בשתי הכפות התקבל אותו סכום, '+l+' יחידות בכל כף.';
   }
   function introBody(){
     const step=frame(),i=run.exampleStep,final=i===steps.length-1;
@@ -205,14 +210,18 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
     const observing=help==='peek', glossary=help==='glossary', hint=help==='tip', guided=help==='guided', retry=help==='feedback';
     const showDiagram=observing||(guided&&run.phase==='model');
     const title=glossary?'מה אומרים הסימנים?':observing?'הדגם שלך':guided?'נפתור את הצעד יחד':retry?'ננסה צעד אחר':hint?'רמז למשימה':'איך חוקרות את הדגם?';
-    const stageHint=run.phase==='equation'?algebra.variable+' חפשי משוואה שבה לכל מספר יש תפקיד שמתאים לדגם.':
-      run.phase==='operation'?algebra.goal+' חשבי איזו פעולה הפוכה לפעולה שמופיעה במשוואה.':
-      run.phase==='value'?'בדקי איזה מספר מקיים את השוויון אחרי הפעולה. אפשר לחזור לאיור ולנסות להציב מספר.':p.hint;
+    const stageHint=run.phase==='model'?p.hint:fiveLabCue(p,run.phase);
     const guidedText=run.phase==='model'?readFive(p,p.solution).explanation:
       run.phase==='equation'?'בדגם הזה המשוואה המתאימה היא':run.phase==='operation'?algebra.actions[0]:'אלה ההצבה והבדיקה עבור x = '+algebra.target;
     const guidedEquation=!guided||run.phase==='model'?'':run.phase==='equation'?algebra.equations[0]:run.phase==='operation'?algebra.reduced:algebra.verify;
-    const note=glossary?'אגף הוא צד אחד של סימן השוויון. לשני האגפים יש אותו ערך. האות x מסמנת מספר שמחפשות. בהצבה מחליפות אותה במספר ובודקות אם השוויון מתקיים.':observing&&run.phase==='proof'?readFive(p,p.solution).explanation:observing?(fiveLabCue(p,run.phase)||p.prompt):guided?guidedText:retry?message:hint?stageHint:free?voiceById.get('five-'+gameId+'-intro').text:
-      'הזיזי את המחוונים ובדקי את התוצאה באיור. אחרי שהדגם מתאים, נבנה משוואה ונבדוק אותה בהצבה. המחוונים פועלים גם בחצים של המקלדת.';
+    const notes={
+      glossary:'אגף הוא צד אחד של סימן השוויון. לשני האגפים יש אותו ערך. האות x מסמנת מספר שמחפשות. בהצבה מחליפות אותה במספר ובודקות אם השוויון מתקיים.',
+      peek:run.phase==='proof'?proofExplanation():algebra.variable,
+      guided:guidedText, feedback:message, tip:stageHint,
+      guide:free?voiceById.get(p.g.race?'five-linear-race':'five-'+gameId+'-intro').text:
+        'הזיזי את המחוונים ובדקי את התוצאה באיור. אחרי שהדגם מתאים, נבנה משוואה ונבדוק אותה בהצבה. המחוונים פועלים גם בחצים של המקלדת.'
+    };
+    const note=notes[help];
     const showHint=retry&&!current().hint&&!free;
     return '<section class="fl-help"><div class="fl-note"><span>'+esc(game.title)+'</span><h2 data-five-focus tabindex="-1">'+title+'</h2><p>'+esc(note)+'</p></div>'+
       (glossary?'<div class="fl-expression">'+math('2x = 2 × x')+'<br>'+math('x² = x × x')+'</div>':'')+(showDiagram?display(taskView()):'')+(guidedEquation?'<div class="fl-expression">'+math(guidedEquation)+'</div>':'')+'</section><footer class="fl-foot">'+
