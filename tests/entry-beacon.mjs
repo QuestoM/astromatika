@@ -142,6 +142,6 @@ export async function checkEntryBeacon(browser, base, compact = false) {
       assert.equal(await page.evaluate(()=>document.documentElement.dataset.voiceSpeaker),'');
     }
     await dialog.locator('[data-aa=recovery]').click();
-    await dialog.locator('form[data-kind=recovery]').waitFor();
+    await dialog.locator('[data-aa-recovery] a[href="tel:+972522313366"]').waitFor();
   } finally {await context.close();}
 }

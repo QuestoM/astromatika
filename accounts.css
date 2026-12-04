@@ -229,10 +229,23 @@
   background: #ffbb87;
 }
 
-.aa-dialog[data-entry='nickname'] .aa-fields label:has(input[name='phone']),
-.aa-dialog[data-entry='phone'] .aa-fields label:has(input[name='nickname']) {
-  display: none;
+.aa-dialog .aa-phone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #e7a276;
+  border-radius: 10px;
+  background: #ffbb87;
+  color: #352838;
+  font-weight: 650;
+  text-decoration: none;
 }
+.aa-phone bdi { font-size: 1.25em; font-variant-numeric: tabular-nums; }
+.aa-phone:hover bdi { text-decoration: underline; text-underline-offset: 3px; }
 .aa-dialog [data-aa='recovery'] {
   justify-self: start;
   color: #574077;
@@ -245,7 +258,7 @@
   background: #12193575;
 }
 
-.aa-dialog input:is([name="username"],[name="nickname"]) { text-align:right }
+.aa-dialog input[name="username"] { text-align:right }
 .aa-dialog input[name="username"]::placeholder { direction:rtl; text-align:right }
 .aa-dialog[data-has-beacon]:not([data-beacon],[data-entry]) { width:min(674px, calc(100vw - 20px)) }
 .aa-dialog[data-has-beacon] > .aa-inner:not(.eb-game) { grid-template-columns:minmax(0,1.16fr) minmax(0,.84fr); align-items:start }
@@ -316,6 +329,7 @@
   .aa-dialog button.eb-invite { min-height:80px; padding:10px }
   .eb-invite img { height:64%; inset-inline-end:0 }
 }
+.aa-dialog[data-has-beacon][data-tight=true] .eb-invite { min-height:68px }
 .aa-dialog[data-tight=true] .eb-game { gap:5px; padding:6px 10px }
 .aa-dialog[data-tight=true] .eb-display { min-height:50px; padding:5px 10px }
 .aa-dialog[data-tight=true] .eb-transmission { gap:2px }

@@ -641,10 +641,10 @@
     }
   }
   async function open(options) {
-    const ui = await import('./account-panel.js?v=6');
+    const ui = await import('./account-panel.js?v=7');
     await ui.openAccountPanel(options);
   }
-  // Only the first-party account origin receives credentials or recovery contacts.
+  // Only the first-party account origin receives credentials.
   const service = {
     scope,
     status,
@@ -656,12 +656,6 @@
     open,
     sync: finishArrival,
     authenticate,
-    recovery: async (phone, nickname) => {
-      if (!onCloud) throw Error('host');
-      const body = nickname ? { phone, nickname } : { phone };
-      const receipt = await api('recovery', { method: 'POST', body });
-      if (receipt.accepted !== true) throw Error('unavailable');
-    },
     leave,
     expiredCopy,
     discardExpiredCopy,
