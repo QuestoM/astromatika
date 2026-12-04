@@ -27,13 +27,24 @@ export async function checkFiveTransfer(browser, base, options = {}) {
       assert.equal(problem,null);
     }
     await page.goto(base+'#five/linear/transfer/1'); await stage('brief'); await fits();
-    await click('models'); await stage('equation');
     const p=transferProblems.find(p => p.id==='five-transfer-linear-1-1');
+    assert.equal(await room.locator('.ft-question').innerText(),'כמה ספרים קנתה?');
+    assert.equal(await room.locator('.ft-prompt').innerText(),p.story);
+    assert.doesNotMatch(await room.innerText(),/[x=]/);
+    await click('models'); await stage('equation');
+    assert.match(await room.locator('.ft-unknown').innerText(),/מספר הספרים שנעמה קנתה/);
+    await click('brief'); await stage('brief');
+    await click('resume'); await stage('equation');
     const choices=room.locator('[data-ft=pick]');
     await choices.nth((p.correct+1)%3).click();
     await fits();
     await choices.nth(p.correct).click(); await stage('answer'); await fits();
     await page.reload(); await stage('answer');
+    await room.locator('input').fill('12');
+    await click('brief'); await stage('brief'); await fits();
+    await click('resume'); await stage('answer');
+    assert.equal(await room.locator('input').inputValue(),'12');
+    assert.equal(await room.locator('h1').innerText(),p.question);
     await room.locator('input').fill('26'); await room.locator('form button').click();
     await fits();
     await room.locator('input').focus();

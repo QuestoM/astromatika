@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {balanceAlgebraView, balanceLesson, balanceModelVoice, balanceVoiceLines} from '../five-balance.js';
+import {balanceOrientation, balanceFirstVoiceLines} from '../five-balance-orientation.js';
 import {makeFiveProblem, readFive} from '../five-model.js';
 import {fiveAlgebra} from '../five-algebra.js';
 import {drawFive} from '../five-art.js';
@@ -24,7 +25,7 @@ test('the photographed example actually transforms 3x + 4 = 31 into 3x = 27, thr
 });
 
 test('both pans, all items and group boundaries agree for every walkthrough stage in 1,200 generated tasks', () => {
-  const voices = new Set(balanceVoiceLines.map(line=>line.id));
+  const voices = new Set([...balanceVoiceLines,...balanceFirstVoiceLines].map(line=>line.id));
   const gaps = new Set();
   for(let level=0;level<3;level++)for(let seed=0;seed<400;seed++) {
     const p=makeFiveProblem('balance',level,seed), g=p.g;
@@ -85,13 +86,14 @@ test('live balance responds to a hypothesis or symmetric removals and never open
 });
 
 function testCanvas(width,height) {
-  const texts=[];
+  const texts=[],strokes=[];
   const ctx=new Proxy({
     createLinearGradient:()=>({addColorStop(){}}),
     measureText(s){return {width:String(s).length*parseFloat(this.font.split(' ')[1])*.55};},
-    fillText(s,x,y){texts.push({s,x,y,font:this.font});}
+    fillText(s,x,y){texts.push({s,x,y,font:this.font});},
+    stroke(){strokes.push(this.strokeStyle);}
   },{get:(object,key)=>key in object?object[key]:(()=>{})});
-  return {texts,canvas:{clientWidth:width,clientHeight:height,dataset:{},getContext:()=>ctx,setAttribute(){}}};
+  return {texts,strokes,canvas:{clientWidth:width,clientHeight:height,dataset:{},getContext:()=>ctx,setAttribute(){}}};
 }
 test('painted labels and accessible counts follow every physical transition at phone and desktop sizes', () => {
   const old=globalThis.devicePixelRatio;
@@ -108,5 +110,65 @@ test('painted labels and accessible counts follow every physical transition at p
       assert.equal(canvas.dataset.balanceStage,frame.id);
       assert.ok(texts.every(t=>t.x>=0 && t.x<=width && t.y>=0 && t.y<=height));
     }
+  }finally{if(old===undefined)delete globalThis.devicePixelRatio;else globalThis.devicePixelRatio=old;}
+});
+
+test('the four concrete discoveries enact the predicted changes and show known units before introducing algebra',()=>{
+  const cues=new Map(balanceFirstVoiceLines.map(({id,text})=>[id,text]));
+  const cases=[
+    {level:0,before:[2,0,0,8],after:[2,0,0,10],right:[8,2],tilt:-1},
+    {level:1,before:[3,0,1,6],after:[2,0,0,6],right:[6],tilt:0},
+    {level:2,before:[3,2,1,10],after:[3,0,1,12],right:[10,2],tilt:-1},
+    {level:0,variant:'free',before:[2,0,1,3],after:[2,0,1,3],right:[3],tilt:1},
+  ];
+  const old=globalThis.devicePixelRatio;
+  globalThis.devicePixelRatio=1;
+  try{
+    for(const item of cases){
+      const intro=balanceOrientation(item.level,item.variant);
+      const {before,after}=intro;
+      assert.deepEqual(counts(before.result),item.before);
+      assert.deepEqual(counts(after.result),item.after);
+      assert.deepEqual(after.result.knownRight,item.right);
+      assert.equal(Math.sign(before.result.l-before.result.r),0);
+      assert.equal(Math.sign(after.result.l-after.result.r),item.tilt);
+      assert.deepEqual(intro.legend.map(({mark})=>mark),['box','weight','beam']);
+      for(const {mark,view,voiceId} of intro.legend){
+        assert.ok(cues.has(voiceId));
+        assert.deepEqual(counts(view.result),counts(before.result));
+        assert.equal(view.result.highlight,mark);
+        const {strokes,canvas}=testCanvas(292,120);
+        drawFive(canvas,intro.problem,view);
+        const n=mark==='box'?view.result.lb+view.result.rb:mark==='weight'?view.result.knownLeft.length+view.result.knownRight.length:1;
+        assert.equal(strokes.filter(s=>s==='#f2edac').length,4*n,'four visible brackets per real '+mark);
+        assert.equal(canvas.dataset.balanceHighlight,mark);
+        assert.ok(view.description.includes(view.reading));
+      }
+      assert.match(intro.question,/\?/);assert.ok(intro.goal.length>30);
+      assert.equal(intro.choices.length,2);assert.equal(intro.feedback.length,2);
+      assert.ok([0,1].includes(intro.correct));
+      for(const voiceId of [intro.voice.mission,intro.voice.legend,intro.voice.try,...intro.voice.feedback]){
+        assert.ok(cues.get(voiceId));
+      }
+      if(item.variant==='free'){
+        assert.equal(after.result.addedDisk,true);
+        assert.equal(after.result.l-before.result.l,after.result.lb);
+        assert.equal(after.result.r-before.result.r,after.result.rb);
+        assert.match(after.description,/דיסקית/);
+      }
+      for(const view of [before,after])for(const [w,h] of [[200,74],[320,148],[1200,448]]){
+        const {texts,canvas}=testCanvas(w,h);
+        drawFive(canvas,intro.problem,view);
+        assert.equal(view.equation,undefined);
+        assert.doesNotMatch(view.description+' '+view.reading,/[x=<>]/);
+        assert.ok(texts.every(({s})=>!/[x=<>]/.test(s)));
+        assert.equal(texts.filter(({s})=>s==='?').length,view.result.lb+view.result.rb);
+        assert.deepEqual(texts.filter(({s})=>/^\d+$/.test(s)).map(({s})=>Number(s)).sort((a,b)=>a-b),
+          [...view.result.knownLeft,...view.result.knownRight].sort((a,b)=>a-b));
+      }
+    }
+    assert.equal(cues.size,cases.length*7+1);
+    assert.equal(balanceLesson(example)[0].voiceId,'five-first-balance-to-x');
+    assert.match(cues.get('five-first-balance-to-x'),/במקום סימן השאלה/);
   }finally{if(old===undefined)delete globalThis.devicePixelRatio;else globalThis.devicePixelRatio=old;}
 });

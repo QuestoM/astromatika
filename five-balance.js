@@ -24,6 +24,11 @@ export const balanceVoiceLines = [
   ['free','המחוון הראשון משנה את המסה של כל הקופסאות. המחוון השני משנה רק את המשקולות בכף הימנית. אחרי שאת משנה צד אחד, נסי לאזן בעזרת הצד השני.'],
 ].map(([phase,text]) => ({id:'five-balance-step-' + phase, character:'kepler', text}));
 
+export const balanceBridgeVoice = {
+  id:'five-first-balance-to-x', character:'kepler',
+  text:'נרצה לגלות כמה שוקלת קופסה אחת. במקום סימן השאלה נכתוב עכשיו את האות אִיקְס. היא שם קצר למסה שמסתתרת בכל קופסה. על המשקולות כתוב כמה הן שוקלות. המוט ישר, ולכן המסה הכוללת שווה בשתי הכפות.',
+};
+
 function makeView(g, stage, values = {}) {
   const {
     lb = g.leftBoxes, rb = g.rightBoxes, lu = g.leftUnits, ru = g.rightUnits,
@@ -59,6 +64,35 @@ export function balanceInstrument(p, settings) {
   });
 }
 
+// A first encounter is entirely concrete: the learner sees individual metal
+// weights, closed parcels, and the direction of tilt. Only a later lesson
+// introduces a letter or a symbolic equation.
+export function balanceOrientationView(g, when, change = {}) {
+  const lb=change.lb ?? g.leftBoxes, rb=change.rb ?? g.rightBoxes;
+  const left=change.leftWeights ?? (g.leftUnits?[g.leftUnits]:[]);
+  const right=change.rightWeights ?? (g.rightUnits?[g.rightUnits]:[]);
+  const units=weights=>weights.reduce((total,unit)=>total+unit,0);
+  const stage='first-'+when;
+  const view=makeView(g,stage,{lb,rb,lu:units(left),ru:units(right),mass:change.mass ?? g.mass});
+  const {l,r}=view.result;
+  Object.assign(view.result,{beginner:true,addedDisk:Boolean(change.addedDisk),highlight:change.highlight,knownLeft:left,knownRight:right});
+  const inventory=(boxes,weights)=>{
+    const parts=[];
+    if(boxes)parts.push(boxCount(boxes));
+    for(const weight of weights)parts.push('משקולת של '+unitCount(weight));
+    return parts.join(' ועוד ')||'כף ריקה';
+  };
+  view.reading=l===r?'שתי הכפות באותו גובה · המסה הכוללת שווה':
+    l>r?'כף שמאל נמוכה יותר · היא נושאת יותר מסה':'כף ימין נמוכה יותר · היא נושאת יותר מסה';
+  const disks=change.addedDisk?' על כל אחת מהקופסאות מונחת עכשיו דיסקית של יחידת מסה אחת.':'';
+  const weightFocus=left.length+right.length===1?'מסומנת המשקולת עם המספר':'מסומנות המשקולות עם המספרים';
+  const focus={box:'מסומנות הקופסאות הסגורות',weight:weightFocus,beam:'מסומן המוט שמחבר את הכפות'}[change.highlight];
+  view.description='בכף השמאלית '+inventory(lb,left)+'. בכף הימנית '+inventory(rb,right)+'.'+disks+' '+view.reading+'.'+(focus?' '+focus+'.':'');
+  if(focus)view.reading=focus;
+  delete view.equation;
+  return view;
+}
+
 // Active equation choices show the source arrangement. An active value prompt
 // shows the remaining boxes and the whole remaining mass, before division.
 export function balanceAlgebraView(p, phase) {
@@ -76,10 +110,11 @@ export function balanceLesson(p) {
   const total = g.leftBoxes * g.mass + g.leftUnits;
   const steps = [];
   const stage = (id, title, instruction, view, action) => {
-    steps.push({id, title, instruction, view, equation:view.equation, action, voiceId:'five-balance-step-' + id});
+    const voiceId = id==='start'?balanceBridgeVoice.id:'five-balance-step-'+id;
+    steps.push({id, title, instruction, view, equation:view.equation, action, voiceId});
   };
   stage('start','מה מונח על הכפות?',
-    'נרצה לגלות כמה שוקלת קופסה אחת. x מסמן את המסה שלה. על משקולת כתובה המסה הידועה.',
+    'נרצה לגלות כמה שוקלת קופסה אחת. במקום סימן השאלה כתבנו על כל קופסה x. זה שם קצר למסה שמסתתרת בה.',
     makeView(g,'start',{splitWeights:true}),
     g.rightBoxes ? 'הסירי ' + boxCount(g.rightBoxes) + ' מכל כף' : 'הסירי ' + unitCount(g.leftUnits) + ' מכל כף');
   if (g.rightBoxes) {

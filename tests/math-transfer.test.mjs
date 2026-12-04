@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { fiveGames } from '../five-curriculum.js';
-import { transferProblems, readEquation } from '../math-transfer-lines.js';
+import { transferProblems, readEquation, mathTransferLines } from '../math-transfer-lines.js';
 
 function balanced(equation, value) {
   // This test evaluates only our fixed numeric expressions after checking the entire alphabet.
@@ -21,6 +21,10 @@ test('every math workshop tier has two distinct stories with exactly one equatio
     for (const item of items) {
       assert.deepEqual(item.options.filter(eq=>balanced(eq,item.answer)), [item.model], item.title);
       assert.equal(item.options[item.correct], item.model);
+      const story = mathTransferLines.find(line=>line.id===item.id+'-story');
+      assert.ok(story.text.endsWith(item.question));
+      assert.doesNotMatch(story.text,/[x=]|איקס/);
+      assert.ok(item.unknown.length > 6);
       for (const option of item.options) assert.match(readEquation(option),/איקס/);
     }
   }

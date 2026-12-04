@@ -314,7 +314,8 @@ export function mountScience(root, api, area, scenes) {
       const reading = measured(scene.readout(vals, at));
       const out = $('.sc-reading');
       if (out) out.textContent = reading;
-      c.setAttribute('aria-label', scene.title + '. ' + reading);
+      const looking = teaching() && rec.lesson.phase === 'observe' ? scienceLessons[scene.id].look + ' ' : '';
+      c.setAttribute('aria-label', scene.title + '. ' + looking + reading);
       const scrub = $('[data-scrub]');
       if (scrub) scrub.value = String(Math.round((at / scene.duration) * 100));
     }
@@ -780,6 +781,8 @@ export function mountScience(root, api, area, scenes) {
       playable = !r || ['observe', 'reveal'].includes(r.phase),
       free = !r && !teaching();
     const sensor = teaching() ? ({
+      intro: 'לפני ההפעלה',
+      observe: 'מדידה ראשונה',
       change: 'תצוגה מקדימה',
       repeat: 'מדידה ב׳',
       explain: 'מדידה ב׳',
@@ -855,7 +858,7 @@ export function mountScience(root, api, area, scenes) {
     const { a, b, changed } = demonstration;
     const phase = rec.lesson.phase;
     if (phase === 'intro')
-      return panel(question, p(intro), btn('lesson-start', 'למדידה הראשונה', true));
+      return panel(question, p(intro), btn('lesson-start', 'הראי לי איפה להסתכל', true));
     if (phase === 'observe')
       return panel('מדידה ראשונה · במה להתבונן?', p(look), btn('play', playing ? 'השהיה' : 'הפעילי את המכשיר', true));
     if (phase === 'change')

@@ -5,19 +5,34 @@ import { fiveAlgebra, orderedFiveChoices } from './five-algebra.js';
 import { fiveWalkthrough, fiveLabCue, walkthroughVoiceLines } from './five-walkthrough.js';
 import { balanceAlgebraView, balanceModelVoice, balanceVoiceLines } from './five-balance.js';
 import { fiveVoices } from './five-voices.js';
+import { fiveOrientation, orientationVoiceLines } from './five-orientation.js';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const math=s=>'<bdi dir="ltr">'+esc(s)+'</bdi>';
 const button=(action,label,cls='')=>'<button type="button" data-five-act="'+action+'" class="'+cls+'">'+esc(label)+'</button>';
 const entropy=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const phases=new Set(['intro','model','equation','operation','value','proof','summary']);
-const voiceById=new Map([...fiveVoices,...walkthroughVoiceLines,...balanceVoiceLines].map(line=>[line.id,line]));
+const voiceById=new Map([...fiveVoices,...walkthroughVoiceLines,...balanceVoiceLines,...orientationVoiceLines].map(line=>[line.id,line]));
 const stages=['foundation','bridge','challenge'];
 const taskStages = {
   model:'בניית הדגם', equation:'כתיבת משוואה', operation:'שינוי המשוואה', value:'מציאת הנעלם', proof:'בדיקה בהצבה'
 };
+const orientationScenes=['mission','legend','try','feedback'];
+const firstOrientation=()=>({scene:'mission',choice:null,object:0,fromExample:false});
 
-function initialRun(gameId,level,mode,input) {
+function restoredOrientation(raw, firstPractice) {
+  if(firstPractice)return firstOrientation();
+  if(!orientationScenes.includes(raw?.scene))return null;
+  const result={...firstOrientation(),scene:raw.scene,fromExample:raw.fromExample===true};
+  if(Number.isInteger(raw.object)&&raw.object>=0&&raw.object<3)result.object=raw.object;
+  if(raw.scene==='feedback'){
+    if([0,1].includes(raw.choice))result.choice=raw.choice;
+    else result.scene='try';
+  }
+  return result;
+}
+
+function initialRun(gameId,level,mode,input,familiar) {
   const free=mode==='free';
   const valid=input?.schema===1 && input.gameId===gameId && input.mode===mode && input.level===level &&
     Array.isArray(input.seeds) && input.seeds.length===(free?1:3) &&
@@ -42,6 +57,7 @@ function initialRun(gameId,level,mode,input) {
   return {schema:1,gameId,level,mode,seeds,index,phase,attempts,variant,views,settings:cleanSettings(p,raw.settings),
     exampleStep:Number.isSafeInteger(raw.exampleStep) ? Math.max(0,raw.exampleStep) : 0,
     reviewing:mode==='practice' && Object.hasOwn(taskStages,phase) && raw.reviewing===true,
+    orientation:restoredOrientation(raw.orientation,!valid&&!familiar&&mode==='practice'),
     answer:typeof raw.answer==='string'?raw.answer.slice(0,6):'',
     samples:samples&&Number.isSafeInteger(samples.draws)&&Number.isSafeInteger(samples.wins)&&
       samples.draws>=0&&samples.wins>=0&&samples.wins<=samples.draws?{draws:samples.draws,wins:samples.wins}:{draws:0,wins:0}};
@@ -58,17 +74,17 @@ function feedbackFor(p,read) {
   }
 }
 
-export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onSave,onFinish,onExit}) {
+export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,familiar=false,onSave,onFinish,onExit}) {
   const game=fiveGames.find(item=>item.id===gameId);
   if(!game||!['free','practice','placement'].includes(mode)||![0,1,2].includes(level)) throw new RangeError('Unknown math course route');
-  const free=mode==='free',run=initialRun(gameId,level,mode,draft);
+  const free=mode==='free',run=initialRun(gameId,level,mode,draft,familiar);
   let p,algebra,help=null,message='',disposed=false,saveTimer=0,completionSent=false,dragId=null;
   let raceTimer=0,earned=0;
   const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const aborted=new AbortController(),opt={signal:aborted.signal};
   const qs=sel=>root.querySelector(sel);
   const current=()=>run.attempts[run.index];
-  let example, steps=[];
+  let example, orientation, steps=[];
   if(mode==='practice'){
     const taskSignatures=new Set(run.seeds.map(seed=>problemSignature(makeFiveProblem(gameId,level,seed))));
     let demoSeed=(run.seeds[0]^0xa67632e5)>>>0;
@@ -79,9 +95,15 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
   const viewingExample=()=>run.phase==='intro'||run.reviewing;
   const frame=()=>steps[run.exampleStep];
   const frameView=()=>frame().view || readFive(example,frame().settings);
+  function orientationView(){
+    const {scene,object}=run.orientation;
+    if(scene==='feedback')return orientation.after;
+    return scene==='legend'&&orientation.legend[object]?.view || orientation.before;
+  }
   function setProblem(){
     p=makeFiveProblem(gameId,level,run.seeds[run.index],free,run.variant);
     algebra=fiveAlgebra(p);
+    orientation=null;
   }
   function persist() {
     clearTimeout(saveTimer);saveTimer=0;
@@ -106,27 +128,34 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
   function narration() {
     const phase=run.phase;
     let id;
-    if(viewingExample())id=frame().voiceId;
+    if(run.orientation){
+      const {scene,choice,object}=run.orientation;
+      if(scene==='legend')id=orientation.legend[object].voiceId || orientation.voice.legend;
+      else id=scene==='feedback'?orientation.voice.feedback[choice]:orientation.voice[scene];
+    }
+    else if(viewingExample())id=frame().voiceId;
     else if(help==='glossary')id='five-phase-glossary';
     else if(help==='peek'||help==='guided')id='five-phase-'+help;
     else if(help==='feedback')id='five-phase-retry';
     else if(help==='tip')id='five-phase-tip';
     else if(['equation','operation','value'].includes(phase))id='five-phase-'+phase;
     else if(phase==='proof'||phase==='summary')id='five-phase-'+phase;
-    else if(help==='guide'||free)id='five-'+gameId+'-intro';
+    else if(free)id='five-'+gameId+'-intro';
     else id='five-'+gameId+'-'+stages[level];
-    if(gameId==='linear'&&free&&help==='guide'&&!p.g.race)id='five-linear-bridge';
-    if(!viewingExample()&&p.g.race&&phase==='model'&&(!help||help==='guide'))id='five-linear-race';
-    if(!viewingExample()&&!help&&phase==='model'&&gameId==='balance')id=balanceModelVoice(p);
+    if(!run.orientation&&!viewingExample()&&phase==='model'){
+      if(p.g.race&&!help)id='five-linear-race';
+      if(!help&&gameId==='balance')id=balanceModelVoice(p);
+    }
     const line=voiceById.get(id) || window.AstroVoiceLines?.[id];
     if(line)api.setNarration?.({id,speaker:'kepler',text:line.text,guideId:'five-'+gameId+'-intro',auto:false});
   }
   function header() {
-    const atTask=!viewingExample()&&!free&&Object.hasOwn(taskStages,run.phase);
+    const atTask=!run.orientation&&!viewingExample()&&!free&&Object.hasOwn(taskStages,run.phase);
     const detail=atTask?'משימה '+(run.index+1)+' מתוך 3 · '+taskStages[run.phase]:
       free?'התנסות חופשית':mode==='placement'?'אתגר קפיצה':'שלב '+(level+1)+' · '+game.levels[level].title;
     return '<header class="fl-head">'+button('exit','→ חזרה','fl-back')+
       '<div class="fl-heading"><span>'+esc(detail)+'</span><h1>'+esc(game.title)+'</h1></div>'+
+      (!run.orientation&&run.phase!=='summary'?'<button type="button" class="fl-guide-entry" data-five-guide data-five-act="'+(mode==='practice'?'orientation-open':'guide')+'">מה עושים כאן?</button>':'')+
       '<academy-voice class="fl-voice"></academy-voice></header>';
   }
   function knob(c) {
@@ -153,7 +182,7 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
       p.controls.map(knob).join('')+
       (p.g.race?'<div class="fl-sample">'+button('race',reduceMotion.matches?'התקדמי שנייה':'הריצי את המרדף')+'</div>':'')+
       (gameId==='chance'?'<div class="fl-sample">'+button('sample','הגרילי 10 פעמים')+'<output data-five-sample>'+esc(sampleText())+'</output></div>':'')+'</section></div>'+
-      '<footer class="fl-foot">'+(mode==='practice'?button('review-example','חזרה לדוגמה'):button('guide','איך משחקות?'))+
+      '<footer class="fl-foot">'+(mode==='practice'?button('review-example','חזרה לדוגמה'):'')+
       (free?button('reset','איפוס הדגם'):button('tip','רמז')+button('check','בדקי את הדגם','fl-primary'))+'</footer>';
   }
   function algebraBody(){
@@ -181,6 +210,39 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
     if(gameId!=='balance')return readFive(p,p.solution).explanation;
     const {m,l}=balanceAlgebraView(p,'proof').result;
     return 'הצבנו '+m+' יחידות מסה בכל קופסה במאזניים המקוריים. בשתי הכפות התקבל אותו סכום, '+l+' יחידות בכל כף.';
+  }
+  function orientationBody(){
+    const {scene,choice,object,fromExample}=run.orientation, lesson=orientation;
+    const trial=scene==='try', outcome=scene==='feedback', mission=scene==='mission';
+    const hasExample=viewingExample();
+    // The prediction shows the unchanged instrument. Either choice performs
+    // the same experiment, so feedback describes what the child actually saw.
+    const heading=mission?lesson.question:scene==='legend'?'בחרי פריט להיכרות':trial?lesson.tryQuestion:'מה קרה בניסוי?';
+    const eyebrow=mission?'קפלר, מדריך המעבדה':scene==='legend'?'מפתח לאיור':trial?'ניסוי קטן':'תוצאת הניסוי';
+    let detail='';
+    if(mission)detail='<p id="fl-orient-detail" data-five-orientation-goal><strong>המטרה שלך</strong> '+esc(lesson.goal)+'</p>';
+    if(scene==='legend'){
+      detail='<dl class="fl-orient-key">'+lesson.legend.map((item,i)=>
+        '<div><dt><button type="button" data-five-orientation-object="'+i+'" aria-pressed="'+(i===object)+'" aria-controls="fl-key-'+i+'">'+
+        '<i aria-hidden="true" class="fl-orient-mark" data-mark="'+esc(item.mark)+'" data-color="'+esc(item.color)+'"></i>'+
+        '<span>'+esc(item.name)+'</span></button></dt><dd id="fl-key-'+i+'"'+(i===object?'':' hidden')+'>'+
+        (item.future?'<small>'+(free?'במעבדה שלך':'במשימה שלך')+'</small>':'')+esc(item.meaning)+'</dd></div>').join('')+'</dl>';
+    }
+    if(trial){
+      detail='<div class="fl-orient-options" role="group" aria-labelledby="fl-orient-title">'+lesson.choices.map((label,i)=>
+        '<button type="button" data-five-orientation-choice="'+i+'">'+esc(label)+'</button>').join('')+'</div>';
+    }
+    if(outcome)detail='<p id="fl-orient-detail" data-five-orientation-response>'+esc(lesson.feedback[choice])+'</p>';
+    const leave=hasExample?button('orientation-worked',fromExample?'חזרה לדוגמה':outcome?'לדוגמה המודרכת':'מעבר לדוגמה',outcome?'fl-primary':''):
+      button('orientation-return',free?'חזרה למעבדה':mode==='placement'?'חזרה לאתגר':'חזרה למשימה שלי',outcome?'fl-primary':'');
+    const controls=(outcome?button('orientation-retry','נסי שוב'):mission?'':button('orientation-back','חזרה'))+
+      (mission&&hasExample?button('begin',run.reviewing?'חזרה למשימה שלי':'ישר לתרגול'):'')+leave+
+      (mission?button('orientation-next','הכירי את הכלים','fl-primary'):scene==='legend'?button('orientation-next','נסי ניסוי קטן','fl-primary'):'');
+    return '<div class="fl-lesson fl-orientation" data-five-orientation="'+scene+'">'+
+      '<section class="fl-lesson-card fl-orient-card" aria-labelledby="fl-orient-title"><span class="fl-orient-label">'+eyebrow+'</span>'+
+      '<h2 tabindex="-1" data-five-focus id="fl-orient-title"'+(mission?' data-five-orientation-question':'')+
+      (mission||outcome?' aria-describedby="fl-orient-detail"':'')+'>'+esc(heading)+'</h2>'+detail+'</section>'+
+      display(orientationView())+'</div><footer class="fl-foot fl-lesson-nav fl-orient-nav">'+controls+'</footer>';
   }
   function introBody(){
     const step=frame(),i=run.exampleStep,final=i===steps.length-1;
@@ -217,16 +279,14 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
     const notes={
       glossary:'אגף הוא צד אחד של סימן השוויון. לשני האגפים יש אותו ערך. האות x מסמנת מספר שמחפשות. בהצבה מחליפות אותה במספר ובודקות אם השוויון מתקיים.',
       peek:run.phase==='proof'?proofExplanation():algebra.variable,
-      guided:guidedText, feedback:message, tip:stageHint,
-      guide:free?voiceById.get(p.g.race?'five-linear-race':'five-'+gameId+'-intro').text:
-        'הזיזי את המחוונים ובדקי את התוצאה באיור. אחרי שהדגם מתאים, נבנה משוואה ונבדוק אותה בהצבה. המחוונים פועלים גם בחצים של המקלדת.'
+      guided:guidedText, feedback:message, tip:stageHint
     };
     const note=notes[help];
     const showHint=retry&&!current().hint&&!free;
     return '<section class="fl-help"><div class="fl-note"><span>'+esc(game.title)+'</span><h2 data-five-focus tabindex="-1">'+title+'</h2><p>'+esc(note)+'</p></div>'+
       (glossary?'<div class="fl-expression">'+math('2x = 2 × x')+'<br>'+math('x² = x × x')+'</div>':'')+(showDiagram?display(taskView()):'')+(guidedEquation?'<div class="fl-expression">'+math(guidedEquation)+'</div>':'')+'</section><footer class="fl-foot">'+
       (showHint?button('tip','קבלי רמז'):hint?button('guided','הראי את הצעד'):'')+
-      (mode==='practice'&&((observing&&run.phase!=='proof')||help==='guide')?button('review-example','חזרה לדוגמה'):'')+
+      (mode==='practice'&&observing&&run.phase!=='proof'?button('review-example','חזרה לדוגמה'):'')+
       button('close-help',run.phase==='proof'?'חזרה לדרך הפתרון':'לחזור למשימה','fl-primary')+'</footer>';
   }
   function taskView(){
@@ -234,7 +294,12 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
   }
   function render(focus=false) {
     if(disposed)return;
-    const content=viewingExample()?introBody():help?helpBody():run.phase==='model'?modelBody():
+    if(run.orientation&&!orientation){
+      const variant=free?(run.variant==='race'?'race':'free'):'default';
+      orientation=fiveOrientation(gameId,level,variant);
+      run.orientation.object=Math.min(run.orientation.object,orientation.legend.length-1);
+    }
+    const content=run.orientation?orientationBody():viewingExample()?introBody():help?helpBody():run.phase==='model'?modelBody():
       run.phase==='proof'?proofBody():run.phase==='summary'?summaryBody():algebraBody();
     root.innerHTML='<section class="fl-lab" data-five-game="'+gameId+'" data-five-mode="'+mode+'" data-five-stage="'+run.phase+'"'+
       (help?' data-five-layer="'+help+'"':'')+'>'+header()+content+'</section>';
@@ -250,6 +315,13 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
   function updateDiagram(){
     const canvas=qs('[data-five-canvas]');
     if(!canvas)return;
+    if(run.orientation){
+      const view=orientationView();
+      drawFive(canvas,orientation.problem,view);
+      canvas.setAttribute('aria-label',view.description || view.reading);
+      qs('[data-five-reading]').textContent=view.reading;
+      return;
+    }
     const demo=viewingExample();
     const ex=demo?example:p, read=demo?frameView():taskView();
     drawFive(canvas,ex,read);
@@ -292,7 +364,7 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
   }
   function transition(phase) {
     stopRace();
-    run.phase=phase;run.reviewing=false;help=null;message='';persist();render(true);
+    run.phase=phase;run.reviewing=false;run.orientation=null;help=null;message='';persist();render(true);
   }
   function miss(text) {
     current().mistakes++;help='feedback';message=text;persist();render(true);
@@ -308,6 +380,11 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
     }
     current().complete=true;transition('proof');report();
   }
+  function moveOrientation(scene,choice=null){
+    run.orientation=scene?{...(run.orientation || firstOrientation()),scene,choice}:null;
+    help=null;
+    persist();render(true);
+  }
   const on=(name,handler)=>root.addEventListener(name,handler,opt);
   on('focusin',fitKeyboard);
   window.visualViewport?.addEventListener('resize',fitKeyboard,opt);
@@ -320,6 +397,18 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
   on('submit',e=>{if(e.target.hasAttribute('data-five-form')){e.preventDefault();completeAnswer();}});
   on('click',e=>{
     const b=e.target.closest('button');if(!b||!root.contains(b))return;
+    if(b.hasAttribute('data-five-orientation-choice')&&run.orientation?.scene==='try'){
+      const i=Number(b.dataset.fiveOrientationChoice);
+      if(i===0||i===1)moveOrientation('feedback',i);
+      return;
+    }
+    if(b.hasAttribute('data-five-orientation-object')&&run.orientation?.scene==='legend'){
+      const index=Number(b.dataset.fiveOrientationObject);
+      if(!orientation.legend[index])return;
+      run.orientation.object=index;
+      persist();render();
+      qs('[data-five-orientation-object="'+index+'"]')?.focus({preventScroll:true});return;
+    }
     if(b.dataset.fiveVariant && free && gameId==='linear'){
       if(b.dataset.fiveVariant===run.variant)return;
       stopRace();run.views[run.variant]={...run.settings};run.variant=b.dataset.fiveVariant==='race'?'race':'default';
@@ -346,6 +435,19 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
       qs('[data-five-focus]')?.focus({preventScroll:true});return;
     }
     if(act==='begin'&&viewingExample()){transition(run.reviewing?run.phase:'model');return;}
+    if(act==='orientation-open'||act==='guide'){
+      run.orientation={...firstOrientation(),fromExample:viewingExample()};
+      moveOrientation('mission');return;
+    }
+    if(run.orientation){
+      const scene=run.orientation.scene;
+      if(act==='orientation-next'&&scene==='mission')moveOrientation('legend');
+      else if(act==='orientation-next'&&scene==='legend')moveOrientation('try');
+      else if(act==='orientation-back')moveOrientation(scene==='try'?'legend':'mission');
+      else if(act==='orientation-retry')moveOrientation('try');
+      else if(act==='orientation-worked'||act==='orientation-return')moveOrientation(null);
+      return;
+    }
     if(act==='sign'){
       const field=qs('[data-five-answer]');
       run.answer=run.answer.startsWith('-')?run.answer.slice(1):'-'+run.answer;
@@ -385,14 +487,13 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
       else if(run.phase==='value')run.answer=String(algebra.target);
       persist();
     }
-    else if(act==='guide')help='guide';
     else if(act==='model-peek')help='peek';
     else if(act==='glossary')help='glossary';
     else if(act==='close-help')help=null;
     render(true);
   });
   function point(e){
-    if(gameId!=='graph'||run.phase!=='model'||viewingExample()||help||!e.target.matches('[data-five-canvas]'))return false;
+    if(gameId!=='graph'||run.phase!=='model'||viewingExample()||run.orientation||help||!e.target.matches('[data-five-canvas]'))return false;
     updateSettings(pointOnFiveMap(e.target,e));return true;
   }
   on('pointerdown',e=>{
