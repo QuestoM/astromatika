@@ -104,6 +104,70 @@ async function enter(page, field, value, height) {
   await page.keyboard.insertText(value);
 }
 
+async function checkSyncDuringNavigation(page, base) {
+  const errors = [];
+  const collect = error => errors.push(error.message);
+  page.on('pageerror', collect);
+  const stamp = Date.now();
+  try {
+    await page.evaluate(stamp => {
+      const fetchNormally = window.fetch.bind(window);
+      let leaving = false, hold = true;
+      window.addEventListener('pagehide', () => { leaving = true; }, {once:true});
+      window.addEventListener('pageshow', () => { leaving = false; });
+      window.fetch = async (url, options) => {
+        const path = new URL(url, location.href).pathname;
+        if (leaving && path.startsWith('/api/academy/progress/') && !options?.keepalive)
+          sessionStorage.setItem('qa.foreground-write-after-leaving', path);
+        const response = await fetchNormally(url, options);
+        if (hold && path === '/api/academy/progress') {
+          hold = false;
+          const parse = response.json.bind(response);
+          // Model a genuine response whose continuation is queued just as WebKit leaves this page.
+          response.json = async () => {
+            const data = await parse();
+            window.syncResponseHeld = true;
+            await new Promise(resolve => window.addEventListener('pagehide', resolve, {once:true}));
+            return data;
+          };
+        }
+        return response;
+      };
+      AstroAccounts.save('astromatika.station.v1', {track:'math', updatedAt:stamp});
+      AstroAccounts.sync().catch(() => {});
+    }, stamp);
+    await page.waitForFunction(() => window.syncResponseHeld);
+    await page.goto(base + '/math.html');
+    await page.waitForFunction(() => AstroAccounts.readyToPlay());
+    const saved = await page.evaluate(async () => {
+      await AstroAccounts.sync();
+      const result = await fetch('/api/academy/progress', {
+        headers: {'X-Academy-User': AstroAccounts.status().user.id}, cache:'no-store',
+      });
+      return (await result.json()).records.station?.value;
+    });
+    assert.equal(saved?.updatedAt, stamp, 'the pending station edit reached the server');
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('qa.foreground-write-after-leaving')), null);
+    // Back restores the previous document on engines that admit it to the bfcache.
+    // A restored document must verify its session again and resume accepting edits.
+    await Promise.all([
+      page.waitForResponse(r => new URL(r.url()).pathname === '/api/academy/session' && r.ok()),
+      page.goBack(),
+    ]);
+    await page.waitForFunction(() => AstroAccounts.readyToPlay());
+    const resumed = await page.evaluate(async stamp => {
+      AstroAccounts.save('astromatika.station.v1', {track:'typing', updatedAt:stamp});
+      await AstroAccounts.sync();
+      const res = await fetch('/api/academy/progress', { headers: {'X-Academy-User': AstroAccounts.scope()}, cache:'no-store' });
+      return (await res.json()).records.station?.value;
+    }, stamp + 1);
+    assert.equal(resumed?.updatedAt, stamp + 1, 'sync resumes after Back, including a cached page');
+    assert.deepEqual(errors, []);
+  } finally {
+    page.off('pageerror', collect);
+  }
+}
+
 async function run(engine, base, label) {
   const browser = await engine.launch(
     engine === chromium && process.env.PLAYWRIGHT_CHANNEL
@@ -175,6 +239,7 @@ async function run(engine, base, label) {
     assert.equal(await advance.innerText(), 'כניסה');
     await submit(advance, 'POST', 'login', 200);
     await continueGame().tap();
+    await checkSyncDuringNavigation(page, base);
 
     await open();
     await tap(action('delete'));
