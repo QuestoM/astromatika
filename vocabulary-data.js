@@ -4448,7 +4448,7 @@ bogey	שד
 wren	גדרון
 boomerang	בומרנג
 readiness	מוכנות
-attribute	תכונה
+attribute	לייחס, למשל לייחס הצלחה לתרגול
 intermission	הפסקה
 bile	מרה
 sanction	סנקציה
