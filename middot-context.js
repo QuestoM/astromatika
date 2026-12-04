@@ -79,7 +79,10 @@ function destination(card = '') {
   return index + '#knowledge/middot' + (card ? '/' + card : '');
 }
 function openInvitation(slot, invitation, trigger, options) {
-  if (opened || !window.AstroAccounts?.readyToPlay()) return;
+  if (opened?.open || !window.AstroAccounts?.readyToPlay()) return;
+  // Native Escape restores focus before the browser dispatches "close". A
+  // second activation can therefore arrive while the old layer awaits cleanup.
+  dismissOpen?.();
   const dialog=node('dialog','mdi-dialog');
   dialog.dataset.midInvitationDialog='';dialog.dir='rtl';dialog.setAttribute('aria-labelledby','mdi-title');
   const head=node('div','mdi-head');

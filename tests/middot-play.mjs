@@ -200,6 +200,34 @@ async function openNotebook(page,base,area) {
   return slot;
 }
 
+async function rapidReopen(tab, modal, touch, click) {
+  // Native dismissal restores the invitation button before the browser dispatches
+  // "close" on a later frame. Re-activate that same real button in between.
+  await modal.evaluate(previous => {
+    const trigger=document.querySelector('[data-mid-invite]');
+    window.middotReopenResult=null;
+    const observer=new MutationObserver(() => {
+      if (previous.open) return;
+      observer.disconnect();
+      trigger.click();
+      const current=document.querySelector('dialog[data-mid-invitation-dialog][open]');
+      const reopened=Boolean(current && current !== previous);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        window.middotReopenResult={
+          reopened, staysOpen:Boolean(current?.open && current.isConnected),
+          dialogs:document.querySelectorAll('dialog[data-mid-invitation-dialog][open]').length,
+        };
+      }));
+    });
+    observer.observe(previous,{attributes:true,attributeFilter:['open']});
+  });
+  if (touch) await click(modal.locator('[data-mid-close]'));
+  else await tab.keyboard.press('Escape');
+  await tab.waitForFunction(()=>window.middotReopenResult !== null);
+  assert.deepEqual(await tab.evaluate(()=>window.middotReopenResult),
+    {reopened:true,staysOpen:true,dialogs:1},'an immediate second activation opens and keeps exactly one fresh invitation');
+}
+
 async function checkInvites(main,base,pref,touch) {
   const context=main.context(), tab=await context.newPage();
   const click=interactions(touch), errors=[];
@@ -236,6 +264,7 @@ async function checkInvites(main,base,pref,touch) {
     const cue=inArea.find(v=>v.context===contextId);
     assert.equal(await modal.locator('.mdi-text').innerText(),cue.text);
     await listenTo(tab,modal.locator('.av-play'),cue.id,click);
+    await rapidReopen(tab,modal,touch,click);
     if (touch) await click(modal.locator('[data-mid-close]')); else await tab.keyboard.press('Escape');
     await modal.waitFor({state:'hidden'});
     assert.ok(await invite.evaluate(el=>el===document.activeElement),'closing returns focus to the offering activity');
