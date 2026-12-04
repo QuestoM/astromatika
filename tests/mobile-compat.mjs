@@ -10,6 +10,7 @@ import { checkKnowledge } from './knowledge-play.mjs';
 import { checkFiveTransfer } from './five-transfer-play.mjs';
 import { checkFiveRoad } from './five-road-play.mjs';
 import { checkFiveInstruments } from './five-instruments-play.mjs';
+import { checkFiveWalkthrough } from './five-walkthrough-play.mjs';
 import { checkFeelings } from './feelings-play.mjs';
 import { checkMiddot } from './middot-play.mjs';
 
@@ -489,6 +490,7 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
       discoveries: () => checkDiscoveries(browser, base, { ...descriptor, viewport: portrait, screen: portrait }, landscape),
       times: () => checkTimesRoom(browser, base, { ...descriptor, viewport: portrait, screen: portrait }, landscape),
       fiveTransfer: () => checkFiveTransfer(browser, base, { ...descriptor, viewport: landscape, screen: landscape }),
+      fiveWalkthrough: () => checkFiveWalkthrough(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
       fiveInstruments: () => checkFiveInstruments(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
       fiveRoad: () => checkFiveRoad(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
       knowledge: () => checkKnowledge(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),

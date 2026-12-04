@@ -64,7 +64,14 @@ export async function checkFiveInstruments(browser,base,profile={}) {
       }
     }
     await page.goto(base+'#five/graph/play/1');
-    await tap(act('demo'));await tap(act('begin'));
+    const example = page.locator('[data-five-example-scene]');
+    await example.waitFor();
+    assert.equal(await example.getAttribute('data-five-example-scene'),'start');
+    await tap(act('demo'));
+    assert.equal(await example.getAttribute('data-five-example-scene'),'nearby');
+    await tap(act('demo'));
+    assert.equal(await example.getAttribute('data-five-example-scene'),'verify');
+    await tap(act('begin'));
     await tap(act('check'));await page.locator('[data-five-layer="feedback"]').waitFor();
     await tap(act('tip'));await tap(act('guided'));await tap(act('close-help'));await tap(act('check'));
     await page.locator('[data-five-stage="equation"]').waitFor();

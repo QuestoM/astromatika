@@ -35,7 +35,7 @@ export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
   }
   function speak(id) {
     const {text,character} = narrations.get(id);
-    api.setNarration({id,text,speaker:character});
+    api.setNarration({id,text,speaker:character,auto:false});
   }
   function fitKeyboard() {
     const page = root.querySelector('.ft-page');

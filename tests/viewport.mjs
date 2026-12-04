@@ -15,6 +15,7 @@ import { checkFivePuzzles } from './five-puzzles.mjs';
 import { checkFiveTransfer } from './five-transfer-play.mjs';
 import { checkFiveRoad } from './five-road-play.mjs';
 import { checkFiveInstruments } from './five-instruments-play.mjs';
+import { checkFiveWalkthrough } from './five-walkthrough-play.mjs';
 import { checkDiscoveries } from './discovery-play.mjs';
 import { checkKnowledge } from './knowledge-play.mjs';
 import { checkFeelings } from './feelings-play.mjs';
@@ -206,6 +207,7 @@ try {
   await checkKnowledge(browser, base);
   await checkFiveRoad(browser, base);
   await checkFiveInstruments(browser, base);
+  await checkFiveWalkthrough(browser, base);
   await checkFiveTransfer(browser, base);
   await checkTimesRoom(browser, base);
   await checkFeelings(browser, base);

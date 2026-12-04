@@ -80,6 +80,7 @@ export async function checkScience(browser, base) {
     const phase = name => page.locator('.sc-app[data-phase="lesson-' + name + '"]');
     const target = scenario(scene, { index: 0 });
     await phase('intro').waitFor();
+    assert.ok((await page.locator('.sc-panel h2').innerText()).includes('?'), 'The tour opens with its investigation question');
     await action('lesson-start').click();
     await phase('observe').waitFor();
     await action('play').click();
@@ -103,6 +104,8 @@ export async function checkScience(browser, base) {
       const preview = await canvas.evaluate(c => c.toDataURL());
       assert.notEqual(preview, baseline, 'The moon changes while scrubbing, before running measurement B');
       assert.match(unisolate(await page.locator('.sc-reading').innerText()), /ירח מתמלא.*85%/);
+      assert.equal(await page.locator('.sc-visible [data-target]').getAttribute('data-reached'), 'false');
+      assert.match(unisolate(await page.locator('.sc-visible [data-target]').innerText()), /14\.8/);
       await page.reload();
       await phase('change').waitFor();
       assert.equal((await record(area, scene.id)).lesson.params.phase, 3);
@@ -118,6 +121,7 @@ export async function checkScience(browser, base) {
       await page.mouse.up();
       assert.equal(await slider.inputValue(), '4', 'Dragging the moon in its orbit also updates the slider');
       assert.match(unisolate(await page.locator('.sc-reading').innerText()), /ירח מלא.*100%/);
+      assert.equal(await page.locator('.sc-visible [data-target]').getAttribute('data-reached'), 'true');
       await drag(4, 5); // 18.5 days: waxing and waning have the same fraction but different phases.
       assert.match(unisolate(await page.locator('.sc-reading').innerText()), /ירח מתמעט.*85%/);
       assert.match(await action('lesson-run').innerText(), /כווני בשבילי/);
@@ -134,6 +138,11 @@ export async function checkScience(browser, base) {
     const explanation = unisolate(await phase('explain').textContent());
     assert.ok(explanation.includes('לפני השינוי · ' + scene.readout(target.a, scene.duration)));
     assert.ok(explanation.includes('אחרי השינוי · ' + scene.readout(target.b, scene.duration)));
+    for (const side of ['a', 'b']) {
+      await action('side-' + side).click();
+      assert.equal(await action('side-' + side).getAttribute('aria-pressed'), 'true');
+      assert.equal(unisolate(await page.locator('.sc-reading').innerText()), scene.readout(target[side], scene.duration));
+    }
     await fits();
     await action('lesson-finish').click();
     await page.waitForURL(url => url.hash === '#' + area + '/' + scene.id + '/mission');

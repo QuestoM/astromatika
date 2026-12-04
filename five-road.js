@@ -8,9 +8,9 @@ const images = {
   scale:'knowledge/invention', chance:'supply-depot', growth:'knowledge/patterns',
 };
 const previews = {
-  linear:'מחירון, מרדף ומשוואת מפגש.', balance:'מכפות המאזניים לפתרון משוואה.',
-  graph:'ניווט בעזרת זוגות מספרים.', scale:'איך דגם משנה אורך ושטח?',
-  chance:'מנבאות מה יֵצא משק ההגרלה.', growth:'בונות כלל לדגם של אריחים.',
+  linear:'מתי הרכב המהיר ידביק את מי שיצא לפניו?', balance:'כמה שוקלת קופסה סגורה?',
+  graph:'איך מוצאים כתובת בעזרת שני מספרים?', scale:'אם מכפילים אורך של דגם, מה קורה לשטח?',
+  chance:'איך משנים את הסיכוי לשלוף כוכב מהשק?', growth:'כמה אריחים נצטרך לדגם הבא?',
 };
 const art = game => './assets/' + images[game.id] + '.webp';
 const link = (href, copy, cls = 'fr-link') => '<a class="' + cls + '" href="' + href + '">' + copy + '</a>';
@@ -60,7 +60,7 @@ export function mountFiveRoad(root, api) {
 
   function speak(id) {
     const line = fiveRoadGuides.find(guide => guide.id === id);
-    api.setNarration({id:line.id, speaker:line.character, text:line.text});
+    api.setNarration({id:line.id, speaker:line.character, text:line.text, auto:false});
   }
 
   function mapView() {
@@ -72,7 +72,7 @@ export function mountFiveRoad(root, api) {
       const stateLabel = count ? count + ' מתוך ' + game.levels.length + ' הושלמו' : level ? 'פתוח עד שלב ' + (level + 1) : 'שלב 1 פתוח';
       return '<a class="fr-card" href="' + gameHref(game.id) + '" data-fr-game="' + game.id + '">' +
         '<img src="' + art(game) + '" alt=""><span class="fr-card-copy"><strong>' + game.title + '</strong>' +
-        '<span>' + (compact.matches ? previews[game.id] : game.description) + '</span><small>' + stateLabel + '</small></span><b aria-hidden="true">←</b></a>';
+        '<span>' + previews[game.id] + '</span><small>' + stateLabel + '</small></span><b aria-hidden="true">←</b></a>';
     }).join('');
     const pages = compact.matches ? '<div class="fr-pages" aria-label="עמודי המשחקים">' +
       '<button type="button" data-fr-page aria-controls="fr-list">' + (page ? 'לשלושה הקודמים →' : 'לשלושה הבאים ←') + '</button>' +
@@ -80,7 +80,7 @@ export function mountFiveRoad(root, api) {
     const summary = total ? '<span class="fr-total">' + total + ' מתוך ' + fiveLevelCount + ' שלבים הושלמו</span>' : '';
     const resume = progress.last ? link('#five/resume','המשיכי במשימה השמורה','fr-primary') : '';
     return '<div class="fr-road fr-map" data-fr-screen="map"><header class="fr-map-head"><div>' +
-      '<h1 tabindex="-1">הדרך ל־5 יחידות</h1><p>שישה משחקים שמכינים אותך לרעיונות מתמטיים שתפגשי בתיכון.</p></div>' +
+      '<h1 tabindex="-1">הדרך ל־5 יחידות</h1><p>בחרי שאלה שמסקרנת אותך. קפלר ידגים, ואז תקבלי חידה משלך.</p></div>' +
       '<div class="fr-map-tools">' + resume + summary + '</div></header>' +
       '<div class="fr-map-list" id="fr-list">' + cards + '</div><footer class="fr-bottom">' +
       link('./math.html','→ לכוכבי החידות') + pages + '</footer></div>';
@@ -96,14 +96,14 @@ export function mountFiveRoad(root, api) {
       const jumpDraft = locked && progress.drafts[fiveTaskKey(game.id, i - 1, 'placement')];
       const status = locked ? (jumpDraft ? 'המשיכי באתגר הקפיצה' : 'אתגר קפיצה לפתיחה') :
         practice ? 'המשיכי מהשמירה' : done.includes(i) ? 'הושלם · שחקי שוב' :
-        i > 0 && (progress.placement[game.id] || 0) >= i ? 'פתוח בזכות קפיצה' : 'פתוח למשחק';
+        i > 0 && (progress.placement[game.id] || 0) >= i ? 'פתוח בזכות קפיצה' : 'דוגמה עם קפלר ואז תורך';
       return '<a class="fr-level" data-fr-level="' + (i + 1) + '" data-open="' + !locked + '" href="' +
         gameHref(game.id) + '/' + mode + '/' + (i + 1) + '"><span class="fr-number" aria-label="שלב ' +
         (i + 1) + '">' + (i + 1) + '</span><span><strong>' + level.title + '</strong><small>' + status +
         '</small></span><b aria-hidden="true">←</b></a>';
     }).join('');
     return '<div class="fr-road fr-detail" data-fr-screen="levels"><header class="fr-game-head" style="--fr-art:url(' +
-      art(game) + ')"><div><h1 tabindex="-1">' + game.title + '</h1><p>' + game.description +
+      art(game) + ')"><div><h1 tabindex="-1">' + game.title + '</h1><p>' + previews[game.id] +
       '</p></div></header><section class="fr-detail-body"><div class="fr-section-head"><h2>בחרי שלב</h2>' +
       link(gameHref(game.id) + '/free','התנסות חופשית','fr-free') + '</div><div class="fr-levels">' + rows +
       '</div><p class="fr-rule">שתי תשובות נכונות מתוך שלוש פותחות את השלב הבא. אפשר גם לקפוץ לשלב מתקדם.</p></section>' +

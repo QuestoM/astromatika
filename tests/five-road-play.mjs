@@ -23,6 +23,39 @@ export async function checkFiveRoad(browser, base, profile = {}) {
     }, {key,phase,index});
     return (await summary()).drafts[key];
   }
+  async function checkAnswerKeyboard(algebra) {
+    const original=page.viewportSize();
+    await page.setViewportSize({width:Math.max(original.width,original.height),height:Math.min(original.width,original.height)});
+    const answer=page.locator('[data-five-answer]');
+    await answer.focus();
+    for(const height of [240,150]) {
+      await page.evaluate(async height=>{
+        Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>height});
+        visualViewport.dispatchEvent(new Event('resize'));
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      },height);
+      const compact=page.locator('[data-five-keyboard]');
+      await compact.waitFor();
+      assert.equal(await compact.locator('.fl-expression').innerText(),algebra.reduced);
+      for(const selector of ['.fl-expression','[data-five-answer]','[data-five-act="answer"]','[data-five-act="dismiss-keyboard"]']) {
+        const reachable=await compact.locator(selector).evaluate(node=>{
+          const r=node.getBoundingClientRect(), v=visualViewport;
+          const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+          return r.width>0 && r.height>0 && r.left>=v.offsetLeft-1 && r.right<=v.offsetLeft+v.width+1 &&
+            r.top>=v.offsetTop-1 && r.bottom<=v.offsetTop+v.height+1 && node.contains(hit);
+        });
+        assert.ok(reachable,selector+' must fit above the keyboard at '+height+'px');
+      }
+    }
+    await act('dismiss-keyboard');
+    await page.evaluate(()=>{
+      delete visualViewport.height;
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
+    assert.equal(await answer.inputValue(),String(algebra.target));
+    assert.equal(await answer.evaluate(field=>document.activeElement===field),false);
+    await page.setViewportSize(original);
+  }
   async function solveModel(mode, level, index, reload) {
     const key='balance/'+level+'/'+mode;
     await stage('model');
@@ -50,6 +83,7 @@ export async function checkFiveRoad(browser, base, profile = {}) {
     await activate(page.getByRole('button',{name:algebra.actions[0],exact:true}));
     await stage('value');
     await page.locator('[data-five-answer]').fill(String(algebra.target));
+    if(profile.hasTouch && mode==='placement' && index===0) await checkAnswerKeyboard(algebra);
     await act('answer');
     await stage('proof');
     await act('next');

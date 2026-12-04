@@ -152,3 +152,72 @@
 .fl-variants {display:flex;gap:6px;}
 .fl-variants button {flex:1;min-height:31px;font-size:13px;padding:4px 7px;}
 .fl-variants [aria-pressed=true] {background:#514267;color:#fff;border-color:#514267;}
+
+/* A worked example keeps its instructions, instrument and next move together. */
+.fl-lab:has(.fl-lesson) { grid-template-rows:auto minmax(0,1fr) auto; }
+.fl-lesson {
+  min-width:0; min-height:0; display:grid;
+  grid-template-columns:minmax(0,.82fr) minmax(0,1.55fr);
+  gap:clamp(8px,1.35cqw,20px); padding:clamp(6px,1.65cqh,18px) clamp(8px,1.7cqw,22px);
+}
+.fl-lesson-card {
+  min-width:0; min-height:0; display:flex; flex-direction:column; justify-content:center;
+  align-items:stretch; gap:clamp(7px,1.8cqh,18px); padding:clamp(12px,2.3cqw,34px);
+  border:1px solid #d9d4cb; border-radius:14px; background:#fffaf1;
+}
+.fl-lesson-position { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:2px 6px; color:#4d4770; font-size:clamp(13px,1.5cqw,17px); font-weight:650; }
+.fl-lesson-meter { display:flex; gap:4px; height:5px; color:#5d5888; }
+.fl-lesson-meter i { flex:1; background:#ded8e5; border-radius:10px; }
+.fl-lesson-meter i.is-filled { background:currentColor; }
+.fl-lesson-card h2 { color:#25394b; font-size:clamp(20px,min(3.1cqw,6cqh),38px); line-height:1.15; letter-spacing:-.025em; }
+.fl-lesson-card p { color:#344253; font-size:clamp(16px,min(2.15cqw,4.1cqh),24px); line-height:1.46; }
+.fl-lesson-equation {
+  text-align:center; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.18;
+  font-size:clamp(18px,min(2.9cqw,5.2cqh),32px); color:#284b52; background:#e4f1eb; border-radius:9px; padding:6px 8px;
+}
+.fl-lesson .fl-monitor { border-radius:14px; }
+.fl-lesson figcaption { padding:clamp(6px,1.35cqh,13px) 8px; line-height:1.22; font-size:clamp(14px,1.8cqw,22px); }
+.fl-lesson-nav { justify-content:flex-start; }
+.fl-lesson-nav button { min-height:44px; padding:7px clamp(9px,1.7cqw,22px); }
+.fl-lesson-nav .fl-primary { margin-inline-start:auto; }
+.fl-control-cue { color:#35585a; font-weight:550; font-size:clamp(14px,1.6cqw,18px); line-height:1.32; }
+
+@container five-lab (max-width:580px) and (min-height:345px) {
+  .fl-lesson { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr); gap:6px; padding:5px 7px; }
+  .fl-lesson-card { border-radius:10px; padding:8px 12px; gap:5px; }
+  .fl-lesson-card h2 { font-size:20px; }
+  .fl-lesson-card p { font-size:16px; line-height:1.28; }
+  .fl-lesson-meter { height:3px; }
+  .fl-lesson-equation { font-size:18px; padding:3px 6px; }
+  .fl-lesson figcaption { font-size:14px; padding:5px 6px; }
+}
+@container five-lab (max-width:430px) {
+  .fl-lesson-nav { gap:4px; padding-inline:6px; }
+  .fl-lesson-nav button { min-width:0; min-height:44px; font-size:13px; line-height:1.16; padding:4px 6px; }
+  .fl-control-cue { font-size:13px; line-height:1.2; }
+}
+@container five-lab (max-height:344px) {
+  .fl-lesson { grid-template-columns:minmax(0,.87fr) minmax(0,1.14fr); gap:5px; padding:4px 6px; }
+  .fl-lesson-card { gap:4px; padding:5px 9px; border-radius:8px; }
+  .fl-lesson-position { font-size:12px; }
+  .fl-lesson-meter { height:3px; }
+  .fl-lesson-card h2 { font-size:17px; }
+  .fl-lesson-card p { font-size:14px; line-height:1.22; }
+  .fl-lesson-equation { padding:3px; font-size:16px; }
+  .fl-lesson figcaption { padding:4px; font-size:13px; }
+  .fl-lesson-nav button { min-height:40px; font-size:13px; padding:3px 8px; }
+  .fl-control-cue { font-size:13px; line-height:1.13; }
+}
+
+.fl-lab .fl-dismiss-keyboard { display:none; }
+#content.fr-main:has(.fl-lab[data-five-keyboard]) { padding-block:0; }
+body:has(.fl-lab[data-five-keyboard]) .station-footer { display:none; }
+.fl-lab[data-five-keyboard] { grid-template-rows:minmax(0,1fr); }
+.fl-lab[data-five-keyboard] :is(.fl-head,.fl-foot,.fl-note) { display:none; }
+.fl-lab[data-five-keyboard] .fl-paper { width:100%; align-self:stretch; padding:2px 5px; gap:3px; align-content:center; }
+.fl-lab[data-five-keyboard] .fl-expression { padding:2px 4px; font-size:clamp(15px,3.5cqw,20px); }
+.fl-lab[data-five-keyboard] .fl-answer { gap:5px; flex-wrap:wrap; }
+.fl-lab[data-five-keyboard] .fl-answer :is(input,button) { min-height:33px; padding:3px 6px; }
+.fl-lab[data-five-keyboard] .fl-answer input { font-size:16px; }
+.fl-lab[data-five-keyboard] .fl-answer button { font-size:13px; }
+.fl-lab[data-five-keyboard] .fl-dismiss-keyboard { display:inline-flex; }
