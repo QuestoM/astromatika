@@ -10,7 +10,10 @@ export async function checkFiveTransfer(browser, base, options = {}) {
     const click = (id) => room.locator('[data-ft="'+id+'"]').click();
     const stage = value => page.locator('[data-ft-phase="'+value+'"]').waitFor();
     async function fits() {
-      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
       const problem = await room.evaluate(root => {
         for(const el of root.querySelectorAll('button,input,h1,.ft-feedback,.ft-prompt,.ft-equation')) {
           const rect=el.getBoundingClientRect(); if(!rect.width || !rect.height) continue;
