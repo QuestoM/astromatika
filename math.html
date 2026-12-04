@@ -1986,7 +1986,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       <div class="ap-world-banner" style="--world:${w.color};--world-light:${w.tint}">
         <img src="${embeddedPlanets[world]}" alt=""><h2>${w.name}</h2>
       </div>
-      <div class="ap-body ap-route-body">
+      <form class="ap-body ap-route-body">
         <fieldset class="ap-route-picker"><legend>בחרי מסלול</legend>
           <div class="ap-course-options">
             ${routeCard('classic', 'חידות הכוכב', preview.classic, w.icon, !initialField)}
@@ -1998,17 +1998,18 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
           <details class="ap-example"><summary>${svg("book", 17)}<span class="ap-show-example">ראי דוגמה</span><span class="ap-hide-example">חזרה לשלבים</span></summary><div data-example></div></details>
           <div class="ap-levels"></div>
         </section>
-      </div>`);
+      </form>`);
     const picker = dialog.querySelector(".ap-route-picker");
-    const isField = () => picker.querySelector("input:checked").value === "field";
+    const fieldCourse = picker.querySelector('input[value="field"]');
     const example = dialog.querySelector(".ap-example");
     function updateStageTitle() {
+      if (!dialog.open) return;
       dialog.querySelector("#course-stages-title").textContent = example.open
-        ? "דוגמה פתורה" : isField() ? "שלבי משימת השטח" : "שלבי חידות הכוכב";
+        ? "דוגמה פתורה" : fieldCourse.checked ? "שלבי משימת השטח" : "שלבי חידות הכוכב";
     }
     example.addEventListener("toggle", updateStageTitle);
     function renderLevels() {
-      const field = isField(), info = field ? station : w;
+      const field = fieldCourse.checked, info = field ? station : w;
       updateStageTitle();
       dialog.querySelector("[data-example]").innerHTML = `<p class="ap-world-desc">${info.intro}</p><bdi dir="ltr">${info.example}</bdi><p>${info.solution}</p>`;
       dialog.querySelector(".ap-levels").innerHTML = info.levels.map((description, level) => {
@@ -2023,19 +2024,19 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     picker.addEventListener("change", () => {
       example.open = false;
       renderLevels();
-      window.AstroVoice.setNarration({ id: isField() ? 'math-field' : 'math-' + preview.guide, speaker: 'kepler' }, dialog);
+      window.AstroVoice.setNarration({ id: fieldCourse.checked ? 'math-field' : 'math-' + preview.guide, speaker: 'kepler' }, dialog);
     });
     dialog.querySelector(".ap-levels").addEventListener("click", event => {
       const button = event.target.closest("[data-level]");
       if (button) {
+        const field = fieldCourse.checked;
         dialog.close();
-        start2(Number(button.dataset.level), isField());
+        start2(Number(button.dataset.level), field);
       }
     });
     renderLevels();
     window.AstroVoice.setNarration({
-      id: 'math-routes-' + preview.guide, guideId: 'math-map', speaker: 'kepler',
-      text: 'בחרי מסלול. חידות הכוכב. ' + preview.classic + ' משימת שטח. ' + preview.field
+      id: 'math-routes-' + preview.guide, guideId: 'math-map', speaker: 'kepler'
     }, dialog);
   }
   function showBadges(stats2) {

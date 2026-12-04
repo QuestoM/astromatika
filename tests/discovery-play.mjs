@@ -12,10 +12,12 @@ async function activate(control, touch) {
 // A control can be "visible" to Playwright while clipped by a non-scrolling
 // parent or covered by art. Check the actual hit target before the driver acts.
 async function reachable(control, message) {
-  await control.waitFor();
-  const hit = await control.evaluate(async el => {
+  await control.page().evaluate(async () => {
     await document.fonts.ready;
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await control.waitFor();
+  const hit = await control.evaluate(el => {
     const r = el.getBoundingClientRect();
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
     return {
@@ -28,6 +30,29 @@ async function reachable(control, message) {
   });
   assert.ok(hit.inside && hit.target, message + ': ' + JSON.stringify(hit));
   return hit;
+}
+
+async function checkCourseReplacement(page, base) {
+  await page.goto(base + 'math.html?world=0');
+  const picker = page.locator('dialog[open] .ap-route-picker');
+  await picker.locator('[value="field"]').check();
+  const selections = await picker.evaluate(async el => {
+    const outgoing = el.closest('dialog');
+    const example = outgoing.querySelector('details');
+    const toggled = () => new Promise(resolve => example.addEventListener('toggle', resolve, { once: true }));
+    const opened = toggled();
+    example.open = true;
+    await opened;
+    // Replace a world while its native details-toggle and dialog-close tasks are still queued.
+    const closed = toggled();
+    example.open = false;
+    outgoing.close();
+    document.querySelector('[data-world="1"]').click();
+    const incoming = document.querySelector('dialog[open]');
+    await closed;
+    return [el.querySelector('input:checked')?.value, incoming.querySelector('input:checked')?.value];
+  });
+  assert.deepEqual(selections, ['field', 'classic'], 'replacing a course picker preserves each world’s own selection');
 }
 
 async function courses(page, base, touch, landscape) {
@@ -279,8 +304,13 @@ export async function checkDiscoveries(browser, base, profile = {}, landscape) {
   });
   try {
     const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', error => {
+      const trace = page.url() + '\n' + (error.stack || error.message);
+      errors.push(trace);
+      console.error(trace);
+    });
     await page.bringToFront();
+    await checkCourseReplacement(page, base);
     await courses(page, base, profile.hasTouch, landscape);
     await toys(page, base, profile.hasTouch, landscape);
     await otherHidingPlaces(page, base, profile.hasTouch);
