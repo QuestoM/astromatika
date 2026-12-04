@@ -154,21 +154,33 @@ async function readBoth(page,room,action,click,landscape,portrait) {
   if (landscape) await rotate(page,portrait);
 }
 
+// A response held by the test keeps the loading control stable, even on a
+// fast localhost connection or when the browser has a previous cached visit.
+async function withDelayedReaderCSS(page,enter,inspectLoading) {
+  const stylesheet=/\/middot\.css(?:\?|$)/;
+  let release;
+  const blocked=new Promise(resolve=>{release=resolve;});
+  const hold=async route=>{await blocked;await route.continue();};
+  await page.route(stylesheet,hold);
+  try {
+    await Promise.all([page.waitForRequest(stylesheet),enter()]);
+    await page.locator('.st-loading [data-mdt-action=exit]').waitFor();
+    await inspectLoading();
+  } finally {
+    release();await page.unroute(stylesheet,hold);
+  }
+}
+
 async function openColdShelf(page,door,click) {
   // On a slow connection the old layout paginated unstyled Hebrew into 242
   // sheets and briefly put the word "מה" alone on the child's first screen.
-  let releaseCSS;
-  const blocked=new Promise(resolve=>{releaseCSS=resolve;});
-  const stylesheet=/\/middot\.css(?:\?|$)/;
-  await page.route(stylesheet,async route=>{await blocked;await route.continue();});
-  try {
-    await Promise.all([page.waitForRequest(stylesheet),click(door)]);
-    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  await withDelayedReaderCSS(page,()=>click(door),async()=>{
     assert.equal(await page.locator('[data-mdt-stage=library] .kn-passage:visible').count(),0,
       'a cold start never presents unstyled pages as the story library');
-  } finally {releaseCSS();}
+    assert.equal(await page.locator('.st-loading [data-mdt-action=exit]').getAttribute('href'),'#knowledge',
+      'a cold shelf returns to the regular knowledge hub');
+  });
   await page.locator('[data-mdt-stage=library] [data-mdt-card]').first().waitFor();
-  await page.unroute(stylesheet);
 }
 
 async function checkConsent(page,base,room,click) {
@@ -376,9 +388,14 @@ async function checkInvites(main,base,pref,touch) {
     await inFresh(other);
     const story=fresh.locator('[data-mid-story]');
     const href=await story.getAttribute('href');
-    await inFresh(story);
+    await withDelayedReaderCSS(fresh,()=>inFresh(story),async()=>{
+      const loadingBack=fresh.locator('.st-loading [data-mdt-action=exit]');
+      await reachable(loadingBack);
+      assert.equal(await loadingBack.getAttribute('href'),'#astronomy/notebook',
+        'an invitation preserves the originating notebook before the reader stylesheet arrives');
+    });
     assert.equal(new URL(fresh.url()).hash,href);
-    const back=fresh.locator('[data-mdt-action=exit]');
+    const back=fresh.locator('[data-mdt-stage=scene] [data-mdt-action=exit]');
     await back.waitFor();
     assert.equal(await back.getAttribute('href'),'#astronomy/notebook');
     await inFresh(back);

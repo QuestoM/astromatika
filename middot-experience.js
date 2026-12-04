@@ -47,6 +47,11 @@ export function mountMiddot(root, api) {
   const trail = [];
   let disposed = false, styled = false;
 
+  function exitLink() {
+    if (!card) return link('#knowledge', 'לבית הסקרנות', 'exit');
+    return link(returnTo || hub, returnTo ? 'בחזרה לפעילות' : 'לכל הסיפורים', 'exit');
+  }
+
   function choose(index) {
     const item = card.choices[index];
     const pressed = stage === 'compare' && !both && selected === index;
@@ -88,7 +93,7 @@ export function mountMiddot(root, api) {
       esc(item.id) + '" href="' + hub + '/' + esc(item.id) + '"><span><small>' + esc(item.setting) +
       '</small><strong>' + esc(item.title) + '</strong></span><i aria-hidden="true">←</i></a>').join('');
     return {
-      bar: link('#knowledge', 'לבית הסקרנות', 'exit') + select,
+      bar: exitLink() + select,
       heading:middotLibrary.title, passage:'<p>' + esc(middotLibrary.intro) + '</p>' + stories,
       aside:'הסיפורים', detail:'', voice:'middot-guide',
       footer:link(hub + '/together', 'ניסוי בשניים', 'together', 'mdt-together') + '<div data-middot-preference></div>',
@@ -131,7 +136,7 @@ export function mountMiddot(root, api) {
     return {
       bar: action('back', '→ חזרה') + '<span class="mdt-context">' + esc(card.setting) + '</span>' + action('pass','לסיפור אחר'),
       heading, passage, aside:card.title, detail:'', voice,
-      footer:link(returnTo || hub, returnTo ? 'בחזרה לפעילות' : 'לכל הסיפורים', 'exit') +
+      footer:exitLink() +
         (stage === 'scene' ? ask : ''),
     };
   }
@@ -202,7 +207,7 @@ export function mountMiddot(root, api) {
   root.addEventListener('click', handleClick);
   root.addEventListener('change', handleFilter);
   root.innerHTML = '<div class="st-loading"><p role="status">פותחות את הסיפורים…</p>' +
-    link('#knowledge', 'לבית הסקרנות', 'exit') + '</div>';
+    exitLink() + '</div>';
   style().then(loaded => {
     if (disposed) return;
     styled = loaded;
