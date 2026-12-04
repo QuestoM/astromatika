@@ -52,7 +52,7 @@ test('every indexed word contains audible speech within its own decoded interval
   const directory = new URL('../assets/english/pronunciation/', import.meta.url);
   const tracks = JSON.parse(await readFile(new URL('index.json', directory), 'utf8'));
   const sampleRate = 16000;
-  // The quietest mastered word measured -37 dBFS RMS. Misaligned silence measured below -53.
+  // The mastered words measure above -38 dBFS RMS. Two misaligned slices measured below -53.
   // A -45 dBFS threshold lets soft speech pass while catching those near-silent slices.
   const minimumRms = 10 ** (-45 / 20);
   async function checkNextTrack() {
