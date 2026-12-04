@@ -1,4 +1,4 @@
-import { ApiError, CLOUD_ORIGIN, DOMAINS, MAX_DOC, checkOrigin, fail, readJson, versions } from './protocol.js';
+import { ApiError, CLOUD_ORIGIN, DOMAINS, docLimit, checkOrigin, fail, readJson, versions } from './protocol.js';
 import { authenticate, cookie, deleteAccount, hasSessionCookie, login, logout, register, user } from './accounts.js';
 import { getProgress, putProgress } from './progress.js';
 import { openAccountTable } from './store.js';
@@ -35,7 +35,7 @@ export function createHandler({store=openAccountTable,now=Date.now,pepper=()=>pr
         return {...json(200,{ok:true,user:null}),cookies:[cookie()]};
       }
       if(!doc)return json(200,await getProgress(db,auth,versions(request)));
-      return json(200,await putProgress(db,auth,doc,await readJson(request,MAX_DOC+256)));
+      return json(200,await putProgress(db,auth,doc,await readJson(request,docLimit(doc)+256)));
     }catch(e){
       if(e instanceof ApiError)return json(e.status,{error:e.code,...e.extra},e.headers);
       // Never return exception messages, request payloads, credentials, or table connection details.

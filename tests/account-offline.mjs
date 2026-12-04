@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
 import { localAccountSite } from './account-local-fixture.mjs';
+import { checkPhysicsUnlock } from './physics-progression-play.mjs';
 
 const fixture = await localAccountSite();
 const key = 'astromatika.progress.v1';
@@ -94,6 +95,8 @@ try {
   const science = await b.evaluate(() => AstroAccounts.load('astromatika.physics.v1'));
   assert.deepEqual(Object.keys(science.scenes).sort(), ['inertia', 'lever-balance']);
   assert.equal(science.last, 'lever-balance');
+
+  await checkPhysicsUnlock(a, b, fixture.base);
 
   // Logout can join an upload which already passed the math domain. Delay its
   // typing PUT until another math checkpoint is queued, then confirm both writes.

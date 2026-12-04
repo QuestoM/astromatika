@@ -1,10 +1,8 @@
+import { deflateRawSync } from 'node:zlib';
+import { DOMAINS } from './protocol.js';
 // One top-level, user-initiated navigation. The enclosed guest save only enters this tab's storage.
 const pages = 'https://questom.github.io';
-const domains = new Set(
-  ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'station'].map(
-    (k) => 'astromatika.' + k + '.v1',
-  ),
-);
+const domains = new Set(DOMAINS.map(name => 'astromatika.' + name + '.v1'));
 const maxBytes = 5 * 1024 * 1024;
 function failure(message, status = 400) {
   return {
@@ -52,9 +50,13 @@ export async function handoff(request) {
       .replace(/</g, '\\u003c')
       .replace(/\u2028/g, '\\u2028')
       .replace(/\u2029/g, '\\u2029');
+  // Large atlas imports also have to fit in WebKit's sessionStorage during the redirect.
+  const snapshot = JSON.stringify(data);
+  const transfer = snapshot.length > 180000 && Object.hasOwn(data,'astromatika.vocabulary.v1')
+    ? '~deflate1:' + deflateRawSync(snapshot,{level:1}).toString('base64') : snapshot;
   const script =
     "try{sessionStorage.setItem('astromatika.arrival.v1'," +
-    safe(JSON.stringify(data)) +
+    safe(transfer) +
     ');const dest=new URL(' +
     safe(target) +
     ",location.origin);dest.searchParams.set('account','1');dest.searchParams.set('from','academy');location.replace(dest.href);}catch{document.querySelector('p').textContent='הדפדפן חסם את העברת השמירה. ההתקדמות המקורית עדיין במכשיר.';document.querySelector('a').hidden=false;}";

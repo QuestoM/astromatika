@@ -4,6 +4,9 @@ import { randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
 import { research, researchKey } from '../research-tracks.js';
 import { science } from '../science-tracks.js';
+import { physicsLevels } from '../physics-progression.js';
+import { beginMission, finishComparison, scenario, sceneRecord, startLesson } from '../science-engine.js';
+import { checkVocabularyAccounts } from './vocabulary-account-play.mjs';
 import { localAccountSite } from './account-local-fixture.mjs';
 
 const site = await localAccountSite(process.argv.includes('--azurite'));
@@ -55,6 +58,28 @@ async function mathFlights(page, restoring) {
   await checkDraft('exam');
 }
 
+// This suite checks the account round-trip for every instrument. Give its
+// advanced learner the required seals, then resume a tour in each scored lab.
+async function seedAdvancedPhysics(page) {
+  const all = await science.physics.load();
+  const records = {};
+  const threshold = physicsLevels.at(-1).seals;
+  const order = physicsLevels.flatMap(level => level.ids);
+  for (const id of order.filter(id => all.some(scene => scene.id === id)).slice(0, threshold)) {
+    const scene = all.find(item => item.id === id);
+    const record = sceneRecord();
+    while (!record.mastered) {
+      const run = beginMission(scene, record, () => 0);
+      Object.assign(run, { phase:'reveal', t:scene.duration, answer:scenario(scene, run).challenge.answer });
+      finishComparison(scene, record);
+      record.run = null;
+    }
+    record.lesson = startLesson(scene, true);
+    records[id] = record;
+  }
+  await page.evaluate(([key, scenes]) => AstroAccounts.save(key, {version:1, scenes}), [scienceKey('physics'), records]);
+}
+
 async function play(page) {
   const runs = {};
   await mathFlights(page, false);
@@ -81,6 +106,13 @@ async function play(page) {
     assert.equal(run.results.length, 1, mode);
     runs[mode] = run.id;
   }
+  await page.goto(site.base + '/#class-measure/units/kilo');
+  await page.locator('[data-rq=unit-next]').click();
+  await page.locator('.rq-visible [data-rq=unit-answer-1]').click();
+  await page.locator('[data-rq=unit-next]').click();
+  await page.locator('.rq-visible [data-rq=unit-answer-0]').click();
+  await page.locator('[data-rq=unit-close]').click();
+  await seedAdvancedPhysics(page);
   for (const [area, group] of Object.entries(science)) {
     for (const scene of await group.load()) {
       await page.goto(site.base + '/#' + area + '/' + scene.id + '/mission');
@@ -115,6 +147,12 @@ async function verify(page, runs) {
     assert.equal(run.id, id, mode);
     assert.equal(run.results.length, 1, mode);
   }
+  await page.goto(site.base + '/#class-measure/units/kilo');
+  await page.locator('.rq-document h2').filter({hasText:'מה גילינו?'}).waitFor();
+  const workshop = (await read(page, researchKey)).units;
+  assert.equal(workshop.topics.kilo.phase, 'result');
+  assert.deepEqual(workshop.topics.kilo.proofs, {0:true});
+  await page.locator('[data-rq=unit-close]').click();
   for (const [area, group] of Object.entries(science)) {
     const record = await read(page, scienceKey(area));
     for (const scene of await group.load()) {
@@ -130,6 +168,7 @@ async function verify(page, runs) {
 
 try {
   browser = await chromium.launch();
+  await checkVocabularyAccounts(browser,site.base);
   const guest = await device();
   const guestRuns = await play(guest);
   const adopted = newCredentials();

@@ -14,18 +14,21 @@ export const science = {
         name: 'תנועה וכוחות',
         ids: ['inertia', 'force-mass', 'free-fall', 'ramp-energy', 'lever-balance', 'collision'],
       },
+      { name: 'מכונות ומדידה', ids: ['spring-scale', 'gear-train', 'friction-brake', 'pendulum-clock', 'pulley-lift'] },
       { name: 'גלים ואור', ids: ['wave-rope', 'sound-medium', 'mirror-ray', 'photons'] },
-      { name: 'חשמל ומגנטיות', ids: ['electric-loop', 'compass-current', 'charge-forces'] },
-      { name: 'חום ונוזלים', ids: ['thermal-particles', 'melting', 'liquid-pressure', 'buoyancy'] },
+      { name: 'מסעות הקול והאור', ids: ['echo-ranging', 'refraction-tank', 'converging-lens', 'tuning-beats'] },
+      { name: 'חשמל ומגנטיות', ids: ['electric-loop', 'compass-current', 'charge-forces', 'parallel-branches', 'capacitor-charge'] },
+      { name: 'חום ונוזלים', ids: ['thermal-particles', 'melting', 'liquid-pressure', 'buoyancy', 'mixing-cups', 'gas-piston'] },
     ],
     async load() {
-      const [{ mechanicsScenes }, { phenomenaScenes }, { frontierPhysics }, { withMysteries }] = await Promise.all([
+      const [{ mechanicsScenes }, { phenomenaScenes }, { frontierPhysics }, { withMysteries }, { physicsInstruments }] = await Promise.all([
         import('./physics-mechanics.js'),
         import('./physics-phenomena.js'),
         import('./science-frontiers.js'),
         import('./science-mysteries.js'),
+        import('./physics-instruments.js'),
       ]);
-      return [...mechanicsScenes, ...phenomenaScenes, ...frontierPhysics].map(withMysteries);
+      return [...[...mechanicsScenes, ...phenomenaScenes, ...frontierPhysics].map(withMysteries), ...physicsInstruments];
     },
   },
   astronomy: {

@@ -10,7 +10,7 @@
     location.origin === CLOUD ||
     (['localhost', '127.0.0.1'].includes(location.hostname) &&
       window.__astroLocalAccounts === true);
-  const domains = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'station'];
+  const domains = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station'];
   const keyFor = (d) => 'astromatika.' + d + '.v1',
     keys = domains.map(keyFor),
     allowed = new Set(keys);
@@ -18,12 +18,35 @@
     preference = 'astromatika.account.use-cloud.v1';
   const manualLogin = 'astromatika.account.explicit-login.v1';
   const fallback = new Map();
+  // WebKit charges UTF-16 storage against its quota. A full vocabulary
+  // notebook can coexist with a signed-in copy and an offline import queue.
+  const packedCopies = new Map();
+  const compressed = '~deflate1:';
+  function pack(text) {
+    const bytes = window.fflate.deflateSync(new TextEncoder().encode(text), { level: 1 });
+    let binary = '';
+    for (let start = 0; start < bytes.length; start += 8192)
+      binary += String.fromCharCode(...bytes.subarray(start, start + 8192));
+    return compressed + btoa(binary);
+  }
+  function unpack(text) {
+    const bytes = Uint8Array.from(atob(text.slice(compressed.length)), (ch) => ch.charCodeAt(0));
+    return new TextDecoder().decode(window.fflate.inflateSync(bytes));
+  }
   let durable = true;
   function read(k, def = null) {
     let v;
     if (durable)
       try {
         v = localStorage.getItem(k);
+        if (v?.startsWith(compressed)) {
+          if (packedCopies.get(k) === v) v = fallback.get(k);
+          else {
+            const packed = v;
+            v = unpack(packed);
+            packedCopies.set(k,packed);
+          }
+        } else packedCopies.delete(k);
         if (v !== null) fallback.set(k, v);
       } catch {
         durable = false;
@@ -42,7 +65,16 @@
     fallback.set(k, serialized);
     if (durable)
       try {
-        localStorage.setItem(k, serialized);
+        const vocabulary = k.endsWith('astromatika.vocabulary.v1') ||
+          (k.endsWith('.awaitingImport') && value?.['astromatika.vocabulary.v1']);
+        if (vocabulary && serialized.length > 180000 && window.fflate) {
+          const packed = pack(serialized);
+          localStorage.setItem(k,packed);
+          packedCopies.set(k,packed);
+        } else {
+          localStorage.setItem(k,serialized);
+          packedCopies.delete(k);
+        }
       } catch {
         durable = false;
         window.dispatchEvent(new Event('stationstorageerror'));
@@ -50,6 +82,7 @@
   }
   function remove(k) {
     fallback.delete(k);
+    packedCopies.delete(k);
     try {
       localStorage.removeItem(k);
     } catch {}
@@ -75,7 +108,54 @@
   // must not let a new game checkpoint race the account's existing mission.
   let restoring = user && read(prefix(user.id, 'restoring'), false) ? user.id : null;
   const empty = () => ({ base: {}, local: {}, rev: null, dirty: false });
-  const envelope = (id, k) => read(prefix(id, k), null) || empty();
+  const vocabKey = keyFor('vocabulary');
+  const vocabMaps = new Set(['words', 'lists', 'parked', 'finished']);
+  function envelope(id, k) {
+    const doc = read(prefix(id, k), null) || empty();
+    if (k !== vocabKey || Object.hasOwn(doc, 'local')) return doc;
+    const local = { ...doc.base };
+    for (const field of doc.removedFields || []) delete local[field];
+    for (const [field, patch] of Object.entries(doc.changes || {})) {
+      if (vocabMaps.has(field) && patch && typeof patch === 'object') {
+        local[field] = { ...local[field] };
+        for (const [key, value] of Object.entries(patch)) {
+          if (value === null) delete local[field][key];
+          else local[field][key] = value;
+        }
+      } else local[field] = patch;
+    }
+    return { ...doc, local };
+  }
+  function writeEnvelope(id, k, doc) {
+    if (k !== vocabKey) {
+      write(prefix(id, k), doc);
+      return;
+    }
+    // A full library has thousands of review records. Keep the acknowledged
+    // snapshot once, plus only the pending changes, within localStorage quota.
+    const changes = {};
+    if (doc.dirty) {
+      for (const [field, value] of Object.entries(doc.local)) {
+        const base = doc.base[field];
+        if (vocabMaps.has(field) && value) {
+          const patch = {};
+          for (const key of new Set([...Object.keys(base || {}), ...Object.keys(value)]))
+            if (!same(base?.[key], value[key])) patch[key] = value[key] ?? null;
+          if (Object.keys(patch).length || base === undefined) changes[field] = patch;
+        } else if (!same(base, value)) changes[field] = value;
+      }
+    }
+    const removedFields = doc.dirty
+      ? Object.keys(doc.base).filter((field) => !Object.hasOwn(doc.local, field))
+      : [];
+    write(prefix(id, k), {
+      base: doc.base,
+      rev: doc.rev,
+      dirty: doc.dirty,
+      changes,
+      ...(removedFields.length ? { removedFields } : {}),
+    });
+  }
   const json = (value) =>
     value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -135,7 +215,7 @@
     if (same(doc.local, value)) return;
     doc.local = value;
     doc.dirty = !same(doc.base, value);
-    write(prefix(user.id, k), doc);
+    writeEnvelope(user.id,k,doc);
     if (state !== 'reauth') announce('pending');
     if (!authBusy) schedule(1250);
   }
@@ -175,7 +255,7 @@
   }
   let mergeModule;
   const merger = () =>
-    (mergeModule ??= import('./progress-merge.js?v=4').catch((err) => {
+    (mergeModule ??= import('./progress-merge.js?v=5').catch((err) => {
       mergeModule = null;
       throw err;
     }));
@@ -187,7 +267,7 @@
     if (e.rev !== null && e.rev >= record.rev) return;
     const remote = json(record.value);
     const local = e.dirty ? helpers.mergeProgressKey(k, e.base, e.local, remote) : remote;
-    write(prefix(id, k), { base: remote, local, rev: record.rev, dirty: !same(local, remote) });
+    writeEnvelope(id,k,{ base: remote, local, rev: record.rev, dirty: !same(local, remote) });
     if (!same(e.local, local)) modified.push(k);
   }
   function hasPending(id = scope()) {
@@ -259,7 +339,7 @@
             if (id !== scope() || authBusy) return;
             const current = envelope(id, k);
             if (current.rev === null || current.rev <= ack.rev)
-              write(prefix(id, k), {
+              writeEnvelope(id,k,{
                 base: sent.local,
                 local: current.local,
                 rev: ack.rev,
@@ -322,7 +402,7 @@
   function transferredGuest() {
     try {
       const raw = sessionStorage.getItem('astromatika.arrival.v1');
-      if (raw !== null) return json(JSON.parse(raw));
+      if (raw !== null) return json(JSON.parse(raw.startsWith(compressed) ? unpack(raw) : raw));
     } catch {}
     return null;
   }

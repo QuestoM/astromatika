@@ -1,4 +1,5 @@
 import { scienceAreas, scienceTracks } from './science-tracks.js';
+import { vocabularyTrack } from './vocabulary-track.js';
 import { research, researchTracks } from './research-tracks.js';
 // Stable IDs are used in links. Only playable destinations have a game entry.
 export const areas = [
@@ -141,8 +142,11 @@ export const areas = [
     art: 'area-english.webp',
     tint: '#895d26',
     pale: '#fbefd9',
-    description: 'מילים ראשונות והוראות לצוות החלל.',
+    description: 'אטלס מילים, כרטיסיות והוראות באנגלית לצוות החלל.',
     subjects: [{ id: 'lessons', title: 'אנגלית בצוות החלל', description: 'מילים והוראות באנגלית.', topics: [
+      { id: 'atlas', title: vocabularyTrack.title, description: 'מסע כרטיסיות, תרגול משמיעה ורשימות מילים אישיות.',
+        games: [{ id: 'english-vocabulary', track: 'english-vocabulary', title: vocabularyTrack.title,
+          art: vocabularyTrack.art, description: 'לגלות מילים ולחזור אליהן בזמן הנכון.' }] },
       researchTopic('vocabulary', 'english-words'),
       researchTopic('instructions', 'english-radio'),
     ] }],
@@ -152,6 +156,7 @@ export const areas = [
 const count = (value, max) => (Number.isInteger(value) ? Math.max(0, Math.min(value, max)) : 0);
 export const tracks = {
   ...researchTracks(),
+  'english-vocabulary': vocabularyTrack,
   ...scienceTracks,
   math: {
     title: 'מתמטיקה',

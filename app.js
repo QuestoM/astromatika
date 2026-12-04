@@ -52,7 +52,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    link.href = './' + id + '.css?v=' + (id === 'research' ? 5 : id === 'science' ? 9 : 8);
+    link.href = './' + id + '.css?v=' + (id === 'research' ? 6 : id === 'science' ? 10 : 8);
     styles.set(id, ready);
     document.head.append(link);
   }
@@ -131,6 +131,7 @@ async function render() {
         setNarration: (context) => {
           if (serial === generation) voice.setNarration({ guideId, ...context });
         },
+        playEnglish: text => serial === generation ? voice.playEnglish(text) : Promise.resolve(false),
         stopNarration: () => { if (serial === generation) voice.stop(); },
         setHeaderActions: (actions) => {
           if (serial === generation)
@@ -249,6 +250,10 @@ window.addEventListener('academy-progress-updated', (e) => {
   }
   // Science instruments refresh individual scene records without interrupting playback.
   if (active.style !== 'science' && e.detail.keys.includes(active.storage)) {
+    if (dispose?.refreshProgress) {
+      dispose.refreshProgress();
+      return;
+    }
     clearMounted(true);
     render();
   }

@@ -18,6 +18,9 @@ export const schoolStations = {
   'class-measure': {
     title: 'סדנת הציוד של לומה', subject: 'מידות ויחידות', area: 'classroom', art: 'mechanics-bench.webp',
     intro: 'בדקי אורכים, שקלי אספקה ומלאי מכלים לקראת הטיסה.',
-    color: '#367468', symbol: '↔', load: () => import('./class-bank.js').then(m => m.measure),
+    color: '#367468', symbol: '↔', load: async () => {
+      const [bank, workshop] = await Promise.all([import('./class-bank.js'), import('./unit-workshop.js')]);
+      return { ...bank.measure, workshop };
+    },
   },
 };

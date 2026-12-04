@@ -10,6 +10,7 @@ import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, webkit } from 'playwright';
+import { checkVocabularyAccounts } from './vocabulary-account-play.mjs';
 import { localAccountSite } from './account-local-fixture.mjs';
 
 // WebKit requires HTTPS for the real __Host- session cookie on loopback. Only
@@ -183,6 +184,9 @@ async function run(engine, base, label) {
     await dialog.locator('form[data-kind=login]').waitFor();
     assert.equal(await page.evaluate(() => AstroAccounts.status().user), null);
     console.log(label + ' · portrait registration, 41px landscape login and local deletion passed');
+    if (engine === webkit) await checkVocabularyAccounts(browser,base,{
+      viewport:{width:390,height:844},isMobile:true,hasTouch:true,ignoreHTTPSErrors:true,
+    });
   } finally {
     await browser.close();
   }

@@ -95,6 +95,10 @@ export function passportProgress(area, read) {
       r.runs[id].id !== r.last?.[id]?.id;
     return n + Math.max(natural(r.stats?.[id]?.rounds), Number(!!r.last?.[id])) + Number(finished);
   }, 0);
+  if (area === 'english') {
+    const atlas = read(tracks['english-vocabulary'].storage) || {};
+    return rounds + Math.max(natural(atlas.stats?.rounds), Number(!!atlas.last));
+  }
   if (area !== 'thinking') return rounds;
   const math = read(tracks.math.storage);
   return rounds + Math.max(natural(math.missions), tracks.math.summary(math).done);
@@ -116,6 +120,10 @@ export function passportRoute(area, read, last) {
     const track = tracks[id], state = read(track.storage);
     if (track.style === 'research' && state.last?.[id]?.results?.some(result => result.correct === false || result.assisted)) {
       return {href: track.href, title: 'עוד סיבוב לתרגול', label: 'לחזור לתחנה', description: track.title + ' · עוד הזדמנות לתרגל עם דוגמאות חדשות.'};
+    }
+    if (id === 'english-vocabulary' && Object.entries(state.words || {}).some(([key, word]) =>
+      !key.startsWith('custom-') && Number.isFinite(word?.due) && word.due <= Date.now())) {
+      return {href: track.href, title: 'הגיע הזמן לחזרת מילים', label: 'לחזור לאטלס', description: 'פיפ שמר מילים שכבר פגשת לתרגול נוסף.'};
     }
     if (id === 'typing' && Object.values(state.weak || {}).some(v => natural(v))) {
       return {href: track.href, title: 'אימון אצבעות אישי', label: 'לתא הטייס', description: 'במצב התרגול יחזרו אותיות שכדאי להתאמן עליהן.'};

@@ -81,20 +81,23 @@ export function researchTracks() {
           const atResults = run?.results?.length === total && run.id !== state.last?.[mode]?.id;
           const best = Math.min(total, Math.max(bestCorrect(state, mode), atResults ? correctCount(run) : 0));
           const rounds = Math.max(state.last?.[mode] ? 1 : 0, Number(stats?.rounds) || 0) + Number(atResults);
+          const workshop = mode === 'class-measure' && state.units;
+          const proofs = Object.values(workshop?.topics || {}).reduce((n, topic) => n + Object.values(topic.proofs || {}).filter(Boolean).length, 0);
+          const unitProgress = proofs ? 'מקרי מדידה שנפתרו בעצמך · ' + proofs : '';
           return {
             done: best,
             label: rounds
               ? 'שיא תשובות נכונות · ' + best + ' מתוך ' + total
               : run
                 ? 'סיבוב בתהליך'
-                : 'טרם הושלם סיבוב',
-            detail: rounds ? 'סיבובים שהושלמו · ' + rounds : '',
-            resume: !!run,
-            journal: atResults ? 'למשוב ולתוצאות הסיבוב' : run
+                : workshop?.open ? 'חקירת יחידות בתהליך' : 'טרם הושלם סיבוב',
+            detail: [rounds ? 'סיבובים שהושלמו · ' + rounds : '', unitProgress].filter(Boolean).join(' · '),
+            resume: !!run || !!workshop?.open,
+            journal: workshop?.open ? 'אפשר להמשיך במעבדת היחידות' : atResults ? 'למשוב ולתוצאות הסיבוב' : run
               ? 'אפשר להמשיך בחידה ' + Math.min(total, run.index + 1) + ' מתוך ' + total
               : rounds
                 ? 'סיבובים שהושלמו · ' + rounds
-                : null,
+                : unitProgress || null,
           };
         },
       },

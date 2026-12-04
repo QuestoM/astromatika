@@ -28,6 +28,21 @@ test('completed rounds count on the result screen and remain counted once after 
   assert.equal(passportProgress('english', docs({[key]: {stats:{[id]:{rounds:3}},last:{[id]:last},runs:{[id]:last}}})), 3);
   assert.equal(passportProgress('classroom', docs({[key]: {last:{[id]:last}}})), 0);
 });
+test('English postcards combine intact atlas and mission rounds; the journal surfaces personal lists and the latest score', () => {
+  const atlas = tracks['english-vocabulary'], research = tracks['english-words'];
+  const flight = {stats:{'english-words':{rounds:1}}};
+  const snapshot = {stats:{rounds:2},last:{id:'round-a',tried:5,right:4},words:{'word-sky':{stage:1,due:1}}};
+  const read = docs({[atlas.storage]:snapshot,[research.storage]:flight});
+  assert.equal(passportProgress('english',read),3);
+  assert.equal(passportProgress('english',docs({[atlas.storage]:{run:{id:'new'}}})),0);
+  assert.equal(passportProgress('english',docs({[atlas.storage]:{last:snapshot.last}})),1);
+  assert.equal(atlas.summary({lists:{one:{name:'שלי',entries:[]}}}).started,true);
+  assert.match(atlas.summary(snapshot).journal,/4 מתוך 5/);
+  assert.match(passportRoute('english',read).title,/חזרת מילים/);
+  const active=docs({[atlas.storage]:{...snapshot,run:{id:'resume'}}});
+  assert.equal(passportRoute('english',active).href,'#english-vocabulary/resume');
+});
+
 test('skill and science rewards count distinct stages and recognize recorded practice and older profiles', () => {
   const read = docs({
     [tracks.typing.storage]: {practiced:[2,2,4], passed:[2], completed:1},

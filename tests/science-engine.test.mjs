@@ -24,9 +24,9 @@ const scenes = Object.values(domains).flat();
 test('every scientific instrument and discovery is reachable and sourced', () => {
   assert.deepEqual(
     Object.values(domains).map((s) => s.length),
-    [17, 8],
+    [30, 8],
   );
-  assert.equal(new Set(scenes.map((s) => s.id)).size, 25);
+  assert.equal(new Set(scenes.map((s) => s.id)).size, 38);
   for (const [area, set] of Object.entries(domains)) {
     assert.deepEqual(science[area].groups.flatMap((g) => g.ids).sort(), set.map((s) => s.id).sort());
     assert.ok(set.some((s) => s.id === science[area].first));
@@ -54,7 +54,7 @@ test('every scientific instrument and discovery is reachable and sourced', () =>
   }
   assert.equal(
     scenes.reduce((n, s) => n + s.challenges.length, 0),
-    196,
+    300,
   );
 });
 test('comparison requires target setup, a committed prediction and complete measurement B', () => {
@@ -129,7 +129,7 @@ test('dragging a control snaps to its actual physical settings', () => {
   );
 });
 
-test('all 75 mystery settings remain hidden until the learner commits and survive reload', () => {
+test('all 114 mystery settings remain hidden until the learner commits and survive reload', () => {
   for (const s of scenes) {
     const mysteries = s.challenges.filter((c) => c.kind === 'mystery');
     assert.equal(mysteries.length, 3);

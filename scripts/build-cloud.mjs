@@ -18,7 +18,7 @@ for (const doc of [
   'AGENTS.md',
 ])
   await cp(join(root, doc), join(out, doc));
-if (!process.argv.includes('--pages'))
+if (!process.argv.includes('--pages')) {
   await writeFile(
     join(out, 'staticwebapp.config.json'),
     JSON.stringify(
@@ -40,3 +40,6 @@ if (!process.argv.includes('--pages'))
       2,
     ),
   );
+  const { fitCloudAudio } = await import('./cloud-guide-audio.mjs');
+  await fitCloudAudio(out);
+}
