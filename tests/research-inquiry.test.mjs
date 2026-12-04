@@ -40,6 +40,7 @@ test('recorded questions preserve the displayed puzzle, independent of option or
     for (const item of bank.items) {
       const q = {...item, domain};
       const clip = recordedQuestion(q);
+      assert.match(clip.id, /^[a-z][a-z0-9-]+$/);
       assert.ok(clip.text.includes(q.prompt));
       q.choices.forEach(option => assert.ok(clip.text.includes(option)));
       assert.equal(recordedQuestion({...q, choices:[...q.choices].reverse()}).id, clip.id);

@@ -50,7 +50,7 @@ export function recordedQuestion(q) {
   const shift = checksum(q.id) % choices.length;
   const text = [q.context, dial, q.prompt, 'האפשרויות הן: ' + [...choices.slice(shift), ...choices.slice(0, shift)].join('. ') + '.']
     .filter(Boolean).join(' ');
-  return { id: 'research-' + q.domain + '-' + q.id + '-' + checksum(text).toString(36),
+  return { id: 'research-' + q.domain + '-' + q.id.replace(/\s+/g, '-') + '-' + checksum(text).toString(36),
     speaker: researchRecordings.find(line => line.id === 'research-' + q.domain + '-welcome').speaker, text };
 }
 

@@ -83,12 +83,51 @@ export async function checkScience(browser, base) {
     await phase('observe').waitFor();
     await action('play').click();
     await phase('change').waitFor();
-    assert.ok(await action('lesson-run').isDisabled(), 'Change the instrument before comparing');
-    for (const c of target.changed) await setControl(c, target.b[c.id]);
-    await page.reload();
-    await phase('change').waitFor();
-    assert.deepEqual((await record(area, scene.id)).lesson.params, target.b);
-    assert.ok(await action('lesson-run').isEnabled());
+    assert.ok(await action('lesson-run').isEnabled(), 'Assisted target placement is always available');
+    if (scene.id === 'lunar-phases') {
+      const slider = await panelControl('[data-param="phase"]');
+      const canvas = page.locator('.sc-instrument');
+      const baseline = await canvas.evaluate(c => c.toDataURL());
+      const drag = async (from, to) => {
+        const { x, y, width, height } = await slider.boundingBox();
+        const thumb = value => x + 8 + (width - 16) * value / 7;
+        await page.mouse.move(thumb(from), y + height / 2);
+        await page.mouse.down();
+        await page.mouse.move(thumb(to), y + height / 2, { steps: 8 });
+        assert.equal(await slider.inputValue(), String(to));
+        assert.equal(unisolate(await page.locator('.sc-reading').innerText()), scene.readout({ phase: to }, scene.duration));
+        await page.mouse.up();
+      };
+      await drag(0, 3);
+      const preview = await canvas.evaluate(c => c.toDataURL());
+      assert.notEqual(preview, baseline, 'The moon changes while scrubbing, before running measurement B');
+      assert.match(unisolate(await page.locator('.sc-reading').innerText()), /ירח מתמלא.*85%/);
+      await page.reload();
+      await phase('change').waitFor();
+      assert.equal((await record(area, scene.id)).lesson.params.phase, 3);
+      assert.equal(await slider.inputValue(), '3', '11.1 days survives reloading the tour');
+      assert.equal(unisolate(await page.locator('.sc-reading').innerText()), scene.readout({ phase: 3 }, scene.duration));
+      const box = await canvas.boundingBox();
+      const scale = Math.min(box.width / 800, box.height / 400);
+      const orbitX = x => box.x + (box.width - 800 * scale) / 2 + x * scale;
+      const orbitY = box.y + box.height / 2;
+      await page.mouse.move(orbitX(135), orbitY);
+      await page.mouse.down();
+      await page.mouse.move(orbitX(355), orbitY, { steps: 8 });
+      await page.mouse.up();
+      assert.equal(await slider.inputValue(), '4', 'Dragging the moon in its orbit also updates the slider');
+      assert.match(unisolate(await page.locator('.sc-reading').innerText()), /ירח מלא.*100%/);
+      await drag(4, 5); // 18.5 days: waxing and waning have the same fraction but different phases.
+      assert.match(unisolate(await page.locator('.sc-reading').innerText()), /ירח מתמעט.*85%/);
+      assert.match(await action('lesson-run').innerText(), /כווני בשבילי/);
+    } else {
+      for (const c of target.changed) await setControl(c, target.b[c.id]);
+      await page.reload();
+      await phase('change').waitFor();
+      assert.deepEqual((await record(area, scene.id)).lesson.params, target.b);
+      assert.equal(await action('lesson-run').innerText(), 'נבדוק מה השתנה');
+      assert.equal(unisolate(await page.locator('.sc-reading').innerText()), scene.readout(target.b, scene.duration));
+    }
     await action('lesson-run').click();
     await phase('explain').waitFor();
     const explanation = unisolate(await phase('explain').textContent());
@@ -174,7 +213,8 @@ export async function checkScience(browser, base) {
         await openTool('רמז למשימה');
         await action('close').click();
       }
-      if (!mystery) for (const c of model.changed) await setControl(c, model.b[c.id]);
+      if (!mystery && i !== 0) for (const c of model.changed) await setControl(c, model.b[c.id]);
+      if (i === 0) assert.match(await action('predict').innerText(), /כווני בשבילי/);
       assert.equal(
         unisolate(await page.locator('.sc-reading').innerText()),
         moon.readout(model.a, moon.duration),
@@ -186,6 +226,7 @@ export async function checkScience(browser, base) {
           : model.challenge.answer;
       if (i === 0) {
         const forecast = (await record('astronomy', moon.id)).run;
+        assert.equal(forecast.helped, true, 'Explicit placement assistance is recorded');
         await page.reload();
         await action('answer').waitFor();
         const restored = (await record('astronomy', moon.id)).run;

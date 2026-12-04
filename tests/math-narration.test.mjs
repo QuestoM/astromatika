@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 const context = { window: {} };
 const html = await readFile(new URL('../math.html', import.meta.url), 'utf8');
 runInNewContext(html.slice(html.indexOf('  var math ='), html.indexOf('  function getQuestion')), context);
-for (const file of ['math-field.js', 'math-narration.js'])
+for (const file of ['math-field.js', 'math-narration.js', 'voice-lines.js'])
   runInNewContext(await readFile(new URL('../' + file, import.meta.url), 'utf8'), context);
 const voice = context.window.AstroMathVoice;
 
@@ -39,4 +39,10 @@ test('neutral math instructions and requested hints remain stable across seeded 
           assert.equal(hints.size, 1);
         }
   assert.equal(scripts.size, 87);
+  for (const [id, text] of scripts) {
+    const clip = context.window.AstroVoiceLines[id];
+    assert.ok(clip, 'Missing recording for ' + id);
+    assert.equal(clip.text, text, id);
+    assert.equal(clip.speaker, 'kepler', id);
+  }
 });
