@@ -227,9 +227,9 @@ export function readFive(p, raw) {
       const view=balanceInstrument(p,s);
       result=view.result; reading=view.reading;
       description=view.description;
-      const count=g.leftBoxes-g.rightBoxes, remaining=g.rightUnits-g.leftUnits;
-      explanation=count===1 ? 'אחרי שמסירים כמויות שוות משתי הכפות נשארת קופסה אחת מול '+remaining+' יחידות מסה.' :
-        'אחרי שמסירים כמויות שוות משתי הכפות נשארות '+count+' קופסאות מול '+remaining+' יחידות מסה. מחלקים ל־'+count+' מנות שוות ומקבלים '+g.mass+' יחידות לקופסה.';
+      explanation=result.stage==='cancel'
+        ? 'המחוונים מסירים משתי הכפות כמות זהה. כך נשמר האיזון. עכשיו על הכפות · '+reading+'.'
+        : 'המחוון מציב מסה של '+result.m+' בכל קופסה. יחד עם המשקולות, סך המסה הוא '+result.l+' בשמאל ו־'+result.r+' בימין.';
       break;
     }
     case 'graph': {

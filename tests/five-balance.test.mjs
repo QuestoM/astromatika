@@ -19,6 +19,8 @@ test('the photographed example actually transforms 3x + 4 = 31 into 3x = 27, thr
   assert.deepEqual(frames.map(f=>f.equation), ['3x + 4 = 31','3x = 27','3x ÷ 3 = 27 ÷ 3','x = 9','3 × 9 + 4 = 31']);
   assert.equal(frames[0].view.result.substituted,false);
   assert.equal(frames.at(-1).view.result.substituted,true);
+  const guided = readFive(example,example.solution);
+  assert.match(guided.explanation,/31 בשמאל ו־31 בימין/);
 });
 
 test('both pans, all items and group boundaries agree for every walkthrough stage in 1,200 generated tasks', () => {
