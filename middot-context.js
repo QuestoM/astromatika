@@ -4,12 +4,7 @@ const prefKey = 'astro.middot.invitations.enabled.v1';
 const shownKey = 'astro.middot.invitation.shown.v1';
 const returnKey = 'astro.middot.invitation.return.v1';
 const prefEvent = 'academy-middot-preference';
-const labels = {
-  thinking:'כשחושבות יחד', physics:'כשחולקות ציוד', astronomy:'תור לטלסקופ',
-  classroom:'כשמודדות יחד', skills:'כשמתאמנות בזוג', english:'כשלומדות מילים יחד',
-};
 const speakers = {thinking:'kepler',physics:'nitza',astronomy:'lyra',classroom:'luma',skills:'roni',english:'pip'};
-const situations = {enter:'כשמתחילות',explore:'כשחוקרות','after-help':'אחרי הסבר','after-round':'בסיום סבב'};
 const safeReturn = /^(?:\.\/math\.html|#area\/(?:thinking|skills|english|classroom)|#(?:physics|astronomy)(?:\/notebook)?|#five(?:\/(?:linear|balance|graph|scale|chance|growth))?|#times(?:\/result)?|#(?:english-vocabulary|english-words|english-radio|morse|typing|class-clock|class-measure|knowledge|quant|analogies|context|logic|expedition))$/;
 let temporaryPreference, bank, sheet, opened, dismissOpen, visibleSlot, checkSize;
 let claimed = false;
@@ -37,7 +32,7 @@ export function mountMiddotPreference(slot) {
   toggle.dataset.midPreference = '';
   toggle.checked = middotContextPreference();
   toggle.addEventListener('change',() => setMiddotContextEnabled(toggle.checked));
-  label.append(toggle,'הצעות למחשבה בהפסקות');
+  label.append(toggle,'הצעות לסיפורים בהפסקות');
   slot.replaceChildren(label);
 }
 export function consumeMiddotReturn(cardId) {
@@ -86,25 +81,24 @@ function openInvitation(slot, invitation, trigger, options) {
   const dialog=node('dialog','mdi-dialog');
   dialog.dataset.midInvitationDialog='';dialog.dir='rtl';dialog.setAttribute('aria-labelledby','mdi-title');
   const head=node('div','mdi-head');
-  const title=node('h2','','רגע של התחשבות');title.id='mdi-title';title.tabIndex=-1;
+  const title=node('h2','',invitation.title);title.id='mdi-title';title.tabIndex=-1;
   const speech=node('academy-voice','mdi-voice');
   const exit=node('button','mdi-close','סגירה');exit.type='button';exit.dataset.midClose='';
   head.append(title,speech,exit);
   let selected=invitation;
-  const chooser=node('label','mdi-situation','בחרי רגע');
+  const chooser=node('label','mdi-situation','איפה הסיפור קורה?');
   const select=node('select','');
   select.dataset.midSituation='';
-  for (const [key,label] of Object.entries(situations)) {
-    if (!options.some(item => item.context===key)) continue;
-    select.add(new Option(label,key,false,key===selected.context));
+  for (const option of options) {
+    select.add(new Option(option.setting,option.context,false,option.context===selected.context));
   }
   chooser.append(select);
   const text=node('p','mdi-text',selected.text);
   text.setAttribute('aria-live','polite');
   const actions=node('div','mdi-actions');
-  const story=node('a','mdi-story','לסיפור קצר');story.href=destination(invitation.card);story.dataset.midStory='';
+  const story=node('a','mdi-story','להמשך הסיפור');story.href=destination(invitation.card);story.dataset.midStory='';
   const hub=node('a','mdi-hub','לכל הסיפורים');hub.href=destination();hub.dataset.midHub='';
-  const quiet=node('button','mdi-quiet','בלי הצעות כאלה');quiet.type='button';quiet.dataset.midQuiet='';
+  const quiet=node('button','mdi-quiet','בלי הצעות לסיפורים');quiet.type='button';quiet.dataset.midQuiet='';
   actions.append(story,hub);dialog.append(head);
   if (options.length>1) dialog.append(chooser);
   dialog.append(text,actions,quiet);
@@ -113,6 +107,7 @@ function openInvitation(slot, invitation, trigger, options) {
   }
   select.onchange=() => {
     selected=options.find(item => item.context===select.value);
+    title.textContent=selected.title;
     text.textContent=selected.text;story.href=destination(selected.card);narrate();
   };
   // A classic math result can itself be modal. Keep the invitation in the
@@ -163,14 +158,19 @@ if (typeof customElements !== 'undefined' && !customElements.get('middot-invitat
       this.hidden=true;
       if (!eligible()) return;
       const area=this.dataset.midSlot, context=this.dataset.midContext;
-      if (!labels[area] || !safeReturn.test(this.dataset.midReturn || '')) return;
+      if (!Object.hasOwn(speakers,area) || !safeReturn.test(this.dataset.midReturn || '')) return;
       bank ||= import('./middot-cards.js');
       Promise.all([bank,style(),document.fonts?.ready]).then(([{middotCards,middotInvitations}]) => {
         if (!this.isConnected || !eligible()) return;
-        const options=middotInvitations.filter(item=>item.area===area && middotCards.some(card=>card.id===item.card));
+        const options=[];
+        for (const item of middotInvitations.filter(entry=>entry.area===area)) {
+          const card=middotCards.find(entry=>entry.id===item.card);
+          if (card) options.push({...item,title:card.title,setting:card.setting});
+        }
         const invitation=options.find(item=>item.context===context);
         if (!invitation) return;
-        const trigger=node('button','mdi-trigger',this.dataset.midLabel || labels[area]);
+        const trigger=node('button','mdi-trigger',this.dataset.midLabel || invitation.title);
+        trigger.setAttribute('aria-label','סיפור קצר, '+invitation.title);
         trigger.type='button';trigger.dataset.midInvite='';trigger.setAttribute('aria-haspopup','dialog');
         trigger.onclick=()=>openInvitation(this,invitation,trigger,options);
         requestAnimationFrame(() => {
@@ -179,6 +179,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('middot-invitat
           this.hidden=false;this.replaceChildren(trigger);
           // A crowded action bar keeps its normal controls. Another, roomier
           // eligible pause can still offer the single invitation for this tab.
+          if (!fits(trigger) || !peers.every(fits)) trigger.textContent='סיפור קצר';
           if (!fits(trigger) || !peers.every(fits)) { this.replaceChildren();this.hidden=true;return; }
           try { sessionStorage.setItem(shownKey,'1'); } catch { this.replaceChildren();this.hidden=true;return; }
           claimed=true;

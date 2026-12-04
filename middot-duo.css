@@ -42,7 +42,9 @@
 .duo-shape { --size:22px; display:inline-block; flex:none; width:var(--size); height:var(--size); border-radius:50%; background:#9e3e2a; }
 .duo-shape.triangle { clip-path:polygon(50% 0,100% 100%,0 100%); border-radius:0; }
 .duo-shape.blue { background:#2460a7; } .duo-shape.ring { background:none; border:3px solid #9e3e2a; } .duo-shape.large { --size:33px; }
-.duo-pair>div,.duo-script>div { display:flex; align-items:center; gap:12px; padding:9px; background:#e9f0e7; border-inline-start:4px solid #568575; border-radius:5px; }
+.duo-pair>:is(div,button),.duo-script>div { display:flex; align-items:center; gap:12px; padding:9px; background:#e9f0e7; border-inline-start:4px solid #568575; border-radius:5px; }
+.duo-pair button { text-align:start; }
+.duo-read-mark { margin-inline-start:auto; flex:none; width:.65em; height:.8em; background:var(--duo-teal); clip-path:polygon(0 0,100% 50%,0 100%); }
 .duo-script>div { justify-content:space-between; }
 .duo-lines button { min-height:42px; padding:.55em .8em; text-align:start; }
 .duo-script button { padding:.35em; min-width:40px; }
@@ -60,6 +62,6 @@
   .duo-menu,.duo-lines,.duo-script,.duo-pair {gap:3px;}
   .duo-menu a {padding:3px 6px;gap:7px;} .duo-menu small {font-size:.74rem;} .duo-mark {width:25px;font-size:1rem;}
   .duo-shapes {gap:3px;} .duo-shapes button,.duo-lines button {min-height:32px;padding:3px 7px;}
-  .duo-script>div,.duo-pair>div {padding:3px 7px;} .duo-actions,.duo-actions button {min-height:29px;}
+  .duo-script>div,.duo-pair>:is(div,button) {padding:3px 7px;} .duo-actions,.duo-actions button {min-height:29px;}
   .duo-actions button {padding:3px 7px;} .duo-boards figcaption {font-size:.8rem;} .duo-room nav a {padding:1px;}
 }

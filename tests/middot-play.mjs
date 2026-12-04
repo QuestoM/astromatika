@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { newSignedInPage } from './signed-in-fixture.mjs';
 import { middotCards, middotInvitations } from '../middot-cards.js';
+import { duoSpeech, radioLine } from '../middot-duo-content.js';
 import { PROGRESS_KEYS } from '../progress-merge.js';
 import { academyStars } from '../academy-stars.js';
 
@@ -86,7 +87,7 @@ async function expectNoAudio(page) {
   assert.deepEqual(await page.evaluate(() => window.middotPlayAttempts),[],
     'an optional perspective never starts sound by itself, even with voice follow enabled');
 }
-async function listenTo(page, button, cue, click) {
+async function listenTo(page, button, cue, click, stopButton=button) {
   const url = await page.evaluate(id => {
     const src = window.AstroVoiceLines?.[id]?.src;
     return src ? new URL(src,location.href).href : null;
@@ -97,7 +98,7 @@ async function listenTo(page, button, cue, click) {
     const a=window.middotAudio;
     return a && !a.paused && a.currentTime > 0 && a.currentSrc === url;
   },url);
-  await click(button);
+  await click(stopButton);
   assert.ok(await page.evaluate(() => window.middotAudio.paused));
   await page.evaluate(() => {window.middotPlayAttempts=[];});
 }
@@ -123,6 +124,7 @@ async function readBoth(page,room,action,click,landscape,portrait) {
     await page.locator('[data-mdt-stage=compare]').waitFor();
     assert.equal(await (await findInStory(room,choice(i),click)).getAttribute('aria-pressed'),'true');
     assert.equal((await (await findInStory(room,room.locator('.mdt-effect'),click)).innerText()).trim(),story.choices[i].response);
+    await listenTo(page,page.locator('academy-header .av-play:visible').first(),markerStory+(i?'-b':'-a'),click);
     if (i===0 && landscape) {
       await rotate(page,landscape);
       await reachable(await findInStory(room,choice(1),click));
@@ -139,13 +141,48 @@ async function readBoth(page,room,action,click,landscape,portrait) {
   await click(await findInStory(room,action('ask'),click));
   await page.locator('[data-mdt-stage=ask]').waitFor();
   assert.equal(await (await findInStory(room,room.locator('.mdt-reply'),click)).innerText(),story.reply);
-  await click(await findInStory(room,action('practice'),click));
+  const ending=await findInStory(room,action('practice'),click);
+  assert.equal(await ending.innerText(),'לסוף הסיפור');
+  await click(ending);
   await page.locator('[data-mdt-stage=practice]').waitFor();
+  assert.equal(await (await findInStory(room,room.locator('h1'),click)).innerText(),story.reflection);
   assert.equal(await (await findInStory(room,room.locator('.mdt-practice'),click)).innerText(),story.tryIt);
+  await listenTo(page,page.locator('academy-header .av-play:visible').first(),markerStory+'-try',click);
   await click(action('pass').first());
   await page.locator('[data-mdt-stage=scene]').waitFor();
   assert.notEqual(await room.getAttribute('data-kn-id'),markerStory,'voluntary skip offers a new fictional scene');
   if (landscape) await rotate(page,portrait);
+}
+
+async function openColdShelf(page,door,click) {
+  // On a slow connection the old layout paginated unstyled Hebrew into 242
+  // sheets and briefly put the word "מה" alone on the child's first screen.
+  let releaseCSS;
+  const blocked=new Promise(resolve=>{releaseCSS=resolve;});
+  const stylesheet=/\/middot\.css(?:\?|$)/;
+  await page.route(stylesheet,async route=>{await blocked;await route.continue();});
+  try {
+    await Promise.all([page.waitForRequest(stylesheet),click(door)]);
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+    assert.equal(await page.locator('[data-mdt-stage=library] .kn-passage:visible').count(),0,
+      'a cold start never presents unstyled pages as the story library');
+  } finally {releaseCSS();}
+  await page.locator('[data-mdt-stage=library] [data-mdt-card]').first().waitFor();
+  await page.unroute(stylesheet);
+}
+
+async function checkConsent(page,base,room,click) {
+  // One character tries a voice in a private recording. Hearing the example
+  // never implies permission to send that recording to the group.
+  await page.goto(base+hub+'/mid-voice-sample');
+  await room.locator('[data-mdt-action=ask]').waitFor();
+  const before=await accountState(page);
+  await click(await findInStory(room,room.locator('[data-mdt-action=ask]'),click));
+  const reply=await findInStory(room,room.locator('.mdt-reply'),click);
+  assert.match(await reply.innerText(),/ההקלטה.*בינינו/);
+  await click(room.locator('[data-mdt-action=exit]'));
+  await page.locator('[data-mdt-stage=library]').waitFor();
+  assert.deepEqual(await accountState(page),before,'consent and leaving a story are never scored');
 }
 
 async function checkTogether(page,base,click,landscape) {
@@ -169,14 +206,17 @@ async function checkTogether(page,base,click,landscape) {
   }));
   assert.ok(boxes[0][0]<boxes[1][0] && boxes[0][1]===boxes[1][1] && boxes[0][1]<boxes[2][1],
     'the first two cells form the visually left-to-right top row');
-  await click(tiles.nth(1));
-  await click(tiles.nth(2));
+  const circle=original.findIndex(s=>s.includes('עיגול')), triangle=original.findIndex(s=>s.includes('משולש'));
+  assert.ok(circle>=0 && triangle>=0 && circle!==triangle);
+  await click(tiles.nth(triangle));await click(tiles.nth(circle));
   await click(step('compare'));
   if (landscape) await rotate(page,landscape);
   for (const side of ['original','copy']) {await board(side).waitFor();await reachable(board(side));}
   assert.deepEqual(await board('original').locator('[role=img]').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))),original);
   const copy=await board('copy').locator('[role=img]').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label')));
-  assert.ok(copy[1].endsWith('עיגול') && copy[2].endsWith('משולש'),'both chosen cells appear in the partner’s map');
+  assert.ok(copy[triangle].includes('עיגול') && copy[circle].includes('משולש'),'both chosen cells appear in the partner’s map');
+  assert.equal(await page.locator('[data-duo-cue]').getAttribute('data-duo-cue'),'map-look-swap');
+  assert.equal(await page.locator('[data-duo-prompt]').innerText(),duoSpeech['map-look-swap'][1]);
   await reachable(step('again'));
   await click(step('again'));
   await board('original').waitFor();
@@ -187,6 +227,30 @@ async function checkTogether(page,base,click,landscape) {
     'another round begins with no tiles selected');
   await assertNoChoiceSaved(page);
   assert.deepEqual(await accountState(page),before,'cooperative play has no graded evidence');
+
+  await page.goto(base+hub+'/together/odd');
+  const pick=i=>page.locator('[data-duo-pick="'+i+'"]');
+  for (const [a,b,cue] of [[1,1,'odd-look-same'],[1,3,'odd-look']]) {
+    await click(pick(a));await click(pick(b));
+    assert.equal(await page.locator('[data-duo-cue]').getAttribute('data-duo-cue'),cue);
+    assert.equal(await page.locator('[data-duo-prompt]').innerText(),duoSpeech[cue][1]);
+    if(a!==b) {
+      await click(step('ideas'));
+      assert.equal(await page.locator('[data-duo-cue]').getAttribute('data-duo-cue'),'odd-inspect');
+      const selected=page.locator('[data-duo=read-shape][data-shape="'+b+'"]');
+      await reachable(selected);
+    }
+    await click(step('again'));
+  }
+  await page.goto(base+hub+'/together/radio');
+  await click(pick(1));
+  const turn=2,expected=radioLine(1,turn);
+  assert.equal(await pick(turn).innerText(),expected.text,'the twist belongs to the chosen opening');
+  await click(pick(turn));
+  assert.deepEqual(await page.locator('.duo-script strong').allInnerTexts(),[radioLine(1).text,expected.text]);
+  await listenTo(page,page.locator('[data-duo=read][data-line="1"]'),expected.id,click,
+    page.locator('academy-header .av-play:visible').first());
+  assert.deepEqual(await accountState(page),before,'co-writing a story and choosing shapes do not award points');
 }
 
 async function openNotebook(page,base,area) {
@@ -257,6 +321,9 @@ async function checkInvites(main,base,pref,touch) {
       new Set(inArea.map(item=>item.context)));
     const afterHelp=inArea.find(v=>v.context==='after-help');
     await situation.selectOption(afterHelp.context);
+    const selectedStory=middotCards.find(item=>item.id===afterHelp.card);
+    assert.equal(await modal.locator('h2').innerText(),selectedStory.title,'the invitation introduces the fictional event');
+    assert.equal(await situation.locator('option:checked').innerText(),selectedStory.setting,'situations are named by their fictional setting');
     assert.equal(await modal.locator('.mdi-text').innerText(),afterHelp.text);
     assert.equal(new URL(await modal.locator('[data-mid-story]').getAttribute('href'),tab.url()).hash,hub+'/'+afterHelp.card);
     await expectNoAudio(tab);
@@ -279,6 +346,15 @@ async function checkInvites(main,base,pref,touch) {
     await main.goto(base+hub);
     await pref.waitFor();
     assert.equal(await pref.isChecked(),false,'quiet setting survives navigation and propagates between tabs');
+    const quietAccount=await accountState(main);
+    await main.goto(base+hub+'/'+markerStory);
+    await main.locator('[data-mdt-stage=scene]').waitFor();
+    const quietRoom=main.locator('.mdt-room');
+    await click(await findInStory(quietRoom,quietRoom.locator('[data-mdt-choice="1"]'),click));
+    await main.locator('[data-mdt-stage=compare]').waitFor();
+    assert.deepEqual(await accountState(main),quietAccount,'reading a story while invitations are off never changes progress');
+    await main.goto(base+hub);await pref.waitFor();
+    assert.equal(await pref.isChecked(),false,'opening a story by choice does not re-enable invitations');
     fresh=await context.newPage();
     observeTab(fresh);
     await fresh.bringToFront();
@@ -329,9 +405,18 @@ export async function checkMiddot(browser, base, device = {}, landscape) {
     const door=page.locator('a[href="'+hub+'"]');
     if (landscape) await rotate(page,landscape);
     await reachable(door);
-    await click(door);
+    await openColdShelf(page,door,click);
     if (landscape) await rotate(page,portrait);
     await stage('library').waitFor();
+    assert.equal(await room.getAttribute('dir'),'rtl');
+    assert.equal(await room.locator('h1').innerText(),'מה קרה אחר כך?');
+    const shelf=room.locator('select[data-mdt-filter]');
+    assert.deepEqual(await shelf.locator('option').evaluateAll(items=>items.map(item=>item.value).sort()),
+      ['all','home','outdoors','road','school','studio'],'browse by a place in the story');
+    await shelf.selectOption('school');
+    const storyLink=await findInStory(room,room.locator('[data-mdt-card="'+markerStory+'"]'),click);
+    assert.equal(await storyLink.getAttribute('href'),hub+'/'+markerStory);
+    await shelf.selectOption('all');
     if (landscape) {
       await rotate(page,landscape);
       await reachable(room.locator('[data-mdt-action=together]'));
@@ -353,6 +438,7 @@ export async function checkMiddot(browser, base, device = {}, landscape) {
     const finished = await accountState(page);
     assert.equal(finished.stars,baseline.stars);
     assert.deepEqual(finished.docs,baseline.docs,'all learning records stay independent of perspective or pass');
+    await checkConsent(page,base,room,click);
     await checkTogether(page,base,click,landscape);
     await checkInvites(page,base,pref,device.hasTouch);
     assert.deepEqual(errors,[]);

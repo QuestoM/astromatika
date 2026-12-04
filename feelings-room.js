@@ -1,7 +1,7 @@
 import { feelingCases } from './feelings-cases.js';
 import {
   feelings, feelingsGroups, feelingsGuideLines, observations,
-  observationPrompt, interpretationPrompt, emotionPrompt,
+  observationPrompt, interpretationPrompt, reflectionCue,
 } from './feelings-narration.js';
 import { completedFeelings, completeFeeling } from './knowledge-progress.js';
 
@@ -19,7 +19,7 @@ function stylesheet() {
   const style = document.createElement('link');
   style.rel = 'stylesheet';
   style.dataset.feelingStyle = '';
-  style.href = new URL('./feelings.css', import.meta.url).href;
+  style.href = new URL('./feelings.css?v=2', import.meta.url).href;
   document.head.append(style);
 }
 
@@ -28,7 +28,7 @@ export function mountFeelings(root, api) {
   let completed = completedFeelings(), group = 'all';
   let story = feelingCases.find(item => !completed.has(item.id)) || feelingCases[0];
   let step = 0, lens = null, feeling = null, response = null;
-  let explain = false, awarded = 0, pending = false, disposed = false, auxiliary = '', saveFailed = false;
+  let explain = false, pending = false, disposed = false, auxiliary = '', saveFailed = false;
   const available = () => feelingCases.filter(item => group === 'all' || item.group === group);
 
   function restart(nextStory) {
@@ -36,7 +36,6 @@ export function mountFeelings(root, api) {
     step = 0;
     lens = feeling = response = null;
     explain = false;
-    awarded = 0;
     auxiliary = '';
     saveFailed = false;
   }
@@ -49,6 +48,7 @@ export function mountFeelings(root, api) {
     return '<div class="fl-answers">' + choices.map((text, i) => button(action, text, 'choice', i)).join('') + '</div>';
   }
   function render(focus = false) {
+    if (disposed) return;
     const stage = stages[step], p = available(), caseNumber = p.indexOf(story) + 1;
     let title = '', copy = '', content = '', cue, effect = '';
     if (auxiliary) {
@@ -67,7 +67,7 @@ export function mountFeelings(root, api) {
     } else if (stage === 'observe') {
       cue = explain ? 'observe-again' : 'observe-' + story.id;
       title = 'מה קרה בפועל?';
-      copy = explain ? 'זה פירוש או שיפוט. חפשי פעולה שראו או מילים ששמעו.' : observationPrompt;
+      copy = explain ? 'האם ראינו את זה בסיפור, או שזאת מחשבה על מה שקרה? אפשר לקרוא שוב את הרגע בסיפור.' : observationPrompt;
       content = options('observation', observations(story).map(o => o.text));
     } else if (stage === 'lens') {
       cue = 'lens-' + story.id;
@@ -85,8 +85,8 @@ export function mountFeelings(root, api) {
       copy = 'בחרת לדמות ' + feelings[feeling] + '. איזו דרך תרצי לנסות?';
       content = options('response', story.responses.map(r => r.line));
     } else {
-      cue = 'reflect-' + story.id;
-      title = 'מה מאפשרת התגובה?';
+      cue = reflectionCue(story.id, response);
+      title = 'מה קרה אחר כך?';
       copy = story.responses[response].line;
       effect = '<p class="fl-effect">' + escape(story.responses[response].effect) + '</p>';
       content = '<div class="fl-finish">' + button('try-lens','לנסות עדשה אחרת','minor') +
@@ -98,7 +98,7 @@ export function mountFeelings(root, api) {
       : '<span class="fl-case-name">' + escape(story.title) + '</span>';
     const context = stage === 'cover' ? 'אפר״ת' : names[step];
     const caption = stage === 'cover' ? 'אירוע · פירוש · רגש · תגובה'
-      : stage === 'reflect' ? (saveFailed ? 'השמירה לא הצליחה' : awarded ? 'נוסף ליומן · ' + awarded + ' כוכבים' : 'הסיפור שמור ביומן')
+      : stage === 'reflect' ? (saveFailed ? 'השמירה לא הצליחה' : 'הסיפור שמור ביומן')
       : 'שלב ' + step + ' מתוך 4';
     const aside = stage === 'cover'
       ? '<h2>מחליפות עדשה</h2><p>לומה מזמינה אותך לנסות כמה דרכים להבין את אותו רגע.</p>'
@@ -107,7 +107,7 @@ export function mountFeelings(root, api) {
       '<ol class="fl-trail" aria-label="שלבי אפרת">' + names.slice(1,5).map((name,i) =>
         '<li' + (step === i + 1 ? ' aria-current="step"' : '') + '>' + name + '</li>').join('') + '</ol>';
     const controls = auxiliary ? '' : stage === 'cover'
-      ? button('guide','איך משחקים?','minor') + '<a class="fl-minor" href="#knowledge/middot">מה חשוב לך?</a>'
+      ? button('guide','איך משחקים?','minor') + '<a class="fl-minor" href="#knowledge/middot">מה קרה אחר כך?</a>'
       : button('back','חזרה שלב','minor') + button('scene','הרגע בסיפור','minor') + button('skip','לדלג','minor');
     root.innerHTML = '<section class="fl-room" dir="rtl" data-fl-stage="' + stage + '" data-fl-case="' + story.id + '">' +
       '<header class="fl-bar"><a href="#knowledge">לבית הסקרנות</a>' + sub + '</header>' +
@@ -118,7 +118,7 @@ export function mountFeelings(root, api) {
       '<div class="fl-actions">' + content + '</div></div></article></div>' +
       '<footer class="fl-nav">' + controls + '</footer></section>';
     const voice = recordings.get('feelings-' + cue);
-    api.setNarration?.({ id: voice.id, speaker: voice.character, text: voice.text, auto: focus });
+    api.setNarration?.({ id: voice.id, speaker: voice.character, text: voice.text, auto: false });
     if (focus) root.querySelector('h1').focus({ preventScroll: true });
   }
   async function handle(event) {
@@ -137,13 +137,12 @@ export function mountFeelings(root, api) {
     else if (action === 'response') {
       response = i; pending = true;
       try {
-        const receipt = await completeFeeling(story.id);
+        await completeFeeling(story.id);
         if (disposed) return;
-        awarded = receipt.awarded;
         completed = completedFeelings();
         saveFailed = false;
       } catch {
-        saveFailed = true; awarded = 0;
+        saveFailed = true;
       } finally { pending = false; }
       step = 5;
     } else if (action === 'back') { step = Math.max(0, step - 1); explain = false; }
