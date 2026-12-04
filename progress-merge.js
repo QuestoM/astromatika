@@ -1,11 +1,12 @@
 // Inputs are decoded JSON snapshots. The base is the last mutually acknowledged
 // snapshot, never just the last local read. This module has no storage or network side effects.
 import { reviewDue, wordCounts } from './vocabulary-engine.js';
+import { foundIds } from './secret-progress.js';
 import { bestCorrect } from './research-score.js';
 import { foundationPhases } from './morse-intro.js';
 import { lessonPhases } from './science-engine.js?v=3';
 
-const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station'];
+const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets'];
 export const PROGRESS_KEYS = Object.freeze(domainNames.map((name) => 'astromatika.' + name + '.v1'));
 const forbidden = new Set(['__proto__', 'constructor', 'prototype']);
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -732,6 +733,7 @@ const mergers = {
   physics: mergeScience,
   astronomy: mergeScience,
   station: fields,
+  secrets: (b, l, r) => ({ found: foundIds(b, l, r) }),
 };
 function mergeKey(key, base, local, remote, guest) {
   const index = PROGRESS_KEYS.indexOf(key);

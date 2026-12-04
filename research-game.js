@@ -1,3 +1,4 @@
+import { secretSlot } from './secrets-catalog.js';
 import { createInquiry } from './research-inquiry.js';
 import { narrateResearch, recordedExplanation, recordedQuestion } from './research-narration.js';
 import { correctCount } from './research-score.js';
@@ -362,6 +363,7 @@ export function mountResearch(root, api, mode, banks) {
       });
     api.setHeaderActions?.(actions);
   }
+  const coverClue = secretSlot({ 'class-clock': 'tin-whale', 'english-words': 'book-worm' }[mode]);
   function render(focus = false) {
     if (disposed) return;
     const c = run?.current,
@@ -431,7 +433,7 @@ export function mountResearch(root, api, mode, banks) {
         para(meta.intro) + routeSelect() +
         button('start', mode === 'expedition' ? 'למסע · 20 חידות' : 'לסיבוב · 5 חידות', 'rq-primary') +
         (workshop ? button('unit-map', 'להכיר את היחידות') : '') +
-        '</div><div class="rq-welcome-crew"></div></section>';
+        '</div><div class="rq-welcome-crew"></div>' + coverClue + '</section>';
     } else if (view === 'result' && last) {
       const right = correctCount(last);
       head = progressHeader(mode, meta.title);
@@ -448,7 +450,7 @@ export function mountResearch(root, api, mode, banks) {
         '</p>' + routeSelect() + '<div class="rq-actions">' +
         button('start', 'לסיבוב חדש', 'rq-primary') +
         button('review', 'מחברת הפתרונות') +
-        '</div></div><div class="rq-welcome-crew"></div></section>';
+        '</div></div><div class="rq-welcome-crew"></div>' + coverClue + '</section>';
     } else if (c?.phase === 'feedback' && c.inquiry) {
       const guide = banks[domain].guides[current.family];
       const entry = run.results[run.index];

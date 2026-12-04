@@ -10,6 +10,7 @@ import { checkVocabulary } from './vocabulary-play.mjs';
 import { checkResearch } from './research-play.mjs';
 import { checkUnitWorkshop } from './unit-workshop-play.mjs';
 import { checkFivePuzzles } from './five-puzzles.mjs';
+import { checkDiscoveries } from './discovery-play.mjs';
 
 const root = new URL('../', import.meta.url);
 const types = {
@@ -189,6 +190,7 @@ try {
   await checkResearch(browser, base);
   await checkVocabulary(browser, base);
   await checkFivePuzzles(browser, base);
+  await checkDiscoveries(browser, base);
   await checkUnitWorkshop(browser, base);
   await checkCrew(browser, base);
   await checkVoice(browser, base);

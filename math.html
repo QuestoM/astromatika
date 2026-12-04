@@ -79,10 +79,6 @@ button:disabled{cursor:default}
 .world-name{font-size:clamp(19px,1.55vw,24px);font-weight:700;letter-spacing:-.6px;line-height:1.3}
 .world-desc{display:block;color:#696878;font-size:13.5px;font-weight:400;line-height:1.5;margin-top:4px;margin-bottom:14px}
 .world-foot{justify-content:space-between;margin-top:auto;gap:6px;border-top:1px solid #efeef3;padding-top:10px}
-.world-steps{display:flex;gap:4px;align-items:center}
-.world-steps i{width:12px;height:4px;border-radius:3px;background:#e7e5ed}
-.world-steps i.done{background:var(--accent)}
-.world-count{font-size:11.5px;color:#6e6b7d;margin-inline-start:4px}
 .world-enter{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;color:var(--accent-ink);background:var(--mist)}
 .world-enter svg{width:16px;height:16px}
 .daily{display:flex;align-items:center;gap:18px;position:relative;overflow:hidden;border:1px solid #eedcc0;border-radius:17px;padding:21px 25px;background:radial-gradient(ellipse at 12% 80%,#fff4d9,transparent 45%),#fff8ec;margin-top:27px}
@@ -102,8 +98,8 @@ button:disabled{cursor:default}
 @media(min-width:1500px){.world-copy{padding:19px 20px 14px}}
 @media(max-width:1050px){.topbar{gap:26px}.nav{gap:1px}.nav-link{padding:10px}.world-grid{gap:12px}.world-copy{padding:13px 12px 10px}.world-desc{font-size:13px}.hero{min-height:280px}.hero-copy{max-width:62%}.hero h1{font-size:46px}.daily{margin-top:22px}}
 @media(max-width:800px){.wrap{width:calc(100% - 36px)}.topbar{min-height:65px;gap:16px}.brand{font-size:22px}.brand-symbol{width:36px;height:36px;border-radius:11px;margin-inline-end:7px}.brand-symbol svg{width:33px;height:33px}.nav-link{font-size:12px;gap:5px;padding:8px}.nav-link svg{width:16px;height:16px}.player{gap:8px}.avatar{width:34px;height:34px}.xp{font-size:12px;padding:6px 9px}.hero{margin-top:18px;padding:28px;border-radius:19px}.hero h1{font-size:40px;letter-spacing:-1.5px}.hero-copy{max-width:65%}.hero-actions{gap:12px}.hero-time{font-size:11px}.world-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.world-name{font-size:21px}.world-copy{padding:14px 15px 10px}.world-art{aspect-ratio:2.45}.map-section{margin-top:26px}.section-head h2{font-size:27px}}
-@media(max-width:620px){.wrap{width:calc(100% - 28px)}.topbar{display:grid;grid-template-columns:1fr auto;gap:0;padding-top:12px}.brand{justify-self:start}.player{grid-column:2;grid-row:1}.nav{grid-column:1/-1;grid-row:2;justify-content:space-between;margin:9px 0 7px;gap:4px}.nav-link{min-height:36px;flex:1;font-size:12px;padding:7px 4px}.avatar{width:34px;height:34px}.hero{min-height:320px;align-items:flex-start;padding:24px 21px;margin-top:16px;background-color:#16223d;background-size:auto 70%;background-position:left -48px bottom}.hero::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(270deg,#16223df5 6%,#16223de0 36%,#16223db3 54%,#16223d22 75%,transparent 86%)}.hero-copy{max-width:77%}.mission-tag{font-size:10px;padding:5px 8px}.hero h1{font-size:clamp(34px,8.4vw,48px);line-height:1.08;max-width:250px;margin-top:14px;margin-bottom:9px}.hero h1 em{display:block}.hero p{font-size:13px;max-width:265px;line-height:1.5}.hero-break{display:none}.hero-actions{margin-top:17px;align-items:flex-start;flex-direction:column;gap:11px}.launch{padding:9px 13px;font-size:14px;gap:7px}.launch [data-icon] svg{width:18px;height:18px}.section-head{align-items:flex-start;gap:6px;flex-wrap:wrap;margin-bottom:13px}.section-head h2{font-size:25px}.section-head p{font-size:13px;margin-top:4px}.map-mark svg{width:23px;height:23px}.map-count{padding:4px 7px;font-size:10px;gap:4px;margin-top:3px}.map-count svg{width:11px;height:11px}.world-grid{gap:11px}.world-art{aspect-ratio:1.75}.world-index{top:7px;right:7px;font-size:9px;padding:3px 5px}.world{border-radius:12px}.world-copy{padding:11px 10px 8px}.world-name{font-size:18px}.world-desc{font-size:12px;margin-top:3px;margin-bottom:10px}.world-count{font-size:10px}.world-steps{gap:2px}.world-steps i{width:7px;height:3px}.world-enter{width:22px;height:22px}.world-enter svg{width:13px;height:13px}.world-foot{padding-top:7px}.daily{display:grid;grid-template-columns:auto 1fr;gap:11px 13px;padding:17px;border-radius:13px}.daily-stamp{height:43px;width:43px}.daily-stamp svg{height:33px;width:33px}.daily h2{font-size:20px}.daily p{font-size:12px;line-height:1.5}.daily-label{display:none}.daily-button{grid-column:2;justify-self:start;margin:0;font-size:12px;padding:7px 10px}.daily-heading{gap:6px}}
-@media(max-width:355px){.hero{padding-inline:16px}.world-grid{gap:8px}.world-name{font-size:16px}.nav-link{font-size:11px}.map-count{display:none}.world-steps i{display:none}}
+@media(max-width:620px){.wrap{width:calc(100% - 28px)}.topbar{display:grid;grid-template-columns:1fr auto;gap:0;padding-top:12px}.brand{justify-self:start}.player{grid-column:2;grid-row:1}.nav{grid-column:1/-1;grid-row:2;justify-content:space-between;margin:9px 0 7px;gap:4px}.nav-link{min-height:36px;flex:1;font-size:12px;padding:7px 4px}.avatar{width:34px;height:34px}.hero{min-height:320px;align-items:flex-start;padding:24px 21px;margin-top:16px;background-color:#16223d;background-size:auto 70%;background-position:left -48px bottom}.hero::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(270deg,#16223df5 6%,#16223de0 36%,#16223db3 54%,#16223d22 75%,transparent 86%)}.hero-copy{max-width:77%}.mission-tag{font-size:10px;padding:5px 8px}.hero h1{font-size:clamp(34px,8.4vw,48px);line-height:1.08;max-width:250px;margin-top:14px;margin-bottom:9px}.hero h1 em{display:block}.hero p{font-size:13px;max-width:265px;line-height:1.5}.hero-break{display:none}.hero-actions{margin-top:17px;align-items:flex-start;flex-direction:column;gap:11px}.launch{padding:9px 13px;font-size:14px;gap:7px}.launch [data-icon] svg{width:18px;height:18px}.section-head{align-items:flex-start;gap:6px;flex-wrap:wrap;margin-bottom:13px}.section-head h2{font-size:25px}.section-head p{font-size:13px;margin-top:4px}.map-mark svg{width:23px;height:23px}.map-count{padding:4px 7px;font-size:10px;gap:4px;margin-top:3px}.map-count svg{width:11px;height:11px}.world-grid{gap:11px}.world-art{aspect-ratio:1.75}.world-index{top:7px;right:7px;font-size:9px;padding:3px 5px}.world{border-radius:12px}.world-copy{padding:11px 10px 8px}.world-name{font-size:18px}.world-desc{font-size:12px;margin-top:3px;margin-bottom:10px}.world-enter{width:22px;height:22px}.world-enter svg{width:13px;height:13px}.world-foot{padding-top:7px}.daily{display:grid;grid-template-columns:auto 1fr;gap:11px 13px;padding:17px;border-radius:13px}.daily-stamp{height:43px;width:43px}.daily-stamp svg{height:33px;width:33px}.daily h2{font-size:20px}.daily p{font-size:12px;line-height:1.5}.daily-label{display:none}.daily-button{grid-column:2;justify-self:start;margin:0;font-size:12px;padding:7px 10px}.daily-heading{gap:6px}}
+@media(max-width:355px){.hero{padding-inline:16px}.world-grid{gap:8px}.world-name{font-size:16px}.nav-link{font-size:11px}.map-count{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 </style>
@@ -148,7 +144,7 @@ body:has(.astro-panel[open]) {overflow:hidden}
 .astro-panel .ap-body {padding:28px}
 .astro-panel .ap-world-banner {position:relative;isolation:isolate;display:flex;align-items:flex-end;min-height:108px;padding:26px 28px;overflow:hidden;background:var(--world)}
 .astro-panel .ap-world-banner::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(270deg, #192136 2%, #192136dd 30%, #18243d30 64%);}
-.astro-panel .ap-world-banner img {display:block;position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 48%}
+.astro-panel .ap-world-banner > img {display:block;position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 48%}
 .astro-panel .ap-world-banner h2 {margin:0;color:white;font-size:clamp(26px,5.5vw,34px);letter-spacing:-.035em}
 .astro-panel p {margin:0}
 .astro-panel .ap-world-desc,.astro-panel .ap-intro p {color:var(--ap-muted);font-size:15px;line-height:1.65}
@@ -449,7 +445,7 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
 }
 @media(max-width:800px) and (min-width:571px){
   .world-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .world-copy{padding-inline:8px}.world-count{font-size:10px}.world-steps{gap:3px}.world-steps i{width:7px}.world-index{top:5px;right:5px}
+  .world-copy{padding-inline:8px}.world-index{top:5px;right:5px}
 }
 @media(max-width:620px){
   .topbar{padding-top:5px;gap:0}.nav{margin:3px 0;gap:4px}.nav-link{min-height:32px}
@@ -481,8 +477,7 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
   .section-head{margin-bottom:5px}.section-head h2{font-size:20px}.section-head p{display:none}
   .world-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
   .world-copy{padding:3px 6px}.world-name{font-size:15px}.world-desc,.world-enter,.world-index{display:none}
-  .world-art{height:clamp(29px,10.5dvh,48px)}.world-foot{padding-top:2px}.world-steps i{width:6px}
-  .site-foot{padding-bottom:2px}.site-foot button,.site-foot{font-size:10px}
+  .world-art{height:clamp(29px,10.5dvh,48px)}.world-foot{padding-top:2px}  .site-foot{padding-bottom:2px}.site-foot button,.site-foot{font-size:10px}
   .map-pager{display:none}#worlds[data-sheet] .world{display:flex}
 }
 .astro-panel{overflow:clip;max-height:calc(100dvh - 12px)}
@@ -598,11 +593,14 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
 }
 </style>
 <link rel="stylesheet" href="./academy-header.css?v=5">
-<script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><script src="./accounts.js?v=5"></script>
-<script src="./voice-lines.js?v=2"></script><script src="./academy-voice.js?v=2"></script><script src="./academy-header.js?v=12"></script>
+<script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><script src="./accounts.js?v=6"></script>
+<script src="./voice-lines.js?v=3"></script><script src="./academy-voice.js?v=2"></script><script src="./academy-header.js?v=12"></script>
 <link rel="stylesheet" href="./crew.css?v=3">
 <script src="./crew.js?v=3"></script>
 <script src="./math-field.js?v=1"></script>
+<link rel="stylesheet" href="./academy-secrets.css?v=1">
+<link rel="stylesheet" href="./secret-placements.css?v=1">
+<script type="module" src="./secret-entry.js?v=1"></script>
 <script type="module" src="./passport-cue.js"></script>
 <script src="./math-narration.js?v=1"></script>
 <style>
@@ -628,9 +626,6 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
 @keyframes answer-in{from{opacity:.5;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.flight-right>div{animation:none}}
 .ap-example .ap-world-desc{padding-bottom:6px}
-.ap-course{display:flex;align-items:center;gap:9px;font-weight:700}
-.ap-course select{min-width:0;flex:1;max-width:22em;padding:5px 9px;border:1px solid #bcb2cb;border-radius:8px;color:#403457;background:#fff;font:inherit}
-@media(max-height:400px){.ap-course select{padding-block:2px}.astro-panel .ap-world-banner{min-height:36px}.astro-panel .ap-example{margin-top:3px}}
 .exam-help{margin-bottom:15px}
 @media(max-width:620px){
  .kepler-window{left:0;width:35%;height:88%}
@@ -642,6 +637,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
  .crew-hero .hero-copy{max-width:76%}.crew-hero h1{font-size:26px}
 }
 </style>
+<link rel="stylesheet" href="./math-routes.css?v=1">
 </head>
 <body>
 <a href="#map" class="skip">דלגי למפת הכוכבים</a>
@@ -656,6 +652,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
 <p>הטלסקופ שלי ספר את הכוכב הזה פעמיים.</p>
 <div class="hero-actions"><button class="launch" id="launch"><span data-icon="rocket"></span><span id="launch-label">לחידה הראשונה</span></button></div>
 </div>
+<span class="ss-clue-slot" data-secret-slot="mirror-comet"></span>
 </section>
 <section class="map-section" id="map" aria-labelledby="map-title">
 <div class="section-head">
@@ -1964,29 +1961,55 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
   function panelIntro(icon3, title, description) {
     return '<div class="ap-intro"><span class="ap-intro-icon">' + svg(icon3, 27) + "</span><h2>" + title + "</h2><p>" + description + "</p></div>";
   }
+  const routePreviews = [
+    { guide: 'sequence', classic: 'גלי את החוק והשלימי את המספר החסר בסדרה.', field: 'שחזרי שידור שנקטע באנטנת האותות.' },
+    { guide: 'operation', classic: 'פענחי איזה חישוב מסתתר בסימן חדש.', field: 'הפעילי פקודות וגלי מה יופיע על הצג בלוח הפיקוד.' },
+    { guide: 'machine', classic: 'גלי את החוק לפי מה שנכנס למכונה ומה שיוצא.', field: 'חשבי כמה דגימות יֵצאו ממכונת האריזה בבית המלאכה.' },
+    { guide: 'path', classic: 'עקבי אחרי החצים ומצאי את התחנה החסרה.', field: 'נווטי את רכב הירח בין התחנות לאורך המסילה.' }
+  ];
+  function routeCard(course, title, description, icon, checked) {
+    return `<label class="ap-course-card ap-course-${course}">
+      <span class="ap-course-icon">${svg(icon, 21)}</span>
+      <input name="math-course" type="radio" data-course value="${course}" ${checked ? 'checked' : ''}
+        aria-labelledby="course-${course}-title" aria-describedby="course-${course}-desc">
+      <strong id="course-${course}-title">${title}</strong>
+      <span class="ap-course-desc" id="course-${course}-desc">${description}</span>
+    </label>`;
+  }
   function showWorld(world, stats2, start2) {
     const w = worlds3[world];
     if (!w) return;
     const station = window.AstroMathField.stations[world];
-    const latest = stats2.lastMission;
-    const initialField = latest?.startsWith(world + "-") && latest.endsWith("-field");
+    const preview = routePreviews[world];
+    const initialField = !!mostRecentDraft(stats2, stats2.lastMission, world)?.endsWith("-field");
     const dialog = openPanel(w.name, `
       <div class="ap-world-banner" style="--world:${w.color};--world-light:${w.tint}">
         <img src="${embeddedPlanets[world]}" alt=""><h2>${w.name}</h2>
       </div>
-      <div class="ap-body">
-        <label class="ap-course">מסלול
-          <select data-course><option value="classic">חידות הכוכב</option><option value="field">משימת שטח · ${station.name}</option></select>
-        </label>
-        <details class="ap-example"><summary>${svg("book", 17)}<span>ראי דוגמה</span></summary><div data-example></div></details>
-        <h3>בחרי שלב</h3><div class="ap-levels"></div>
+      <div class="ap-body ap-route-body">
+        <fieldset class="ap-route-picker"><legend>בחרי מסלול</legend>
+          <div class="ap-course-options">
+            ${routeCard('classic', 'חידות הכוכב', preview.classic, w.icon, !initialField)}
+            ${routeCard('field', 'משימת שטח', preview.field, 'rocket', initialField)}
+          </div>
+        </fieldset>
+        <section class="ap-route-stages" aria-labelledby="course-stages-title">
+          <h3 id="course-stages-title" aria-live="polite"></h3>
+          <details class="ap-example"><summary>${svg("book", 17)}<span class="ap-show-example">ראי דוגמה</span><span class="ap-hide-example">חזרה לשלבים</span></summary><div data-example></div></details>
+          <div class="ap-levels"></div>
+        </section>
       </div>`);
-    const select = dialog.querySelector("[data-course]");
-    select.value = initialField ? "field" : "classic";
+    const picker = dialog.querySelector(".ap-route-picker");
+    const isField = () => picker.querySelector("input:checked").value === "field";
+    const example = dialog.querySelector(".ap-example");
+    function updateStageTitle() {
+      dialog.querySelector("#course-stages-title").textContent = example.open
+        ? "דוגמה פתורה" : isField() ? "שלבי משימת השטח" : "שלבי חידות הכוכב";
+    }
+    example.addEventListener("toggle", updateStageTitle);
     function renderLevels() {
-      const field = select.value === "field", info = field ? station : w;
-      window.AstroVoice.setNarration({ id: field ? 'math-field' : ['math-sequence','math-operation','math-machine','math-path'][world],
-        speaker:'kepler' }, dialog);
+      const field = isField(), info = field ? station : w;
+      updateStageTitle();
       dialog.querySelector("[data-example]").innerHTML = `<p class="ap-world-desc">${info.intro}</p><bdi dir="ltr">${info.example}</bdi><p>${info.solution}</p>`;
       dialog.querySelector(".ap-levels").innerHTML = info.levels.map((description, level) => {
         const key = draftKey(world, level, "practice", field);
@@ -1997,15 +2020,23 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
           <span class="ap-level-tail"><small>${state}</small>${svg("back", 15)}</span></button>`;
       }).join("");
     }
-    select.addEventListener("change", renderLevels);
+    picker.addEventListener("change", () => {
+      example.open = false;
+      renderLevels();
+      window.AstroVoice.setNarration({ id: isField() ? 'math-field' : 'math-' + preview.guide, speaker: 'kepler' }, dialog);
+    });
     dialog.querySelector(".ap-levels").addEventListener("click", event => {
       const button = event.target.closest("[data-level]");
       if (button) {
         dialog.close();
-        start2(Number(button.dataset.level), select.value === "field");
+        start2(Number(button.dataset.level), isField());
       }
     });
     renderLevels();
+    window.AstroVoice.setNarration({
+      id: 'math-routes-' + preview.guide, guideId: 'math-map', speaker: 'kepler',
+      text: 'בחרי מסלול. חידות הכוכב. ' + preview.classic + ' משימת שטח. ' + preview.field
+    }, dialog);
   }
   function showBadges(stats2) {
     const badges = [
@@ -2093,8 +2124,9 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     temporary = true;
     temporaryNotice();
   }
-  function mostRecentDraft(state, preferred) {
+  function mostRecentDraft(state, preferred, world) {
     return Object.keys(state.drafts)
+      .filter(key => world === undefined || key.startsWith(world + "-"))
       .filter(key => key !== "daily" || state.drafts.daily.day === dateKey())
       .sort((a, b) => state.drafts[b].updatedAt - state.drafts[a].updatedAt ||
         Number(b === preferred) - Number(a === preferred))[0] || null;
@@ -2293,11 +2325,17 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     waitingForProfile();
     let mastered = 0;
     const cards = worlds4.map((world, i) => {
-      const stages = [false, true].flatMap(field => [0, 1, 2].map(level => stats.completed[draftKey(i, level, "practice", field)]));
-      const done = stages.filter(Boolean).length;
-      if (done === stages.length) mastered++;
-      const steps = stages.map(passed => '<i class="' + (passed ? "done" : "") + '"></i>').join("");
-      return '<button class="world" data-world="' + i + '" style="--accent:' + world.accent + ";--accent-ink:" + world.ink + ";--mist:" + world.mist + '" aria-label="' + world.name + ", " + done + ' \u05DE\u05EA\u05D5\u05DA 6 \u05E9\u05DC\u05D1\u05D9\u05DD \u05D4\u05D5\u05E9\u05DC\u05DE\u05D5"><span class="world-art"><img src="' + embeddedPlanets[i] + '" alt="" width="720" height="360"></span><span class="world-copy"><strong class="world-name">' + world.name + '</strong><span class="world-desc">' + world.description + '</span><span class="world-foot"><span class="world-steps">' + steps + '<span class="world-count">' + done + ' \u05DE\u05EA\u05D5\u05DA 6 \u05E9\u05DC\u05D1\u05D9\u05DD</span></span><span class="world-enter" data-icon>' + icon2("arrow") + "</span></span></span></button>";
+      const stagesDone = field => [0, 1, 2].filter(level => stats.completed[draftKey(i, level, "practice", field)]).length;
+      const classic = stagesDone(false), field = stagesDone(true);
+      if (classic + field === 6) mastered++;
+      return `<button class="world" data-world="${i}" style="--accent:${world.accent};--accent-ink:${world.ink};--mist:${world.mist}"
+        aria-label="${world.name}, חידות הכוכב ${classic} מתוך 3 שלבים הושלמו, משימת שטח ${field} מתוך 3 שלבים הושלמו">
+        <span class="world-art"><img src="${embeddedPlanets[i]}" alt="" width="720" height="360"></span>
+        <span class="world-copy"><strong class="world-name">${world.name}</strong><span class="world-desc">${world.description}</span>
+          <span class="world-foot"><span class="world-route-progress">
+            <span>חידות <bdi>${classic}/3</bdi></span><span>שטח <bdi>${field}/3</bdi></span>
+          </span><span class="world-enter" data-icon>${icon2("arrow")}</span></span>
+        </span></button>`;
     }).join("");
     document.getElementById("worlds").innerHTML = cards;
     document.getElementById("world-progress").textContent = mastered + " \u05DE\u05EA\u05D5\u05DA 4 \u05DB\u05D5\u05DB\u05D1\u05D9\u05DD \u05D4\u05D5\u05E9\u05DC\u05DE\u05D5";

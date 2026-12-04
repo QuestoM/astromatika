@@ -13,9 +13,9 @@ const flight = (id, score, mode = 'practice', levelKey = '0-0') => ({
   [id]: { score, mode, day: '2026-12-01', ...(mode === 'practice' ? { levelKey } : {}) },
 });
 
-test('only the eight progress documents cross the boundary and snapshots are independent JSON values', () => {
-  assert.equal(PROGRESS_KEYS.length, 8);
-  assert.equal(new Set(PROGRESS_KEYS).size, 8);
+test('only the nine progress documents cross the boundary and snapshots are independent JSON values', () => {
+  assert.equal(PROGRESS_KEYS.length, 9);
+  assert.equal(new Set(PROGRESS_KEYS).size, 9);
   const p = {
     [key('typing')]: { passed: [0], run: null },
     'unrelated.preferences': { name: 'example' },
@@ -29,6 +29,20 @@ test('only the eight progress documents cross the boundary and snapshots are ind
   assert.throws(() => mergeProgressKey('unknown', {}, {}, {}), RangeError);
   const input = JSON.parse('{"track":"math","__proto__":{"private":true}}');
   assert.deepEqual(merge('station', {}, input, {}), { track: 'math' });
+});
+
+test('secret discoveries survive offline branches, repeated guest imports and navigation by older clients', () => {
+  const secrets = key('secrets'), station = key('station');
+  const base = { [secrets]: { found: ['original'] }, [station]: { track: 'typing' } };
+  const left = { [secrets]: { found: ['original', 'left', 'shared'] }, [station]: { track: 'morse' } };
+  const right = { [secrets]: { found: ['right', 'shared'] } };
+  const union = { found: ['left', 'original', 'right', 'shared'] };
+  const result = mergeProgress(base, left, right);
+  assert.deepEqual(result[secrets], union);
+  assert.deepEqual(mergeProgress(base, right, left)[secrets], union);
+  assert.deepEqual(importGuestProgress(left, result)[secrets], union);
+  assert.deepEqual(mergeProgress(result, { [station]: { track: 'math' } }, result)[secrets], union);
+  assert.equal(result[station].track, 'morse');
 });
 
 test('independent math flight receipts add only their increments above the common legacy balance', () => {

@@ -1,3 +1,4 @@
+import { secretSlot } from './secrets-catalog.js';
 import { scienceVoice } from './science-narration.js';
 import { scienceLessons } from './science-lessons.js';
 import { science } from './science-tracks.js';
@@ -301,6 +302,14 @@ export function mountScience(root, api, area, scenes) {
     draw(c, scene, vals, at);
     if (force || Math.abs(at - lastText) > 0.12) {
       lastText = at;
+      if (scene.curiosity && !mission) {
+        const slot = $('.sc-etching [data-secret-slot]');
+        if (slot) {
+          const canExplore = !playing && (!teaching() || ['change', 'explain'].includes(rec.lesson.phase));
+          const hidden = !(canExplore && scene.curiosity.visible(vals, at));
+          if (slot.hidden !== hidden) slot.hidden = hidden;
+        }
+      }
       const reading = measured(scene.readout(vals, at));
       const out = $('.sc-reading');
       if (out) out.textContent = reading;
@@ -510,7 +519,7 @@ export function mountScience(root, api, area, scenes) {
       link(previousPath(), last ? 'המשיכי ב' + last.title : meta.primary, true) +
       ' ' +
       link(route('notebook'), 'יומן התגליות') +
-      '</div><div class="sc-crew"></div></header>' +
+      '</div><div class="sc-crew"></div>' + secretSlot(isPhysics ? 'two-suns' : 'queens-crown') + '</header>' +
       '<section class="sc-index" aria-label="בחירת מכשיר"><div class="sc-index-head"><h2>' +
       (area === 'physics' ? 'שולחנות הניסוי' : 'מפת התצפיות') +
       '</h2>' +
@@ -784,6 +793,10 @@ export function mountScience(root, api, area, scenes) {
       '<div class="sc-display"><div class="sc-view"><canvas class="sc-instrument" role="img" aria-label="' +
       esc(scene.title) +
       '"></canvas>' +
+      (!mission && scene.curiosity
+        ? '<span class="sc-etching" data-etching="' + scene.curiosity.id + '">' +
+          '<span class="ss-etch" aria-hidden="true"></span>' + secretSlot(scene.curiosity.id, true) + '</span>'
+        : '') +
       (free && scene.holdControl
         ? '<button type="button" class="sc-thrust" data-hand aria-label="החזיקי לדחיפה בעכבר או במקש הרווח, ושחררי לגלישה" aria-pressed="false">החזיקי לדחיפה</button>'
         : '') +
