@@ -1,34 +1,75 @@
-// The two people share the device. Its only role is to hold a picture or a line
-// of text while they talk. Nothing in these activities records either person's choices.
+// Partners share this screen. The two map pins, stamps and lines of a fictional
+// broadcast only exist for the current game.
 export const duoActivities = [
-  {id:'map', title:'מפה במילים', hint:'אחת רואה מפה. השנייה בונה אותה מתיאור.', voice:'roni'},
-  {id:'odd', title:'מי יוצאת דופן?', hint:'ארבע צורות, כמה תשובות שאפשר לנמק.', voice:'kepler'},
-  {id:'radio', title:'מבזק מהחצר', hint:'שתיים עורכות יחד ידיעה קצת משונה.', voice:'pip'}
+  {id:'map', title:'מפה במילים', hint:'מפה אחת מציצה לרגע. השנייה נוצרת מתיאור.', voice:'roni'},
+  {id:'odd', title:'מי יוצאת דופן?', hint:'ארבע חותמות במגירה של בית הדפוס.', voice:'kepler'},
+  {id:'radio', title:'מבזק מהחצר', hint:'עורכת אחת פותחת סיפור. השנייה בוחרת מה יקרה.', voice:'pip'}
 ];
 
 export const duoSpeech = {
-  hall:['roni','יש לידך מישהי או מישהו שרוצים לשחק יחד? בוחרים ניסוי אחד ליד אותו מסך. אם עכשיו מתאים לשחק לבד, אפשר לחזור לסיפורים.'],
-  'map-show':['roni','אחת מסתכלת במפה. השנייה מסיטה לרגע את המבט, אם זה נוח לה. שימו לב איפה העיגול ואיפה המשולש. איך תרצו לתאר את המפה?'],
-  'map-place':['roni','עכשיו המסך אצל מי שמקשיבה. תארי לה את המפה במילים. היא יכולה לבקש נקודת התחלה, או לשאול מה פירוש ימין כשאתן יושבות זו מול זו. לחצו על שני תאים, קודם לעיגול ואחר כך למשולש.'],
-  'map-look':['roni','הניחו את שתי המפות זו ליד זו והסתכלו. איזו מילה עזרה לכן למצוא את אותו תא? אם נשאר הבדל, נסו לשאול איזו פינה כל אחת דמיינה.'],
-  'odd-first':['kepler','מי יוצאת דופן? בחרי צורה שאפשר להסביר למה היא שונה. שמרי את ההסבר לרגע, כדי שהשותפה תוכל להסתכל בדרך שלה.'],
-  'odd-second':['kepler','עכשיו התור השני. אפשר לבחור כל צורה, גם אם נדמה לכן שכבר בחרו בה. חשבו על תכונה שנותנת סיבה לבחירה שלכן.'],
-  'odd-look':['kepler','תנו לכל אחת להסביר את הבחירה שלה. צבע, גודל, צורה ומילוי מציעים דרכים שונות למיין. אפשר לפתוח את הרעיונות שעל המסך אחרי ששמעתן זו את זו.'],
-  'radio-first':['pip','אתן משדרות מהחצר. עורכת אחת בוחרת פתיח משונה למבזק. השאירו לעורכת השנייה להחליט לאן הסיפור ממשיך.'],
-  'radio-second':['pip','הפתיח כבר כאן. העורכת השנייה בוחרת פרט שמסובב את הסיפור. אם מתחשק לכן להמציא פרט משלכן, אפשר פשוט לומר אותו בקול.'],
-  'radio-look':['pip','קראו יחד את המבזק שבניתן. אם אחת רוצה לשנות שורה שהשנייה בחרה, אפשר לשאול קודם איך זה נשמע לה. אפשר גם להשאיר את שתי ההצעות כשתי מהדורות.']
+  hall:['roni','יש לידך עוד מישהי או מישהו שמתחשק להם לשחק? שלושה משחקים מחכים לשני אנשים ולמסך אחד.'],
+  'map-show':['roni','במפת הפיקניק עיגול מסמן שמיכה ומשולש מסמן אוהל. אחת מציצה במפה. כשהיא מוכנה, לחיצה מסתירה אותה ומעבירה את התור.'],
+  'map-place':['roni','המפה עכשיו ריקה. איפה היתה השמיכה? ואיפה האוהל? לפי התיאור של השותפה, געי קודם בתא לעיגול ואז בתא למשולש.'],
+  'map-look':['roni','הנה שתי המפות. השמיכה באותה פינה בשתיהן, וגם האוהל. במפה אחת הצצתן, והשנייה נולדה ממילים.'],
+  'map-look-circle':['roni','השמיכה פרושה באותה פינה בשתי המפות. האוהל פנה לפינה אחרת במפה שנולדה מהמילים.'],
+  'map-look-triangle':['roni','שני האוהלים עומדים באותה פינה. השמיכה מצאה לה מקום אחר במפה שנולדה מהמילים.'],
+  'map-look-swap':['roni','שתי המפות מסמנות את אותן פינות. איפה שבאחת עומד אוהל, בשנייה פרושה שמיכה.'],
+  'map-look-apart':['roni','הפיקניק עבר מקום. במפה שנולדה מהמילים גם השמיכה וגם האוהל נמצאים בפינות אחרות.'],
+  'odd-first':['kepler','במגירה של בית הדפוס מונחות ארבע חותמות. איזו מהן נראית לך כאילו הגיעה ממגירה אחרת? געי בה.'],
+  'odd-second':['kepler','המגירה שוב פתוחה. עכשיו השותפה בוחרת חותמת שבלטה לה לעין. הבחירה הראשונה עדיין מכוסה.'],
+  'odd-look':['kepler','שתי חותמות שונות יצאו מאותה מגירה. הנה שתיהן, כמו שבחרתן אותן.'],
+  'odd-look-same':['kepler','פתחנו את שתי המעטפות ובשתיהן אותה חותמת. מה תפס לכן את העין?'],
+  'odd-inspect':['kepler','החותמות עכשיו מקרוב. אפשר לגעת בחותמת כדי לשמוע מה רואים בה.'],
+  'radio-first':['pip','רדיו החצר עולה לשידור. העורכת הראשונה בוחרת איזה רגע מהחצר יפתח את המבזק.'],
+  'radio-second':['pip','הפתיח על השולחן. עכשיו העורכת השנייה בוחרת איזה קול או פרט ייכנס אחריו לשידור.'],
+  'radio-look':['pip','המבזק שלכן מוכן. ליד כל שורה יש כפתור האזנה. אפשר גם לקריין אותו בעצמכן, כאן בחדר.']
 };
-export const duoVoiceLines = Object.entries(duoSpeech).map(([key,[voice,text]])=>({id:'middot-duo-'+key,voice,text}));
 
-export const openings = ['היום בהפסקה נחת בחצר מטוס מנייר.', 'שתי דרוריות הגיעו לטקס בלי הזמנה.', 'כדור הכדורסל של הכיתה התגלגל לספרייה.'];
-export const twists = ['בדיוק אז נשמע ברמקול שיר יום הולדת.', 'על שולחן המורה חיכה פתק עם ציור של כתר.', 'כתבתנו מוסרת שגם שרת בית הספר צחק.'];
-export const oddShapes = [
-  {name:'משולש', css:'triangle', why:'רק לה יש פינות.'},
-  {name:'עיגול כחול', css:'blue', why:'רק היא כחולה.'},
-  {name:'עיגול חלול', css:'ring', why:'רק במרכז שלה רואים את צבע הרקע.'},
-  {name:'עיגול גדול', css:'large', why:'רק היא גדולה מהאחרות.'}
+export const openings = [
+  'נעמה קשרה סרט צהוב לספסל. ״הרכבת יוצאת!״',
+  'על המדרכה חיכה עיגול מגיר. גפן כרעה לידו.',
+  'רומי התיישבה מול המיקרופון של רדיו החצר ושתקה.'
 ];
 
-for (const [name,lines] of [['opening',openings],['twist',twists]]) {
-  lines.forEach((text,i)=>duoVoiceLines.push({id:'middot-duo-radio-'+name+'-'+(i+1),voice:'pip',text}));
+// Each editor gets three continuations of the particular opening. The first
+// edition retains the original three twist IDs.
+export const twists = [
+  ['רז הפכה את הכובע. ״כרטיסים, בבקשה!״',
+   'יולי ציירה עוד תחנה בגיר. נעמה עצרה את הרכבת לידה.',
+   'יעל התיישבה ליד המסילה. ״אני מחכה לרכבת הבאה.״'],
+  ['גפן הוסיפה שפם. פתאום הציץ מהמדרכה חתול עגול.',
+   'ליד העיגול נחת עלה. גפן סובבה אותו עד שנהיה סנפיר.',
+   'דור חזר עם אבן קטנה. ״זה הירח של החללית שלי.״'],
+  ['רומי נקשה שלוש פעמים. מהספסל ענו לה שלוש נקישות.',
+   'רומי פתחה פתק. ״אני מקריינת רק את מזג האוויר.״',
+   'בזמן שהמיקרופון חיכה, נכנס לשידור ציוץ של דרור.']
+];
+
+export const oddShapes = [
+  {name:'משולש', css:'triangle', why:'לחותמת הזאת יש שלוש פינות. לקווים של האחרות אין פינות בכלל.'},
+  {name:'עיגול כחול', css:'blue', why:'קווי המתאר דומים לאלה של עוד עיגולים במגירה. רק הדיו כאן כחול.'},
+  {name:'עיגול חלול', css:'ring', why:'באמצע הטבעת מציץ צבע הנייר. שאר החותמות ממלאות גם את האמצע.'},
+  {name:'עיגול גדול', css:'large', why:'העיגול הזה תופס יותר מקום. גם מרחוק הוא בולט בין שלוש החותמות הקטנות.'}
+];
+
+export function radioLine(opening, twist) {
+  if (twist === undefined) return {id:'middot-duo-radio-opening-'+(opening+1),voice:'pip',text:openings[opening]};
+  return {id:'middot-duo-radio-twist-'+(opening*3+twist+1),voice:'pip',text:twists[opening][twist]};
 }
+
+export function duoResultCue(kind, original, picks) {
+  if (kind === 'odd') return picks[0] === picks[1] ? 'odd-look-same' : 'odd-look';
+  if (kind !== 'map') return 'radio-look';
+  const [circle,triangle] = original;
+  if (circle === picks[0]) return triangle === picks[1] ? 'map-look' : 'map-look-circle';
+  if (triangle === picks[1]) return 'map-look-triangle';
+  if (circle === picks[1] && triangle === picks[0]) return 'map-look-swap';
+  return 'map-look-apart';
+}
+
+export const duoVoiceLines = [
+  ...Object.entries(duoSpeech).map(([key,[voice,text]])=>({id:'middot-duo-'+key,voice,text})),
+  ...openings.map((_,i)=>radioLine(i)),
+  ...twists.flatMap((options,opening)=>options.map((_,i)=>radioLine(opening,i))),
+  ...oddShapes.map((shape,i)=>({id:'middot-duo-odd-detail-'+(i+1),voice:'kepler',text:shape.why}))
+];

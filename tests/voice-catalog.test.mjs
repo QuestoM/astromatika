@@ -25,7 +25,8 @@ import { walkthroughVoiceLines } from '../five-walkthrough-voices.js';
 import { orientationContent, orientationVoiceLines } from '../five-orientation-content.js';
 import { balanceOrientation, balanceFirstVoiceLines } from '../five-balance-orientation.js';
 import { fiveRoadGuides } from '../five-road-lines.js';
-import { feelingsGuideLines } from '../feelings-narration.js';
+import { feelingsGuideLines, reflectionCue } from '../feelings-narration.js';
+import { feelingCases } from '../feelings-cases.js';
 import { mathTransferLines, transferProblems } from '../math-transfer-lines.js';
 import { timesVoices } from '../times-voices.js';
 import { duoVoiceLines } from '../middot-duo-content.js';
@@ -226,8 +227,19 @@ test('two-player activities have matching character recordings for their instruc
   for (const { id, voice: speaker, text } of duoVoiceLines) assertRecording({ id, speaker, text });
 });
 
-test('every perspective, spoken exchange and optional real-world invitation has the authored narrator and text', () => {
+test('every perspective, spoken exchange and optional fictional story teaser has the authored narrator and text', () => {
   for (const { id, character: speaker, text } of middotVoiceLines) assertRecording({ id, speaker, text });
+});
+
+test('Luma reads only the ending shown for the selected response', () => {
+  for (const story of feelingCases) {
+    const recordings = story.responses.map((response, index) => {
+      const id = 'feelings-' + reflectionCue(story.id, index);
+      assertRecording({ id, speaker: 'luma', text: response.effect });
+      return lines[id].src;
+    });
+    assert.equal(new Set(recordings).size, story.responses.length, story.id);
+  }
 });
 
 test('Roni can explain the beacon minigame and its step mode', () => {

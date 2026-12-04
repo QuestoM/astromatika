@@ -48,7 +48,7 @@
 .fl-trail li[aria-current] { color:#145455; font-weight:750; border-color:#157c77; }
 .fl-room h1 { font-size:clamp(1.55rem,3.2vw,3.25rem); line-height:1.05; letter-spacing:-.045em; margin:0; color:var(--fl-ink); }
 .fl-copy,.fl-effect { font-size:clamp(1rem,1.6vw,1.3rem); line-height:1.42; margin:9px 0; }
-.fl-effect { padding:9px 12px; margin:10px 0; border-inline-start:4px solid #278477; background:#e4f2e9; color:#214d48; }
+.fl-effect { padding:9px 12px; margin:10px 0; border-inline-start:3px solid #b4a683; background:#f4efe3; color:var(--fl-ink); }
 .fl-actions,.fl-answers { display:grid; gap:8px; }
 .fl-actions { margin-top:clamp(10px,2.2vh,24px); }
 .fl-answers .fl-choice,.fl-chip {

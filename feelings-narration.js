@@ -19,13 +19,19 @@ export function observations(story) {
 const guide = (id, text) => ({ id: 'feelings-' + id, character: 'luma', text });
 export const feelingsGuideLines = [
   guide('intro', 'מחליפות עדשה עם לומה. ניכנס לסיפור דמיוני וננסה את אפרת. אירוע, פירוש, רגש ותגובה. אפשר לדלג על כל סיפור.'),
-  guide('observe-again', 'המשפט הזה נותן פירוש או שיפוט. חפשי משהו שאפשר לראות, או מילים שהדמות באמת שמעה. אפשר לנסות שוב.'),
+  guide('observe-again', 'האם ראינו את זה בסיפור, או שזאת מחשבה על מה שקרה? אפשר לקרוא שוב את הרגע בסיפור.'),
   guide('emotion', emotionPrompt + ' אפשר לבחור עלבון, חשש, כעס, סקרנות, הקלה או רגשות מעורבים. כמה רגשות יכולים להתאים. אין ציון לבחירה.'),
   ...feelingCases.flatMap(story => [
     guide('case-' + story.id, story.title + '. ' + story.scene),
     guide('observe-' + story.id, observationPrompt + ' ' + observations(story).map(o => o.text).join(' ')),
     guide('lens-' + story.id, interpretationPrompt + ' ' + story.lenses.join(' ')),
     guide('respond-' + story.id, 'איזו תגובה תרצי לנסות בסיפור? ' + story.responses.map(r => r.line).join(' ')),
-    guide('reflect-' + story.id, 'הנה שתי דרכים לסיים את הסיפור. ' + story.responses.map(r => r.line + ' ' + r.effect).join(' ')),
+    ...story.responses.map((r, i) => guide(reflectionCue(story.id, i), r.effect)),
   ]),
 ];
+
+// Keep the original recording id for the first ending; each take follows
+// only the scene that is currently on screen.
+export function reflectionCue(storyId, index) {
+  return 'reflect-' + storyId + (index === 1 ? '-b' : '');
+}

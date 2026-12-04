@@ -91,7 +91,7 @@ export function mountKnowledge(root, api) {
       galleryButton('time','מכונת הזמן','סדרי שלושה רגעים וגלי את הקשר ביניהם','heritage')+
       galleryButton('case','בלשיות הראיות','בחרי בדיקה ופענחי מה היא מגלה','invention')+
       '<a class="kn-gate" href="#knowledge/feelings"><img src="./assets/knowledge/feelings.webp" alt=""><span><strong>מחליפות עדשה</strong><small>רגע מחיי חברות, וכמה דרכים לראות אותו</small></span><i aria-hidden="true">←</i></a>'+
-      '<a class="kn-gate kn-middot-door" href="#knowledge/middot"><img src="./assets/knowledge/middot.webp" alt=""><span><strong>מה חשוב לך?</strong><small>מידות בחיי היום־יום</small></span><i aria-hidden="true">←</i></a></div>'+
+      '<a class="kn-gate kn-middot-door" href="#knowledge/middot"><img src="./assets/knowledge/middot.webp" alt=""><span><strong>מה קרה אחר כך?</strong><small>שתי דרכים להמשיך את אותו סיפור</small></span><i aria-hidden="true">←</i></a></div>'+
       '<div class="kn-hall-tools">'+(saved ? button('resume','המשיכי מהמקום שעצרת','kn-primary') : '')+
       button('favorites','המדף שלי · '+progress.favorites.length,'kn-quiet')+link('#log/stars','יומן הכוכבים')+'</div></div>';
   }
@@ -139,7 +139,7 @@ export function mountKnowledge(root, api) {
     if (end) {
       copy=item.why;
       play=state.mode==='time' ? '<div class="kn-chain kn-timeline-end">'+item.steps.map((s,i)=>'<span>'+ (i+1) +' · '+escape(s)+'</span>').join('')+'</div>' : '';
-      actions=source(item)+'<middot-invitation data-mid-slot="thinking" data-mid-context="explore" data-mid-label="שתי דרכים לקרוא סימן" data-mid-return="#knowledge"></middot-invitation>';
+      actions=source(item)+'<middot-invitation data-mid-slot="thinking" data-mid-context="explore" data-mid-return="#knowledge"></middot-invitation>';
     } else if (state.mode==='time') {
       copy=item.prompt;
       play='<p class="kn-prompt">בחרי את התחנה ה'+['ראשונה','שנייה','שלישית'][state.picks.length]+'.</p>'+

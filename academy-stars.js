@@ -135,7 +135,7 @@ function timesGroup(doc) {
 }
 function feelingsGroup(s) {
   return {title:'מחליפות עדשה', href:'#knowledge/feelings', rules:[
-    rule('השלמה מבחירה של תרגול חדש. התשובות שלך אינן נשמרות', 3, feelingProofs(s.proofs).size)
+    rule('כשמגיעים לסוף סיפור בפעם הראשונה. הבחירות שלך נשארות פרטיות', 3, feelingProofs(s.proofs).size)
   ]};
 }
 function secretGroup(s) {
