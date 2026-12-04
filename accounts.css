@@ -329,7 +329,7 @@
   .aa-dialog button.eb-invite { min-height:80px; padding:10px }
   .eb-invite img { height:64%; inset-inline-end:0 }
 }
-.aa-dialog[data-has-beacon][data-tight=true] .eb-invite { min-height:68px }
+.aa-dialog[data-has-beacon][data-tight=true] .eb-invite { min-height:68px; padding-block:3px }
 .aa-dialog[data-tight=true] .eb-game { gap:5px; padding:6px 10px }
 .aa-dialog[data-tight=true] .eb-display { min-height:50px; padding:5px 10px }
 .aa-dialog[data-tight=true] .eb-transmission { gap:2px }
