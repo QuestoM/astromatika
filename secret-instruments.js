@@ -64,6 +64,9 @@ function echo(secret, board, controls, say, finish) {
   score.dir = 'ltr';
   score.setAttribute('aria-label', 'האיתות, לפי הסדר: ' + secret.sequence.map(n => sounds[n].name).join(', '));
   score.setAttribute('role', 'img');
+  const startMark = el('span', 'ss-score-start', 'התחלה');
+  startMark.setAttribute('aria-hidden', 'true');
+  score.append(startMark);
   const notes = secret.sequence.map(n => {
     const note = el('span', 'ss-note', sounds[n].glyph);
     note.dataset.toneColor = String(n);

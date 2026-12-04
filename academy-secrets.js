@@ -77,7 +77,7 @@ export function createSecretStudio({ catalog, isFound, onFind }) {
   function close() {
     panel?.dialog.close();
   }
-  function open(id, trigger = document.activeElement) {
+  function show(id, trigger = document.activeElement) {
     const secret = byId.get(id);
     if (!secret) return;
     if (panel) {
@@ -196,7 +196,7 @@ export function createSecretStudio({ catalog, isFound, onFind }) {
     if (!button || !byId.has(button.dataset.secretClue)) return;
     event.preventDefault();
     event.stopPropagation();
-    open(button.dataset.secretClue, button);
+    show(button.dataset.secretClue, button);
   }
   const observer = new MutationObserver(records => {
     for (const record of records) {
@@ -213,6 +213,9 @@ export function createSecretStudio({ catalog, isFound, onFind }) {
     document.removeEventListener('click', handleClue, true);
     window.removeEventListener('hashchange', close);
     panel?.cleanup(false);
+  }
+  function open(id, trigger) {
+    if (isFound(id)) show(id, trigger);
   }
   return { addClue, clueButton, open, close, refresh, destroy };
 }

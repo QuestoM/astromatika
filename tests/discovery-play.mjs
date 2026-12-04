@@ -33,6 +33,7 @@ async function reachable(control, message) {
 async function courses(page, base, touch, landscape) {
   await page.goto(base + 'math.html');
   const entrance = page.locator('[data-world="1"]');
+  await reachable(entrance, 'target planet on the map');
   await activate(entrance, touch);
   const panel = page.locator('.astro-panel[open]');
   const card = value => panel.locator('.ap-course-card').filter({ has: page.locator('[data-course][value="' + value + '"]') });
@@ -279,7 +280,7 @@ export async function checkDiscoveries(browser, base, profile = {}, landscape) {
   try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    page.setDefaultTimeout(6500);
+    await page.bringToFront();
     await courses(page, base, profile.hasTouch, landscape);
     await toys(page, base, profile.hasTouch, landscape);
     await otherHidingPlaces(page, base, profile.hasTouch);
