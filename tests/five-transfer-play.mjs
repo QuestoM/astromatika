@@ -14,7 +14,8 @@ export async function checkFiveTransfer(browser, base, options = {}) {
       const problem = await room.evaluate(root => {
         for(const el of root.querySelectorAll('button,input,h1,.ft-feedback,.ft-prompt,.ft-equation')) {
           const rect=el.getBoundingClientRect(); if(!rect.width || !rect.height) continue;
-          if(rect.top<0 || rect.bottom>innerHeight+1 || rect.left < -1 || rect.right>innerWidth+1) return el.textContent || el.className;
+          const height = Math.min(innerHeight,window.visualViewport?.height ?? innerHeight);
+          if(rect.top<0 || rect.bottom>height+1 || rect.left < -1 || rect.right>innerWidth+1) return el.textContent || el.className;
           const hit=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);
           if(!el.contains(hit)) return (el.textContent || el.className)+' became hidden by '+hit?.className;
         }
@@ -31,6 +32,21 @@ export async function checkFiveTransfer(browser, base, options = {}) {
     await choices.nth(p.correct).click(); await stage('answer'); await fits();
     await page.reload(); await stage('answer');
     await room.locator('input').fill('26'); await room.locator('form button').click();
+    await fits();
+    await room.locator('input').focus();
+    for (const height of [240,150]) {
+      await page.evaluate(height => {
+        Object.defineProperty(visualViewport,'height',{configurable:true,get:() => height});
+        visualViewport.dispatchEvent(new Event('resize'));
+      },height);
+      await room.locator('[data-ft=dismiss]').waitFor();
+      await fits();
+      assert.equal(await room.locator('input').inputValue(),'26');
+      assert.ok((await room.locator('.ft-feedback').innerText()).length > 0);
+    }
+    await click('dismiss');
+    await page.evaluate(() => { delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize')); });
+    assert.equal(await room.locator('input').inputValue(),'26');
     await fits();
     await room.locator('input').fill(String(p.answer)); await room.locator('form button').click();
     await stage('done'); await fits(); assert.match(await room.innerText(),/נוספו 2 כוכבים/);
