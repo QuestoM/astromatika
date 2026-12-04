@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { localAccountSite } from './account-local-fixture.mjs';
-import { checkEntryBeacon, checkRepeatedEscapes } from './entry-beacon.mjs';
+import { checkEntryBeacon, checkRepeatedEscapes, observeEntryEscapes } from './entry-beacon.mjs';
 
 const site = await localAccountSite();
 const publicBase = 'https://questom.github.io/astromatika/';
@@ -44,6 +44,7 @@ async function buttonHit(locator) {
 async function checkPublic(browser) {
   const context = await browser.newContext();
   const page = await context.newPage();
+  await observeEntryEscapes(page);
   const query = '?guest=1&world=2#flight';
   let cloudNavigation;
   await context.route('**/*', async route => {

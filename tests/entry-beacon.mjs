@@ -1,22 +1,40 @@
 import assert from 'node:assert/strict';
 
-export async function checkRepeatedEscapes(page) {
-  const panel = page.locator('.aa-dialog[open]');
-  await panel.evaluate(el => {
-    el.dataset.testCloses='0';
-    el.addEventListener('close',()=>{el.dataset.testCloses=String(Number(el.dataset.testCloses)+1);},{once:true});
-  });
-  for (let i=0;i<20;i++) {
-    await page.keyboard.press('Escape');
-    const protectedPanel = await page.evaluate(() => {
+const readyMessage = 'test: required entry is open';
+export async function observeEntryEscapes(page) {
+  await page.addInitScript(ready => {
+    const state = window.__entryEscapeTest = {closes:0, presses:[]};
+    const snapshot = () => {
       const dialog = document.querySelector('.aa-dialog');
-      return Boolean(dialog.open && dialog.matches(':modal') && dialog.dataset.testCloses==='0' &&
-        dialog.contains(document.activeElement) && !AstroAccounts.canPlay() &&
-        document.documentElement.dataset.academyAccess==='locked' &&
+      return Boolean(dialog?.open && dialog.matches(':modal') && dialog.contains(document.activeElement) &&
+        !AstroAccounts.canPlay() && document.documentElement.dataset.academyAccess==='locked' &&
         !document.querySelector('#content > *, #worlds [data-world], .flight-dialog[open]'));
+    };
+    state.protected = snapshot;
+    window.addEventListener('close',e=>{if(e.target.matches?.('.aa-dialog')) state.closes++;},true);
+    window.addEventListener('keydown',e=>{
+      if(e.key==='Escape') state.presses.push({closes:state.closes,protected:snapshot(),activated:navigator.userActivation.hasBeenActive});
+    },true);
+    const observer=new MutationObserver(()=>{
+      if (!document.querySelector('.aa-dialog[open]')) return;
+      observer.disconnect();
+      console.debug(ready);
     });
-    assert.ok(protectedPanel,'Escape '+(i+1)+' dismissed or lost focus on the required entrance');
-  }
+    observer.observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
+  },readyMessage);
+}
+
+export async function checkRepeatedEscapes(page, untouched=false) {
+  // Playwright's DOM evaluation can set Chromium's userGesture flag. Send only
+  // keyboard input during the burst, reading all native snapshots afterwards.
+  for (let i=0;i<20;i++) await page.keyboard.press('Escape');
+  const result=await page.evaluate(()=>{
+    const state=window.__entryEscapeTest;
+    return {presses:state.presses.slice(-20),closes:state.closes,protected:state.protected()};
+  });
+  assert.equal(result.presses.length,20);
+  assert.ok(result.protected && result.presses.every(p=>p.protected && p.closes===result.closes),'Escape dismissed or lost focus on the required entrance');
+  if(untouched) assert.ok(result.presses.every(p=>!p.activated),'test started with pre-existing browser activation');
 }
 
 export async function checkEntryBeacon(browser, base, compact = false) {
@@ -24,6 +42,7 @@ export async function checkEntryBeacon(browser, base, compact = false) {
     isMobile:compact,hasTouch:compact,locale:'he-IL',reducedMotion:compact ? 'reduce' : 'no-preference'});
   await context.addInitScript(()=>{window.__astroLocalAccounts=true;});
   const page = await context.newPage();
+  await observeEntryEscapes(page);
   const writes=[],audio=[];
   page.on('request',request=>{
     const path=new URL(request.url()).pathname;
@@ -31,13 +50,12 @@ export async function checkEntryBeacon(browser, base, compact = false) {
     if(path.endsWith('.mp3')) audio.push(path);
   });
   try {
-    await page.goto(base+'/math.html?world=1');
+    await Promise.all([page.waitForEvent('console',{predicate:msg=>msg.text()===readyMessage}),page.goto(base+'/math.html?world=1')]);
+    await checkRepeatedEscapes(page,true);
     const dialog=page.locator('.aa-dialog[open]'), form=dialog.locator('form[data-kind=login]');
     const name=form.locator('[name=username]'), password=form.locator('[name=password]');
     const offer=dialog.locator('[data-aa=beacon]');
     await offer.waitFor();
-    assert.equal(await page.evaluate(()=>navigator.userActivation.hasBeenActive),false);
-    await checkRepeatedEscapes(page);
     assert.equal(await name.evaluate(el=>getComputedStyle(el).textAlign),'right');
     assert.equal(await name.evaluate(el=>getComputedStyle(el,'::placeholder').textAlign),'right');
     assert.equal(await offer.locator('img').evaluate(async el=>{await el.decode();return el.naturalWidth>0;}),true);
