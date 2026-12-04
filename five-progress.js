@@ -145,7 +145,11 @@ function flushRuns(actor) {
   }
   const locks = globalThis.navigator?.locks;
   const promise = locks ? locks.request(fiveKey + ':' + actor,persist) : Promise.resolve(persist());
-  const tracked = promise.finally(() => flushes.delete(actor));
+  const tracked = promise.finally(() => flushes.delete(actor)).then(() => {
+    // A new edit can arrive after the callback committed but before the
+    // browser released its lock. Drain that revision without another gesture.
+    if (actor === scope() && Object.keys(pendingRuns(actor)).length) return flushRuns(actor);
+  });
   flushes.set(actor,tracked);
   return tracked;
 }

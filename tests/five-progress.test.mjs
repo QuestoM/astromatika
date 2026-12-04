@@ -190,6 +190,17 @@ test('an unacknowledged instrument edit survives reload and respects owner, atte
     await newer(step(2,23));
     assert.equal(d.store()[fiveKey].slots[task].id,replay,'an old page cannot replace a fresh run');
     assert.equal(memory.size,0);
+
+    const fastEdits = reloaded.fiveDraftWriter('linear',0,'free',replay);
+    const firstEdit = fastEdits(step(0,31));
+    waiting.shift()(); // The callback committed; its Web Lock promise still has to settle.
+    const lastEdit = fastEdits(step(0,32));
+    await new Promise(resolve => setTimeout(resolve,0));
+    assert.equal(waiting.length,1,'the edit arriving during release schedules a new flush');
+    waiting.shift()();
+    await Promise.all([firstEdit,lastEdit]);
+    assert.equal(d.store()[fiveKey].slots[task].draft.settings.selection,32);
+    assert.equal(memory.size,0);
   } finally {
     if (previous) Object.defineProperty(navigator,'locks',previous);
     else delete navigator.locks;
