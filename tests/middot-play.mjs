@@ -158,16 +158,19 @@ async function readBoth(page,room,action,click,landscape,portrait) {
 // fast localhost connection or when the browser has a previous cached visit.
 async function withDelayedReaderCSS(page,enter,inspectLoading) {
   const stylesheet=/\/middot\.css(?:\?|$)/;
-  let release;
+  let release, forwarded;
   const blocked=new Promise(resolve=>{release=resolve;});
-  const hold=async route=>{await blocked;await route.continue();};
+  const hold=route=>{
+    forwarded=blocked.then(()=>route.continue());
+    return forwarded;
+  };
   await page.route(stylesheet,hold);
   try {
     await Promise.all([page.waitForRequest(stylesheet),enter()]);
     await page.locator('.st-loading [data-mdt-action=exit]').waitFor();
     await inspectLoading();
   } finally {
-    release();await page.unroute(stylesheet,hold);
+    release();await forwarded;await page.unroute(stylesheet,hold);
   }
 }
 
