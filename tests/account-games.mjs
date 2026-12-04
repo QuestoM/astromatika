@@ -44,7 +44,7 @@ async function mathFlights(page, restoring) {
   for (let world = 0; world < 4; world++) {
     for (const course of ['classic', 'field']) {
       await page.goto(site.base + '/math.html?world=' + world);
-      await page.locator('[data-course]').selectOption(course);
+      await page.locator('input[data-course][value="' + course + '"]').check();
       await page.locator('[data-level="0"]').click();
       await checkDraft(world + (course === 'field' ? '-0-field' : '-0'));
     }

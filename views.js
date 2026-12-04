@@ -2,23 +2,24 @@ import { collections, passportProgress, passportRoute } from './passport.js';
 import { areas, tracks, gamesIn, gameHref, catalogDestination } from './catalog.js';
 import { load } from './storage.js';
 import { icon } from './icons.js';
+import { secrets, secretSlot } from './secrets-catalog.js';
+import { loadFound } from './secret-progress.js';
 
 export const lastKey = 'astromatika.station.v1';
 const art = (name) => './assets/' + name;
 const arrow = '<span class="st-enter" aria-hidden="true">' + icon('left') + '</span>';
 const countGames = (n) => (n === 1 ? 'משחק אחד' : n + ' משחקים');
 
-function card({ title, cover, description, label, href, track, tint, pale, progress, subject, host }) {
+function card({ title, cover, description, label, href, track, tint, pale, progress, subject, host, replay, mark }) {
   const meter = Number.isFinite(progress)
     ? '<progress value="' + progress + '" max="100" aria-label="התקדמות"></progress>'
     : '';
   return (
-    '<a class="st-card" style="--tint:' +
+    (replay ? '<button type="button" data-secret-replay="' + replay + '" aria-haspopup="dialog"' : '<a href="' + href + '"') +
+    ' class="st-card" style="--tint:' +
     tint +
     ';--pale:' +
     pale +
-    '" href="' +
-    href +
     '"' +
     (track ? ' data-track="' + track + '"' : '') +
     '>' +
@@ -27,6 +28,7 @@ function card({ title, cover, description, label, href, track, tint, pale, progr
     '" alt="">' +
     (host ? '<img class="st-cast-portrait" data-crew-area="' + host + '" src="' + AstroCrew.portrait(host) + '" alt="">' : '') +
     (subject ? '<span class="st-subject-name">' + subject + '</span>' : '') +
+    (mark ? '<span class="pp-mark" aria-hidden="true">' + mark + '</span>' : '') +
     '</div><div class="st-card-copy"><h3>' +
     title +
     '</h3>' +
@@ -36,7 +38,7 @@ function card({ title, cover, description, label, href, track, tint, pale, progr
     label +
     '</span>' +
     arrow +
-    '</div></div></a>'
+    '</div></div>' + (replay ? '</button>' : '</a>')
   );
 }
 
@@ -59,7 +61,9 @@ function deck(title, cards, filter = '') {
   );
 }
 
-function scene({ title, description, cover = 'bridge.webp', action = '', original = false, host }) {
+const mapClues = { thinking: 'folded-fox', skills: 'echo-dial', classroom: 'moon-stone', english: 'fire-fly' };
+
+function scene({ title, description, cover = 'bridge.webp', action = '', original = false, host, clue }) {
   return (
     '<header class="st-hero' +
     (original ? ' st-original' : host ? ' st-hosted' : '') +
@@ -73,6 +77,7 @@ function scene({ title, description, cover = 'bridge.webp', action = '', origina
     action +
     '</div>' +
     (host ? '<div class="st-hero-crew" data-area-host="' + host + '"></div>' : '') +
+    secretSlot(clue) +
     '</header>'
   );
 }
@@ -223,6 +228,7 @@ export function areaView({ area, subject, topic, node }) {
     scene({
       title: node.title,
       host: area.id,
+      clue: !subject && !topic && mapClues[area.id],
       description: node.description,
       cover: area.art,
       action:
@@ -249,10 +255,11 @@ export function library(areaId) {
       const track = tracks[game.track];
       const saved = load(track.storage);
       const summary = track.summary(saved);
-      const label = Number.isInteger(game.world)
-        ? Object.keys(saved.completed || {}).filter(k => k.startsWith(game.world + '-') &&
-            /^[0-3]-[0-2](?:-field)?$/.test(k) && saved.completed[k] === true).length + ' מתוך 6 משימות'
-        : summary.label;
+      let label = summary.label;
+      if (Number.isInteger(game.world)) {
+        const total = suffix => [0, 1, 2].filter(level => saved.completed?.[game.world + '-' + level + suffix] === true).length;
+        label = 'חידות <bdi>' + total('') + '/3</bdi> · שטח <bdi>' + total('-field') + '/3</bdi>';
+      }
       cards.push(card({ title: game.title, cover: game.art, description: game.description,
         subject: area.title, label, href: gameHref(game), track: game.track, tint: area.tint, pale: area.pale }));
     }
@@ -273,6 +280,17 @@ export function passportView([areaId, cardId, side]) {
   };
   const back = (href, title) => '<a class="st-return" href="' + href + '">' + icon('right') + title + '</a>';
   if (!area) {
+    const found = loadFound();
+    const entries = secrets.filter(secret => found.has(secret.id));
+    if (areaId === 'pocket' && entries.length) {
+      const cards = entries.map(s => {
+        const host = areas.find(a => a.id === s.area);
+        return card({ title: s.title, cover: host.art, host: host.id, tint: host.tint, pale: host.pale,
+          subject: collections[host.id].guide, mark: s.mark, label: 'לשחק שוב', replay: s.id });
+      });
+      return '<div class="st-library pp-map pp-pocket" data-passport-voice="secret-pocket">' +
+        deck('מגירת המציאות', cards, back('#passport', 'לדרכון התגליות')) + '</div>';
+    }
     const cards = areas.map(a => {
       const progress = passportProgress(a.id, read);
       const earned = Number(progress > 0) + Number(progress >= 3);
@@ -280,7 +298,8 @@ export function passportView([areaId, cardId, side]) {
         description: earned === 2 ? 'שתי גלויות מ' + collections[a.id].guide + ' מחכות לך כאן.' : collections[a.id].goals[earned], label: earned + ' מתוך 2 גלויות',
         href: '#passport/' + a.id});
     });
-    return '<div class="st-library pp-map" data-passport-voice="passport">' + deck('דרכון התגליות', cards, back('#log', 'ליומן')) + '</div>';
+    const pocket = entries.length ? '<a class="pp-pocket-link" href="#passport/pocket">מגירת המציאות</a>' : '';
+    return '<div class="st-library pp-map" data-passport-voice="passport">' + deck('דרכון התגליות', cards, pocket + back('#log', 'ליומן')) + '</div>';
   }
   const collection = collections[area.id], progress = passportProgress(area.id, read);
   const path = '#passport/' + area.id;
@@ -358,12 +377,15 @@ export function logbook() {
 // Page the actual card collection according to the room remaining beneath the scene.
 export function fitDeck(main) {
   const grid = main.querySelector('.st-grid');
-  if (!grid) return;
+  if (!grid?.children.length) return;
   const items = Array.from(grid.children),
     pager = main.querySelector('.st-pager');
-  let start = 0,
+  const route = location.hash || '#home';
+  const scope = window.AstroAccounts?.scope() || 'guest';
+  const saved = history.state?.academyDeck;
+  let start = saved?.route === route && saved.scope === scope && Number.isInteger(saved.index) ? saved.index : 0,
     capacity = 1;
-  function update() {
+  function update(requested) {
     const width = grid.clientWidth,
       height = grid.clientHeight;
     if (!width || !height) return;
@@ -383,8 +405,8 @@ export function fitDeck(main) {
     );
     capacity = cols * rows;
     const focused = items.indexOf(document.activeElement);
-    const first = focused >= 0 ? focused : start;
-    start = Math.floor(Math.min(first, items.length - 1) / capacity) * capacity;
+    const first = requested ?? (focused >= 0 ? focused : start);
+    start = Math.floor(Math.max(0, Math.min(first, items.length - 1)) / capacity) * capacity;
     grid.style.setProperty('--cols', cols);
     grid.style.setProperty('--rows', rows);
     items.forEach((item, i) => {
@@ -402,10 +424,10 @@ export function fitDeck(main) {
   pager.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || b.getAttribute('aria-disabled') === 'true') return;
-    start += Number(b.dataset.turn) * capacity;
-    update();
+    update(start + Number(b.dataset.turn) * capacity);
+    history.replaceState({ ...history.state, academyDeck: { route, scope, index: start } }, '');
   });
-  const observer = new ResizeObserver(update);
+  const observer = new ResizeObserver(() => update());
   observer.observe(grid);
   update();
   return () => observer.disconnect();

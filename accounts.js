@@ -10,7 +10,7 @@
     location.origin === CLOUD ||
     (['localhost', '127.0.0.1'].includes(location.hostname) &&
       window.__astroLocalAccounts === true);
-  const domains = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station'];
+  const domains = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets'];
   const keyFor = (d) => 'astromatika.' + d + '.v1',
     keys = domains.map(keyFor),
     allowed = new Set(keys);
@@ -255,7 +255,7 @@
   }
   let mergeModule;
   const merger = () =>
-    (mergeModule ??= import('./progress-merge.js?v=5').catch((err) => {
+    (mergeModule ??= import('./progress-merge.js?v=6').catch((err) => {
       mergeModule = null;
       throw err;
     }));
@@ -647,6 +647,7 @@
   };
   window.AstroAccounts = Object.freeze(service);
   window.addEventListener('storage', (e) => {
+    if (!user && e.key === keyFor('secrets')) changed([e.key]);
     if (!onCloud) return;
     if (e.key === identityKey) {
       const next = safeUser(read(identityKey));

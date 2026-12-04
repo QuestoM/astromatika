@@ -814,6 +814,7 @@ export const phenomenaScenes = [
   },
   {
     id: 'electric-loop',
+    curiosity: { id: 'orchid-lamp', visible: (p) => p.closed === 1 },
     title: 'מעגל האספקה',
     concept: 'זרם ומטען',
     intro: 'סגרי מסלול לסוללה ובדקי כמה מטען חוצה את המד בכל שנייה.',

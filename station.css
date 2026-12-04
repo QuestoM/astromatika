@@ -783,3 +783,37 @@ body.playing:not(.temporary-store) .station-footer {
   .pp-actions .st-return { margin: 0; min-height: 30px; padding-block: 4px; }
   .pp-illustration [data-passport-crew] .crew-copy span { display: none; }
 }
+
+.pp-pocket-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: .85em;
+  border: 1px solid #9787ab;
+  border-radius: .7em;
+  color: #452f62;
+  background: #f1eafa;
+  font-weight: 700;
+  text-decoration: none;
+}
+.pp-pocket .st-card {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.pp-mark {
+  position: absolute;
+  inset-inline-start: .55rem;
+  bottom: .45rem;
+  display: grid;
+  place-items: center;
+  width: 1.8em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--tint);
+  color: var(--tint);
+  background: var(--pale);
+  font-size: clamp(1.25rem, 2.6vw, 2.3rem);
+}

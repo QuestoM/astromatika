@@ -3,6 +3,7 @@ import './viewport.js';
 import { tracks, catalogRoute } from './catalog.js';
 import { load, save, hasStorage } from './storage.js';
 import { icon } from './icons.js';
+import { secretKey } from './secret-progress.js';
 import { home, areaView, library, logbook, passportView, gamePath, lastKey, fitDeck } from './views.js';
 
 const main = document.querySelector('#content');
@@ -179,6 +180,7 @@ async function render() {
   if (!track) {
     const passportId = main.querySelector('[data-passport-voice]')?.dataset.passportVoice;
     if (passportId) {
+      if (passportId === 'secret-pocket') document.title = 'אסטרו־מתיקה · מגירת המציאות';
       const [, area, stamp] = hash.split('/');
       openPostcard(area, stamp);
       const speaker = voice.speakerFor(hash.split('/')[1]);
@@ -214,7 +216,12 @@ window.addEventListener('stationstorageerror', updateNote);
 function refreshOverview() {
   if (!Object.hasOwn(tracks, current.split('/')[0])) render();
 }
-window.addEventListener('storage', refreshOverview);
+// For signed-in profiles the account service reports only real progress changes.
+// Guests receive native storage events for ordinary games, too.
+window.addEventListener('storage', e => {
+  if (window.AstroAccounts?.status().user || e.key === secretKey) return;
+  if (!e.key || e.key === lastKey || Object.values(tracks).some(t => t.storage === e.key)) refreshOverview();
+});
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) refreshOverview();
 });
@@ -245,6 +252,7 @@ window.addEventListener('academy-account-checkpoint', () => {
 window.addEventListener('academy-progress-updated', (e) => {
   const active = tracks[current.split('/')[0]];
   if (!active) {
+    if (e.detail.keys.every(k => k === secretKey) && !['passport', 'passport/pocket'].includes(current)) return;
     refreshOverview();
     return;
   }

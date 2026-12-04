@@ -1,3 +1,4 @@
+import { secretSlot } from './secrets-catalog.js';
 import { typingVoice } from './station-narration.js';
 
 // Physical positions on the Israeli Hebrew keyboard (SI 1452).
@@ -596,9 +597,9 @@ export function mountTyping(root, api) {
           ? ''
           : button('tools', 'כלים', false, 'aim');
     return (
-      '<header class="ty-head"><div class="ty-heading"><span class="ty-emblem">' +
-      icon('keyboard') +
-      '</span><h1>הקלדה עיוורת</h1></div><div class="ty-tools">' +
+      '<header class="ty-head"><div class="ty-heading">' +
+      (page === 'flight' && screen === 'ready' ? secretSlot('beacon-beat') : '<span class="ty-emblem">' + icon('keyboard') + '</span>') +
+      '<h1>הקלדה עיוורת</h1></div><div class="ty-tools">' +
       actions +
       '</div></header>'
     );

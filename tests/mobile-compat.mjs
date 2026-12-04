@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { chromium, webkit, devices } from 'playwright';
 import { checkVocabulary } from './vocabulary-play.mjs';
+import { checkDiscoveries } from './discovery-play.mjs';
 
 const root = new URL('../', import.meta.url);
 const fileTypes = {
@@ -157,8 +158,12 @@ async function inspectHome(page, base) {
     '#area/english',
   ])
     assert.ok(seen.has(area), area + ' missing from map');
+  const visibleAreas = () => page.locator('.st-card:visible').evaluateAll(cards => cards.map(card => card.getAttribute('href')));
+  const lastPage = await visibleAreas();
   await page.reload();
-  await (await findOnPages(page, '.st-card[href="#area/skills"]', '[data-turn="1"]')).tap();
+  await page.locator('.st-grid').waitFor();
+  assert.deepEqual(await visibleAreas(), lastPage, 'refresh returns to the last page visited on the map');
+  await (await findOnPages(page, '.st-card[href="#area/skills"]', '[data-turn="-1"]')).tap();
   await page.locator('.st-card[href="#typing"]').waitFor({ state: 'attached' });
   await (await findOnPages(page, '.st-card[href="#typing"]', '[data-turn="1"]')).tap();
   await page.locator('[data-ty="practice"]').waitFor();
@@ -472,6 +477,7 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
     page.on('pageerror', (e) => errors.push(e.message));
     const flows = {
       home: () => inspectHome(page, base),
+      discoveries: () => checkDiscoveries(browser, base, { ...descriptor, viewport: portrait, screen: portrait }, landscape),
       typing: () => typing(page, base, portrait, landscape),
       morse: () => morse(page, base, portrait, landscape, engine === chromium),
       research: () => research(page, base, portrait, landscape),

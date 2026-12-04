@@ -32,17 +32,32 @@ function completeFlight(page, id, score, level) {
     [key, id, score, level],
   );
 }
+const remember = (page, id) => page.evaluate(async id =>
+  (await import('./secret-progress.js')).rememberSecret(id), id);
+const discoveries = page => page.evaluate(async () =>
+  [...(await import('./secret-progress.js')).loadFound()].sort());
+
 try {
   browser = await chromium.launch();
   const a = await device(),
     b = await device();
   const credentials = ['offline-' + randomBytes(5).toString('hex'), randomBytes(8).toString('hex')];
-  await a.evaluate(([n, p]) => AstroAccounts.authenticate('register', n, p, false), credentials);
+  assert.equal(await remember(a, 'first-discovery'), true);
+  assert.equal(await remember(a, 'first-discovery'), false);
+  assert.equal(await a.evaluate(() => AstroAccounts.hasGuest()), true);
+  await a.evaluate(([n, p]) => AstroAccounts.authenticate('register', n, p, true), credentials);
   await b.evaluate(([n, p]) => AstroAccounts.authenticate('login', n, p, false), credentials);
+  assert.deepEqual(await discoveries(b), ['first-discovery']);
+  await b.goto(fixture.base + '/math.html');
+  assert.deepEqual(await discoveries(b), ['first-discovery']);
   await a.context().setOffline(true);
+  assert.equal(await remember(a, 'offline-discovery'), true);
   await completeFlight(a, 'first', 50, '0-0');
   await a.evaluate(() => AstroAccounts.sync().catch(() => {}));
   assert.equal(await a.evaluate(() => AstroAccounts.status().sync), 'offline');
+  assert.equal(await remember(b, 'math-discovery'), true);
+  await b.goto(fixture.base + '/#typing');
+  await b.waitForFunction(() => AstroAccounts.load('astromatika.station.v1').track === 'typing');
   await completeFlight(b, 'second', 70, '0-1');
   await b.evaluate(() => AstroAccounts.sync());
   await a.context().setOffline(false);
@@ -52,6 +67,7 @@ try {
     await page.reload();
     await page.waitForFunction(() => AstroAccounts.status().sync === 'saved');
     const doc = await page.evaluate((key) => AstroAccounts.load(key), key);
+    assert.deepEqual(await discoveries(page), ['first-discovery', 'math-discovery', 'offline-discovery']);
     assert.equal(doc.xp, 120);
     assert.equal(doc.missions, 2);
     assert.deepEqual(Object.keys(doc.completed).sort(), ['0-0', '0-1']);
@@ -122,12 +138,27 @@ try {
   releaseTyping();
   await a.evaluate(() => window.signingOut);
   assert.equal(await a.evaluate(() => AstroAccounts.scope()), 'guest');
+  assert.deepEqual(await discoveries(a), ['first-discovery']);
   await b.evaluate(() => AstroAccounts.sync());
   assert.equal(await b.evaluate(key => AstroAccounts.load(key).sound, key), false);
   assert.deepEqual(await b.evaluate(() => AstroAccounts.load('astromatika.typing.v1').practiced), [1, 2]);
   await b.evaluate((password) => AstroAccounts.leave(password, true), credentials[1]);
+
+  // The map and standalone math page can find the same clue before either tab
+  // receives a storage event. Only one tab should award this discovery.
+  const guestMath = await a.context().newPage();
+  await guestMath.goto(fixture.base + '/math.html');
+  await guestMath.evaluate(() => window.addEventListener('academy-progress-updated', e => {
+    if (e.detail.keys.includes('astromatika.secrets.v1')) window.lastSecretScope = e.detail.scope;
+  }));
+  const simultaneous = await Promise.all([remember(a, 'shared'), remember(guestMath, 'shared')]);
+  assert.deepEqual(simultaneous.sort(), [false, true]);
+  await Promise.all([remember(a, 'map-clue'), remember(guestMath, 'math-clue')]);
+  await guestMath.waitForFunction(() => window.lastSecretScope === 'guest');
+  const guestIds = ['first-discovery', 'map-clue', 'math-clue', 'shared'];
+  for (const page of [a, guestMath]) assert.deepEqual(await discoveries(page), guestIds);
   console.log(
-    'PASS: two-device offline merge, independent upload retries and concurrent science tabs.',
+    'PASS: two-device offline merge, independent upload retries, concurrent science tabs, and guest/account discoveries.',
   );
 } finally {
   await browser?.close();

@@ -8,6 +8,8 @@ import { scienceVoice } from '../science-narration.js';
 import { stationVoiceLines } from '../station-voice-lines.js';
 import { recordedExplanation, recordedQuestion, researchRecordings } from '../research-narration.js';
 import { research } from '../research-tracks.js';
+import { secrets } from '../secrets-catalog.js';
+import { secretNarration } from '../academy-secrets.js';
 
 const sandbox = {window:{}};
 runInNewContext(await readFile(new URL('../voice-lines.js', import.meta.url), 'utf8'), sandbox);
@@ -78,6 +80,29 @@ test('every station instruction is recorded by its crew member', () => {
     assert.ok(speaker, id);
     assertRecording({ id, text, speaker });
   }
+});
+
+test('each hidden activity has an optional cast recording for play and another for its earned discovery', () => {
+  for (const secret of secrets) {
+    for (const discovered of [false, true]) {
+      const guide = secretNarration(secret, discovered);
+      assert.equal(guide.speaker, secret.character);
+      assert.equal(guide.auto, false);
+      assert.ok(guide.text.includes(discovered ? secret.discovery : secret.invitation));
+      assertRecording(guide);
+    }
+  }
+});
+
+test('Kepler introduces both routes in each math world and voices the found collection', () => {
+  for (const world of ['sequence', 'operation', 'machine', 'path']) {
+    const intro = lines['math-routes-' + world];
+    assert.equal(intro?.speaker, 'kepler');
+    assert.match(intro.text, /בחידות הכוכב/);
+    assert.match(intro.text, /במשימת השטח/);
+  }
+  assertRecording({ id: 'secret-pocket', speaker: 'kepler',
+    text: 'כאן נשמרות המציאות שכבר גילית. בחרי אחת כדי לשחק בה שוב.' });
 });
 
 test('recorded reasoning, English and classroom questions match the actual option set', async () => {

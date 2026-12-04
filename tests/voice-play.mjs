@@ -14,9 +14,9 @@ export async function checkVoice(browser, base) {
       };
     });
     const hdr = page.locator('academy-header academy-voice');
-    for (const [route, speaker] of [
-      ['area/thinking','kepler'], ['area/english','pip'], ['area/classroom','luma'],
-      ['area/skills','roni'], ['physics','nitza'], ['astronomy','lyra'],
+    for (const [route, speaker, secret] of [
+      ['area/thinking','kepler','folded-fox'], ['area/english','pip','fire-fly'], ['area/classroom','luma','moon-stone'],
+      ['area/skills','roni','echo-dial'], ['physics','nitza','two-suns'], ['astronomy','lyra','queens-crown'],
     ]) {
       await page.goto(base + '#' + route);
       await page.waitForFunction(() => !document.querySelector('main[aria-busy]'));
@@ -28,6 +28,30 @@ export async function checkVoice(browser, base) {
       await hdr.locator('.av-mute').click();
       assert.equal(await page.evaluate(() => window.testAcademyAudio.paused), true);
       assert.equal(await hdr.locator('.av-mute').getAttribute('aria-pressed'), 'true');
+
+      await page.locator('[data-secret-clue="' + secret + '"]').click();
+      const find = page.locator('.ss-dialog[open]');
+      await find.locator('[data-speaker="' + speaker + '"]').waitFor();
+      assert.equal(await page.evaluate(() => window.testAcademyAudio.paused), true);
+      async function hear(id) {
+        await find.locator('.av-play').click();
+        await page.waitForFunction(expected => {
+          const audio = window.testAcademyAudio;
+          return !audio.paused && audio.currentTime > 0 && audio.currentSrc.endsWith('/' + expected + '.mp3');
+        }, id);
+      }
+      await hear('secret-' + secret);
+      if (secret === 'two-suns') {
+        await find.locator('[data-channel="red"]').click();
+        await find.locator('[data-channel="green"]').click();
+        await find.locator('[data-ss-action="check"]').click();
+        await find.locator('[data-ss-action="replay"]').waitFor();
+        await hear('secret-' + secret + '-discovery');
+      }
+      await find.locator('.av-mute').click();
+      assert.equal(await page.evaluate(() => window.testAcademyAudio.paused), true);
+      await find.locator('[data-ss-action="close"]').click();
+      await hdr.locator('.av-mute[aria-pressed=true]').waitFor();
     }
     await page.reload();
     await hdr.locator('.av-mute[aria-pressed=true]').waitFor();

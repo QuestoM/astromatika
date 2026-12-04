@@ -694,6 +694,7 @@ export const astronomyScenes = [
   },
   {
     id: 'lunar-phases',
+    curiosity: { id: 'lions-sickle', visible: (p, t) => litMoonFraction(moonPhase(p, t)) >= 0.985 },
     originControl: 'phase',
     title: 'שני מבטים על הירח',
     concept: 'מופעי הירח',
