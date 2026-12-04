@@ -1,6 +1,6 @@
 import { fiveGames } from './five-curriculum.js';
 import { fiveRoadGuides } from './five-road-lines.js';
-import { fiveLevelCount, fiveTaskKey, finishFive, newFiveAttempt, readFive, saveFiveDraft } from './five-progress.js';
+import { fiveLevelCount, fiveTaskKey, finishFive, newFiveAttempt, readFive, fiveDraftWriter, recoverFiveRuns } from './five-progress.js';
 
 const games = new Map(fiveGames.map(game => [game.id, game]));
 const images = {
@@ -51,6 +51,7 @@ export function fiveRoute(parts, state) {
 
 export function mountFiveRoad(root, api) {
   let progress = readFive();
+  recoverFiveRuns().catch(() => {});
   const path = api.path || [];
   const compact = window.matchMedia('(max-width: 570px), (max-height: 490px)');
   let page = fiveRoute(path, progress).page || 0;
@@ -147,6 +148,7 @@ export function mountFiveRoad(root, api) {
       }
       const draft = progress.drafts[fiveTaskKey(game.id, level, mode)];
       const attempt = draft?.attemptId || newFiveAttempt();
+      const saveDraft = fiveDraftWriter(game.id,level,mode,attempt);
       const sameAccount = () => owner === (window.AstroAccounts?.scope() || 'guest');
       let finished = false, tail = Promise.resolve();
       function enqueue(write) {
@@ -161,8 +163,9 @@ export function mountFiveRoad(root, api) {
       }
       function onSave(snapshot) {
         if (!snapshot || disposed || finished || !sameAccount()) return tail;
-        const data = structuredClone(snapshot);
-        return enqueue(() => saveFiveDraft(game.id, level, mode, attempt, data));
+        // Stage before yielding: pagehide may be the last synchronous turn.
+        tail = saveDraft(snapshot);
+        return tail;
       }
       root.replaceChildren();
       gameDispose = mountFiveGame(root, api, {gameId:game.id, level, mode, draft, onSave, onFinish,

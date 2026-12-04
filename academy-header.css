@@ -217,13 +217,15 @@ academy-header :is(a, button):focus-visible {
     font-size: 12px;
   }
 }
-@media (max-width: 470px) {
+@media (max-width: 600px) {
   .ac-wide {
     display: none;
   }
   .ac-short {
     display: inline;
   }
+}
+@media (max-width: 470px) {
   .ac-brand {
     font-size: 18px;
   }
@@ -416,8 +418,3 @@ academy-voice button:is(:focus-visible,:hover) { outline: 2px solid #9369bd; out
   color: #493015; background: #ffe6aa; border: 1px solid #b58e47; pointer-events: none;
 }
 .crew-copy .ac-postcard { justify-content: center; padding-inline: 5px; }
-
-@media (min-width: 541px) and (max-width: 600px) {
-  academy-header[context='book'] .ac-wide { display: none; }
-  academy-header[context='book'] .ac-short { display: inline; }
-}

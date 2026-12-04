@@ -128,3 +128,70 @@ test('a paper transfer is worth two stars once, merges across devices and cannot
   assert.equal(readFive().drafts[key],undefined);
   assert.equal(readFive().placement.graph,undefined);
 });
+
+test('an unacknowledged instrument edit survives reload and respects owner, attempt and independent proof', async () => {
+  const d = device(), memory = new Map(), waiting = [];
+  d.profile('alice');
+  window.sessionStorage = {
+    getItem:key => memory.get(key) ?? null,
+    setItem:(key,value) => memory.set(key,value),
+    removeItem:key => memory.delete(key),
+  };
+  const previous = Object.getOwnPropertyDescriptor(navigator,'locks');
+  Object.defineProperty(navigator,'locks',{configurable:true,value:{
+    request:(_name,work) => new Promise(resolve => waiting.push(() => resolve(work()))),
+  }});
+  try {
+    const source = await import('../five-progress.js?journal=original');
+    const task = 'linear/0/free', id = source.newFiveAttempt();
+    const stage = source.fiveDraftWriter('linear',0,'free',id);
+    const a = stage({...step(0,3),variant:'default'});
+    const b = stage({...step(0,4),variant:'race'});
+    assert.equal(d.store()[fiveKey],undefined,'another tab still holds the shared lock');
+    const reloaded = await import('../five-progress.js?journal=reload');
+    assert.equal(reloaded.readFive().drafts[task].variant,'race');
+
+    d.profile('bob');
+    assert.equal(reloaded.readFive().drafts[task],undefined);
+    waiting.shift()();
+    await Promise.all([a,b]);
+    assert.equal(d.store()[fiveKey],undefined,'an old queued write cannot enter the newly signed-in notebook');
+    d.profile('alice');
+    d.store()[fiveKey] = {completed:{graph:[0]},transfers:['scale/0/1']};
+    const recovered = reloaded.recoverFiveRuns();
+    waiting.shift()();
+    await recovered;
+    assert.equal(d.store()[fiveKey].slots[task].draft.settings.selection,4);
+    assert.deepEqual(d.store()[fiveKey].completed,{graph:[0]});
+    assert.deepEqual(d.store()[fiveKey].transfers,['scale/0/1']);
+    assert.equal(memory.size,0,'only an acknowledged or superseded intent leaves the local journal');
+
+    const edit = reloaded.fiveDraftWriter('linear',0,'free',id);
+    const pending = edit({...step(0,5),variant:'race'});
+    const remote = {...d.store()[fiveKey].slots[task],rev:50,draft:step(2,17)};
+    d.store()[fiveKey].slots[task] = remote;
+    assert.equal(reloaded.readFive().drafts[task].settings.selection,17);
+    waiting.shift()();
+    await pending;
+    assert.deepEqual(d.store()[fiveKey].slots[task],remote,'an old pending revision cannot replace newer device evidence');
+
+    const newer = reloaded.fiveDraftWriter('linear',0,'free',id);
+    const closing = newer(step(2,21));
+    d.store()[fiveKey].slots[task] = {id,closed:true,at:Date.now()};
+    assert.equal(reloaded.readFive().drafts[task],undefined);
+    waiting.shift()();
+    await closing;
+    await newer(step(2,22));
+    assert.equal(d.store()[fiveKey].slots[task].closed,true);
+    const replay = reloaded.newFiveAttempt();
+    const next = reloaded.fiveDraftWriter('linear',0,'free',replay)(step(0,30));
+    waiting.shift()();
+    await next;
+    await newer(step(2,23));
+    assert.equal(d.store()[fiveKey].slots[task].id,replay,'an old page cannot replace a fresh run');
+    assert.equal(memory.size,0);
+  } finally {
+    if (previous) Object.defineProperty(navigator,'locks',previous);
+    else delete navigator.locks;
+  }
+});

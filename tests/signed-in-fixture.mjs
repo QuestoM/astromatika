@@ -54,9 +54,10 @@ export function registerSignedInSite(base) {
 export async function newSignedInPage(browser, base, options = {}) {
   const {origin, hostname} = new URL(base);
   const externalState = !isLoopback(hostname) && process.env.ACADEMY_TEST_STORAGE_STATE;
-  const page = await browser.newPage({...options, ...(externalState ? {storageState:externalState} : {})});
+  const context = await browser.newContext({...options, ...(externalState ? {storageState:externalState} : {})});
+  const page = await context.newPage();
+  page.once('close', () => { context.close().catch(() => {}); });
   if (!isLoopback(hostname)) return page;
-  const context = page.context();
   const session = {user:{id:randomUUID(), name:'נועה'}, records:new Map()};
   const token = randomUUID();
   sessions.set(token, session);

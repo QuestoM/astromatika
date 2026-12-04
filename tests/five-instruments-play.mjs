@@ -38,8 +38,29 @@ export async function checkFiveInstruments(browser,base,profile={}) {
         assert.equal(await timer.inputValue(),'1','reduced-motion race advances one untimed step');
         await timer.press('ArrowRight');assert.equal(await timer.inputValue(),'2');
         await tap(tab('default'));assert.equal(await page.locator('[data-five-knob="base"]').inputValue(),original);
-        await tap(tab('race'));assert.equal(await timer.inputValue(),'2','the second model retains its own controls');
-        await page.reload();await timer.waitFor();assert.equal(await timer.inputValue(),'2');
+        // Keep another tab's write lock through the last tap and reload. A real
+        // navigation must recover that selection even when the queued write is lost.
+        await page.waitForFunction(async () => (await import('./five-progress.js')).readFive().drafts['linear/0/free']?.variant === 'default');
+        const lockName = await page.evaluate(() => navigator.locks && 'astromatika.five.v1:' + AstroAccounts.scope());
+        const sibling = lockName ? await page.context().newPage() : null;
+        try {
+          if (sibling) {
+            await sibling.goto(base + 'assets/orbit.svg');
+            await sibling.evaluate(async name => {
+              const held = new Promise(resolve => { window.releaseFiveTestLock = resolve; });
+              await new Promise(acquired => navigator.locks.request(name, () => { acquired(); return held; }));
+            }, lockName);
+          }
+          await page.bringToFront();
+          await tap(tab('race'));assert.equal(await timer.inputValue(),'2','the second model retains its own controls');
+          await page.reload();
+        } finally {
+          if (sibling) {
+            await sibling.evaluate(() => window.releaseFiveTestLock?.());
+            await sibling.close();
+          }
+        }
+        await timer.waitFor();assert.equal(await timer.inputValue(),'2');
       }
     }
     await page.goto(base+'#five/graph/play/1');

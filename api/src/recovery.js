@@ -87,5 +87,5 @@ export async function mailReferences(db,req,now,verifier=noticeVerifier) {
   const after=new URL(req.url).searchParams.get('after') || '';
   if(after && !validTicket(after)) fail(400,'invalid_request');
   const pending=await rows(db,now,after);
-  return {next:pending.length>100?pending[99].rowKey:null,references:pending.slice(0,100).map(row=>'ASTRO-'+digest(row.rowKey).slice(0,20))};
+  return {next:pending.length>100?pending[99].rowKey:null,references:pending.slice(0,100).map(row=>'ASTRO-'+digest(row.rowKey+':'+row.cancelHash).slice(0,20))};
 }

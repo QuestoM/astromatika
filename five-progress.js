@@ -97,15 +97,98 @@ export function fiveSummary(raw = {}) {
   return {completed, placement, drafts, transfers, last:active[0]?.[0] || null};
 }
 
+// The academy's shared notebook serializes writes with a Web Lock. A navigation
+// can cancel a waiting lock, so keep unacknowledged edits in this tab as well.
+// Replays merge the revision captured at interaction time, never a newer copy
+// manufactured from the cloud record observed after a reload.
+const unsavedRuns = new Map();
+const journalName = actor => fiveKey + '.pending.' + actor;
+function pendingRuns(actor) {
+  try { return JSON.parse(window.sessionStorage?.getItem(journalName(actor)) || 'null') || unsavedRuns.get(actor) || {}; }
+  catch { return unsavedRuns.get(actor) || {}; }
+}
+function setPending(actor, entries) {
+  unsavedRuns.set(actor,entries);
+  try {
+    if (Object.keys(entries).length) window.sessionStorage?.setItem(journalName(actor),JSON.stringify(entries));
+    else window.sessionStorage?.removeItem(journalName(actor));
+  } catch { /* The shared account save still works while tab storage is unavailable. */ }
+}
+function overlayRuns(doc, entries) {
+  const slots = {};
+  for (const [key, entry] of Object.entries(entries)) {
+    if (!tasks.includes(key) || !validAttempt(entry?.slot?.id)) continue;
+    const [game,level,mode] = key.split('/');
+    if (mode === 'practice' && !accessible(doc,game,Number(level))) continue;
+    slots[key] = entry.slot;
+  }
+  return mergeFive(doc,{slots});
+}
+
+const flushes = new Map();
+function flushRuns(actor) {
+  if (flushes.has(actor)) return flushes.get(actor);
+  function persist() {
+    if (actor !== scope()) return;
+    const entries = pendingRuns(actor);
+    if (!Object.keys(entries).length) return;
+    const before = mergeFive(load(fiveKey));
+    const next = overlayRuns(before,entries);
+    if (canon(before) !== canon(next)) save(fiveKey,next);
+    // An acknowledged draft may have been superseded by a different attempt,
+    // a completion tombstone, or a device further along in the same flight.
+    const remaining = {...pendingRuns(actor)};
+    for (const [key, entry] of Object.entries(entries)) {
+      if (remaining[key]?.token === entry.token) delete remaining[key];
+    }
+    setPending(actor,remaining);
+  }
+  const locks = globalThis.navigator?.locks;
+  const promise = locks ? locks.request(fiveKey + ':' + actor,persist) : Promise.resolve(persist());
+  const tracked = promise.finally(() => flushes.delete(actor));
+  flushes.set(actor,tracked);
+  return tracked;
+}
+
+export function recoverFiveRuns() {
+  const actor = scope();
+  return Object.keys(pendingRuns(actor)).length ? flushRuns(actor) : Promise.resolve();
+}
+
+export function fiveDraftWriter(game,level,mode,id) {
+  const actor = scope(), key = fiveTaskKey(game,level,mode);
+  if (!validAttempt(id)) throw new TypeError('Invalid five-unit attempt');
+  let seen = overlayRuns(mergeFive(load(fiveKey)),pendingRuns(actor)).slots[key];
+  return function stage(draft) {
+    if (actor !== scope()) return Promise.resolve();
+    const notebook = mergeFive(load(fiveKey)), current = notebook.slots[key];
+    if (mode === 'practice' && !accessible(notebook,game,level)) return Promise.resolve();
+    if (current?.id > id || current?.id === id && current.closed) return Promise.resolve();
+    if (current?.id !== id && seen?.id !== id && owners.get(id) !== actor) return Promise.resolve();
+    // A stale live tab cannot edit over a different device's newer checkpoint.
+    if (seen?.id === id && current?.id === id && later(seen,current) === current && canon(seen) !== canon(current))
+      return Promise.resolve();
+    const snapshot = structuredClone(draft);
+    delete snapshot.attemptId;
+    if (seen?.id !== id || canon(seen.draft) !== canon(snapshot)) {
+      const slot = {id,at:Math.max(Date.now(),num(seen?.at)+1),rev:(seen?.id === id ? num(seen.rev) : 0)+1,draft:snapshot};
+      seen=slot;
+      const token = id + '/' + slot.rev + '/' + slot.at;
+      setPending(actor,{...pendingRuns(actor),[key]:{slot,token}});
+    }
+    return recoverFiveRuns();
+  };
+}
+
 export function readFive() {
-  return fiveSummary(load(fiveKey));
+  return fiveSummary(overlayRuns(mergeFive(load(fiveKey)),pendingRuns(scope())));
 }
 
 let serial = 0;
 export function newFiveAttempt() {
   // Observe imported attempt clocks too, including when changing devices or
   // correcting the device clock. One compact tombstone per task is enough.
-  const slots = Object.values(load(fiveKey).slots || {});
+  const slots = Object.values(overlayRuns(mergeFive(load(fiveKey)),pendingRuns(scope())).slots);
   const highest = Math.max(0, ...slots.map(s => validAttempt(s?.id) ? Number(s.id.slice(0, 16)) : 0));
   serial = Math.max(Date.now(), highest + 1, serial + 1);
   const nonce = globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2).padEnd(8, '0');

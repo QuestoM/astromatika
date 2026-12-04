@@ -64,7 +64,10 @@ test('notification access reveals only opaque references; cases expire after 30 
   assert.equal((await f.call('recovery-notices','GET')).status,403);
   await f.call('recovery-cancel','POST',a.jsonBody);
   assert.equal((await mailReferences(f.db,request,f.now,verifier)).references.length,0);
-  await f.call('recovery','POST',{phone:'+12025550144'});
+  await f.call('recovery','POST',{phone:'03-5551234'});
+  const reopened=await mailReferences(f.db,request,f.now,verifier);
+  assert.equal(reopened.references.length,1);
+  assert.notEqual(reopened.references[0],refs.references[0],'a fresh request after withdrawal must trigger its own email');
   f.advance(day*30);
   assert.deepEqual((await mailReferences(f.db,request,f.now,verifier)).references,[]);
   assert.equal([...f.entries.values()].filter(e=>e.phone).length,0);
