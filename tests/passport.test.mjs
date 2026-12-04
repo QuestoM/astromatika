@@ -46,3 +46,41 @@ test('interest choices offer coached science, saved work and targeted recovery w
   assert.equal(passportRoute('classroom', docs({[tracks['class-clock'].storage]:{last:{'class-measure':{results:[{correct:false}]}}}})).href, '#class-measure');
   assert.equal(passportRoute('skills', docs({[tracks.typing.storage]:{weak:{'ע':2}}})).href, '#typing');
 });
+
+test('postcard invitations belong to the learner who crossed a milestone and survive reload', async () => {
+  const profiles = new Map(), stash = new Map();
+  let actor = 'guest';
+  globalThis.window = {
+    AstroAccounts: {scope: () => actor, status: () => ({}), load: key => profiles.get(actor)?.[key] || {}},
+    addEventListener() {},
+  };
+  globalThis.location = {pathname:'/index.html'};
+  globalThis.document = {querySelector: () => null, createElement: () => ({dataset:{}})};
+  globalThis.sessionStorage = {
+    getItem: k => stash.get(k) ?? null, setItem: (k,v) => stash.set(k,v), removeItem: k => stash.delete(k),
+  };
+  const {watchPostcards, resultPostcard, openPostcard} = await import('../passport-cue.js');
+  const key = tracks.math.storage;
+  function save(watch, missions) {
+    const next = {missions};
+    watch(next, () => profiles.set(actor, {[key]:next}));
+  }
+  const watch = watchPostcards('thinking', key);
+  save(watch, 1);
+  assert.match(resultPostcard('thinking','flight-a').href, /thinking\/first$/);
+  assert.equal(resultPostcard('thinking','flight-b'), null);
+  actor = 'second-pilot';
+  profiles.set(actor,{[key]:{missions:8}});
+  const old = watchPostcards('thinking',key);
+  save(old,9);
+  assert.equal(resultPostcard('thinking','other'), null);
+  actor = 'guest';
+  const restored = await import('../passport-cue.js?reload');
+  assert.match(restored.resultPostcard('thinking','flight-a').href,/thinking\/first$/);
+  openPostcard('thinking','first');
+  assert.equal(restored.resultPostcard('thinking','flight-a'),null);
+  save(watch,2);
+  assert.equal(resultPostcard('thinking','flight-b'),null);
+  save(watch,3);
+  assert.match(resultPostcard('thinking','flight-c').href,/thinking\/second$/);
+});

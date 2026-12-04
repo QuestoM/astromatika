@@ -403,6 +403,7 @@ export function mountResearch(root, api, mode, banks) {
           body = documentView(domain, 'המקרה הזה עודכן', para('החידה הראשית והניקוד שלך שמורים.'),
             button('inquiry-choose', 'לכיוון חקירה אחר'));
         } else if (Number.isInteger(record.choice)) {
+          if (c.inquiry === 'transfer') recording = recordedExplanation(bonus);
           const right = record.choice === bonus.answer;
           body = documentView(domain, right ? 'החקירה הצליחה!' : 'מה גילינו?',
             (!right ? para('בחרת · ' + bonus.choices[record.choice], bonus) : '') +

@@ -1,3 +1,4 @@
+import { watchPostcards, resultPostcard, openPostcard } from './passport-cue.js';
 import './viewport.js';
 import { tracks, catalogRoute } from './catalog.js';
 import { load, save, hasStorage } from './storage.js';
@@ -123,6 +124,8 @@ async function render() {
       const [mount] = await Promise.all([track.loader(), styleFor(track.style || id)]);
       if (serial !== generation) return;
       const owner = window.AstroAccounts?.scope();
+      const region = track.area || 'skills';
+      const saveActivity = watchPostcards(region, track.storage);
       dispose = mount(panel, {
         path: hash.split('/').slice(1),
         setNarration: (context) => {
@@ -133,13 +136,25 @@ async function render() {
           if (serial === generation)
             document.querySelector('academy-header').setGameActions(actions);
         },
+        postcardForResult: eventKey => resultPostcard(region, id + '-' + eventKey),
         showCrew: (slot, moment, eventKey) => {
-          if (serial === generation)
-            globalThis.AstroCrew.show(slot, track.area || 'skills', moment, eventKey);
+          if (serial !== generation) return;
+          globalThis.AstroCrew.show(slot, region, moment, eventKey);
+          if (moment === 'complete') {
+            const copy = slot.querySelector('.crew-copy');
+            const link = resultPostcard(region, id + '-' + eventKey);
+            if (copy && link) {
+              link.setAttribute('aria-label', link.textContent);
+              link.textContent = 'גלויה חדשה ✉';
+              copy.querySelector('span')?.remove();
+              copy.querySelector('.ac-postcard')?.remove();
+              copy.append(link);
+            }
+          }
         },
         load: () => load(track.storage),
         save: (v) => {
-          if (!discardOutgoing && window.AstroAccounts?.scope() === owner) save(track.storage, v);
+          if (!discardOutgoing && window.AstroAccounts?.scope() === owner) saveActivity(v, () => save(track.storage, v));
         },
         home: () => {
           location.hash = 'home';
@@ -163,6 +178,8 @@ async function render() {
   if (!track) {
     const passportId = main.querySelector('[data-passport-voice]')?.dataset.passportVoice;
     if (passportId) {
+      const [, area, stamp] = hash.split('/');
+      openPostcard(area, stamp);
       const speaker = voice.speakerFor(hash.split('/')[1]);
       voice.setNarration({ id: passportId, speaker: window.AstroVoiceLines?.[passportId]?.speaker || speaker,
         text: main.querySelector('.pp-letter')?.innerText, guideId: 'passport' });

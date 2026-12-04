@@ -603,6 +603,7 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
 <link rel="stylesheet" href="./crew.css?v=3">
 <script src="./crew.js?v=3"></script>
 <script src="./math-field.js?v=1"></script>
+<script type="module" src="./passport-cue.js"></script>
 <script src="./math-narration.js?v=1"></script>
 <style>
 .hero.crew-hero{
@@ -1750,6 +1751,8 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
         <div class="flight-actions result-tools"><button data-action="${exam ? "review" : "quit"}" class="flight-primary">${exam ? "מחברת הפתרונות" : "למפת הכוכבים"} ${icon("back", 18)}</button><button data-action="${exam ? "quit" : "landing"}" class="flight-secondary">${exam ? "למפת הכוכבים" : "נחיתת בונוס"}</button></div>
         ${exam ? "" : '<button data-action="review" class="flight-secondary">מחברת הפתרונות</button><div data-completion-crew></div>'}
         </section></div></div>`;
+        const invitation = window.AstroPostcards?.resultPostcard("thinking", [mode, world, level, seed].join("-"));
+        if (invitation) dialog.querySelector(".flight-result-title").after(invitation);
         const crewSlot = dialog.querySelector("[data-completion-crew]");
         if (crewSlot) {
           if (!completionCrew) {
@@ -2229,6 +2232,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       },
       onFinish(result) {
         if (!unchanged() || stats.drafts[key]?.id !== id) return false;
+        const awardPostcard = window.AstroPostcards?.watchPostcards("thinking", storeKey);
         binding.finished = true;
         stats.awards[id] = {score:result.score, mode, day, ...(mode === "practice" ? {levelKey:key} : {})};
         delete stats.drafts[key];
@@ -2238,7 +2242,8 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
         if (mode === "practice") stats.completed[key] = true;
         if (mode === "exam") stats.exams++;
         if (mode === "daily") stats.dailyDate = day;
-        save();
+        if (awardPostcard) awardPostcard(stats, save);
+        else save();
         refresh();
         return true;
       },

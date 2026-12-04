@@ -29,7 +29,7 @@
     audio.pause();
     if (utterance) {
       utterance.onend = utterance.onerror = null;
-      window.speechSynthesis?.cancel();
+      try { window.speechSynthesis?.cancel(); } catch {}
       utterance = null;
     }
     active = false;
@@ -43,7 +43,12 @@
     window.dispatchEvent(new CustomEvent('academy-audio-mute', { detail: { muted } }));
     changed();
   }
-  const hebrewVoice = () => window.speechSynthesis?.getVoices().find(v => /^(he|iw)(-|_|$)/i.test(v.lang));
+  function hebrewVoice() {
+    try {
+      const voices = window.speechSynthesis?.getVoices().filter(v => /^(he|iw)(-|_|$)/i.test(v.lang));
+      return voices?.find(v => v.localService) || voices?.[0];
+    } catch { return null; }
+  }
   function finish(token, message = '') {
     if (epoch !== token) return;
     active = false;
@@ -89,18 +94,20 @@
     audio.onended = () => finish(token);
     audio.onerror = () => { if (epoch === token) { audio.onerror = null; speak(); } };
     const started = audio.play();
-    started?.catch(() => {
-      if (epoch === token && !utterance && active) speak();
+    started?.catch(error => {
+      if (epoch !== token || utterance || !active) return;
+      if (error.name === 'NotAllowedError') finish(token, 'אפשר ללחוץ על הדמות כדי להתחיל להאזין.');
+      else speak();
     });
   }
   function toggle() {
-    if (active || notice) return stop();
+    if (active) return stop();
     if (muted) mute(false);
     play();
   }
   function refresh() {
     const next = [...layers.values()].at(-1) || page;
-    if (['id','text','speaker','guideId','recordingId','silent'].every(k => next[k] === current[k])) return;
+    if (['id','text','speaker','guideId','recordingId','silent','auto'].every(k => next[k] === current[k])) return;
     stop();
     current = next;
     changed();
@@ -129,7 +136,7 @@
   class VoiceControls extends HTMLElement {
     connectedCallback() {
       if (this.listening) return;
-      this.innerHTML = '<button type="button" class="av-play"><img width="32" height="32" alt=""><i aria-hidden="true"></i></button>' +
+      this.innerHTML = '<button type="button" class="av-play"><img width="32" height="32" alt=""><i aria-hidden="true"></i><span class="av-label" aria-hidden="true">להאזנה</span></button>' +
         '<button type="button" class="av-mute"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></svg></button>' +
         '<div class="av-notice" popover="manual" hidden><span role="status"></span><button type="button" aria-label="סגירת הודעת ההקראה">סגירה</button></div>';
       this.play = this.querySelector('.av-play');
@@ -159,7 +166,9 @@
         face.src = './assets/crew-' + current.speaker + '.webp';
       }
       this.play.disabled = !!current.silent;
-      const playLabel = active ? 'עצירת ההקראה' : notice ? 'סגירת ההסבר' : (muted ? 'הפעלת קול והקראה' : 'להאזנה') + ' · ' + crew[current.speaker];
+      const playLabel = current.silent ? 'ההקראה מושהית בזמן פענוח האות' :
+        active ? 'עצירת ההקראה' : (muted ? 'הפעלת קול והקראה' : 'להאזנה') + ' · ' + crew[current.speaker];
+      this.play.querySelector('.av-label').textContent = active ? 'לעצירה' : 'להאזנה';
       this.play.title = playLabel;
       this.play.setAttribute('aria-label', playLabel);
       this.play.setAttribute('aria-pressed', String(active));
@@ -205,5 +214,5 @@
   window.addEventListener('pagehide', stop);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   window.addEventListener('academy-account-changing', stop);
-  window.speechSynthesis?.getVoices();
+  hebrewVoice();
 })();

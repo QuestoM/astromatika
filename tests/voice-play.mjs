@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 export async function checkVoice(browser, base) {
   const page = await browser.newPage({ viewport: {width: 375, height: 667}, reducedMotion: 'reduce' });
   try {
-    const errors = [];
+    const errors = [], requests = [];
+    page.on('request', req => { if (req.url().includes('/assets/voices/')) requests.push(req.url()); });
     page.on('pageerror', error => errors.push(error.message));
     // Observe real HTMLMediaElement playback even though the player doesn't add it to the DOM.
     await page.addInitScript(() => {
@@ -20,6 +21,7 @@ export async function checkVoice(browser, base) {
       await page.goto(base + '#' + route);
       await page.waitForFunction(() => !document.querySelector('main[aria-busy]'));
       await hdr.locator('img[data-speaker="' + speaker + '"]').waitFor();
+      if (speaker === 'kepler') assert.equal(requests.length, 0, 'A first visit is quiet and downloads no recordings');
       await hdr.locator('.av-play').click();
       await page.waitForFunction(() => window.testAcademyAudio?.currentTime > 0 && !window.testAcademyAudio?.paused);
       assert.match(await page.evaluate(() => window.testAcademyAudio.currentSrc), /\/assets\/voices\//);

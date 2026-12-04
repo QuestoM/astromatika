@@ -48,7 +48,7 @@ export function scienceVoice({ area, scene, book, notebookScene, overlay, lesson
     const clue = challenge.observation ? 'המדידה המסתורית. ' + challenge.observation + '. ' : '';
     // Every option is spoken in display order. Correctness and help text are unavailable to this line.
     const prompt = clue + challenge.predict + ' האפשרויות הן: ' + challenge.choices.join('. או, ') + '.';
-    return authored(stationId + '-predict-' + run.index, spokenMeasurement(prompt), false, challenge.kind === 'mystery' ? 'mystery' : 'predict');
+    return authored(stationId + '-predict-' + run.index, spokenMeasurement(prompt), true, challenge.kind === 'mystery' ? 'mystery' : 'predict');
   }
   if (run.phase === 'result') return authored(stationId + '-explain-' + run.index, spokenMeasurement(challenge.why), true, 'result');
   return line(run.phase, run.guided || run.phase === 'result');

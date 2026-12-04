@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { research } from '../research-tracks.js';
 import { questionIndex } from '../research-engine.js';
 import { createInquiry } from '../research-inquiry.js';
-import { recordedQuestion, researchRecordings } from '../research-narration.js';
+import { recordedExplanation, recordedQuestion, researchRecordings } from '../research-narration.js';
 import { makeContextVariant } from '../bank-context.js';
 
 test('every scored question supports an explainable concept check and a distinct same-skill transfer', async () => {
@@ -79,4 +79,25 @@ test('visible clues entail a unique ordering or elimination answer', async () =>
       else assert.deepEqual([...new Set(possible.map(o => o[q.level === 2 ? 0 : 1]))],[q.choices[q.answer]]);
     }
   }
+});
+
+test('stable post-answer recordings share only identical explanations in the same voice', async () => {
+  const clips = new Map();
+  for (const [domain, station] of Object.entries(research)) {
+    if (!station.load) continue;
+    const recordable = ['english-words', 'english-radio', 'class-clock', 'class-measure', 'logic'].includes(domain);
+    const bank = await station.load();
+    for (const item of bank.items) {
+      const q = { ...item, domain }, clip = recordedExplanation(q);
+      if (!recordable) { assert.equal(clip, null); continue; }
+      assert.equal(clip.text, q.explanation.trim());
+      assert.notEqual(recordedQuestion(q).id, clip.id);
+      assert.deepEqual(recordedExplanation({ ...q, correct: false, choice: 1 }), clip);
+      assert.deepEqual(recordedExplanation({ ...q, correct: true, choice: 0 }), clip);
+      assert.notEqual(recordedExplanation({ ...q, explanation: q.explanation + '!' }).id, clip.id);
+      if (clips.has(clip.id)) assert.deepEqual(clips.get(clip.id), clip);
+      clips.set(clip.id, clip);
+    }
+  }
+  assert.equal(clips.size, new Set([...clips.values()].map(clip => clip.speaker + '/' + clip.text)).size);
 });

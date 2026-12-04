@@ -17,7 +17,7 @@ test('each station narrates the visible demonstration step and reserves answers 
       for (let index = 0; index < scene.challenges.length; index++) {
         const state = { area, scene, run: { phase:'predict', guided:false, index } };
         const prediction = scienceVoice(state);
-        assert.equal(prediction.auto, false);
+        assert.equal(prediction.auto, true);
         assert.equal(prediction.id, area + '-' + scene.id + '-predict-' + index);
         assert.ok(prediction.text.includes('האפשרויות הן'));
         assert.equal(prediction.text.split('. או, ').length, scene.challenges[index].choices.length);

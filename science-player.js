@@ -859,6 +859,7 @@ export function mountScience(root, api, area, scenes) {
         btn('play', playing ? 'השהיה' : 'הפעילי מדידה ב׳', true),
       );
     const correct = r.answer === c.answer;
+    const invitation = api.postcardForResult?.(scene.id + '-' + r.id);
     const position = allIds.indexOf(scene.id);
     const nextStation = rec.mastered && [...allIds.slice(position + 1), ...allIds.slice(0, position)]
       .find((id) => !store.scenes[id]?.mastered);
@@ -879,6 +880,7 @@ export function mountScience(root, api, area, scenes) {
         (rec.mastered ? '<p class="sc-earned">✦ חותם חקר הושג בתחנה</p>' :
           p(rec.clean.length ? 'תחזית עצמאית אחת נרשמה. עוד פענוח עצמאי אחד לחותם.' :
             rec.guidedDone && !rec.needsCoach ? 'עכשיו נסי חיזוי עצמאי בדרך לחותם.' : 'בחקירה הבאה תקבלי ליווי.')) +
+        (invitation?.outerHTML || '') +
         (nextStation ? link(route(nextStation, true), 'לתחנה הבאה · ' + byId.get(nextStation).title) : ''),
       btn('next', 'חקירה חדשה', true) + btn('fact', 'תגלית מהעולם'),
     );
