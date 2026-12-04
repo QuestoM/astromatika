@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { localAccountSite } from './account-local-fixture.mjs';
+import { checkEntryBeacon, checkRepeatedEscapes, observeEntryEscapes } from './entry-beacon.mjs';
 
 const site = await localAccountSite();
 const publicBase = 'https://questom.github.io/astromatika/';
@@ -43,6 +44,7 @@ async function buttonHit(locator) {
 async function checkPublic(browser) {
   const context = await browser.newContext();
   const page = await context.newPage();
+  await observeEntryEscapes(page);
   const query = '?guest=1&world=2#flight';
   let cloudNavigation;
   await context.route('**/*', async route => {
@@ -60,6 +62,12 @@ async function checkPublic(browser) {
   try {
     await page.goto(publicBase + '#home');
     await locked(page);
+    await modal(page).locator('[data-aa=beacon]').click();
+    await modal(page).locator('[data-eb=pulse]').click();
+    assert.equal(cloudNavigation, undefined);
+    await modal(page).locator('[data-eb=leave]').click();
+    await locked(page);
+    await checkRepeatedEscapes(page);
     await page.goto(publicBase + 'original/AstroMatika.html?mode=exam#exam');
     await page.waitForURL(publicBase + 'math.html?mode=exam#exam');
     await locked(page);
@@ -159,6 +167,11 @@ async function checkAuthentication(browser) {
     assert.equal(await modal(page).count(), 0);
     await page.keyboard.press('Escape');
     await page.evaluate(() => AstroAccounts.open());
+    await modal(page).waitFor();
+    await page.keyboard.press('Escape');
+    await modal(page).waitFor({state:'hidden'});
+    assert(await page.evaluate(()=>AstroAccounts.readyToPlay()));
+    await page.evaluate(() => AstroAccounts.open());
     await modal(page).locator('[data-aa=logout]').tap();
     await locked(page);
     await page.goBack();
@@ -177,9 +190,11 @@ async function checkAuthentication(browser) {
 let chromiumBrowser, webkitBrowser;
 try {
   chromiumBrowser = await chromium.launch();
+  await checkEntryBeacon(chromiumBrowser,site.base);
   await checkPublic(chromiumBrowser);
   await checkAuthentication(chromiumBrowser);
   webkitBrowser = await webkit.launch();
+  await checkEntryBeacon(webkitBrowser,site.base,true);
   await checkRecovery(webkitBrowser);
   console.log('PASS Pages entry, deep math handoff, recovery on a small phone, session verification, logout/back and cached identity isolation.');
 } finally {

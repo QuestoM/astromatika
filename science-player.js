@@ -519,6 +519,7 @@ export function mountScience(root, api, area, scenes) {
       link(previousPath(), last ? 'המשיכי ב' + last.title : meta.primary, true) +
       ' ' +
       link(route('notebook'), 'יומן התגליות') +
+      '<middot-invitation data-mid-slot="'+area+'" data-mid-context="enter" data-mid-return="#'+area+'"></middot-invitation>' +
       '</div><div class="sc-crew"></div>' + secretSlot(isPhysics ? 'two-suns' : 'queens-crown') + '</header>' +
       '<section class="sc-index" aria-label="בחירת מכשיר"><div class="sc-index-head"><h2>' +
       (area === 'physics' ? 'שולחנות הניסוי' : 'מפת התצפיות') +
@@ -924,7 +925,8 @@ export function mountScience(root, api, area, scenes) {
         (newlyOpened ? '<p class="sc-earned">נפתח שלב חדש · ' + esc(newlyOpened.title) + '</p>' : '') +
         (invitation?.outerHTML || '') +
         (nextStation ? link(route(nextStation, true), 'לתחנה הבאה · ' + byId.get(nextStation).title) : ''),
-      btn('next', 'חקירה חדשה', true) + btn('fact', 'תגלית מהעולם'),
+      btn('next', 'חקירה חדשה', true) + btn('fact', 'תגלית מהעולם') +
+        (correct ? '<middot-invitation data-mid-slot="' + area + '" data-mid-context="' + (r.guided ? 'after-help' : 'after-round') + '" data-mid-return="#' + area + '/notebook"></middot-invitation>' : ''),
     );
   }
   function bench() {
@@ -987,7 +989,7 @@ export function mountScience(root, api, area, scenes) {
       '<div class="sc-notes" style="--sc-art:url(./assets/' +
       meta.art +
       ')"><div class="sc-note-image"></div>' +
-      panel(title, contents, actions) +
+      panel(title, contents, actions + (journal ? '<middot-invitation data-mid-slot="'+area+'" data-mid-context="explore" data-mid-return="#'+area+'/notebook"></middot-invitation>' : '')) +
       '</div>'
     );
   }

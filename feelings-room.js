@@ -107,7 +107,7 @@ export function mountFeelings(root, api) {
       '<ol class="fl-trail" aria-label="שלבי אפרת">' + names.slice(1,5).map((name,i) =>
         '<li' + (step === i + 1 ? ' aria-current="step"' : '') + '>' + name + '</li>').join('') + '</ol>';
     const controls = auxiliary ? '' : stage === 'cover'
-      ? button('guide','איך משחקים?','minor')
+      ? button('guide','איך משחקים?','minor') + '<a class="fl-minor" href="#knowledge/middot">מה חשוב לך?</a>'
       : button('back','חזרה שלב','minor') + button('scene','הרגע בסיפור','minor') + button('skip','לדלג','minor');
     root.innerHTML = '<section class="fl-room" dir="rtl" data-fl-stage="' + stage + '" data-fl-case="' + story.id + '">' +
       '<header class="fl-bar"><a href="#knowledge">לבית הסקרנות</a>' + sub + '</header>' +

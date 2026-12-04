@@ -139,7 +139,8 @@ function resultView(result, summary) {
       'התרגילים שהיו קשים יחזרו בסבבים הבאים. כל תשובה עוזרת לבחור את השאלה הבאה.') +
     '</p><strong>' + summary.mastered + ' מתוך 100 תרגילים נקלטו לאורך זמן</strong><div class="mt-actions">' +
     link(rowHref(result?.row || 1),'למפת הלוח','mt-primary') +
-    link(result?.mode === 'row' ? rowPlayHref(result.row) : '#times/play/daily','עוד סבב') + '</div></div></section>';
+    link(result?.mode === 'row' ? rowPlayHref(result.row) : '#times/play/daily','עוד סבב') +
+    '<middot-invitation data-mid-slot="thinking" data-mid-context="after-round" data-mid-return="#times/result"></middot-invitation></div></div></section>';
 }
 
 function calibrationIntro(summary) {

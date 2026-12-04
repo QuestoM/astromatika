@@ -239,12 +239,11 @@ export function areaView({ area, subject, topic, node }) {
       clue: !subject && !topic && mapClues[area.id],
       description: node.description,
       cover: area.art,
-      action:
-        subject || topic
-          ? back
-          : area.id === 'thinking'
-            ? launch('#expedition', 'מסע משולב · 20 חידות', 'expedition')
-            : '',
+      action: (subject || topic
+        ? back
+        : area.id === 'thinking' ? launch('#expedition', 'מסע משולב · 20 חידות', 'expedition') : '') +
+        (!subject && !topic && ['thinking','skills','english','classroom'].includes(area.id)
+          ? '<middot-invitation data-mid-slot="'+area.id+'" data-mid-context="enter" data-mid-return="#area/'+area.id+'"></middot-invitation>' : ''),
     }) +
     deck(area.id === 'thinking' && !subject ? 'בחירת מקצוע' : 'בחירת משחק', cards) +
     '</div>'

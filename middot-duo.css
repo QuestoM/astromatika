@@ -1,0 +1,65 @@
+.duo-room {
+  --duo-ink:#243c42; --duo-paper:#fdfaf3; --duo-teal:#165e5a;
+  height:100%; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto;
+  gap:clamp(5px,1.5vh,15px); color:var(--duo-ink);
+}
+.duo-room * { box-sizing:border-box; }
+.duo-room nav,.duo-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 14px; }
+.duo-room nav a { padding:4px 2px; color:var(--duo-teal); font-weight:700; text-underline-offset:3px; }
+.duo-paper {
+  min-height:0; display:grid; grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr); align-items:center;
+  gap:clamp(12px,4vw,58px); padding:clamp(12px,4vw,55px);
+  background:var(--duo-paper); border:1px solid #b2c3b9; border-radius:clamp(12px,2.4vw,26px);
+}
+.duo-room h1 { color:#214d4b; margin:0; font:inherit; font-weight:800; font-size:clamp(1.65rem,4vw,3.7rem); line-height:1.06; }
+.duo-room p { margin:.55em 0 0; font-size:clamp(1rem,1.65vw,1.35rem); line-height:1.45; }
+.duo-play { min-height:0; height:100%; display:grid; place-content:center; justify-items:center; }
+.duo-room button,.duo-menu a { font:inherit; color:inherit; background:#fffefa; border:1px solid #9aafa4; border-radius:10px; cursor:pointer; }
+.duo-room :is(button,a):focus-visible { outline:3px solid #885a18; outline-offset:2px; }
+.duo-room button:disabled { opacity:.52; cursor:default; }
+.duo-room button:not(:disabled):hover,.duo-menu a:hover { border-color:var(--duo-teal); background:#edf6ef; }
+.duo-actions { justify-content:center; min-height:40px; }
+.duo-actions button,.duo-script button { padding:.5em .95em; min-height:40px; font-weight:650; }
+.duo-actions button:last-child:not(:disabled) { color:white; background:var(--duo-teal); }
+.duo-grid { display:grid; grid-template-columns:repeat(2,1fr); grid-template-rows:repeat(2,1fr); gap:5px; width:clamp(100px,min(27vw,40vh),270px); aspect-ratio:1; }
+.duo-grid>span,.duo-grid>button {
+  display:grid; place-items:center; margin:0; padding:0; min-width:0; min-height:0; line-height:1;
+  border:1px solid #84a197; border-radius:9px; background:#dcebe1; color:#295d60; font-size:clamp(22px,min(6vw,9vh),66px);
+}
+.duo-grid>button { background:#fffefa; }
+.duo-boards { display:flex; gap:clamp(5px,1.6vw,20px); width:100%; }
+.duo-boards figure { margin:0; min-width:0; text-align:center; }
+.duo-boards figcaption { font-weight:650; margin-bottom:.3em; }
+.duo-boards .duo-grid { width:clamp(70px,min(17vw,25vh),165px); }
+.duo-menu,.duo-lines,.duo-script,.duo-pair { display:grid; gap:clamp(5px,1.3vh,13px); width:100%; }
+.duo-menu a { display:flex; align-items:center; gap:12px; padding:clamp(8px,1.8vh,17px); text-decoration:none; }
+.duo-menu strong,.duo-menu small,.duo-pair strong,.duo-pair small,.duo-script strong,.duo-script small { display:block; }
+.duo-menu strong { font-size:clamp(1rem,1.7vw,1.52rem); }
+.duo-menu small,.duo-script small,.duo-pair small { color:#415c61; }
+.duo-mark { display:grid; place-items:center; width:clamp(34px,5vw,56px); aspect-ratio:1; border-radius:9px; background:#d1e6db; font-size:1.7rem; color:#30635d; }
+.duo-shapes { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.duo-shapes button { display:flex; align-items:center; justify-content:center; gap:8px; padding:.65em; flex-wrap:wrap; min-height:52px; }
+.duo-shape { --size:22px; display:inline-block; flex:none; width:var(--size); height:var(--size); border-radius:50%; background:#9e3e2a; }
+.duo-shape.triangle { clip-path:polygon(50% 0,100% 100%,0 100%); border-radius:0; }
+.duo-shape.blue { background:#2460a7; } .duo-shape.ring { background:none; border:3px solid #9e3e2a; } .duo-shape.large { --size:33px; }
+.duo-pair>div,.duo-script>div { display:flex; align-items:center; gap:12px; padding:9px; background:#e9f0e7; border-inline-start:4px solid #568575; border-radius:5px; }
+.duo-script>div { justify-content:space-between; }
+.duo-lines button { min-height:42px; padding:.55em .8em; text-align:start; }
+.duo-script button { padding:.35em; min-width:40px; }
+@media (max-width:650px) and (orientation:portrait) {
+  .duo-paper { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr); gap:8px; padding:14px; }
+  .duo-grid { width:min(47vw,27vh); }
+  .duo-boards .duo-grid {width:min(33vw,23vh);}
+  .duo-play {width:100%;} .duo-menu,.duo-script,.duo-lines { max-width:420px; }
+}
+@media (max-height:440px) and (orientation:landscape) {
+  .duo-room {gap:2px;} .duo-paper {padding:5px 12px;gap:12px;}
+  .duo-room h1 {font-size:1.35rem;} .duo-room p {margin:.25em 0 0;font-size:.9rem;line-height:1.19;}
+  .duo-grid {width:min(20vw,29vh);}
+  .duo-boards .duo-grid {width:min(13vw,22vh);}
+  .duo-menu,.duo-lines,.duo-script,.duo-pair {gap:3px;}
+  .duo-menu a {padding:3px 6px;gap:7px;} .duo-menu small {font-size:.74rem;} .duo-mark {width:25px;font-size:1rem;}
+  .duo-shapes {gap:3px;} .duo-shapes button,.duo-lines button {min-height:32px;padding:3px 7px;}
+  .duo-script>div,.duo-pair>div {padding:3px 7px;} .duo-actions,.duo-actions button {min-height:29px;}
+  .duo-actions button {padding:3px 7px;} .duo-boards figcaption {font-size:.8rem;} .duo-room nav a {padding:1px;}
+}

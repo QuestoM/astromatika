@@ -36,19 +36,35 @@ const button = (key, text, primary = false) =>
   '>' +
   e(text) +
   '</button>';
+function beaconInvite() {
+  return '<button type="button" class="eb-invite" data-aa="beacon"><img alt="" src="'+new URL('./assets/crew-gestures/roni.webp',import.meta.url).href+'">' +
+    '<span class="eb-invite-copy"><strong>חלון השידור של רוני</strong><span>מסר מהירח מחכה לפענוח</span></span>' +
+    '<span class="eb-launch">▶ למשחק קצר</span></button>';
+}
+
 let dialog,
   mode = '',
   busy = false,
   from,
   version = 0,
   discardTarget = null;
+let closeBeacon;
+function exitBeacon(restore=false) {
+  if (!closeBeacon) return;
+  closeBeacon();closeBeacon=null;
+  if (restore) {
+    window.AstroVoice?.setNarration({id:mode==='gate'?'account-gate':'account',speaker:'roni',auto:false},dialog);
+    dialog.querySelector('[data-aa=beacon]')?.focus({preventScroll:true});
+    compact();
+  }
+}
 let stylesheet;
 function style() {
   if (stylesheet) return stylesheet;
   stylesheet = new Promise((resolve, reject) => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('./accounts.css?v=2', import.meta.url);
+    link.href = new URL('./accounts.css?v=3', import.meta.url);
     link.dataset.accountCss = '';
     link.onload = resolve;
     link.onerror = () => {
@@ -89,8 +105,15 @@ function compact() {
   // The top layer layout viewport is taller than the visual viewport on iOS with an open keyboard.
   dialog.style.setProperty('--aa-top', Math.max(0, window.visualViewport?.offsetTop || 0) + 'px');
 }
+function entryLocked() {
+  return dialog.hasAttribute('data-entry-required') && !api.canPlay();
+}
+function updateClosePolicy() {
+  if (entryLocked()) dialog.setAttribute('closedby', 'none');
+  else dialog.removeAttribute('closedby');
+}
 function close() {
-  if (!busy && (!dialog?.hasAttribute('data-entry-required') || api.canPlay())) dialog?.close();
+  if (!busy && !entryLocked()) dialog.close();
 }
 function promptMessage(text) {
   const el = dialog.querySelector('.aa-message');
@@ -98,6 +121,8 @@ function promptMessage(text) {
 }
 function paint(focus = false) {
   if (!dialog) return;
+  updateClosePolicy();
+  exitBeacon();
   const epoch = ++version,
     s = api.status();
   let title = 'חשבון האקדמיה',
@@ -206,13 +231,15 @@ function paint(focus = false) {
       button('delete', 'מחיקת חשבון') +
       '</div>';
   }
+  const hasBeacon = mode==='gate' || (mode==='login' && !s.user);
+  dialog.toggleAttribute('data-has-beacon',hasBeacon);
   dialog.innerHTML =
     '<div class="aa-inner"><header><h2 id="aa-title" tabindex="-1">' +
     e(title) +
     '</h2><academy-voice></academy-voice>' +
     (dialog.hasAttribute('data-entry-required') ? '' : button('close', 'סגירה')) +
     '</header>' +
-    body +
+    body + (hasBeacon ? beaconInvite() : '') +
     '<button type="button" data-aa="key-next" class="aa-key-next">הבא ←</button></div>';
   const narration = mode === 'gate' ? 'account-gate' : mode === 'recovery' ? 'account-recovery' : 'account';
   window.AstroVoice?.setNarration({ id: narration, speaker: 'roni', auto: false }, dialog);
@@ -267,26 +294,63 @@ export async function openAccountPanel({ required = false } = {}) {
       dialog.addEventListener(type, (ev) => ev.stopPropagation());
     function restoreEntryFocus() {
       if (dialog.open && dialog.hasAttribute('data-entry-required') && !dialog.contains(document.activeElement))
-        dialog.querySelector('h2')?.focus({ preventScroll: true });
+        (dialog.querySelector('[data-eb=pulse]') || dialog.querySelector('h2'))?.focus({ preventScroll: true });
     }
     for (const event of ['load','pageshow','hashchange'])
       window.addEventListener(event, () => requestAnimationFrame(restoreEntryFocus));
+    // Some browsers ignore cancel.preventDefault() on repeated close requests
+    // without a new user activation. Handle the key before the native watcher,
+    // including the brief moment in which a removed game control loses focus.
+    function guardEscape(ev) {
+      if (ev.key !== 'Escape' || ev.isComposing || !dialog.open || !(closeBeacon || busy || entryLocked())) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.type === 'keydown') {
+        if (closeBeacon) exitBeacon(true);
+        else restoreEntryFocus();
+      }
+    }
+    window.addEventListener('keydown', guardEscape, true);
+    window.addEventListener('keyup', guardEscape, true);
     dialog.addEventListener('cancel', (ev) => {
-      if (busy || (dialog.hasAttribute('data-entry-required') && !api.canPlay())) {
+      if (closeBeacon) {ev.preventDefault();exitBeacon(true);return;}
+      if (busy || entryLocked()) {
         ev.preventDefault();
         restoreEntryFocus();
       }
     });
     dialog.addEventListener('close', () => {
-      version++;
+      if (dialog.open) return;
+      if (entryLocked()) {
+        dialog.showModal();
+        if (closeBeacon) exitBeacon(true);
+        restoreEntryFocus();
+        return;
+      }
+      exitBeacon();version++;
       window.AstroVoice?.clearLayer(dialog);
       dialog.removeAttribute('data-entry-required');
+      updateClosePolicy();
       window.dispatchEvent(new Event('academy-panel-closed'));
       if (from?.isConnected && from.getClientRects().length) from.focus?.({ preventScroll: true });
     });
     dialog.addEventListener('click', (ev) => {
       const key = ev.target.closest('[data-aa]')?.dataset.aa;
       if (!key || busy) return;
+      if (key === 'beacon') {
+        const opener = ev.target.closest('[data-aa=beacon]');
+        const epoch = version;
+        opener.disabled = true;
+        import('./entry-beacon.js').then(({openEntryBeacon}) => {
+          if (version===epoch && dialog.open && !closeBeacon && dialog.hasAttribute('data-has-beacon')) {
+            closeBeacon = openEntryBeacon(dialog,()=>exitBeacon(true));
+            compact();
+          }
+        }).catch(() => {
+          if (version===epoch) opener.querySelector('.eb-launch').textContent='לנסות לטעון שוב';
+        }).finally(() => {opener.disabled=false;});
+        return;
+      }
       if (key === 'key-next') {
         const form = dialog.querySelector('form');
         if (dialog.dataset.entry === 'username') {
@@ -401,6 +465,7 @@ export async function openAccountPanel({ required = false } = {}) {
     window.addEventListener('academy-access-changed', () => {
       if (dialog?.open && !api.canPlay() && document.documentElement.hasAttribute('data-academy-entry')) {
         dialog.setAttribute('data-entry-required', '');
+        updateClosePolicy();
         if (!busy && ['profile','signed','delete'].includes(mode)) { mode = signInMode(); paint(true); }
       }
     });

@@ -535,6 +535,7 @@ export function mountTyping(root, api) {
         r.accuracy +
         '%</b><span>דיוק</span></div></div><div class="ty-controls">' +
         nextAction +
+        (r.success || !r.check ? '<middot-invitation data-mid-slot="skills" data-mid-context="' + (r.check ? 'after-round' : 'after-help') + '" data-mid-return="#typing"></middot-invitation>' : '') +
         '</div></div>'
       );
     }

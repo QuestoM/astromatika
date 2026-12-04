@@ -18,6 +18,7 @@ import { checkFiveInstruments } from './five-instruments-play.mjs';
 import { checkDiscoveries } from './discovery-play.mjs';
 import { checkKnowledge } from './knowledge-play.mjs';
 import { checkFeelings } from './feelings-play.mjs';
+import { checkMiddot } from './middot-play.mjs';
 
 const root = new URL('../', import.meta.url);
 const types = {
@@ -208,6 +209,7 @@ try {
   await checkFiveTransfer(browser, base);
   await checkTimesRoom(browser, base);
   await checkFeelings(browser, base);
+  await checkMiddot(browser, base);
   await checkUnitWorkshop(browser, base);
   await checkCrew(browser, base);
   await checkVoice(browser, base);
