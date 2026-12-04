@@ -1,0 +1,26 @@
+middot-invitation { display:inline-flex; align-items:center; vertical-align:middle; min-width:0; }
+middot-invitation[hidden],middot-invitation:empty { display:none!important; }
+middot-invitation .mdi-trigger {
+  box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
+  min-height:44px; padding:4px 10px; max-width:100%; width:auto; margin:0; border-radius:9px;
+  border:1px solid #9eafa8; color:#31564b; background:#edf3ed;
+  font-family:inherit; font-size:14px; line-height:1.15; font-weight:600; cursor:pointer;
+}
+.mdi-preference { display:inline-flex; align-items:center; gap:7px; min-height:44px; color:inherit; font:inherit; font-size:14px; line-height:1.2; cursor:pointer; }
+.mdi-preference input { margin:0; width:18px; height:18px; accent-color:#35674f; }
+.mdi-dialog { box-sizing:border-box; width:min(420px,calc(100vw - 20px)); max-height:calc(100dvh - 10px);
+  padding:clamp(12px,3vw,25px); border:1px solid #a4b5ac; border-radius:18px; background:#fffdf7; color:#223b37;
+  font-family:inherit; box-shadow:0 15px 50px #152f3733; }
+.mdi-dialog::backdrop { background:#10222b85; }
+.mdi-head,.mdi-actions { display:flex; align-items:center; gap:7px; }
+.mdi-head h2 { font:inherit; font-weight:730; font-size:clamp(21px,4vw,30px); line-height:1.15; margin:0 auto 0 0; color:#213e36; }
+.mdi-text { margin:12px 0; line-height:1.5; font-size:clamp(16px,2vw,20px); }
+.mdi-dialog :is(.mdi-close,.mdi-story,.mdi-hub,.mdi-quiet) { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box;
+  min-height:44px; width:fit-content; padding:5px 11px; margin:0; border:1px solid #aebeb5; border-radius:8px;
+  color:#254e40; background:#edf3ed; text-decoration:none; font:inherit; font-weight:620; cursor:pointer; }
+.mdi-dialog .mdi-story { background:#285c4b; color:white; border-color:#285c4b; }
+.mdi-dialog .mdi-quiet { margin-top:5px; padding-inline:2px; color:#4b6258; background:transparent; border-color:transparent; font-size:14px; }
+.mdi-dialog :is(a,button):focus-visible,.mdi-trigger:focus-visible,.mdi-preference input:focus-visible { outline:3px solid #936330; outline-offset:2px; }
+@media(max-height:400px) { .mdi-dialog {padding:10px 13px;} .mdi-text{margin:6px 0;} }
+.mdi-situation { display:flex; align-items:center; gap:8px; margin-top:7px; color:#485d56; font-size:14px; }
+.mdi-situation select { min-height:38px; border:1px solid #9aaea2; border-radius:8px; background:#fffef8; color:#294a3e; padding:3px 7px; font:inherit; }

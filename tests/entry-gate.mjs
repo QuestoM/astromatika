@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { localAccountSite } from './account-local-fixture.mjs';
+import { checkEntryBeacon } from './entry-beacon.mjs';
 
 const site = await localAccountSite();
 const publicBase = 'https://questom.github.io/astromatika/';
@@ -59,6 +60,11 @@ async function checkPublic(browser) {
   });
   try {
     await page.goto(publicBase + '#home');
+    await locked(page);
+    await modal(page).locator('[data-aa=beacon]').click();
+    await modal(page).locator('[data-eb=pulse]').click();
+    assert.equal(cloudNavigation, undefined);
+    await modal(page).locator('[data-eb=leave]').click();
     await locked(page);
     await page.goto(publicBase + 'original/AstroMatika.html?mode=exam#exam');
     await page.waitForURL(publicBase + 'math.html?mode=exam#exam');
@@ -177,9 +183,11 @@ async function checkAuthentication(browser) {
 let chromiumBrowser, webkitBrowser;
 try {
   chromiumBrowser = await chromium.launch();
+  await checkEntryBeacon(chromiumBrowser,site.base);
   await checkPublic(chromiumBrowser);
   await checkAuthentication(chromiumBrowser);
   webkitBrowser = await webkit.launch();
+  await checkEntryBeacon(webkitBrowser,site.base,true);
   await checkRecovery(webkitBrowser);
   console.log('PASS Pages entry, deep math handoff, recovery on a small phone, session verification, logout/back and cached identity isolation.');
 } finally {

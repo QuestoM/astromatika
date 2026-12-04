@@ -641,7 +641,7 @@
     }
   }
   async function open(options) {
-    const ui = await import('./account-panel.js?v=5');
+    const ui = await import('./account-panel.js?v=6');
     await ui.openAccountPanel(options);
   }
   // Only the first-party account origin receives credentials or recovery contacts.

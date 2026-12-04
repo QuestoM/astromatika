@@ -1,5 +1,6 @@
 import { watchPostcards, resultPostcard, openPostcard } from './passport-cue.js';
 import './viewport.js';
+import './middot-context.js';
 import { tracks, catalogRoute } from './catalog.js';
 import { load, save, hasStorage } from './storage.js';
 import { icon } from './icons.js';
@@ -56,7 +57,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    link.href = './' + id + '.css?v=' + (id === 'research' ? 6 : id === 'science' ? 10 : 8);
+    link.href = './' + id + '.css?v=' + (id === 'research' ? 6 : id === 'science' ? 10 : id === 'knowledge' ? 9 : 8);
     styles.set(id, ready);
     document.head.append(link);
   }
@@ -127,7 +128,7 @@ async function render() {
     return;
   }
   if (track) {
-    save(lastKey, { track: id });
+    if (!(id === 'knowledge' && hash.split('/')[1] === 'middot')) save(lastKey, { track: id });
     main.innerHTML = gamePath(id);
     const panel = document.createElement('div');
     panel.className = 'station-module';
@@ -216,7 +217,7 @@ document.addEventListener('click', (e) => {
     sectionFocus(main);
     return;
   }
-  if (a?.dataset.track && window.AstroAccounts?.readyToPlay() && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey))
+  if (a?.dataset.track && !/^#knowledge\/middot(?:\/|$)/.test(a.hash) && window.AstroAccounts?.readyToPlay() && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey))
     save(lastKey, { track: a.dataset.track });
   if (e.target.closest('[data-retry]')) location.reload();
 });

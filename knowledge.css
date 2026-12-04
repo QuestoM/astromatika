@@ -114,3 +114,19 @@ a.kn-gate {color:inherit;text-decoration:none}
  .kn-room .kn-options {gap:4px;margin-block-start:.3em}
  .kn-room .kn-answer {min-height:38px;padding:5px 9px}
 }
+
+.kn-middot-door { background: #f9f0f4; border-color: #cdbdc5; }
+@media(max-width:650px) and (min-height:440px) {
+  .kn-hall:has(.kn-middot-door) { grid-template-rows:minmax(60px,.41fr) minmax(235px,1.65fr) auto; }
+}
+@media(max-height:500px) and (min-aspect-ratio:6/5) {
+  .kn-hall:has(.kn-middot-door) .kn-hall-paint { grid-column:1; grid-row:1; }
+  .kn-hall:has(.kn-middot-door) .kn-hall-tools { grid-column:1; grid-row:2; }
+  .kn-hall:has(.kn-middot-door) .kn-gates { grid-column:2; grid-row:1 / -1; gap:4px; }
+}
+@media(max-height:380px) and (min-aspect-ratio:6/5) {
+  .kn-hall:has(.kn-middot-door) { grid-template-columns:minmax(0,.68fr) minmax(0,1.32fr); }
+  .kn-hall:has(.kn-middot-door) .kn-gate { grid-template-columns:minmax(38px,19%) minmax(0,1fr); }
+  .kn-hall:has(.kn-middot-door) .kn-gate i { display:none; }
+  .kn-hall:has(.kn-middot-door) .kn-gate span { padding:2px 6px; gap:1px; }
+}

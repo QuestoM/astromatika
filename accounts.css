@@ -244,3 +244,85 @@
 .aa-dialog[data-entry-required]::backdrop {
   background: #12193575;
 }
+
+.aa-dialog input:is([name="username"],[name="nickname"]) { text-align:right }
+.aa-dialog input[name="username"]::placeholder { direction:rtl; text-align:right }
+.aa-dialog[data-has-beacon]:not([data-beacon],[data-entry]) { width:min(674px, calc(100vw - 20px)) }
+.aa-dialog[data-has-beacon] > .aa-inner:not(.eb-game) { grid-template-columns:minmax(0,1.16fr) minmax(0,.84fr); align-items:start }
+.aa-dialog[data-has-beacon] > .aa-inner > :not(.eb-invite) { grid-column:1 }
+.aa-dialog button.eb-invite {
+  grid-row:1 / span 6; grid-column:2; align-self:stretch; position:relative; isolation:isolate; min-height:150px;
+  display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-end; gap:10px;
+  overflow:hidden; padding:16px; border:1px solid #365b70; border-radius:13px;
+  color:#fff5df; text-align:start;
+  background:linear-gradient(0deg,#142c40 5%,#183f4eca 40%,#234b6508 82%),url("./assets/radio.webp") 45% 18%/auto 100% no-repeat,#183c52;
+}
+.eb-invite img { position:absolute; z-index:-1; top:8px; inset-inline-end:4%; height:55%; max-width:76%; object-fit:contain; object-position:bottom }
+.eb-invite-copy { display:grid; gap:3px; text-shadow:0 1px 4px #102334 }
+.eb-invite-copy strong { font-size:clamp(19px,2.6vw,24px); line-height:1.12 }
+.eb-invite-copy > span { font-weight:400; font-size:14px }
+.eb-launch { display:inline-flex; align-items:center; border-radius:20px; padding:5px 13px; color:#163e43; background:#b4eee0 }
+.eb-invite:focus-visible .eb-launch,.eb-invite:hover .eb-launch { background:#d9fcf0 }
+.aa-dialog[data-entry] .eb-invite,.aa-dialog[data-has-beacon][data-tight=true]:focus-within:has(input:not([type=checkbox]):focus) .eb-invite { display:none }
+
+.aa-dialog[data-beacon] { width:min(500px,calc(100vw - 14px)) }
+.aa-dialog .eb-game { grid-template-columns:minmax(0,1fr); gap:10px }
+.eb-display { position:relative; isolation:isolate; overflow:hidden; min-height:100px; padding:15px 18px; display:flex; align-items:center;
+  border-radius:12px; color:#fff5da; background:linear-gradient(270deg,#112c41f5 8%,#1835498c 68%,transparent), url("./assets/radio.webp") center 52% /cover }
+.eb-roni { position:absolute; z-index:-1; height:101%; max-width:42%; object-fit:contain; inset-inline-end:4px; bottom:-3px }
+.eb-transmission { max-width:74%; display:grid; gap:6px }
+.eb-transmission > span { font-size:13px; color:#c2ece7 }
+.eb-words { display:flex; gap:4px; flex-wrap:wrap }
+.eb-words span { display:inline-block; min-width:2.6em; text-align:center; font-weight:700; border:1px solid #b5d8d680; border-radius:6px; padding:2px 4px; color:#bdd5d5 }
+.eb-words .eb-received { background:#bef3dd; color:#153f38 }
+.eb-board { border:1px solid #acbabc; border-radius:10px; padding:8px 13px 12px; background:#edf4ef; }
+.eb-label,.eb-footer,.eb-controls { display:flex; align-items:center; justify-content:space-between; gap:7px }
+.eb-label { font-size:14px; color:#25433e }
+.eb-rail { position:relative; margin-top:8px; padding:0; display:grid; grid-template-columns:repeat(7,1fr); align-items:stretch;
+  color:#dce6ed; background:#233b50; border-radius:6px; overflow:visible; }
+.eb-rail span { min-width:0; line-height:1; height:32px; display:grid; place-items:center; font-size:16px; font-weight:600;
+  border-inline-end:1px solid #617c89; }
+.eb-rail span:first-child { border-radius:6px 0 0 6px }
+.eb-rail span:nth-child(7) { border-radius:0 6px 6px 0; border-inline-end:0 }
+.eb-rail .eb-target { background:#97dfc4; color:#17382e; box-shadow:inset 0 -4px #396d5c; }
+.eb-needle { pointer-events:none; position:absolute; left:7.14%; top:-4px; bottom:-4px; width:6px; transform:translateX(-50%);
+  border:1px solid #763f25; border-radius:2px; background:#ffba65; }
+.eb-needle::before { content:''; position:absolute; left:50%; top:-3px; transform:translateX(-50%);
+  width:13px; height:7px; clip-path:polygon(0 0,100% 0,50% 100%); background:#774022 }
+.eb-note { font-size:15px; min-height:2.7em; color:#373244 }
+.eb-controls { justify-content:flex-start }
+.eb-controls .aa-primary { flex:1 }
+.eb-controls button { min-height:40px }
+.eb-footer { border-block-start:1px solid #e0d9df; padding-block-start:7px; }
+.aa-dialog .eb-footer label { display:flex; align-items:center; gap:4px; font-size:13px; cursor:pointer }
+.eb-footer input { width:16px;height:16px; accent-color:#53685e }
+.eb-footer button { font-size:13px }
+@media (max-width:569px) {
+  .aa-dialog[data-has-beacon]:not([data-beacon],[data-entry]) { width:min(410px,calc(100vw - 14px)) }
+  .aa-dialog[data-has-beacon] > .aa-inner:not(.eb-game) { grid-template-columns:minmax(0,1fr) }
+  .aa-dialog button.eb-invite { grid-area:auto; grid-column:1; min-height:80px; display:grid; align-items:center; align-content:center;
+    justify-items:start; gap:4px; padding:8px 83px 8px 9px;
+    background:linear-gradient(90deg,#16384d 5%,#1c3c4ee8 83%,#264e6408),url("./assets/radio.webp") center 44%/cover }
+  .eb-invite img { height:97%; top:auto; bottom:-3px; inset-inline-end:auto; inset-inline-start:-4px; width:76px }
+  .eb-invite-copy strong { font-size:16px }
+  .eb-invite-copy > span { font-size:12px }
+  .eb-launch { font-size:12px; padding:5px 8px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .eb-game[data-paced=false]:is([data-phase=hit],[data-phase=done]) .eb-roni { animation:eb-receive .32s ease-out }
+  @keyframes eb-receive { 0% {transform:translateY(4px)} 65% {transform:translateY(-2px)} }
+}
+@media (max-height:470px) and (min-width:570px) {
+  .aa-dialog button.eb-invite { min-height:80px; padding:10px }
+  .eb-invite img { height:64%; inset-inline-end:0 }
+}
+.aa-dialog[data-tight=true] .eb-game { gap:5px; padding:6px 10px }
+.aa-dialog[data-tight=true] .eb-display { min-height:50px; padding:5px 10px }
+.aa-dialog[data-tight=true] .eb-transmission { gap:2px }
+.aa-dialog[data-tight=true] .eb-board { padding-block:3px 7px }
+.aa-dialog[data-tight=true] .eb-rail { margin-top:4px }
+.aa-dialog[data-tight=true] .eb-rail span { height:23px }
+.aa-dialog[data-tight=true] .eb-note { min-height:1.35em; font-size:13px }
+.aa-dialog[data-tight=true] .eb-controls button,.aa-dialog[data-tight=true] .eb-footer button { min-height:28px; padding:4px 8px }
+.aa-dialog[data-tight=true] .eb-footer { padding-top:3px }
+.aa-dialog[data-entry] > .aa-inner:not(.eb-game) { display:flex }

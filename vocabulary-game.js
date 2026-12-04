@@ -182,7 +182,7 @@ export function mountVocabulary(root, api, inventory) {
           btn('choose-list', addingTo ? 'להוסיף לרשימה הזאת' : 'להוסיף לרשימה',true)) + btn('back-word','חזרה'))];
     }
     if (view === 'example' && word?.example) return ['המילה במשפט', '<div class="vw-word">' + en(word.example) +
-      (word.exampleHe ? '<span>' + esc(word.exampleHe) + '</span>' : '') + '</div>' + footer(speakButton('לשמוע את המילה') + btn('word','חזרה למילה'))];
+      (word.exampleHe ? '<span>' + esc(word.exampleHe) + '</span>' : '') + '</div>' + footer(speakButton('לשמוע את המילה') + btn('word','חזרה למילה') + '<middot-invitation data-mid-slot="english" data-mid-context="explore" data-mid-return="#english-vocabulary"></middot-invitation>')];
     if (view === 'choose-list') return ['לאיזו רשימה להוסיף?', (filterList().length ?
       '<label>רשימה ' + listsSelect('destination', addingTo) + '</label>' + footer(btn('add-selected','הוספת המילה',true)) : '') +
       footer(btn('new-list','יצירת רשימה חדשה') + btn('word','חזרה למילה'))];
@@ -190,7 +190,7 @@ export function mountVocabulary(root, api, inventory) {
       const last = state.last;
       return ['הסיבוב הושלם', '<div class="vw-summary">' + (last.tried ? '<strong>' + last.right + ' מתוך ' + last.tried + ' תשובות נכונות</strong><p>' +
         last.independent + ' פתרונות עצמאיים</p>' : '') + (last.cards ? '<p>כרטיסיות שפגשת · ' + last.cards + '</p>' : '') +
-        '</div>' + footer(btn('setup','סיבוב נוסף',true) + btn('home','לאטלס המילים'))];
+        '</div>' + footer(btn('setup','סיבוב נוסף',true) + btn('home','לאטלס המילים') + '<middot-invitation data-mid-slot="english" data-mid-context="after-round" data-mid-return="#english-vocabulary"></middot-invitation>')];
     }
     if (view === 'compare' && w && c?.phase === 'feedback') {
       let detail;

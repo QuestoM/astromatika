@@ -11,6 +11,7 @@ import { checkFiveTransfer } from './five-transfer-play.mjs';
 import { checkFiveRoad } from './five-road-play.mjs';
 import { checkFiveInstruments } from './five-instruments-play.mjs';
 import { checkFeelings } from './feelings-play.mjs';
+import { checkMiddot } from './middot-play.mjs';
 
 const root = new URL('../', import.meta.url);
 const fileTypes = {
@@ -492,6 +493,7 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
       fiveRoad: () => checkFiveRoad(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
       knowledge: () => checkKnowledge(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
       feelings: () => checkFeelings(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
+      middot: () => checkMiddot(browser, base, { ...descriptor, viewport: portrait, screen: portrait }, landscape),
       typing: () => typing(page, base, portrait, landscape),
       morse: () => morse(page, base, portrait, landscape, engine === chromium),
       research: () => research(page, base, portrait, landscape),

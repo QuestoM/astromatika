@@ -36,19 +36,35 @@ const button = (key, text, primary = false) =>
   '>' +
   e(text) +
   '</button>';
+function beaconInvite() {
+  return '<button type="button" class="eb-invite" data-aa="beacon"><img alt="" src="'+new URL('./assets/crew-gestures/roni.webp',import.meta.url).href+'">' +
+    '<span class="eb-invite-copy"><strong>חלון השידור של רוני</strong><span>מסר מהירח מחכה לפענוח</span></span>' +
+    '<span class="eb-launch">▶ למשחק קצר</span></button>';
+}
+
 let dialog,
   mode = '',
   busy = false,
   from,
   version = 0,
   discardTarget = null;
+let closeBeacon;
+function exitBeacon(restore=false) {
+  if (!closeBeacon) return;
+  closeBeacon();closeBeacon=null;
+  if (restore) {
+    window.AstroVoice?.setNarration({id:mode==='gate'?'account-gate':'account',speaker:'roni',auto:false},dialog);
+    dialog.querySelector('[data-aa=beacon]')?.focus({preventScroll:true});
+    compact();
+  }
+}
 let stylesheet;
 function style() {
   if (stylesheet) return stylesheet;
   stylesheet = new Promise((resolve, reject) => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('./accounts.css?v=2', import.meta.url);
+    link.href = new URL('./accounts.css?v=3', import.meta.url);
     link.dataset.accountCss = '';
     link.onload = resolve;
     link.onerror = () => {
@@ -98,6 +114,7 @@ function promptMessage(text) {
 }
 function paint(focus = false) {
   if (!dialog) return;
+  exitBeacon();
   const epoch = ++version,
     s = api.status();
   let title = 'חשבון האקדמיה',
@@ -206,13 +223,15 @@ function paint(focus = false) {
       button('delete', 'מחיקת חשבון') +
       '</div>';
   }
+  const hasBeacon = mode==='gate' || (mode==='login' && !s.user);
+  dialog.toggleAttribute('data-has-beacon',hasBeacon);
   dialog.innerHTML =
     '<div class="aa-inner"><header><h2 id="aa-title" tabindex="-1">' +
     e(title) +
     '</h2><academy-voice></academy-voice>' +
     (dialog.hasAttribute('data-entry-required') ? '' : button('close', 'סגירה')) +
     '</header>' +
-    body +
+    body + (hasBeacon ? beaconInvite() : '') +
     '<button type="button" data-aa="key-next" class="aa-key-next">הבא ←</button></div>';
   const narration = mode === 'gate' ? 'account-gate' : mode === 'recovery' ? 'account-recovery' : 'account';
   window.AstroVoice?.setNarration({ id: narration, speaker: 'roni', auto: false }, dialog);
@@ -267,18 +286,19 @@ export async function openAccountPanel({ required = false } = {}) {
       dialog.addEventListener(type, (ev) => ev.stopPropagation());
     function restoreEntryFocus() {
       if (dialog.open && dialog.hasAttribute('data-entry-required') && !dialog.contains(document.activeElement))
-        dialog.querySelector('h2')?.focus({ preventScroll: true });
+        (dialog.querySelector('[data-eb=pulse]') || dialog.querySelector('h2'))?.focus({ preventScroll: true });
     }
     for (const event of ['load','pageshow','hashchange'])
       window.addEventListener(event, () => requestAnimationFrame(restoreEntryFocus));
     dialog.addEventListener('cancel', (ev) => {
+      if (closeBeacon) {ev.preventDefault();exitBeacon(true);return;}
       if (busy || (dialog.hasAttribute('data-entry-required') && !api.canPlay())) {
         ev.preventDefault();
         restoreEntryFocus();
       }
     });
     dialog.addEventListener('close', () => {
-      version++;
+      exitBeacon();version++;
       window.AstroVoice?.clearLayer(dialog);
       dialog.removeAttribute('data-entry-required');
       window.dispatchEvent(new Event('academy-panel-closed'));
@@ -287,6 +307,20 @@ export async function openAccountPanel({ required = false } = {}) {
     dialog.addEventListener('click', (ev) => {
       const key = ev.target.closest('[data-aa]')?.dataset.aa;
       if (!key || busy) return;
+      if (key === 'beacon') {
+        const opener = ev.target.closest('[data-aa=beacon]');
+        const epoch = version;
+        opener.disabled = true;
+        import('./entry-beacon.js').then(({openEntryBeacon}) => {
+          if (version===epoch && dialog.open && !closeBeacon && dialog.hasAttribute('data-has-beacon')) {
+            closeBeacon = openEntryBeacon(dialog,()=>exitBeacon(true));
+            compact();
+          }
+        }).catch(() => {
+          if (version===epoch) opener.querySelector('.eb-launch').textContent='לנסות לטעון שוב';
+        }).finally(() => {opener.disabled=false;});
+        return;
+      }
       if (key === 'key-next') {
         const form = dialog.querySelector('form');
         if (dialog.dataset.entry === 'username') {

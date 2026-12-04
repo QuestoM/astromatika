@@ -23,6 +23,8 @@ import { fiveRoadGuides } from '../five-road-lines.js';
 import { feelingsGuideLines } from '../feelings-narration.js';
 import { mathTransferLines } from '../math-transfer-lines.js';
 import { timesVoices } from '../times-voices.js';
+import { duoVoiceLines } from '../middot-duo-content.js';
+import { middotVoiceLines } from '../middot-cards.js';
 
 const sandbox = {window:{}};
 runInNewContext(await readFile(new URL('../voice-lines.js', import.meta.url), 'utf8'), sandbox);
@@ -164,6 +166,18 @@ test('the account guide explains sign-in and speaks the gate and recovery option
     'account-recovery': 'אם שכחת את הכינוי או את הסיסמה, אפשר להשאיר טלפון של הורה או מבוגר אחראי. צוות האקדמיה יוכל לחזור אליו ולעזור.',
   };
   for (const [id, text] of Object.entries(texts)) assertRecording({ id, text, speaker: 'roni' });
+});
+
+test('two-player activities have matching character recordings for their instructions and story snippets', () => {
+  for (const { id, voice: speaker, text } of duoVoiceLines) assertRecording({ id, speaker, text });
+});
+
+test('every perspective, spoken exchange and optional real-world invitation has the authored narrator and text', () => {
+  for (const { id, character: speaker, text } of middotVoiceLines) assertRecording({ id, speaker, text });
+});
+
+test('Roni can explain the beacon minigame and its step mode', () => {
+  assertRecording({ id: 'entry-beacon', speaker: 'roni', text: 'כאן רוני מתחנת הקשר! מצאי את חלון הקליטה על הסרגל. כשהסמן נכנס לתוכו, הקישי על רווח או על כפתור השידור. שלושה אותות יגלו מסר מהירח. אפשר גם לבחור במצב צעדים ולהתקדם לחיצה אחת בכל פעם.' });
 });
 
 test('recorded reasoning, English and classroom questions match the actual option set', async () => {

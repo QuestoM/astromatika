@@ -166,7 +166,7 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,onS
     return '<section class="fl-paper fl-proof"><div class="fl-note"><span>שלושה דגמים ושלוש משוואות</span><h2 data-five-focus tabindex="-1">פיצחת את כל 3 המשימות</h2></div>'+
       '<p>ב־'+r.correct+' מתוך 3 המשימות הגעת לפתרון בניסיון הראשון ובכוחות עצמך.</p><p>'+
       (r.correct>=2?'השלמת את היעד לשלב הזה.':'אפשר להתאמן שוב בדוגמאות חדשות עד ששתי משימות ייפתרו בכוחות עצמך.')+'</p><p data-five-earned role="status">'+(earned?'נוספו '+earned+' כוכבים לאוסף שלך.':'')+'</p></section>'+
-      '<footer class="fl-foot">'+button('exit','למפת השלבים')+transfer+'</footer>';
+      '<footer class="fl-foot">'+button('exit','למפת השלבים')+transfer+'<middot-invitation data-mid-slot="thinking" data-mid-context="'+(run.attempts.some(item=>item.hint) ? 'after-help' : 'after-round')+'" data-mid-return="#five/'+gameId+'"></middot-invitation></footer>';
   }
   function helpBody(){
     const observing=help==='peek', glossary=help==='glossary', hint=help==='tip', guided=help==='guided', retry=help==='feedback';

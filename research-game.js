@@ -318,6 +318,8 @@ export function mountResearch(root, api, mode, banks) {
         para('הפתרון · ' + task.choices[task.answer], {}, 'rq-correct') + para(task.why);
       const next = phase === 'guide-result' && choice !== task.answer ? 'ננסה שוב יחד' : 'למקרה חדש';
       action = button('unit-next', next, 'rq-primary');
+      if (phase === 'result' && choice === task.answer)
+        action += '<middot-invitation data-mid-slot="classroom" data-mid-context="explore" data-mid-return="#class-measure"></middot-invitation>';
     }
     const phaseNames = { intro: 'הדגמה', guide: 'ניסיון יחד', 'guide-result': 'מה ראינו?', try: 'עכשיו בעצמך', result: 'מה גילינו?' };
     return {
@@ -450,6 +452,7 @@ export function mountResearch(root, api, mode, banks) {
         '</p>' + routeSelect() + '<div class="rq-actions">' +
         button('start', 'לסיבוב חדש', 'rq-primary') +
         button('review', 'מחברת הפתרונות') +
+        '<middot-invitation data-mid-slot="' + meta.area + '" data-mid-context="' + (last.results.some(receipt=>receipt.assisted) ? 'after-help' : 'after-round') + '" data-mid-return="#' + mode + '"></middot-invitation>' +
         '</div></div><div class="rq-welcome-crew"></div>' + coverClue + '</section>';
     } else if (c?.phase === 'feedback' && c.inquiry) {
       const guide = banks[domain].guides[current.family];

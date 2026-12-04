@@ -864,7 +864,7 @@ export function mountMorse(root, api) {
       dictionary(alphabet.slice(atlasIndex * size, (atlasIndex + 1) * size)) +
       pager(atlasIndex, Math.ceil(alphabet.length / size), 'atlas-step') +
       notice();
-    return stage('אטלס האותיות', '22 אותיות בעברית', text, 'מקלט האטלס');
+    return stage('אטלס האותיות', '22 אותיות בעברית', text + '<middot-invitation data-mid-slot="skills" data-mid-context="explore" data-mid-return="#morse"></middot-invitation>', 'מקלט האטלס');
   }
   function utility() {
     if (tool === 'menu') {
@@ -1300,6 +1300,7 @@ export function mountMorse(root, api) {
         '</p><div class="ms-actions">' +
         next +
         button('stations', 'למפת התחנות', 'ms-secondary') +
+        (result.pass ? '<middot-invitation data-mid-slot="skills" data-mid-context="after-round" data-mid-return="#morse"></middot-invitation>' : '') +
         '</div>',
       'סיכום קשר',
     );
