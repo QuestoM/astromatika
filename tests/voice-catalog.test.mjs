@@ -163,7 +163,7 @@ test('the account guide explains sign-in and speaks the gate and recovery option
   const texts = {
     account: 'כאן רוני. כדי לשחק ולהמשיך מאותו מקום בכל מכשיר, נכנסות עם הכינוי והסיסמה. בפעם הראשונה אפשר ליצור חשבון חדש.',
     'account-gate': 'ברוכות הבאות לאסטרו־מתיקה! לחצי על הכפתור וניפגש בכניסה לחשבון. המשחק שבחרת יחכה לך שם.',
-    'account-recovery': 'אם שכחת את הכינוי או את הסיסמה, אפשר להשאיר טלפון של הורה או מבוגר אחראי. צוות האקדמיה יוכל לחזור אליו ולעזור.',
+    'account-recovery': 'שכחת את שם המשתמש או את הסיסמה? אפשר להתקשר עם הורה לצוות אסטרו־מתיקה. לחיצה על מספר הטלפון תפתח את החייגן.',
   };
   for (const [id, text] of Object.entries(texts)) assertRecording({ id, text, speaker: 'roni' });
 });

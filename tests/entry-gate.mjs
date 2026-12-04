@@ -1,4 +1,4 @@
-// These browser checks run against isolated accounts, cookies and callback storage.
+// These browser checks run against isolated account and sign-in fixtures.
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { localAccountSite } from './account-local-fixture.mjs';
@@ -35,10 +35,62 @@ async function buttonHit(locator) {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const r = el.getBoundingClientRect(), v = visualViewport;
     const cover = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return { ok: r.width > 0 && r.height > 0 && r.top >= v.offsetTop - 1 && r.bottom <= v.offsetTop + v.height + 1 &&
+    return { ok: r.width > 0 && r.height > 0 && r.left >= v.offsetLeft - 1 && r.right <= v.offsetLeft + v.width + 1 &&
+      r.top >= v.offsetTop - 1 && r.bottom <= v.offsetTop + v.height + 1 &&
       el.contains(cover), top:r.top, bottom:r.bottom, height:v.height, cover:cover?.tagName };
   });
   assert(hit.ok, 'control must be visible and receive the tap: ' + JSON.stringify(hit));
+}
+
+async function checkRecoveryContact(page, {touch=false, rotate=false}={}) {
+  const entry = modal(page), opener = entry.locator('[data-aa=recovery]');
+  const destination = page.url(), unexpected = [];
+  const observe = request => {
+    const path = new URL(request.url()).pathname;
+    if (!['GET','HEAD','OPTIONS'].includes(request.method()) || path.startsWith('/api/academy/recovery'))
+      unexpected.push([request.method(), path]);
+  };
+  const activate = control => touch ? control.tap() : control.press('Enter');
+  page.on('request', observe);
+  try {
+    await buttonHit(opener);
+    await activate(opener);
+    const contact = entry.locator('[data-aa-recovery]');
+    await entry.getByRole('heading', {name:'שחזור חשבון באסטרו־מתיקה'}).waitFor();
+    const link = contact.getByRole('link'), back = entry.locator('[data-aa=recovery-back]');
+    assert.equal(await link.count(), 1);
+    assert.match(await link.innerText(), /אסטרו־מתיקה/);
+    assert.equal(await link.getAttribute('href'), 'tel:+972522313366');
+    const digits = link.getByText('052-231-3366', {exact:true});
+    assert.equal(await digits.evaluate(el => getComputedStyle(el).direction), 'ltr');
+    assert.equal(await entry.locator('input:visible, textarea:visible, form:visible, [type=submit]:visible').count(), 0);
+    assert.equal(await page.evaluate(() => AstroAccounts.canPlay()), false);
+    await buttonHit(link);
+    await buttonHit(back);
+    if (touch) {
+      const voice = contact.locator('.av-play');
+      await Promise.all([
+        page.waitForResponse(r => /\/account-recovery\.[a-f0-9]+\.mp3$/.test(new URL(r.url()).pathname) && r.ok()),
+        activate(voice),
+      ]);
+      await activate(voice);
+    }
+    await link.focus();
+    assert.ok(await link.evaluate(el => el === document.activeElement && el.tabIndex === 0));
+    if (rotate) {
+      await page.setViewportSize({width:568,height:320});
+      await buttonHit(link);
+      await buttonHit(back);
+    }
+    await activate(back);
+    await opener.waitFor();
+    assert.equal(await entry.locator('[data-aa-recovery]:visible').count(), 0);
+    assert.ok(await opener.evaluate(el => el === document.activeElement));
+    assert.equal(page.url(), destination);
+    assert.deepEqual(unexpected, [], 'telephone recovery stays on the original page without contacting the account API');
+  } finally {
+    page.off('request', observe);
+  }
 }
 
 async function checkPublic(browser) {
@@ -75,6 +127,8 @@ async function checkPublic(browser) {
     await locked(page);
     assert.equal(await modal(page).locator('input[name=password]').count(), 0);
     assert.equal(cloudNavigation, undefined);
+    await checkRecoveryContact(page);
+    assert.equal(cloudNavigation, undefined);
     await modal(page).locator('[data-aa=no-guest]').click();
     await page.waitForURL(accountBase + '/**');
     assert.equal(cloudNavigation.pathname, '/math.html');
@@ -103,47 +157,13 @@ async function checkRecovery(browser) {
   try {
     await page.goto(site.base + '/?guest=1#knowledge/resume');
     await locked(page);
-    await modal(page).locator('[data-aa=recovery]').tap();
-    const form = modal(page).locator('form[data-kind=recovery]');
-    const phone = form.locator('[name=phone]');
-    assert.equal(await phone.evaluate(el => el.required), true);
-    assert.equal(await form.locator('[name=nickname]').evaluate(el => el.required), false);
-    await buttonHit(form.locator('button[type=submit]'));
-    await form.locator('button[type=submit]').tap();
-    assert(await phone.evaluate(el => el.validity.valueMissing));
-    await page.setViewportSize({width:568,height:320});
-    await page.waitForFunction(() => document.querySelector('.aa-dialog').dataset.tight === 'true');
-    await buttonHit(form.locator('button[type=submit]'));
-    await phone.fill('020');
-    await form.locator('button[type=submit]').tap();
-    await form.locator('[role=alert]').filter({hasText:'מספר טלפון'}).waitFor();
-    const testPhone = '+1 202-555-0124';
-    // Headless WebKit has no system keyboard. Shrink the visual viewport while
-    // the fields hold real focus, as landscape iOS does with its keyboard up.
-    await form.locator('[name=nickname]').focus();
-    await page.evaluate(() => {
-      Object.defineProperty(visualViewport, 'height', {configurable:true, get:() => 90});
-      visualViewport.dispatchEvent(new Event('resize'));
-    });
-    const advance = modal(page).locator('[data-aa=key-next]');
-    await buttonHit(advance);
-    await advance.tap();
-    assert(await phone.evaluate(el => el === document.activeElement));
-    await phone.fill(testPhone);
-    await buttonHit(advance);
-    const receipt = page.waitForResponse(r => new URL(r.url()).pathname === '/api/academy/recovery' && r.status() === 202);
-    await advance.tap();
-    const response = await receipt;
-    await page.evaluate(() => { delete visualViewport.height; visualViewport.dispatchEvent(new Event('resize')); });
-    assert.deepEqual(response.request().postDataJSON(), {phone:testPhone});
-    const accepted = await response.json();
-    await modal(page).getByRole('heading', {name:'הבקשה התקבלה'}).waitFor();
-    assert(!(await modal(page).innerText()).includes(testPhone));
-    assert.equal(new URL(page.url()).hash, '#knowledge/resume');
-    assert(!page.url().includes('555'));
-    assert(await page.evaluate(() => [localStorage,sessionStorage].every(store => Object.keys(store).every(key => !store.getItem(key).includes('555-0124')))));
-    await page.request.post(site.base + '/api/academy/recovery-cancel', { headers:{Origin: site.base}, data:{ticket:accepted.ticket,cancel:accepted.cancel} });
-    await modal(page).locator('[data-aa=login]').tap();
+    const login = modal(page).locator('form[data-kind=login]');
+    const username = login.locator('[name=username]'), password = login.locator('[name=password]');
+    await username.fill('הכינוי שלי');
+    await password.fill('secret with space');
+    await checkRecoveryContact(page, {touch:true, rotate:true});
+    assert.equal(await username.inputValue(), 'הכינוי שלי');
+    assert.equal(await password.inputValue(), 'secret with space');
     await locked(page);
   } finally { await context.close(); }
 }
@@ -196,7 +216,7 @@ try {
   webkitBrowser = await webkit.launch();
   await checkEntryBeacon(webkitBrowser,site.base,true);
   await checkRecovery(webkitBrowser);
-  console.log('PASS Pages entry, deep math handoff, recovery on a small phone, session verification, logout/back and cached identity isolation.');
+  console.log('PASS Pages and account-site telephone recovery, mobile rotation, deep handoff, authenticated entry and cached identity isolation.');
 } finally {
   await Promise.all([chromiumBrowser?.close(), webkitBrowser?.close()]);
   await site.close();

@@ -1,7 +1,7 @@
 import { ApiError, CLOUD_ORIGIN, DOMAINS, docLimit, checkOrigin, fail, readJson, versions } from './protocol.js';
 import { authenticate, cookie, deleteAccount, hasSessionCookie, login, logout, register, user } from './accounts.js';
 import { getProgress, putProgress } from './progress.js';
-import { requestCallback, cancelCallback, inbox, closeCallback, mailReferences } from './recovery.js';
+import { cancelCallback, inbox, closeCallback } from './recovery.js';
 import { openAccountTable } from './store.js';
 
 const headers={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Vary':'Cookie, Origin, X-Academy-User, X-Academy-Versions'};
@@ -11,7 +11,7 @@ export function createHandler({store=openAccountTable,now=Date.now,pepper=()=>pr
     try{
       const {action,doc}=request.params||{},method=request.method.toUpperCase();
       checkOrigin(request,origin);
-      const routes={health:'GET',register:'POST',login:'POST',session:'GET',logout:'POST',account:'DELETE',recovery:'POST','recovery-cancel':'POST','recovery-inbox':'GET','recovery-close':'POST','recovery-notices':'GET',progress:doc?'PUT':'GET'};
+      const routes={health:'GET',register:'POST',login:'POST',session:'GET',logout:'POST',account:'DELETE','recovery-cancel':'POST','recovery-inbox':'GET','recovery-close':'POST',progress:doc?'PUT':'GET'};
       if(!Object.hasOwn(routes,action)||(doc&&(action!=='progress'||!DOMAINS.includes(doc))))fail(404,'not_found');
       if(method!==routes[action])fail(405,'method_not_allowed',undefined,{'Allow':routes[action]});
       if(action==='session'&&!hasSessionCookie(request))return json(200,{user:null});
@@ -21,11 +21,9 @@ export function createHandler({store=openAccountTable,now=Date.now,pepper=()=>pr
         await db.get('health','probe');
         return json(200,{ok:true});
       }
-      if(action==='recovery') return json(202,await requestCallback(db,request,await readJson(request,1024),pepper(),now));
       if(action==='recovery-cancel') return json(200,await cancelCallback(db,await readJson(request,512)));
       if(action==='recovery-inbox') return json(200,await inbox(db,request,now));
       if(action==='recovery-close') return json(200,await closeCallback(db,request,await readJson(request,512)));
-      if(action==='recovery-notices') return json(200,await mailReferences(db,request,now));
       if(action==='register'||action==='login'){
         const body=await readJson(request,2048);
         const result=await (action==='register'?register:login)(db,request,body,pepper(),now);

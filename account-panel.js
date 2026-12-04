@@ -16,8 +16,6 @@ const syncText = {
 };
 const messages = {
   invalid_username: 'בחרי כינוי בן 2–24 תווים, ובו לפחות אות אחת בעברית או באנגלית.',
-  invalid_phone: 'כתבי מספר טלפון שאפשר לחזור אליו, כולל קידומת.',
-  invalid_nickname: 'אפשר להשאיר את הכינוי ריק או לכתוב עד 24 תווים.',
   invalid_password: 'בחרי סיסמה של 6 עד 128 תווים.',
   username_taken: 'הכינוי הזה כבר תפוס. אפשר לבחור כינוי אחר או להיכנס.',
   invalid_credentials: 'הכינוי או הסיסמה שגויים. נסי שוב.',
@@ -48,15 +46,42 @@ let dialog,
   from,
   version = 0,
   discardTarget = null;
-let closeBeacon;
-function exitBeacon(restore=false) {
-  if (!closeBeacon) return;
-  closeBeacon();closeBeacon=null;
+let sideView;
+function leaveSideView(restore = false) {
+  if (!sideView) return;
+  const { dispose, opener } = sideView;
+  sideView = null;
+  dispose();
   if (restore) {
-    window.AstroVoice?.setNarration({id:mode==='gate'?'account-gate':'account',speaker:'roni',auto:false},dialog);
-    dialog.querySelector('[data-aa=beacon]')?.focus({preventScroll:true});
+    window.AstroVoice?.setNarration({id:mode === 'gate' ? 'account-gate' : 'account', speaker:'roni', auto:false}, dialog);
+    opener.focus({preventScroll:true});
     compact();
   }
+}
+function openRecoveryContact(opener) {
+  const previous = dialog.querySelector('.aa-inner');
+  const hadBeacon = dialog.hasAttribute('data-has-beacon');
+  const phone = '052-231-3366';
+  const tel = '+972' + phone.slice(1).replaceAll('-', '');
+  const contact = document.createElement('section');
+  contact.className = 'aa-inner';
+  contact.dataset.aaRecovery = '';
+  contact.innerHTML = '<header><h2 id="aa-recovery-title" tabindex="-1">שחזור חשבון באסטרו־מתיקה</h2><academy-voice></academy-voice></header>' +
+    '<p>לעזרה בשם המשתמש או בסיסמה, אפשר להתקשר עם הורה לצוות אסטרו־מתיקה.</p>' +
+    '<a class="aa-phone" href="tel:' + tel + '"><span>חיוג לאסטרו־מתיקה</span><bdi dir="ltr">' + phone + '</bdi></a>' +
+    '<div class="aa-buttons">' + button('recovery-back', 'בחזרה לכניסה') + '</div>';
+  // Keep the original form and its live input values for the return trip.
+  previous.replaceWith(contact);
+  dialog.removeAttribute('data-has-beacon');
+  dialog.setAttribute('aria-labelledby', 'aa-recovery-title');
+  sideView = { opener, dispose() {
+    contact.replaceWith(previous);
+    dialog.toggleAttribute('data-has-beacon', hadBeacon);
+    dialog.setAttribute('aria-labelledby', 'aa-title');
+  }};
+  window.AstroVoice?.setNarration({id:'account-recovery', speaker:'roni', auto:false}, dialog);
+  contact.querySelector('h2').focus({preventScroll:true});
+  compact();
 }
 let stylesheet;
 function style() {
@@ -64,7 +89,7 @@ function style() {
   stylesheet = new Promise((resolve, reject) => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('./accounts.css?v=3', import.meta.url);
+    link.href = new URL('./accounts.css?v=4', import.meta.url);
     link.dataset.accountCss = '';
     link.onload = resolve;
     link.onerror = () => {
@@ -91,8 +116,6 @@ function compact() {
       go.textContent =
         field.name === 'username'
           ? 'לסיסמה ←'
-          : field.name === 'nickname' ? 'לטלפון ←'
-          : mode === 'recovery' ? 'שליחת הבקשה'
           : mode === 'register'
             ? 'יצירת חשבון'
             : mode === 'delete'
@@ -122,7 +145,7 @@ function promptMessage(text) {
 function paint(focus = false) {
   if (!dialog) return;
   updateClosePolicy();
-  exitBeacon();
+  leaveSideView();
   const epoch = ++version,
     s = api.status();
   let title = 'חשבון האקדמיה',
@@ -134,7 +157,8 @@ function paint(focus = false) {
       (hasSave ? '<p>מצאנו משחקים ששמרת בדפדפן הזה. לקחת אותם איתך?</p>' : '') +
       '<div class="aa-buttons">' +
       (hasSave ? button('with-guest', 'המשך עם ההתקדמות', true) : '') +
-      button('no-guest', hasSave ? 'המשך בלי להעביר' : 'לכניסה או להרשמה', !hasSave) + '</div>';
+      button('no-guest', hasSave ? 'המשך בלי להעביר' : 'לכניסה או להרשמה', !hasSave) + '</div>' +
+      button('recovery', 'שכחתי שם משתמש או סיסמה');
   } else if (mode === 'expired') {
     title = 'החיבור לחשבון פג';
     body =
@@ -188,17 +212,6 @@ function paint(focus = false) {
         ? button('expired', 'חזרה')
         : button(register ? 'login' : 'register', register ? 'יש לי חשבון' : 'יצירת חשבון חדש')) +
       '</div>' + (!register ? button('recovery', 'שכחתי שם משתמש או סיסמה') : '') + '</form>';
-  } else if (mode === 'recovery') {
-    title = 'שחזור גישה לחשבון';
-    body = '<form data-kind="recovery"><p>השאירי טלפון של הורה או מבוגר אחראי כדי שצוות האקדמיה יוכל לחזור אליו ולעזור.</p>' +
-      '<div class="aa-fields"><label>כינוי באקדמיה (אם זכור לך)<input name="nickname" autocomplete="username" maxlength="24" dir="auto"></label>' +
-      '<label>טלפון של הורה או מבוגר אחראי<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" required dir="ltr"></label></div>' +
-      '<div class="aa-message" role="alert"></div><div class="aa-buttons"><button type="submit" class="aa-primary">שליחת הבקשה</button>' +
-      button('login', 'בחזרה לכניסה') + '</div></form>';
-  } else if (mode === 'received') {
-    title = 'הבקשה התקבלה';
-    body = '<p role="status">צוות האקדמיה יוכל לחזור למספר שנמסר כדי לעזור בשחזור הגישה.</p><div class="aa-buttons">' +
-      button('login', 'בחזרה לכניסה', true) + '</div>';
   } else if (mode === 'delete') {
     title = 'מחיקת החשבון';
     body =
@@ -241,7 +254,7 @@ function paint(focus = false) {
     '</header>' +
     body + (hasBeacon ? beaconInvite() : '') +
     '<button type="button" data-aa="key-next" class="aa-key-next">הבא ←</button></div>';
-  const narration = mode === 'gate' ? 'account-gate' : mode === 'recovery' ? 'account-recovery' : 'account';
+  const narration = mode === 'gate' ? 'account-gate' : 'account';
   window.AstroVoice?.setNarration({ id: narration, speaker: 'roni', auto: false }, dialog);
   if (mode === 'profile') {
     const imp = dialog.querySelector('[data-aa=import]');
@@ -302,18 +315,18 @@ export async function openAccountPanel({ required = false } = {}) {
     // without a new user activation. Handle the key before the native watcher,
     // including the brief moment in which a removed game control loses focus.
     function guardEscape(ev) {
-      if (ev.key !== 'Escape' || ev.isComposing || !dialog.open || !(closeBeacon || busy || entryLocked())) return;
+      if (ev.key !== 'Escape' || ev.isComposing || !dialog.open || !(sideView || busy || entryLocked())) return;
       ev.preventDefault();
       ev.stopPropagation();
       if (ev.type === 'keydown') {
-        if (closeBeacon) exitBeacon(true);
+        if (sideView) leaveSideView(true);
         else restoreEntryFocus();
       }
     }
     window.addEventListener('keydown', guardEscape, true);
     window.addEventListener('keyup', guardEscape, true);
     dialog.addEventListener('cancel', (ev) => {
-      if (closeBeacon) {ev.preventDefault();exitBeacon(true);return;}
+      if (sideView) {ev.preventDefault();leaveSideView(true);return;}
       if (busy || entryLocked()) {
         ev.preventDefault();
         restoreEntryFocus();
@@ -323,11 +336,11 @@ export async function openAccountPanel({ required = false } = {}) {
       if (dialog.open) return;
       if (entryLocked()) {
         dialog.showModal();
-        if (closeBeacon) exitBeacon(true);
+        if (sideView) leaveSideView(true);
         restoreEntryFocus();
         return;
       }
-      exitBeacon();version++;
+      leaveSideView();version++;
       window.AstroVoice?.clearLayer(dialog);
       dialog.removeAttribute('data-entry-required');
       updateClosePolicy();
@@ -337,13 +350,21 @@ export async function openAccountPanel({ required = false } = {}) {
     dialog.addEventListener('click', (ev) => {
       const key = ev.target.closest('[data-aa]')?.dataset.aa;
       if (!key || busy) return;
+      if (key === 'recovery') {
+        if (!sideView) openRecoveryContact(ev.target.closest('[data-aa=recovery]'));
+        return;
+      }
+      if (key === 'recovery-back') {
+        leaveSideView(true);
+        return;
+      }
       if (key === 'beacon') {
         const opener = ev.target.closest('[data-aa=beacon]');
         const epoch = version;
         opener.disabled = true;
         import('./entry-beacon.js').then(({openEntryBeacon}) => {
-          if (version===epoch && dialog.open && !closeBeacon && dialog.hasAttribute('data-has-beacon')) {
-            closeBeacon = openEntryBeacon(dialog,()=>exitBeacon(true));
+          if (version===epoch && dialog.open && !sideView && dialog.hasAttribute('data-has-beacon')) {
+            sideView = { opener, dispose:openEntryBeacon(dialog, () => leaveSideView(true)) };
             compact();
           }
         }).catch(() => {
@@ -358,9 +379,6 @@ export async function openAccountPanel({ required = false } = {}) {
             dialog.dataset.entry = 'password';
             form.password.focus();
           }
-        } else if (dialog.dataset.entry === 'nickname') {
-          dialog.dataset.entry = 'phone';
-          form.phone.focus();
         } else if (form?.reportValidity()) {
           form.requestSubmit();
         }
@@ -434,12 +452,6 @@ export async function openAccountPanel({ required = false } = {}) {
       ev.preventDefault();
       const f = ev.target;
       if (busy) return;
-      if (f.dataset.kind === 'recovery') {
-        const phone = f.phone.value.trim();
-        const nickname = f.nickname.value.trim();
-        action(async () => { await api.recovery(phone, nickname); mode = 'received'; paint(true); });
-        return;
-      }
       if (f.dataset.kind === 'delete') {
         action(async () => {
           await api.leave(f.password.value, true);
