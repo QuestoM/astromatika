@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="he" dir="rtl"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>פותחות את מפת המתמטיקה</title><p><a href="../math.html">למפת המתמטיקה</a></p><script>
+const destination = new URL('../math.html', location.href);
+const oldParams = new URLSearchParams(location.search);
+const world = oldParams.get('world'), mode = oldParams.get('mode');
+if (/^[0-3]$/.test(world)) destination.searchParams.set('world',world);
+else if (['resume','exam','daily','badges','pilot'].includes(mode)) destination.searchParams.set('mode',mode);
+if (/^#[a-z0-9/_-]{1,160}$/i.test(location.hash)) destination.hash=location.hash;
+location.replace(destination.href);
+</script></html>

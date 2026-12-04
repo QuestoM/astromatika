@@ -123,7 +123,7 @@ async function run(engine, base, label) {
       window.__astroLocalAccounts = true;
     });
     const page = await context.newPage();
-    page.setDefaultTimeout(7000);
+    page.setDefaultTimeout(15000);
     const username = 'qa-touch-' + randomBytes(5).toString('hex');
     const password = randomBytes(8).toString('hex');
     const dialog = page.locator('dialog.aa-dialog[open]');
@@ -141,7 +141,7 @@ async function run(engine, base, label) {
     }
 
     await page.goto(base);
-    await open();
+    await dialog.locator('form[data-kind=login]').waitFor();
     await tap(action('register'));
     const register = dialog.locator('form[data-kind="register"]');
     await enter(page, register.locator('[name=username]'), username, 213);

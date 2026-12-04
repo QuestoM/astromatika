@@ -338,6 +338,7 @@ export function mountTyping(root, api) {
   const passed = Array.isArray(stored.passed)
     ? [...new Set(stored.passed.filter((n) => integer(n) && n < stages.length))]
     : [];
+  const previousCompleted = integer(stored.completed) ? Math.min(stages.length, stored.completed) : 0;
   const previousPractice = Array.isArray(stored.practiced) ? stored.practiced : [];
   const practiced = [...new Set([...passed, ...previousPractice.filter((n) => integer(n) && n < stages.length)])];
   const weak = Object.fromEntries(
@@ -397,7 +398,7 @@ export function mountTyping(root, api) {
   function save() {
     api.save({
       version: 1,
-      completed: passed.length,
+      completed: Math.max(previousCompleted, passed.length),
       level: nextStation() + 1,
       passed,
       practiced,

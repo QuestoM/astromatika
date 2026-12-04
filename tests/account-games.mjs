@@ -29,7 +29,8 @@ async function login(page, mode, credentials, attach = false) {
     ([mode, [name, password], attach]) => AstroAccounts.authenticate(mode, name, password, attach),
     [mode, credentials, attach],
   );
-  assert.notEqual(await page.evaluate(() => AstroAccounts.scope()), 'guest');
+  await page.reload();
+  await page.waitForFunction(() => AstroAccounts.readyToPlay());
 }
 
 async function mathFlights(page, restoring) {
@@ -169,15 +170,8 @@ async function verify(page, runs) {
 try {
   browser = await chromium.launch();
   await checkVocabularyAccounts(browser,site.base);
-  const guest = await device();
-  const guestRuns = await play(guest);
-  const adopted = newCredentials();
-  await login(guest, 'register', adopted, true);
-  const fresh = await device();
-  await login(fresh, 'login', adopted);
-  await verify(fresh, guestRuns);
-  await guest.context().close();
-  await fresh.context().close();
+  // A fresh authenticated student uses every instrument; historical guest
+  // imports are exercised separately by account-play and the offline suite.
 
   const credentials = newCredentials();
   const a = await device();
@@ -193,7 +187,7 @@ try {
   await a.context().close();
   await b.context().close();
 
-  console.log('PASS: guest adoption, all math worlds, Morse, typing, every research track and science station recovered after logout and on a second device.');
+  console.log('PASS: all math worlds, Morse, typing, every research track and science station recovered after logout and on a second device.');
 } finally {
   await browser?.close();
   await site.close();

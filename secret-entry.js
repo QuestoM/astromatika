@@ -5,6 +5,7 @@ import { loadFound, rememberSecret, secretKey } from './secret-progress.js';
 let studio;
 let owner;
 function mount() {
+  if (!window.AstroAccounts?.readyToPlay()) { studio?.destroy(); studio = undefined; return; }
   const scope = window.AstroAccounts?.scope() || 'guest';
   if (studio && owner === scope) {
     studio.refresh();
@@ -15,6 +16,7 @@ function mount() {
   studio = createSecretStudio({ catalog: secrets, isFound: id => loadFound().has(id), onFind: rememberSecret });
 }
 mount();
+window.addEventListener('academy-access-changed', mount);
 window.addEventListener('academy-account-changing', () => {
   studio?.destroy();
   studio = undefined;

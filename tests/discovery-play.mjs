@@ -1,3 +1,4 @@
+import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 import { secrets } from '../secrets-catalog.js';
 import { secretKey } from '../secret-progress.js';
@@ -65,6 +66,7 @@ async function courses(page, base, touch, landscape) {
   const radio = value => panel.locator('[data-course][value="' + value + '"]');
   const stages = panel.locator('[data-level]');
   async function checkBoth() {
+    await panel.getByRole('radio').first().waitFor();
     assert.equal(await panel.getByRole('radio').count(), 2);
     for (const [value, title] of [['classic', 'חידות הכוכב'], ['field', 'משימת שטח']]) {
       const bounds = await reachable(card(value), 'visible route card: ' + value);
@@ -132,7 +134,7 @@ async function toys(page, base, touch, landscape) {
   const portrait = page.viewportSize();
   await page.goto(base + '#passport/pocket');
   await page.locator('.st-grid').waitFor();
-  assert.equal(await page.locator('[data-secret-replay]').count(), 0, 'new guest has no revealed shelf items');
+  assert.equal(await page.locator('[data-secret-replay]').count(), 0, 'new learner has no revealed shelf items');
   async function play(control) {
     await reachable(control, 'reachable toy control');
     await activate(control, touch);
@@ -223,7 +225,7 @@ async function toys(page, base, touch, landscape) {
     }
     if (landscape) await page.setViewportSize(portrait);
     const stored = await page.evaluate(key => window.AstroAccounts.load(key)?.found, secretKey);
-    assert.deepEqual(stored?.slice().sort(), [...found].sort(), 'unique guest finds retained between pages');
+    assert.deepEqual(stored?.slice().sort(), [...found].sort(), 'unique account finds retained between pages');
   }
 }
 
@@ -299,7 +301,7 @@ async function otherHidingPlaces(page, base, touch) {
 }
 
 export async function checkDiscoveries(browser, base, profile = {}, landscape) {
-  const page = await browser.newPage({
+  const page = await newSignedInPage(browser, base, {
     viewport: defaultScreen, ...profile, locale: 'he-IL', reducedMotion: 'reduce',
   });
   try {

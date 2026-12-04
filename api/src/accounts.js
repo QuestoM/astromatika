@@ -91,6 +91,12 @@ async function throttle(db,req,action,name,pepper,now){
   await takeBucket(db,pk,key('ip',clientIp(req)),reg?24:90,windowMs,now);
   await takeBucket(db,pk,key('name',name),reg?5:12,windowMs,now);
 }
+export async function throttleRecovery(db,req,phone,pepper,now) {
+  if (!pepper) throw Error('missing rate configuration');
+  const key=(kind,value)=>createHmac('sha256',pepper).update('callback.'+kind+'\0'+value).digest('hex');
+  await takeBucket(db,'rate.recovery',key('ip',clientIp(req)),14,3600000,now);
+  await takeBucket(db,'rate.recovery',key('phone',phone),4,86400000,now);
+}
 export async function accountGuard(db,pk,uid){
   const a=await db.get(pk,profileKey);
   if(!a||a.id!==uid||a.state!=='active')fail(401,'not_authenticated');

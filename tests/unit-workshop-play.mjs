@@ -1,13 +1,14 @@
+import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 import { researchKey } from '../research-tracks.js';
 import { vocabulary } from '../vocabulary-data.js';
 
 // A saved scored round can be put aside for an investigation and safely resumed.
 export async function checkUnitWorkshop(browser, base) {
-  const p = await browser.newPage({viewport:{width:320,height:480},reducedMotion:'reduce'});
+  const p = await newSignedInPage(browser, base, {viewport:{width:320,height:480},reducedMotion:'reduce'});
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
-  const state = () => p.evaluate(key => JSON.parse(localStorage.getItem(key)), researchKey);
+  const state = () => p.evaluate(key => AstroAccounts.load(key), researchKey);
   async function hit(name) {
     const button = p.locator('[data-rq="' + name + '"]:visible').first();
     for (let turn=0; turn<16 && !await button.isVisible(); turn++) {

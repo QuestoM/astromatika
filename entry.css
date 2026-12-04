@@ -1,0 +1,24 @@
+html[data-academy-entry]:not([data-academy-access='open']) body > :not(.aa-entry-screen, .aa-dialog, noscript, script) {
+  display: none !important;
+}
+.aa-entry-screen { display: none; }
+html[data-academy-entry]:not([data-academy-access='open']) .aa-entry-screen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .65rem;
+  padding: 18px;
+  color: #fff;
+  background: linear-gradient(#111b36aa, #0d1732e8), url('./assets/bridge.webp') center / cover #182441;
+  text-align: center;
+  font: 500 16px/1.4 Rubik, Arial, sans-serif;
+}
+.aa-entry-screen img { width: 50px; height: 50px; }
+.aa-entry-screen p { margin: 0; }
+.aa-entry-screen button {
+  font: inherit; padding: 8px 16px; border: 1px solid #e6c6a9;
+  border-radius: 9px; color: #30233b; background: #ffe0b9; cursor: pointer;
+}
+.aa-entry-screen [hidden] { display: none; }

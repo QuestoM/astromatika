@@ -1,3 +1,5 @@
+import { academyStars } from './academy-stars.js';
+import { starJournalLabel, starsView } from './stars-view.js';
 import { collections, passportProgress, passportRoute } from './passport.js';
 import { areas, tracks, gamesIn, gameHref, catalogDestination } from './catalog.js';
 import { load } from './storage.js';
@@ -63,7 +65,7 @@ function deck(title, cards, filter = '') {
 
 const mapClues = { thinking: 'folded-fox', skills: 'echo-dial', classroom: 'moon-stone', english: 'fire-fly' };
 
-function scene({ title, description, cover = 'bridge.webp', action = '', original = false, host, clue }) {
+function scene({ title, description, cover = 'bridge.webp', action = '', original = false, host, clue, corner = '' }) {
   return (
     '<header class="st-hero' +
     (original ? ' st-original' : host ? ' st-hosted' : '') +
@@ -77,7 +79,7 @@ function scene({ title, description, cover = 'bridge.webp', action = '', origina
     action +
     '</div>' +
     (host ? '<div class="st-hero-crew" data-area-host="' + host + '"></div>' : '') +
-    secretSlot(clue) +
+    corner + secretSlot(clue) +
     '</header>'
   );
 }
@@ -91,6 +93,11 @@ const launch = (href, label, id) =>
   label +
   '</a>';
 export function home() {
+  const {stars} = academyStars(load);
+  const starLabel = stars === 1 ? 'כוכב למידה אחד' : stars + ' כוכבי למידה';
+  const starLink = '<a class="as-home-total" href="#log/stars" aria-label="יומן הכוכבים שלי, ' + starLabel +
+    '"><span aria-hidden="true">✦</span><bdi>' + stars.toLocaleString('he-IL') +
+    '</bdi><span class="as-home-label">הכוכבים שלי</span></a>';
   const lastId = load(lastKey).track;
   const last = Object.hasOwn(tracks, lastId) && tracks[lastId];
   const action = last
@@ -117,14 +124,15 @@ export function home() {
     scene({
       title: 'לאן טסות <em>היום?</em>',
       action: '<div class="st-launch-actions">' + action + launch('#games', 'לכל המשחקים') + launch('#passport', 'דרכון התגליות') + '</div>',
+      corner: starLink,
       original: true,
     }) +
-    deck('מפת האקדמיה', cards) +
+    deck('מפת האקדמיה', cards, '<a class="st-knowledge-link" href="#knowledge">' + icon('book') + 'בית הסקרנות</a>') +
     '</div>'
   );
 }
 export function gamePath(id) {
-  if (tracks[id]?.style === 'science') return '';
+  if (tracks[id]?.style === 'science' || id === 'knowledge' || id === 'five') return '';
   if (tracks[id]?.style === 'research') {
     const area = areas.find(a => a.id === tracks[id].area);
     const subject = area.subjects.find(s => s.topics.some(t => t.games.some(g => g.track === id)));
@@ -250,6 +258,11 @@ export function library(areaId) {
       '<option value="' + a.id + '"' + (a === selected ? ' selected' : '') + '>' + a.title + '</option>'
     ).join('') + '</select></label>';
   const cards = [];
+  if (!selected || selected.id === 'thinking') {
+    const t = tracks.knowledge;
+    cards.push(card({ title:t.title, cover:t.art, subject:'ידע כללי', description:'לחקור תגליות, לסדר אירועים ולפענח ראיות.',
+      href:t.href, track:'knowledge', label:t.summary(load(t.storage)).label, tint:'#38685d', pale:'#dfede6' }));
+  }
   for (const area of selected ? [selected] : areas) {
     for (const game of gamesIn(area)) {
       const track = tracks[game.track];
@@ -338,10 +351,17 @@ export function passportView([areaId, cardId, side]) {
     </article></div>`;
 }
 
-export function logbook() {
-  const lastId = load(lastKey).track;
+export function logbook(page, section, item) {
+  const snapshots = new Map();
+  const read = key => {
+    if (!snapshots.has(key)) snapshots.set(key, load(key));
+    return snapshots.get(key);
+  };
+  const stars = academyStars(read);
+  if (page === 'stars') return starsView(stars, section, item);
+  const lastId = read(lastKey).track;
   const entries = Object.entries(tracks).map(([id, t]) => {
-    const saved = load(t.storage);
+    const saved = read(t.storage);
     return { id, t, saved, s: t.summary(saved) };
   });
   // Keep every active flight visible in the journal, with the most recent one first.
@@ -366,7 +386,8 @@ export function logbook() {
     '<div class="st-overview">' +
     scene({
       title: 'יומן <em>הטיסה שלך</em>',
-      action: launch('#passport', 'לדרכון התגליות'),
+      action: '<div class="st-launch-actions">' + launch('#log/stars', starJournalLabel(stars.stars)) +
+        launch('#passport', 'לדרכון התגליות') + '</div>',
       original: true,
     }) +
     deck('ההתקדמות שלי', cards) +

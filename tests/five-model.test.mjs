@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fiveGames } from '../five-curriculum.js';
+import { makeFiveProblem, cleanSettings, initialSettings, readFive, sampleBag, seedsForFlight, problemSignature } from '../five-model.js';
+import { fiveAlgebra, orderedFiveChoices } from '../five-algebra.js';
+
+function evaluateExpression(expr,x) {
+  // Only trusted expressions produced by our numerical model are accepted.
+  let s=expr.trim().replaceAll('−','-').replaceAll('·','*').replaceAll('×','*').replaceAll('÷','/').replaceAll('x²','(x*x)').replace(/(\d)x/g,'$1*x');
+  s=s.replaceAll(')²',')**2');
+  if (!/^[0-9 x+*/().-]+$/.test(s)) throw Error('Unexpected mathematical expression: '+expr);
+  return Function('x','return ('+s+')')(x);
+}
+function satisfies(expr,x) {
+  const [left,right]=expr.split('=');
+  return Math.abs(evaluateExpression(left,x)-evaluateExpression(right,x))<1e-9;
+}
+for(const game of fiveGames){
+  for(let level=0;level<3;level++)test(game.id+' level '+(level+1)+' produces solvable, varied scenes and true algebraic transformations',()=>{
+    const goals=new Set(), briefs=new Set();
+    for(let seed=0;seed<400;seed++){
+      const p=makeFiveProblem(game.id,level,seed), a=fiveAlgebra(p), solved=readFive(p,p.solution);
+      assert.ok(solved.correct);assert.ok(!readFive(p,initialSettings(p)).correct, 'start should need interaction: '+seed);
+      for(const c of p.controls){
+        assert.ok(c.min<=p.solution[c.key]&&p.solution[c.key]<=c.max);
+        assert.equal(cleanSettings(p,{[c.key]:c.max+100})[c.key],c.max);
+        assert.equal(cleanSettings(p,{[c.key]:NaN})[c.key],c.value);
+      }
+      assert.equal(new Set(a.equations).size,3);assert.equal(new Set(a.actions).size,3);
+      assert.ok(satisfies(a.equations[0],a.target),JSON.stringify(a));
+      for(const distractor of a.equations.slice(1)) assert.ok(!satisfies(distractor,a.target),JSON.stringify({seed,equation:distractor,target:a.target}));
+      for(const eq of a.reduced.split('⇒'))assert.ok(satisfies(eq,a.target),eq+' for '+a.target);
+      assert.ok(orderedFiveChoices(a.equations,seed).filter(c=>c.correct).length===1);
+      goals.add(problemSignature(p));briefs.add(p.prompt+'/'+a.variable+'/'+a.equations[0]);
+    }
+    assert.ok(goals.size>=3,'enough distinct goals');
+    assert.ok(briefs.size>=10,'varied contexts or equations for repeated flights');
+    const seeds=seedsForFlight(game.id,level,()=>7);
+    assert.equal(new Set(seeds.map(s=>problemSignature(makeFiveProblem(game.id,level,s)))).size,3);
+  });
+}
+test('head-start pursuit includes the canonical equation and equal positions',()=>{
+  const p=Array.from({length:2400},(_,s)=>makeFiveProblem('linear',1,s)).find(item=>
+    item.g.rate===4&&item.g.otherRate===2&&item.g.otherBase===6);
+  assert.ok(p);assert.equal(p.solution.dist,3);
+  assert.equal(readFive(p,{dist:3}).result.value,12);
+  assert.equal(readFive(p,{dist:3}).result.other,12);
+  assert.ok(readFive(p,{dist:2}).result.value<readFive(p,{dist:2}).result.other);
+  assert.ok(readFive(p,{dist:4}).result.value>readFive(p,{dist:4}).result.other);
+});
+test('experimental sample distinguishes theoretical probability and empty bags',()=>{
+  const p=makeFiveProblem('chance',1,5);
+  assert.equal(sampleBag(p,{star:0,dot:0},4,()=>0),null);
+  assert.deepEqual(sampleBag(p,{star:2,dot:2},4,()=>0),{wins:4,draws:4});
+  assert.deepEqual(sampleBag(p,{star:2,dot:2},4,()=>.99),{wins:0,draws:4});
+  const d=makeFiveProblem('chance',2,15);
+  let i=0;
+  assert.equal(sampleBag(d,d.solution,3,()=>i++%2?0:.99).wins,0);
+  assert.equal(i,6,'each draw is a pair of independent trials');
+});
+test('free instruments explore real controls without awarding assessed success',()=>{
+  for(const game of fiveGames) {
+    const p=makeFiveProblem(game.id,0,103,true), init=initialSettings(p);
+    assert.equal(readFive(p,p.solution).correct,false);
+    const c=p.controls[0], changed={...init,[c.key]:init[c.key]===c.max?c.min:c.max};
+    assert.notEqual(readFive(p,init).reading,readFive(p,changed).reading);
+  }
+});

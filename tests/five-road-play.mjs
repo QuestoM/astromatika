@@ -1,0 +1,121 @@
+import { newSignedInPage } from './signed-in-fixture.mjs';
+import assert from 'node:assert/strict';
+import { fiveGames } from '../five-curriculum.js';
+import { makeFiveProblem } from '../five-model.js';
+import { fiveAlgebra } from '../five-algebra.js';
+
+const mathKey = 'astromatika.progress.v1';
+
+export async function checkFiveRoad(browser, base, profile = {}) {
+  const page = await newSignedInPage(browser, base, {viewport:{width:1280,height:800}, ...profile, reducedMotion:'reduce', locale:'he-IL'});
+  page.setDefaultTimeout(12_000);
+  await page.bringToFront();
+  const errors=[];
+  page.on('pageerror', error => errors.push(error.stack || error.message));
+  const stage = phase => page.locator('[data-five-stage="' + phase + '"]').waitFor();
+  const activate = control => profile.hasTouch ? control.tap() : control.click();
+  const act = name => activate(page.locator('[data-five-act="' + name + '"]'));
+  const summary = () => page.evaluate(async () => (await import('./five-progress.js')).readFive());
+  async function waitForDraft(key, phase, index) {
+    await page.waitForFunction(async ({key,phase,index}) => {
+      const d=(await import('./five-progress.js')).readFive().drafts[key];
+      return d?.phase===phase && d.index===index;
+    }, {key,phase,index});
+    return (await summary()).drafts[key];
+  }
+  async function solveModel(mode, level, index, reload) {
+    const key='balance/'+level+'/'+mode;
+    await stage('model');
+    const d=await waitForDraft(key,'model',index);
+    const model=makeFiveProblem('balance',level,d.seeds[index]), algebra=fiveAlgebra(model);
+    for (const ctrl of model.controls) {
+      const slider=page.locator('[data-five-knob="'+ctrl.key+'"]');
+      const target=model.solution[ctrl.key];
+      const fromEnd=ctrl.max-target < target-ctrl.min;
+      await slider.press(fromEnd?'End':'Home');
+      const steps=fromEnd?ctrl.max-target:target-ctrl.min;
+      for (let i=0;i<steps;i++) await slider.press(fromEnd?'ArrowLeft':'ArrowRight');
+      assert.equal(await slider.inputValue(),String(target));
+    }
+    await act('check'); await stage('equation');
+    if (reload) {
+      await waitForDraft(key,'equation',index);
+      await page.goto(base+'#five');
+      await activate(page.locator('a[href="#five/resume"]'));
+      await stage('equation');
+      assert.equal((await waitForDraft(key,'equation',index)).attemptId,d.attemptId);
+    }
+    await activate(page.getByRole('button',{name:algebra.equations[0],exact:true}));
+    await stage('operation');
+    await activate(page.getByRole('button',{name:algebra.actions[0],exact:true}));
+    await stage('value');
+    await page.locator('[data-five-answer]').fill(String(algebra.target));
+    await act('answer');
+    await stage('proof');
+    await act('next');
+  }
+  try {
+    await page.goto(base+'#games/thinking');
+    await page.locator('.st-grid').waitFor();
+    const libraryEntry=page.locator('.st-grid a[data-track="five"]');
+    assert.equal(await libraryEntry.count(),1);
+    for(let pageNumber=0;pageNumber<8 && !(await libraryEntry.isVisible());pageNumber++)
+      await activate(page.locator('.st-pager [data-turn="1"]'));
+    await activate(libraryEntry);
+    await page.locator('[data-fr-screen="map"]').waitFor();
+    await page.goto(base+'math.html');
+    await page.evaluate(key=>AstroAccounts.save(key,{completed:{'0-0':true,'1-0-field':true},xp:100,missions:2}),mathKey);
+    await page.reload();
+    const old=await page.evaluate(key=>AstroAccounts.load(key),mathKey);
+    await activate(page.locator('[data-world="0"]'));
+    assert.ok(await page.locator('dialog[open] input[value="classic"]').isChecked());
+    await activate(page.locator('dialog[open] .ap-close'));
+    await activate(page.locator('a.five-road-entry'));
+    await page.locator('[data-fr-screen="map"]').waitFor();
+    const seen = await page.locator('[data-fr-game]').evaluateAll(nodes => nodes.map(n=>n.dataset.frGame));
+    const pager=page.locator('[data-fr-page]');
+    if(await pager.count()) {
+      await activate(pager);
+      seen.push(...await page.locator('[data-fr-game]').evaluateAll(nodes=>nodes.map(n=>n.dataset.frGame)));
+      await activate(pager);
+    }
+    assert.deepEqual(seen,fiveGames.map(g=>g.id));
+    await activate(page.locator('[data-fr-game="balance"]'));
+    await page.locator('[data-fr-screen="levels"]').waitFor();
+    assert.equal(await page.locator('[data-fr-level][data-open="true"]').count(),1);
+    const advanced=page.locator('[data-fr-level="3"]');
+    assert.match(await advanced.innerText(),/משוואה/);
+    await activate(advanced);
+    await page.locator('[data-fr-screen="jump"]').waitFor();
+    assert.equal(Object.keys((await summary()).drafts).length,0,'reading a gate does not start an assessment');
+    await activate(page.locator('a[href="#five/balance/placement/3"]'));
+    for(let i=0;i<3;i++) await solveModel('placement',1,i,i===1);
+    await stage('summary');
+    await activate(page.getByRole('button',{name:'למפת השלבים',exact:true}));
+    await page.locator('[data-fr-screen="levels"]').waitFor();
+    assert.deepEqual((await summary()).placement,{balance:2});
+    assert.deepEqual((await summary()).completed,{});
+    assert.equal(await page.locator('[data-fr-level][data-open="true"]').count(),3);
+    await activate(advanced);
+    await stage('intro'); await act('begin');
+    for(let i=0;i<3;i++) await solveModel('practice',2,i,false);
+    await stage('summary');
+    await activate(page.getByRole('button',{name:'למפת השלבים',exact:true}));
+    await page.locator('[data-fr-screen="levels"]').waitFor();
+    assert.deepEqual((await summary()).completed,{balance:[2]});
+    assert.match(await advanced.innerText(),/הושלם/);
+    await page.reload();
+    await page.locator('[data-fr-screen="levels"]').waitFor();
+    assert.equal(await page.locator('[data-fr-level][data-open="true"]').count(),3);
+    await activate(advanced);
+    await stage('intro');
+    assert.deepEqual((await summary()).completed,{balance:[2]},'replaying does not duplicate mastery');
+    await page.goto(base+'#five/graph/play/3');
+    await page.locator('[data-fr-screen="jump"]').waitFor();
+    assert.equal((await summary()).placement.graph,undefined,'a jump is local to one instrument');
+    await page.goto(base+'#five/graph/free'); await stage('model');
+    await page.goto(base+'math.html');
+    assert.deepEqual(await page.evaluate(key=>AstroAccounts.load(key),mathKey),old);
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+}

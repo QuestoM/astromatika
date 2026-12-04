@@ -1,11 +1,12 @@
+import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 
 const saveKey = 'astromatika.morse.v1';
-const read = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), saveKey);
+const read = (page) => page.evaluate((key) => AstroAccounts.load(key), saveKey);
 
 // Drive the learner's actual timed key. The storage reads below only verify what the visible exercise saved.
 export async function checkBeginnerEntry(browser, base) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 700 }, reducedMotion: 'reduce' });
+  const page = await newSignedInPage(browser, base, { viewport: { width: 390, height: 700 }, reducedMotion: 'reduce' });
   try {
     let releaseStyle;
     let requestObserved;
@@ -90,7 +91,7 @@ export async function checkBeginnerEntry(browser, base) {
     await page.close();
   }
 
-  const returning = await browser.newPage();
+  const returning = await newSignedInPage(browser, base);
   try {
     const run = {
       course: 0,
@@ -107,9 +108,10 @@ export async function checkBeginnerEntry(browser, base) {
       speed: 8,
     };
     await returning.goto(base + '#home');
+    await returning.waitForFunction(() => window.AstroAccounts?.status().user && !AstroAccounts.status().restoring);
     await returning.evaluate(
       ({ key, run }) =>
-        localStorage.setItem(key, JSON.stringify({ completed: [], run, practiceKeys: 'symbols' })),
+        AstroAccounts.save(key, { completed: [], run, practiceKeys: 'symbols' }),
       { key: saveKey, run },
     );
     await returning.goto(base + '#morse');

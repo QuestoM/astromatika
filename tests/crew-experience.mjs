@@ -1,11 +1,23 @@
+import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
+import { companionLines } from '../companion-lines.js';
 
 export async function checkCrew(browser, base) {
-  const page = await browser.newPage({
+  const page = await newSignedInPage(browser, base, {
     viewport: { width: 1280, height: 720 },
     reducedMotion: 'reduce',
   });
   try {
+    await page.addInitScript(() => {
+      const NativeAudio = window.Audio;
+      window.crewPlayEvents = [];
+      window.Audio = class extends NativeAudio {
+        constructor(...args) {
+          super(...args);
+          this.addEventListener('playing', () => window.crewPlayEvents.push(this.currentSrc));
+        }
+      };
+    });
     await page.goto(base + '#home');
     const hostPortraits = page.locator('.st-card .st-cast-portrait');
     await hostPortraits.first().waitFor();
@@ -68,6 +80,36 @@ export async function checkCrew(browser, base) {
     await page.reload();
     await page.locator('.crew-appearance[data-visit=guest]').waitFor();
     assert.equal(await page.locator('.crew-copy b').innerText(), guestName);
+    const talk = page.locator('.crew-appearance[data-visit=guest] .pal-name');
+    await talk.press('Enter');
+    const chat = page.locator('.pal-dialog[open]');
+    const speaker = await chat.getAttribute('data-speaker');
+    async function selected() {
+      const id = await chat.getAttribute('data-pal-line');
+      const record = companionLines.find(item => item.id === id && item.character === speaker);
+      assert.ok(record, 'the guest uses their own notebook and voice');
+      assert.equal(await chat.locator('.pal-bubble').innerText(), record.text);
+      return record;
+    }
+    assert.ok(await selected());
+    const pocket = chat.locator('button[data-pal-kind=pocket]');
+    await pocket.click();
+    const first = await selected();
+    assert.equal(first.kind, 'pocket');
+    await chat.locator('.pal-avatar').evaluate(img => img.decode());
+    assert.ok((await chat.locator('.pal-avatar').getAttribute('src')).includes('crew-gestures/' + speaker));
+    await page.waitForFunction(id => window.crewPlayEvents.some(src => src.includes('/' + id + '.')), first.id);
+    await chat.locator('academy-voice .av-mute').click();
+    const plays = await page.evaluate(() => window.crewPlayEvents.length);
+    await pocket.click();
+    assert.notEqual((await selected()).id, first.id);
+    assert.equal(await chat.locator('.av-mute').getAttribute('aria-pressed'), 'true');
+    assert.equal(await chat.locator('.av-play').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.evaluate(() => window.crewPlayEvents.length), plays);
+    assert.equal(await chat.locator('.pal-avatar').evaluate(img => getComputedStyle(img).animationName), 'none');
+    await page.keyboard.press('Escape');
+    await chat.waitFor({ state: 'detached' });
+    assert.equal(await talk.evaluate(button => document.activeElement === button), true);
     await page.goto(base + '#home');
     await page.locator('.ac-trigger').click();
     const preference = page.getByRole('switch', { name: 'בדיחות וביקורי אורחים' });
@@ -77,6 +119,7 @@ export async function checkCrew(browser, base) {
     await page.reload();
     await page.emulateMedia({reducedMotion: 'no-preference'});
     const quiet = await meet('skills');
+    assert.equal(await quiet.locator('[data-pal-open]').count(), 0);
     assert.equal(await quiet.locator('.crew-face').evaluate(img => getComputedStyle(img).animationName), 'none');
     assert.equal(await quiet.getAttribute('data-visit'), 'host');
     assert.equal(await quiet.locator('.crew-copy span').count(), 0);

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" data-academy-entry>
   <head>
     <meta charset="utf-8" />
     <meta
@@ -9,17 +9,18 @@
     <meta name="theme-color" content="#16233e" />
     <meta
       name="description"
-      content="האקדמיה של אסטרו־מתיקה. משחקי חשיבה, מדע ומיומנויות בעברית. אפשר לשחק כאורחת או לשמור הישגים בחשבון ולהמשיך ממכשיר אחר."
+      content="האקדמיה של אסטרו־מתיקה. משחקי חשיבה, מדע ומיומנויות בעברית. נכנסות לחשבון, משחקות וממשיכות עם ההישגים מכל מכשיר."
     />
     <link rel="icon" href="./assets/orbit.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./station.css?v=9" />
-    <link rel="stylesheet" href="./academy-header.css?v=5" />
+    <link rel="stylesheet" href="./station.css?v=10" />
+    <link rel="stylesheet" href="./academy-header.css?v=7" />
     <link rel="stylesheet" href="./academy-secrets.css?v=1" />
     <link rel="stylesheet" href="./secret-placements.css?v=1" />
     <link rel="stylesheet" href="./crew.css?v=3" />
-    <script src="./crew.js?v=3"></script>
-    <script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><script src="./accounts.js?v=6"></script>
-    <script src="./voice-lines.js?v=3"></script><script src="./academy-voice.js?v=2"></script><script src="./academy-header.js?v=12"></script>
+    <script src="./crew.js?v=4"></script>
+    <link rel="stylesheet" href="./companion.css?v=1" />
+    <script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><link rel="stylesheet" href="./entry.css?v=1"><script src="./accounts.js?v=8"></script><script defer src="./academy-entry.js?v=1"></script>
+    <script src="./voice-lines.js?v=4"></script><script src="./academy-voice.js?v=3"></script><script src="./academy-header.js?v=13"></script>
     <script type="importmap">
       {
         "imports": {
@@ -27,7 +28,7 @@
           "./science-ideas.js": "./science-ideas.js?v=2",
           "./science-lessons.js": "./science-lessons.js?v=2",
           "./science-narration.js": "./science-narration.js?v=2",
-          "./passport.js": "./passport.js?v=2",
+          "./passport.js": "./passport.js?v=3",
           "./station-voice-lines.js": "./station-voice-lines.js?v=2",
           "./morse-intro.js": "./morse-intro.js?v=2",
           "./english-bank.js": "./english-bank.js?v=2",
@@ -41,11 +42,11 @@
           "./physics-phenomena.js": "./physics-phenomena.js?v=2",
           "./science-tracks.js": "./science-tracks.js?v=4",
           "./research-engine.js": "./research-engine.js?v=6",
-          "./catalog.js": "./catalog.js?v=12",
-          "./views.js": "./views.js?v=12",
+          "./catalog.js": "./catalog.js?v=13",
+          "./views.js": "./views.js?v=13",
           "./research-tracks.js": "./research-tracks.js?v=6",
           "./research-game.js": "./research-game.js?v=7",
-          "./typing.js": "./typing.js?v=10",
+          "./typing.js": "./typing.js?v=11",
           "./morse.js": "./morse.js?v=9"
         }
       }
@@ -53,6 +54,7 @@
     <title>אסטרו־מתיקה · האקדמיה</title>
   </head>
   <body class="academy-shell">
+    <div class="aa-entry-screen"><img src="./assets/orbit.svg" alt="" width="50" height="50"><p role="status">טוענות את האקדמיה…</p><button type="button" hidden>ניסיון נוסף</button></div>
     <a class="skip-link" href="#content">דילוג לתוכן</a>
     <academy-header app-shell context="home"></academy-header>
     <main id="content" class="station-wrap" tabindex="-1"></main>
@@ -61,7 +63,8 @@
       <a href="./brand.html" class="st-brand-guide">ספר המותג</a
       ><span id="save-note" role="status"></span>
     </footer>
-    <script type="module" src="./secret-entry.js?v=1"></script>
-    <script type="module" src="./app.js?v=15"></script>
+    <script type="module" src="./secret-entry.js?v=2"></script>
+    <script type="module" src="./companion.js?v=1"></script>
+    <script type="module" src="./app.js?v=17"></script>
   </body>
 </html>

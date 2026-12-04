@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { astronomyLessons, scienceLessons } from '../science-lessons.js';
 import { science } from '../science-tracks.js';
@@ -10,6 +11,18 @@ import { recordedExplanation, recordedQuestion, researchRecordings } from '../re
 import { research } from '../research-tracks.js';
 import { secrets } from '../secrets-catalog.js';
 import { secretNarration } from '../academy-secrets.js';
+import { natureFacts } from '../knowledge-nature.js';
+import { inventionFacts } from '../knowledge-inventions.js';
+import { peopleFacts } from '../knowledge-people.js';
+import { knowledgeNarration, topicSpeakers } from '../knowledge-narration.js';
+import { knowledgeGuideLines } from '../knowledge-games.js';
+import { companionLines } from '../companion-lines.js';
+import { everyday } from '../knowledge-everyday.js';
+import { fiveVoices } from '../five-voices.js';
+import { fiveRoadGuides } from '../five-road-lines.js';
+import { feelingsGuideLines } from '../feelings-narration.js';
+import { mathTransferLines } from '../math-transfer-lines.js';
+import { timesVoices } from '../times-voices.js';
 
 const sandbox = {window:{}};
 runInNewContext(await readFile(new URL('../voice-lines.js', import.meta.url), 'utf8'), sandbox);
@@ -25,11 +38,22 @@ function assertRecording({ id, text, speaker }) {
 
 test('every registered recording resolves to a packaged MP3 with the same speaker and text', async () => {
   const packaged = new Set(await readdir(new URL('../assets/voices/', import.meta.url)));
+  const library = new Set(await readdir(new URL('../assets/guides/', import.meta.url)));
+  const guideFiles = new Set();
   const referenced = new Set();
   for (const [id, clip] of Object.entries(lines)) {
     assert.match(id, /^[a-z][a-z0-9-]*$/, id);
     assert.ok(speakers.has(clip.speaker), id);
     assert.match(clip.text, /[א-ת]/, id);
+    if (clip.src.startsWith('./assets/guides/')) {
+      const name = clip.src.slice('./assets/guides/'.length);
+      assert.ok(library.has(name), id);
+      const content = await readFile(new URL('../assets/guides/' + name, import.meta.url));
+      const digest = createHash('sha256').update(content).digest('hex').slice(0, 16);
+      assert.equal(name, id + '.' + digest + '.mp3', id);
+      guideFiles.add(name);
+      continue;
+    }
     const match = /^\.\/assets\/voices\/([a-z][a-z0-9-]*)\.mp3$/.exec(clip.src);
     assert.ok(match, id);
     const canonical = lines[match[1]];
@@ -42,6 +66,7 @@ test('every registered recording resolves to a packaged MP3 with the same speake
     referenced.add(filename);
   }
   assert.deepEqual(packaged, referenced, 'Every packaged recording has a player');
+  assert.deepEqual(library, guideFiles, 'Every library recording has a player');
 });
 
 test('every science tour step and welcome is recorded for the right guide', () => {
@@ -103,6 +128,42 @@ test('Kepler introduces both routes in each math world and voices the found coll
   }
   assertRecording({ id: 'secret-pocket', speaker: 'kepler',
     text: 'כאן נשמרות המציאות שכבר גילית. בחרי אחת כדי לשחק בה שוב.' });
+});
+
+test('each library card, quiz and earned explanation has its own matching cast recording', () => {
+  for (const fact of [...natureFacts, ...inventionFacts, ...peopleFacts]) {
+    for (const stage of ['know', 'quiz', 'why']) assertRecording(knowledgeNarration(fact, stage));
+    if (Object.hasOwn(everyday, fact.id))
+      assertRecording({ id: 'try-' + fact.id, speaker: topicSpeakers[fact.topic], text: everyday[fact.id].text });
+  }
+});
+
+test('every companion line and game mission has the matching character and packaged audio', () => {
+  const guides = [...companionLines, ...knowledgeGuideLines, ...fiveVoices, ...fiveRoadGuides, ...feelingsGuideLines, ...mathTransferLines, ...timesVoices];
+  for (const { id, character: speaker, text } of guides)
+    assertRecording({ id, speaker, text });
+  assert.equal(lines['academy-stars']?.speaker, 'lyra');
+});
+
+test('each ordered multiplication has a question-only recording and a separate product recording', () => {
+  for (let left = 1; left <= 10; left++) {
+    for (let right = 1; right <= 10; right++) {
+      const key = left + 'x' + right;
+      const prompt = lines['times-q-' + key], answer = lines['times-a-' + key];
+      assert.match(prompt.text, /^כמה זה [א-ת]+ כפול [א-ת]+\?$/);
+      assert.match(answer.text, / שווה /);
+      assert.notEqual(prompt.src, answer.src, key);
+    }
+  }
+});
+
+test('the account guide explains sign-in and speaks the gate and recovery options', () => {
+  const texts = {
+    account: 'כאן רוני. כדי לשחק ולהמשיך מאותו מקום בכל מכשיר, נכנסות עם הכינוי והסיסמה. בפעם הראשונה אפשר ליצור חשבון חדש.',
+    'account-gate': 'ברוכות הבאות לאסטרו־מתיקה! לחצי על הכפתור וניפגש בכניסה לחשבון. המשחק שבחרת יחכה לך שם.',
+    'account-recovery': 'אם שכחת את הכינוי או את הסיסמה, אפשר להשאיר טלפון של הורה או מבוגר אחראי. צוות האקדמיה יוכל לחזור אליו ולעזור.',
+  };
+  for (const [id, text] of Object.entries(texts)) assertRecording({ id, text, speaker: 'roni' });
 });
 
 test('recorded reasoning, English and classroom questions match the actual option set', async () => {

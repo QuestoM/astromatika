@@ -228,3 +228,19 @@
   padding: 3px 9px;
   background: #ffbb87;
 }
+
+.aa-dialog[data-entry='nickname'] .aa-fields label:has(input[name='phone']),
+.aa-dialog[data-entry='phone'] .aa-fields label:has(input[name='nickname']) {
+  display: none;
+}
+.aa-dialog [data-aa='recovery'] {
+  justify-self: start;
+  color: #574077;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: transparent;
+  border: 0;
+}
+.aa-dialog[data-entry-required]::backdrop {
+  background: #12193575;
+}

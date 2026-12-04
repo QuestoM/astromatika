@@ -174,6 +174,8 @@
     const wrapper = document.createElement('div');
     wrapper.className = 'crew-appearance';
     wrapper.dataset.speaker = member.id;
+    wrapper.dataset.area = area;
+    if (!quiet && speaker === area) wrapper.dataset.crewTurn = String(appearance.lineIndex);
     wrapper.dataset.moment = moment;
     wrapper.dataset.visit = area === speaker ? 'host' : 'guest';
     const img = document.createElement('img');
@@ -185,7 +187,18 @@
     const copy = document.createElement('div');
     copy.className = 'crew-copy';
     const name = document.createElement('b');
-    name.textContent = area === speaker ? member.name : member.guest + ' · ' + member.name;
+    const displayName = area === speaker ? member.name : member.guest + ' · ' + member.name;
+    if (quiet) name.textContent = displayName;
+    else {
+      const talk = document.createElement('button');
+      talk.type = 'button';
+      talk.className = 'pal-name';
+      talk.dataset.palOpen = member.id;
+      talk.setAttribute('aria-haspopup', 'dialog');
+      talk.setAttribute('aria-label', 'לשיחה עם ' + member.name);
+      talk.textContent = displayName;
+      name.append(talk);
+    }
     copy.append(name);
     if (!quiet) {
       const lines = area === speaker ? member[moment] : member.cameo;

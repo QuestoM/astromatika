@@ -1,11 +1,14 @@
+import { timesPeaks } from './times-engine.js';
 // Postcards are a reading reward. Every destination can also be reached freely on the academy map.
 import { areas, gamesIn, tracks } from './catalog.js';
 import { science } from './science-tracks.js';
+import { fiveKey, fiveMasteredCount, fiveTransferCount } from './five-progress.js';
+import { knowledgeKey, knowledgeSummary } from './knowledge-progress.js';
 
 export const collections = {
   thinking: {
     guide: 'קפלר',
-    goals: ['השלימי משימת מתמטיקה או סיבוב חידות.', 'השלימי שלוש משימות או סיבובים באתגרי חשיבה.'],
+    goals: ['השלימי משימה במתמטיקה, סיבוב חידות או אתגר בבית הסקרנות.', 'השלימי שלושה אתגרים במתמטיקה, בחידות או בבית הסקרנות.'],
     cards: [
       { title: 'המכתב החוזר', art: 'world-violet.webp', prompt: 'קפלר קיבל שידור שחוזר על עצמו. שתי נקישות, מחיאת כף, שתי נקישות… מה בא עכשיו?',
         discovery: 'מחיאת כף! יחידת החזרה היא שתי נקישות ומחיאה. נסי להמציא יחידה בת ארבע תנועות ולתת למישהי אחרת להמשיך אותה.', link: './math.html?world=0', action: 'לחפש דפוס בכוכב הסדרות' },
@@ -71,7 +74,7 @@ const countStages = (list, limit) => new Set((Array.isArray(list) ? list : []).f
 
 function gamesFor(area) {
   const games = gamesIn(areas.find(a => a.id === area)).map(game => game.track);
-  if (area === 'thinking') games.push('expedition');
+  if (area === 'thinking') games.push('expedition', 'knowledge');
   return [...new Set(games)];
 }
 
@@ -101,7 +104,12 @@ export function passportProgress(area, read) {
   }
   if (area !== 'thinking') return rounds;
   const math = read(tracks.math.storage);
-  return rounds + Math.max(natural(math.missions), tracks.math.summary(math).done);
+  const road = read(fiveKey);
+  const museum = knowledgeSummary(read(knowledgeKey));
+  const challenges = Object.entries(museum.proofs).filter(([id, proofs]) =>
+    !id.startsWith('feel-') && (proofs.includes('case') || proofs.includes('timeline'))).length;
+  return rounds + Math.max(natural(math.missions), tracks.math.summary(math).done) +
+    timesPeaks(read('astromatika.times.v1')).retained + fiveMasteredCount(road) + fiveTransferCount(road) + museum.solved.length + challenges;
 }
 
 export function passportRoute(area, read, last) {

@@ -27,9 +27,10 @@ class InMemoryTable {
   async get(pk, rk) {
     return structuredClone(this.rows.get(pk + '|' + rk) || null);
   }
-  async list(pk, prefix = '', limit = Infinity) {
+  async list(pk, prefix = '', limit = Infinity, after = '') {
     return [...this.rows.values()]
-      .filter((row) => row.partitionKey === pk && row.rowKey.startsWith(prefix))
+      .filter((row) => row.partitionKey === pk && row.rowKey.startsWith(prefix) && row.rowKey > after)
+      .sort((a,b) => a.rowKey.localeCompare(b.rowKey))
       .slice(0, limit)
       .map((row) => structuredClone(row));
   }

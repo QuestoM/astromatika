@@ -1,0 +1,31 @@
+import { feelingCases } from './feelings-cases.js';
+
+export const feelingsGroups = {
+  all: 'כל הסיפורים', class: 'בכיתה', friends: 'בין חברות', home: 'בבית', street: 'בשכונה', safety: 'גבולות ועזרה',
+};
+
+export const feelings = ['עלבון', 'חשש', 'כעס', 'סקרנות', 'הקלה', 'רגשות מעורבים'];
+export const observationPrompt = 'איזה משפט מתאר משהו שאפשר היה לראות או לשמוע?';
+export const interpretationPrompt = 'נסי עדשה אחת. איזו מחשבה יכולה לעבור לדמות בראש?';
+export const emotionPrompt = 'עם המחשבה הזאת, מה הדמות עשויה להרגיש?';
+
+export function observations(story) {
+  const plain = { text: story.observation, observed: true };
+  const inferred = { text: story.assumption, observed: false };
+  const n = feelingCases.indexOf(story);
+  return n % 2 ? [inferred, plain] : [plain, inferred];
+}
+
+const guide = (id, text) => ({ id: 'feelings-' + id, character: 'luma', text });
+export const feelingsGuideLines = [
+  guide('intro', 'מחליפות עדשה עם לומה. ניכנס לסיפור דמיוני וננסה את אפרת. אירוע, פירוש, רגש ותגובה. אפשר לדלג על כל סיפור.'),
+  guide('observe-again', 'המשפט הזה נותן פירוש או שיפוט. חפשי משהו שאפשר לראות, או מילים שהדמות באמת שמעה. אפשר לנסות שוב.'),
+  guide('emotion', emotionPrompt + ' אפשר לבחור עלבון, חשש, כעס, סקרנות, הקלה או רגשות מעורבים. כמה רגשות יכולים להתאים. אין ציון לבחירה.'),
+  ...feelingCases.flatMap(story => [
+    guide('case-' + story.id, story.title + '. ' + story.scene),
+    guide('observe-' + story.id, observationPrompt + ' ' + observations(story).map(o => o.text).join(' ')),
+    guide('lens-' + story.id, interpretationPrompt + ' ' + story.lenses.join(' ')),
+    guide('respond-' + story.id, 'איזו תגובה תרצי לנסות בסיפור? ' + story.responses.map(r => r.line).join(' ')),
+    guide('reflect-' + story.id, 'הנה שתי דרכים לסיים את הסיפור. ' + story.responses.map(r => r.line + ' ' + r.effect).join(' ')),
+  ]),
+];

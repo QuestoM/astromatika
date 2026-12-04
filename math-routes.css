@@ -155,3 +155,36 @@
   .ap-course-card input { grid-column: 2; grid-row: 1; width: 16px; height: 16px; }
   .ap-course-card strong { grid-column: 1; grid-row: 1; }
 }
+
+/* A second destination on the original map, before the individual planets. */
+.map-section .five-road-entry {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  margin-inline-start: auto; min-height: 44px; padding: 5px 13px;
+  border: 1px solid #b9aacd; border-radius: 11px; color: #493060; background: #f1ebf8;
+  font-size: 15px; font-weight: 700; text-decoration: none;
+}
+.five-road-entry small { font-size: 12px; font-weight: 500; }
+.five-road-entry:hover { border-color: #70468e; background: #e7dcf4; }
+.five-road-entry:focus-visible { outline: 3px solid #4e69a8; outline-offset: 2px; }
+@media (max-width: 720px), (max-height: 500px) {
+  .map-section .map-count, .five-road-entry small { display:none; }
+  .map-section .five-road-entry { gap: 5px; padding-inline: 8px; font-size: 13px; }
+}
+
+.mt-destinations { display:flex; align-items:center; gap:6px; margin-inline-start:auto; }
+.mt-destinations .five-road-entry { margin-inline-start:0; }
+.mt-tables-entry { display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:44px;
+  padding:5px 13px; border:1px solid #9fbdaf; background:#e5f1e9; color:#244e42;
+  border-radius:11px; font-size:15px; font-weight:700; text-decoration:none; }
+.mt-tables-entry small { font-size:12px; font-weight:500; }
+.mt-tables-entry:hover { border-color:#628c76; background:#d9eadd; }
+.mt-tables-entry:focus-visible { outline:3px solid #4e69a8; outline-offset:2px; }
+@media (max-width:720px), (max-height:500px) {
+  .mt-tables-entry small { display:none; }
+  .mt-tables-entry { gap:5px; padding-inline:8px; font-size:13px; }
+}
+@media (max-width:460px) {
+  .map-section .section-head { flex-wrap:wrap; gap:2px; }
+  .mt-destinations { width:100%; }
+  .mt-destinations a { flex:1; }
+}

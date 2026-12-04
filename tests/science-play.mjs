@@ -1,3 +1,4 @@
+import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 import { science } from '../science-tracks.js';
 import { defaults, scenario } from '../science-engine.js';
@@ -6,7 +7,7 @@ const unisolate = (text) => text.replace(/[\u2066-\u2069]/g, '');
 
 // Exercise real routes, controls, persisted attempts and both comparison frames.
 export async function checkScience(browser, base) {
-  const page = await browser.newPage({
+  const page = await newSignedInPage(browser, base, {
     viewport: { width: 1280, height: 720 },
     reducedMotion: 'reduce',
   });
@@ -15,7 +16,7 @@ export async function checkScience(browser, base) {
   const action = (name) => page.locator('[data-sc="' + name + '"]:visible').first();
   const record = (area, id) =>
     page.evaluate(
-      ({ area, id }) => JSON.parse(localStorage.getItem('astromatika.' + area + '.v1')).scenes[id],
+      ({ area, id }) => AstroAccounts.load('astromatika.' + area + '.v1').scenes[id],
       { area, id },
     );
   async function panelControl(selector) {

@@ -217,13 +217,15 @@ academy-header :is(a, button):focus-visible {
     font-size: 12px;
   }
 }
-@media (max-width: 470px) {
+@media (max-width: 600px) {
   .ac-wide {
     display: none;
   }
   .ac-short {
     display: inline;
   }
+}
+@media (max-width: 470px) {
   .ac-brand {
     font-size: 18px;
   }

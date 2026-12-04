@@ -1,3 +1,6 @@
+import { knowledgeTrack } from './knowledge-track.js';
+import { fiveTrack } from './five-track.js';
+import { timesTrack } from './times-track.js';
 import { scienceAreas, scienceTracks } from './science-tracks.js';
 import { vocabularyTrack } from './vocabulary-track.js';
 import { research, researchTracks } from './research-tracks.js';
@@ -14,7 +17,7 @@ export const areas = [
       {
         id: 'math',
         title: 'מתמטיקה',
-        description: 'כוכבי המספרים ומחסן המשלחות.',
+        description: 'כוכבי החידות, לוח הכפל והדרך ל־5 יחידות.',
         art: 'supply-depot.webp',
         topics: [
           {
@@ -56,6 +59,14 @@ export const areas = [
                 world: 3,
               },
             ],
+          },
+          {
+            id: 'five', title: fiveTrack.title, description: 'שישה משחקים שבונים הבנה מתמטית לקראת התיכון.',
+            games: [{ id:'five', track:'five', title:fiveTrack.title, description:'לשחק עם מאזניים, מחירים, מפות וסיכויים.', art:fiveTrack.art }],
+          },
+          {
+            id:'times', title:timesTrack.title, description:'לזכור את כל מאה המכפלות לאורך זמן.',
+            games:[{id:'times',track:'times',title:timesTrack.title,description:'אימונים קצרים בלוח הכפל המתאימים את עצמם אלייך.',art:timesTrack.art}],
           },
           researchTopic('word-problems', 'quant'),
         ],
@@ -155,6 +166,9 @@ export const areas = [
 
 const count = (value, max) => (Number.isInteger(value) ? Math.max(0, Math.min(value, max)) : 0);
 export const tracks = {
+  knowledge: knowledgeTrack,
+  five: fiveTrack,
+  times: timesTrack,
   ...researchTracks(),
   'english-vocabulary': vocabularyTrack,
   ...scienceTracks,

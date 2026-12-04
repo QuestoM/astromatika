@@ -211,7 +211,7 @@ const templates = chapters
   .join('\n');
 const html =
   '<!doctype html>\n<!-- Generated from BRAND_BOOK.md using node brand.js. -->\n' +
-  '<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#16233e"><title>ספר המותג · אסטרו־מתיקה</title><link rel="icon" href="./assets/orbit.svg"><link rel="stylesheet" href="./station.css?v=3"><link rel="stylesheet" href="./brand.css?v=3"><link rel="stylesheet" href="./academy-header.css?v=4"><script src="./accounts.js?v=1"></script><script src="./academy-header.js?v=10"></script></head><body class="book-shell">' +
+  '<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#16233e"><title>ספר המותג · אסטרו־מתיקה</title><link rel="icon" href="./assets/orbit.svg"><link rel="stylesheet" href="./station.css?v=3"><link rel="stylesheet" href="./brand.css?v=3"><link rel="stylesheet" href="./academy-header.css?v=7"><script src="./accounts.js?v=8"></script><script src="./academy-header.js?v=10"></script></head><body class="book-shell">' +
   '<academy-header context="book"></academy-header>' +
   '<main class="station-wrap book-main"><aside class="book-cover" aria-hidden="true"><span>ספר המותג</span></aside><section class="book-reader" aria-label="קורא ספר המותג"><div class="book-nav"><label for="book-index">בחירת פרק</label><select id="book-index">' +
   options +
