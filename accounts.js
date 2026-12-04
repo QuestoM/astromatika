@@ -104,8 +104,10 @@
     inflight = null,
     streak = 0,
     authBusy = false,
-    scopeEpoch = 0;
+    scopeEpoch = 0,
+    leavingPage = false;
   const scope = () => user?.id || 'guest';
+  const currentScope = (id, epoch) => !leavingPage && epoch === scopeEpoch && id === scope();
   const prefix = (id, k) => 'astromatika.profile.' + id + '.' + k;
   // Mark the first download durably. Reloading on a deep link during sign-in
   // must not let a new game checkpoint race the account's existing mission.
@@ -280,9 +282,10 @@
       throw err;
     }));
   async function acceptRemote(id, k, record, modified) {
-    if (id !== scope() || !record || !(record.rev > 0)) return;
+    const epoch = scopeEpoch;
+    if (!currentScope(id, epoch) || !record || !(record.rev > 0)) return;
     const helpers = await merger();
-    if (id !== scope()) return;
+    if (!currentScope(id, epoch)) return;
     const e = envelope(id, k);
     if (e.rev !== null && e.rev >= record.rev) return;
     const remote = json(record.value);
@@ -330,9 +333,11 @@
     }
   }
   async function synchronize(id) {
+    const epoch = scopeEpoch;
+    const active = () => currentScope(id, epoch) && !authBusy;
     const modified = [];
     try {
-      if (id !== scope() || authBusy) return;
+      if (!active()) return;
       if (state !== 'saved' || hasPending(id)) announce('saving');
       const versions = Object.fromEntries(
         domains
@@ -340,14 +345,16 @@
           .filter(([, rev]) => Number.isInteger(rev)),
       );
       const data = await api('progress', { expected: id, versions });
-      if (id !== scope() || authBusy) return;
-      for (const [d, record] of Object.entries(data.records || {}))
+      if (!active()) return;
+      for (const [d, record] of Object.entries(data.records || {})) {
+        if (!active()) return;
         if (domains.includes(d)) await acceptRemote(id, keyFor(d), record, modified);
+      }
       let deferred = false;
       for (const d of domains) {
         const k = keyFor(d);
         for (let i = 0; i < 4; i++) {
-          if (id !== scope() || authBusy) return;
+          if (!active()) return;
           const sent = envelope(id, k);
           if (!sent.dirty) break;
           try {
@@ -356,7 +363,7 @@
               expected: id,
               body: { base: sent.rev, value: sent.local },
             });
-            if (id !== scope() || authBusy) return;
+            if (!active()) return;
             const current = envelope(id, k);
             if (current.rev === null || current.rev <= ack.rev)
               writeEnvelope(id,k,{
@@ -367,6 +374,7 @@
               });
             break;
           } catch (e) {
+            if (!active()) return;
             if (e.http === 409 && e.record) {
               await acceptRemote(id, k, e.record, modified);
               continue;
@@ -381,7 +389,7 @@
           }
         }
       }
-      if (id === scope() && !authBusy) {
+      if (active()) {
         if (deferred) {
           announce('partial');
           streak++;
@@ -394,7 +402,7 @@
         }
       }
     } catch (e) {
-      if (id === scope() && !authBusy) {
+      if (active()) {
         if (e.http === 401 || e.code === 'scope_changed') announce('reauth');
         else {
           announce('offline');
@@ -404,16 +412,17 @@
       }
       throw e;
     } finally {
-      if (id === scope()) changed(modified);
+      if (active()) changed(modified);
     }
   }
   function sync() {
-    if (!user || user.id !== verifiedId || !onCloud || authBusy || state === 'reauth') return Promise.resolve();
+    if (leavingPage || !user || user.id !== verifiedId || !onCloud || authBusy || state === 'reauth') return Promise.resolve();
     if (inflight) return inflight;
-    inflight = synchronize(user.id).finally(() => {
-      inflight = null;
+    const pending = synchronize(user.id).finally(() => {
+      if (inflight === pending) inflight = null;
     });
-    return inflight;
+    inflight = pending;
+    return pending;
   }
   const guestSnapshot = () =>
     Object.fromEntries(
@@ -454,12 +463,14 @@
     return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('');
   }
   async function importGuest(id, guest) {
-    if (!hasGameData(guest) || scope() !== id) return;
+    const epoch = scopeEpoch;
+    if (!currentScope(id, epoch) || !hasGameData(guest)) return;
     const marker = prefix(id, 'imports'),
       hash = await fingerprint(guest);
+    if (!currentScope(id, epoch)) return;
     if ((read(marker, []) || []).includes(hash)) return;
     const helpers = await merger();
-    if (scope() !== id) return;
+    if (!currentScope(id, epoch)) return;
     const local = Object.fromEntries(keys.map((k) => [k, load(k)]));
     const merged = helpers.importGuestProgress(guest, local),
       touched = [];
@@ -506,18 +517,18 @@
     return status();
   }
   async function finishArrival() {
-    const id = scope();
-    if (id === 'guest' || id !== verifiedId || authBusy) return;
+    const id = scope(), epoch = scopeEpoch;
+    if (leavingPage || id === 'guest' || id !== verifiedId || authBusy) return;
     await sync();
-    if (scope() !== id || state === 'reauth') return;
+    if (!currentScope(id, epoch) || state === 'reauth') return;
     const guest = read(prefix(id, 'awaitingImport'), null);
     if (guest) {
       await importGuest(id, guest);
-      if (scope() !== id) return;
+      if (!currentScope(id, epoch)) return;
       remove(prefix(id, 'awaitingImport'));
       await sync();
     }
-    if (scope() === id && restoring === id && state !== 'reauth') {
+    if (currentScope(id, epoch) && restoring === id && state !== 'reauth') {
       restoring = null;
       remove(prefix(id, 'restoring'));
       accessChanged();
@@ -701,7 +712,7 @@
   });
   let verification;
   async function verifySession() {
-    if (!onCloud || authBusy) return;
+    if (leavingPage || !onCloud || authBusy) return;
     if (!user && read(manualLogin, false)) {
       checkingSession = false;
       accessChanged();
@@ -746,13 +757,24 @@
   window.addEventListener('academy-panel-closed', accessChanged);
   window.addEventListener('pageshow', e => {
     if (!e.persisted || !onCloud) return;
+    leavingPage = false;
     verifiedId = null;
     checkingSession = true;
     accessChanged();
     verifySession().catch(() => {});
   });
   window.addEventListener('online', retry);
-  window.addEventListener('pagehide', lastChance);
+  window.addEventListener('pagehide', () => {
+    // WebKit can resume a pending GET while unloading. Its continuation must
+    // leave dirty records to the keepalive flush and the next verified page.
+    leavingPage = true;
+    scopeEpoch++;
+    clearTimeout(timer);
+    timer = 0;
+    inflight = null;
+    verification = null;
+    lastChance();
+  });
   window.addEventListener('offline', () => {
     if (user && state !== 'reauth') announce('offline');
   });
