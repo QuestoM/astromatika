@@ -3,7 +3,7 @@ import { readResearch } from './research-engine.js';
 // This practice dial uses the same minute count and hand positions as the scored clock questions.
 export const clockStops = [
   { id:'hour', title:'כשהמחוג עובר את 12', start:530, target:540,
-    prompt:'עכשיו 08:50. הקצר מתקרב ל־9 והארוך על 10. קדמי את השעון בחמש דקות בכל לחיצה, עד שהארוך יגיע ל־12.',
+    prompt:'עכשיו 08:50 בבוקר. הקצר מתקרב ל־9 והארוך על 10. קדמי את השעון בחמש דקות בכל לחיצה, עד שהארוך יגיע ל־12.',
     result:'עשר דקות עברו. הארוך הגיע ל־12 בדיוק כשהקצר הגיע ל־9. עכשיו תשע בבוקר.' },
   { id:'bus', title:'האוטובוס לחוג', start:465, target:490,
     prompt:'האוטובוס יצא ב־07:45. הנסיעה אורכת 25 דקות. הזיזי את המחוגים לשעת ההגעה.',
