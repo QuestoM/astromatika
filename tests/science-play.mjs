@@ -185,7 +185,7 @@ export async function checkScience(browser, base) {
     const inertia = physics.find((s) => s.id === science.physics.first);
     const physicsUrl = base + '#physics';
     await page.goto(physicsUrl);
-    await page.locator('.sc-map-hero a[href="#physics/' + inertia.id + '"]').click();
+    await page.locator('[data-journey-launch][href="#physics/' + inertia.id + '"]').click();
     await firstLesson('physics', inertia);
     await page.goto(base + '#physics/' + inertia.id);
     await page.locator('.sc-instrument').waitFor();
@@ -210,7 +210,7 @@ export async function checkScience(browser, base) {
     const astro = await science.astronomy.load();
     const moon = astro.find((s) => s.id === science.astronomy.first);
     await page.goto(base + '#astronomy');
-    await page.locator('.sc-map-hero a[href="#astronomy/' + moon.id + '"]').click();
+    await page.locator('[data-journey-launch][href="#astronomy/' + moon.id + '"]').click();
     await page.setViewportSize({ width: 1280, height: 720 });
     await firstLesson('astronomy', moon);
     const steps = ['guided', 'wrong', 'repair', 'hint', 'repair', 'clean', 'clean'];
@@ -292,7 +292,21 @@ export async function checkScience(browser, base) {
     }
     await page.reload();
     await action('next').waitFor();
-    assert.ok((await record('astronomy', moon.id)).mastered);
+    const earned = await record('astronomy', moon.id);
+    assert.ok(earned.mastered);
+    await page.goto(base + '#astronomy/map/1/stations');
+    const revisit = page.locator('[data-station="' + moon.id + '"]');
+    assert.equal(await revisit.getAttribute('href'), '#astronomy/' + moon.id + '/mission/next');
+    await revisit.click();
+    await page.waitForURL(url => url.hash === '#astronomy/' + moon.id + '/mission');
+    await action('play').waitFor();
+    const reopened = await record('astronomy', moon.id);
+    assert.notEqual(reopened.run.id, earned.run.id);
+    assert.deepEqual(reopened.history, earned.history);
+    assert.deepEqual(reopened.clean, earned.clean);
+    await page.reload();
+    await action('play').waitFor();
+    assert.equal((await record('astronomy', moon.id)).run.id, reopened.run.id);
     await page.goto(base + '#physics/inertia');
     const hand = page.locator('[data-hand]');
     await hand.focus();

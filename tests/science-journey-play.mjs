@@ -1,0 +1,204 @@
+// Follow real chapter and topic links and return to an unfinished experiment.
+import assert from 'node:assert/strict';
+import { physicsLevels } from '../physics-progression.js';
+import { science } from '../science-tracks.js';
+import { newSignedInPage } from './signed-in-fixture.mjs';
+
+export async function checkScienceJourneys(browser, base, device = {}) {
+  const page = await newSignedInPage(browser, base, {
+    viewport: { width: 1280, height: 720 },
+    reducedMotion: 'reduce',
+    ...device,
+  });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const atlas = page.locator('.sc-map');
+  const launch = atlas.locator('[data-journey-launch]');
+  const chapters = atlas.locator('[data-chapter]');
+  const station = (id) => atlas.locator('[data-station="' + id + '"]');
+  async function follow(control) {
+    await control.waitFor({ state: 'visible' });
+    if (device.hasTouch) await control.tap();
+    else await control.press('Enter');
+  }
+  async function followLink(control, hash) {
+    await control.waitFor();
+    assert.equal(await control.getAttribute('href'), hash);
+    const previousMap = await atlas.elementHandle();
+    try {
+      await follow(control);
+      await page.waitForURL((url) => url.hash === hash);
+      // The first chapter and its parent can show the same selected pin.
+      // Read the new map only after the outgoing screen has been replaced.
+      await page.waitForFunction((map) => !map.isConnected, previousMap);
+    } finally {
+      await previousMap.dispose();
+    }
+  }
+  async function openMap(area) {
+    await page.goto(base + '#' + area + '/map');
+    await atlas.locator('[data-chapter][href="#' + area + '/map/1"]').waitFor();
+    await launch.waitFor();
+  }
+  async function afterLayout() {
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+  }
+  async function visibleLaunch() {
+    await launch.waitFor();
+    await afterLayout();
+    assert.equal(await atlas.locator('[data-journey-launch]:visible').count(), 1);
+    const layout = await launch.evaluate((el) => {
+      const r = el.getBoundingClientRect(),
+        viewport = window.visualViewport;
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      const map = el.closest('.sc-map');
+      const secret = map.querySelector('[data-secret-clue]').getBoundingClientRect();
+      const stations = map.querySelector('[data-journey-stations]').getBoundingClientRect();
+      return {
+        box: [r.x, r.y, r.right, r.bottom],
+        viewport: [viewport.width, viewport.height],
+        hit: el.contains(hit),
+        label: el.textContent.trim(),
+        secretOverStations:
+          secret.left < stations.right &&
+          secret.right > stations.left &&
+          secret.top < stations.bottom &&
+          secret.bottom > stations.top,
+      };
+    });
+    const [x, y, right, bottom] = layout.box;
+    assert.ok(
+      x >= -1 &&
+        y >= -1 &&
+        right <= layout.viewport[0] + 1 &&
+        bottom <= layout.viewport[1] + 1 &&
+        layout.hit &&
+        !layout.secretOverStations &&
+        layout.label,
+      JSON.stringify(layout),
+    );
+  }
+  async function readStationList(expected) {
+    await station(expected[0]).waitFor();
+    await afterLayout();
+    const ids = [],
+      next = atlas.locator('[data-sc="map-next"]');
+    for (let i = 0; i < expected.length; i++) {
+      const visible = await atlas
+        .locator('[data-station]:visible')
+        .evaluateAll((nodes) => nodes.map((node) => node.dataset.station));
+      assert.ok(
+        visible.length && !ids.includes(visible[0]),
+        'The station pager advances. Previously seen ' +
+          ids.join(',') +
+          ' then ' +
+          visible.join(','),
+      );
+      ids.push(...visible);
+      if (!(await next.isVisible()) || !(await next.isEnabled())) break;
+      await follow(next);
+      await station(visible[0]).waitFor({ state: 'hidden' });
+    }
+    assert.deepEqual(
+      ids,
+      expected,
+      'Every station can be reached on the visible pages, in chapter order',
+    );
+  }
+  async function inspectChapter(area, number, expected) {
+    await followLink(
+      atlas.locator('[data-chapter="' + number + '"]'),
+      '#' + area + '/map/' + number,
+    );
+    await atlas.locator('[data-chapter="' + number + '"][aria-current=step]').waitFor();
+    await visibleLaunch();
+    const selected = atlas.locator('[data-chapter][aria-current=step]');
+    assert.equal(await selected.getAttribute('data-chapter'), String(number));
+    const featured = await launch.getAttribute('data-station-id');
+    if ((await selected.getAttribute('data-open')) === 'false') {
+      assert.equal(
+        featured,
+        science.physics.first,
+        'The locked preview points back to an open experiment',
+      );
+    } else {
+      assert.ok(
+        expected.includes(featured),
+        'The suggested experiment belongs to this open chapter',
+      );
+    }
+    await followLink(
+      atlas.locator('[data-journey-stations]'),
+      '#' + area + '/map/' + number + '/stations',
+    );
+    await readStationList(expected);
+  }
+  try {
+    for (const area of ['physics', 'astronomy']) {
+      const meta = science[area],
+        groups = area === 'physics' ? physicsLevels : meta.groups;
+      await openMap(area);
+      await visibleLaunch();
+      const artwork = await atlas.locator('.voy-terrain').evaluate(async (terrain, area) => {
+        const url = new URL('./assets/journeys/' + area + '-atlas.webp', location.href).href;
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        return getComputedStyle(terrain).backgroundImage.includes(url) && image.naturalWidth > 0;
+      }, area);
+      assert.ok(artwork, 'The illustrated ' + area + ' map loads from its normal entry point');
+      assert.equal(await launch.getAttribute('data-station-id'), meta.first);
+      const chapterLinks = await chapters.evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute('href')),
+      );
+      assert.deepEqual(
+        [...new Set(chapterLinks)].sort(),
+        groups.map((_, i) => '#' + area + '/map/' + (i + 1)).sort(),
+      );
+      // The concise entrance still brings the full catalogue within reach.
+      if (!device.hasTouch) {
+        for (const [index, group] of groups.entries()) {
+          if (index === 1) continue;
+          await inspectChapter(area, index + 1, group.ids);
+          await openMap(area);
+        }
+      }
+      await inspectChapter(area, 2, groups[1].ids);
+      await page.reload();
+      const first = station(groups[1].ids[0]);
+      await follow(first);
+      if (area === 'physics') {
+        await page.locator('.sc-app[data-phase=locked]').waitFor();
+        assert.equal(
+          await page.evaluate(
+            () => window.AstroAccounts.load('astromatika.physics.v1')?.scenes?.['free-fall'],
+          ),
+          undefined,
+        );
+      } else {
+        await page.locator('.sc-app[data-phase=lesson-intro]').waitFor();
+        await follow(page.locator('[data-sc=lesson-start]:visible'));
+        await page.locator('.sc-app[data-phase=lesson-landmark]').waitFor();
+        await openMap(area);
+        assert.equal(await launch.getAttribute('data-station-id'), groups[1].ids[0]);
+        await follow(launch);
+        await page.locator('.sc-app[data-phase=lesson-landmark]').waitFor();
+      }
+      await openMap(area);
+      await followLink(atlas.locator('a[href="#' + area + '/topics"]'), '#' + area + '/topics');
+      const topic = atlas.locator('[data-journey-topic="1"]');
+      await followLink(topic, '#' + area + '/topics/1');
+      await readStationList(meta.groups[0].ids);
+      await page.goBack();
+      await topic.waitFor();
+      await page.goBack();
+      await visibleLaunch();
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}

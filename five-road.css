@@ -24,7 +24,7 @@
   padding: clamp(14px,3dvh,34px) clamp(17px,3vw,45px);
   border-radius: 19px; background: #222d48; color: white;
 }
-.fr-map-head { min-height: clamp(100px,21dvh,205px); }
+.fr-map-head { min-height: clamp(120px,32dvh,300px); }
 .fr-map-head::before, .fr-game-head::before {
   content: ''; position: absolute; inset: 0; z-index: -1;
   background-image: linear-gradient(270deg,#202a46 5%,#202a46ee 37%,#18233a53 75%,#171e345c), var(--fr-art,url('./assets/research-voyage.webp'));
@@ -35,7 +35,7 @@
 .fr-map-tools { display: grid; justify-items: end; gap: 6px; text-align: end; }
 .fr-map-tools:empty { display: none; }
 .fr-total { color: white; font-size: 13px; padding: 3px 8px; background: #20243dcb; border-radius: .42em; }
-.fr-map-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); gap: clamp(7px,1.3vw,16px); min-height: 0; }
+.fr-map-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: minmax(0,1fr); gap: clamp(7px,1.3vw,16px); min-height: 0; }
 .fr-card {
   min-width: 0; min-height: 0; position: relative; overflow: hidden;
   display: grid; grid-template-rows: minmax(0,1fr) auto; align-content: stretch;
@@ -51,6 +51,19 @@
 .fr-card > b { position: absolute; inset-inline-end: 10px; bottom: 7px; color: var(--fr-violet); }
 .fr-bottom,.fr-pages,.fr-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .fr-pages { justify-content: end; }
+.fr-destinations { display: grid; grid-template-rows: auto minmax(0,1fr); min-height: 0; gap: clamp(4px,1dvh,14px); }
+.fr-destinations .fr-section-head h2 { font-size: clamp(19px,2.5vw,34px); }
+.fr-card > b { border-radius: 50%; width: 23px; height: 23px; display: grid; place-items:center; background: #f0eaf5; }
+.fr-card-copy { padding-inline-end: 34px; }
+.fr-play { display:flex; align-items:center; gap:10px; text-align: start; }
+.fr-play > b, .fr-level[data-fr-recommended] > b { flex:none; display:grid; place-items:center; width:34px; height:34px; border-radius:50%; color:white; background:#503047; font: 15px/1 system-ui; }
+.fr-play > span { display: grid; line-height:1.25; }
+.fr-play strong { font-size: clamp(16px,1.7vw,24px); }
+.fr-play small { font-size:13px; }
+.fr-level[data-fr-recommended] { background:#fff0da; border-color:#d69964; box-shadow: inset -4px 0 #e3a064; }
+.fr-road .fr-level[data-fr-recommended] .fr-number { background:#ffd6ab; color:#633e28; }
+.fr-level[data-fr-recommended]:hover { background:#ffe6c5; }
+
 .fr-pages small { color: #565265; }
 .fr-link, .fr-free, .fr-pages button, .fr-primary, .fr-loading :is(button,a) {
   display: inline-flex; align-items: center; justify-content: center; width: fit-content;
@@ -84,10 +97,10 @@
 @media (max-width: 570px) {
   .fr-map-list { grid-template-columns: 1fr; grid-template-rows: repeat(3,minmax(0,1fr)); }
   .fr-card { grid-template-rows: 1fr; grid-template-columns: minmax(68px,27%) 1fr; }
-  .fr-card-copy { padding: 5px 10px; gap: 2px; }
-  .fr-map-head { display:grid; align-content:center; gap:6px; }
+  .fr-card-copy { padding: 5px 10px; padding-inline-end: 31px; gap: 2px; }
+  .fr-map-head { display:grid; min-height: 0; align-content:center; gap:6px; }
   .fr-map-tools { display:flex; align-items:center; flex-wrap:wrap; text-align:start; }
-  .fr-map-tools .fr-primary { min-height: 38px; padding-block: 3px; }
+  .fr-map-tools .fr-primary { min-height: 44px; padding: 4px 9px; }
   .fr-bottom,.fr-pages { gap:5px; font-size:13px; }
   .fr-pages button { padding-inline:7px; }
   .fr-detail,.fr-jump { align-content:start; }
@@ -113,6 +126,7 @@
   .fr-card { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) auto; }
   .fr-card-copy > span { font-size:12px; }
   .fr-map-head { display:flex; }
+  .fr-map-head .fr-play { min-height:44px; padding:3px 7px; }
   .fr-detail,.fr-jump { width:100%; grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr); grid-template-rows:minmax(0,1fr) auto; }
   .fr-detail-body,.fr-jump-body,.fr-game-head { align-self:stretch; align-content:center; }
   .fr-detail .fr-bottom { grid-column:1; }

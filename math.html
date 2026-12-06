@@ -594,7 +594,7 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
 </style>
 <link rel="stylesheet" href="./academy-header.css?v=8">
 <script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><link rel="stylesheet" href="./entry.css?v=1"><script src="./accounts.js?v=11"></script><script defer src="./academy-entry.js?v=1"></script>
-<script src="./voice-lines.js?v=10"></script><script src="./academy-voice.js?v=3"></script><script src="./academy-header.js?v=14"></script>
+<script src="./voice-lines.js?v=11"></script><script src="./academy-voice.js?v=3"></script><script src="./academy-header.js?v=14"></script>
 <link rel="stylesheet" href="./crew.css?v=3">
 <script src="./crew.js?v=4"></script>
 <link rel="stylesheet" href="./companion.css?v=1">
@@ -641,7 +641,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
  .crew-hero .hero-copy{max-width:76%}.crew-hero h1{font-size:26px}
 }
 </style>
-<link rel="stylesheet" href="./math-routes.css?v=2">
+<link rel="stylesheet" href="./math-routes.css?v=3">
 </head>
 <body>
     <div class="aa-entry-screen"><img src="./assets/orbit.svg?v=2" alt="" width="50" height="50"><p role="status">פותחות את משחוק…</p><button type="button" hidden>ניסיון נוסף</button></div>
@@ -1986,9 +1986,9 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
     { guide: 'machine', classic: 'גלי את החוק לפי מה שנכנס למכונה ומה שיוצא.', field: 'חשבי כמה דגימות יֵצאו ממכונת האריזה בבית המלאכה.' },
     { guide: 'path', classic: 'עקבי אחרי החצים ומצאי את התחנה החסרה.', field: 'נווטי את רכב הירח בין התחנות לאורך המסילה.' }
   ];
-  function routeCard(course, title, description, icon, checked) {
+  function routeCard(course, title, description, icon, art, checked) {
     return `<label class="ap-course-card ap-course-${course}">
-      <span class="ap-course-icon">${svg(icon, 21)}</span>
+      <span class="ap-course-art" aria-hidden="true"><img src="./assets/${art}.webp" alt=""><span class="ap-course-icon">${svg(icon, 21)}</span></span>
       <input name="math-course" type="radio" data-course value="${course}" ${checked ? 'checked' : ''}
         aria-labelledby="course-${course}-title" aria-describedby="course-${course}-desc">
       <strong id="course-${course}-title">${title}</strong>
@@ -2006,19 +2006,22 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
         <img src="${embeddedPlanets[world]}" alt=""><h2>${w.name}</h2>
         <button type="button" class="pal-orbit" data-pal-open="kepler" data-companion-topic="${['sequences','operators','machines','routes'][world]}" aria-label="להתבונן בכוכב עם קפלר" aria-haspopup="dialog">✧</button>
       </div>
-      <form class="ap-body ap-route-body">
+      <form class="ap-body ap-route-body" data-step="routes">
         <fieldset class="ap-route-picker"><legend>בחרי מסלול</legend>
           <div class="ap-course-options">
-            ${routeCard('classic', 'חידות הכוכב', preview.classic, w.icon, !initialField)}
-            ${routeCard('field', 'משימת שטח', preview.field, 'rocket', initialField)}
+            ${routeCard('classic', 'חידות הכוכב', preview.classic, w.icon, ['world-violet','world-mint','world-amber','world-blue'][world], !initialField)}
+            ${routeCard('field', 'משימת שטח', preview.field, 'rocket', ['radio','bridge','supply-depot','mechanics-bench'][world], initialField)}
           </div>
         </fieldset>
-        <section class="ap-route-stages" aria-labelledby="course-stages-title">
-          <h3 id="course-stages-title" aria-live="polite"></h3>
+        <section class="ap-route-stages">
+          <h3 id="course-stages-title" tabindex="-1"></h3>
           <details class="ap-example"><summary>${svg("book", 17)}<span class="ap-show-example">ראי דוגמה</span><span class="ap-hide-example">חזרה לשלבים</span></summary><div data-example></div></details>
           <div class="ap-levels"></div>
+          <button type="button" class="ap-change-step" data-all-stages>לבחירת שלב אחר ←</button>
+          <button type="button" class="ap-change-step" data-change-route>→ לבחירת מסלול</button>
         </section>
       </form>`);
+    const form = dialog.querySelector(".ap-route-body");
     const picker = dialog.querySelector(".ap-route-picker");
     const fieldCourse = picker.querySelector('input[value="field"]');
     const example = dialog.querySelector(".ap-example");
@@ -2032,19 +2035,37 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       const field = fieldCourse.checked, info = field ? station : w;
       updateStageTitle();
       dialog.querySelector("[data-example]").innerHTML = `<p class="ap-world-desc">${info.intro}</p><bdi dir="ltr">${info.example}</bdi><p>${info.solution}</p>`;
+      const keys = info.levels.map((_, level) => draftKey(world, level, "practice", field));
+      const saved = keys.filter(key => stats2.drafts[key]).sort((a,b) =>
+        stats2.drafts[b].updatedAt - stats2.drafts[a].updatedAt || Number(b === stats2.lastMission) - Number(a === stats2.lastMission))[0];
+      const next = saved || keys.find(key => !stats2.completed[key]) || keys[0];
       dialog.querySelector(".ap-levels").innerHTML = info.levels.map((description, level) => {
         const key = draftKey(world, level, "practice", field);
         const done = !!stats2.completed[key], unfinished = stats2.drafts[key];
         const state = unfinished ? "חידה " + Math.min(5, unfinished.index + 1) + " מתוך 5" : done ? "הושלם" : "";
-        return `<button type="button" data-level="${level}" class="ap-level"><span class="ap-step ${done ? "ap-done" : ""}">${done ? svg("check", 18) : level + 1}</span>
-          <span class="ap-level-copy"><strong>${levelNames[level]}</strong><small>${description}</small></span>
-          <span class="ap-level-tail"><small>${state}</small>${svg("back", 15)}</span></button>`;
+        const play = unfinished ? "המשיכי" : done ? "שחקי שוב" : "שחקי";
+        return `<button type="button" data-level="${level}" class="ap-level"${key === next ? ' data-recommended' : ''}>
+          <span class="ap-step ${done ? "ap-done" : ""}">${done ? svg("check", 18) : level + 1}</span>
+          <span class="ap-play-mark" aria-hidden="true">▶︎</span>
+          <span class="ap-level-copy"><strong><span class="ap-launch-verb">${play} · </span>${levelNames[level]}</strong>
+          <small>${description}</small></span><span class="ap-level-tail"><small>${state}</small>${svg("back", 15)}</span></button>`;
       }).join("");
     }
     picker.addEventListener("change", () => {
       example.open = false;
       renderLevels();
       window.AstroVoice.setNarration({ id: fieldCourse.checked ? 'math-field' : 'math-' + preview.guide, speaker: 'kepler' }, dialog);
+    });
+    dialog.querySelector("[data-all-stages]").addEventListener("click", () => {
+      form.dataset.step = "chapters";
+      dialog.querySelector("#course-stages-title").focus({preventScroll:true});
+      window.AstroVoice.setNarration({id: fieldCourse.checked ? 'math-field' : 'math-' + preview.guide, speaker:'kepler'}, dialog);
+    });
+    dialog.querySelector("[data-change-route]").addEventListener("click", () => {
+      example.open = false;
+      form.dataset.step = "routes";
+      picker.querySelector(":checked").focus({preventScroll:true});
+      window.AstroVoice.setNarration({id:'math-routes-' + preview.guide, speaker:'kepler'}, dialog);
     });
     dialog.querySelector(".ap-levels").addEventListener("click", event => {
       const button = event.target.closest("[data-level]");

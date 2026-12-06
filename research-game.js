@@ -1,7 +1,7 @@
 import { clockFace, mountClockDial } from './clock-dial.js';
 import { secretSlot } from './secrets-catalog.js';
 import { createInquiry } from './research-inquiry.js';
-import { narrateResearch, recordedExplanation, recordedQuestion } from './research-narration.js';
+import { narrateResearch, recordedExplanation, recordedQuestion, researchTopicRecordings, researchWorkshopRecordings } from './research-narration.js';
 import { correctCount } from './research-score.js';
 import { research } from './research-tracks.js';
 import {
@@ -132,6 +132,7 @@ export function mountResearch(root, api, mode, banks) {
     view = run ? 'flight' : 'welcome',
     tool = '',
     reviewAt = 0;
+  let topicPage = 0, scaleChanges = Promise.resolve();
   let readPage = 0,
     choicePage = 0,
     pane = 'prompt',
@@ -267,19 +268,51 @@ export function mountResearch(root, api, mode, banks) {
     readPage = choicePage = 0;
     render(true);
   }
-  function routeSelect() {
-    const options = mode === 'expedition'
-      ? [['', 'בקצב שלי'], ['challenge', 'אתגר בשלוש רמות']]
-      : [['', 'מגוון נושאים'], ...Object.entries(banks[mode].guides).map(([id, guide]) => {
-          const key = mode + '/' + id;
-          const counts = state.skills[key]?.counts || {};
-          const levels = [1, 2, 3].filter((level) => counts[level] >= 2).length;
-          return [key, guide.title + (levels ? ' · ' + levels + '/3 רמות' : '')];
-        })];
-    return '<label class="rq-route"><span>' + (mode === 'expedition' ? 'מסלול' : 'נושא לסיבוב') +
-      '</span><select data-route>' + options.map(([value, label]) =>
-        '<option value="' + escape(value) + '">' + escape(label) + '</option>'
-      ).join('') + '</select></label>';
+  const chooseLabel = mode === 'expedition' ? 'בחירת מסלול' : 'בחירת נושא';
+  function welcomeAction() {
+    if (mode === 'class-clock' && !state.clockDial?.finished)
+      return button('open-dial', state.clockDial ? 'המשיכי להזיז את המחוגים' : 'הזיזי את המחוגים', 'rq-primary');
+    if (workshop) {
+      const topics = Object.keys(workshop.unitLessons);
+      const incomplete = id => Object.keys(state.units?.topics?.[id]?.proofs || {}).length < workshop.unitLessons[id].cases.length;
+      const id = topics.find(id => state.units?.topics?.[id]?.phase && incomplete(id)) || topics.find(incomplete);
+      if (id) {
+        const firstScale = id === 'kilo' && !state.units?.topics?.kilo?.phase;
+        return button('unit-open-' + id, firstScale ? 'שקלי שקיות עם לומה' : 'שחקי · ' + workshop.unitLessons[id].title, 'rq-primary');
+      }
+    }
+    return button('start', mode === 'expedition' ? 'למסע · 20 חידות' : 'שחקי · 5 חידות', 'rq-primary');
+  }
+  function topicView() {
+    const routes = mode === 'expedition' ? [
+      {title:'בקצב שלי', detail:'הקושי משתנה לפי מה שכבר פיצחת', value:''},
+      {title:'אתגר בשלוש רמות', detail:'החידות מתקדמות במהלך המסע', value:'challenge'}
+    ] : [
+      ...(workshop ? [{title:'מעבדת היחידות', detail:'ניסוי עם לומה', action:'unit-map'}] : []),
+      ...(mode === 'class-clock' ? [{title:'השעון של לומה', detail:'הזזת המחוגים', action:'open-dial'}] : []),
+      {title:'סיבוב מעורב', detail:'חמש חידות בנושאים מתחלפים', value:''},
+      ...Object.entries(banks[mode].guides).map(([id, guide]) => {
+        const value = mode + '/' + id;
+        const counts = state.skills[value]?.counts || {};
+        const earned = [1, 2, 3].filter(level => counts[level] >= 2).length;
+        const level = [1, 2, 3].find(level => !(counts[level] >= 2)) || 3;
+        return {value, title:guide.title, detail:earned === 3 ? 'כל שלוש הרמות הושלמו' :
+          'רמה ' + level + (earned ? ' · הושלמו ' + earned + ' מתוך 3' : '')};
+      })
+    ];
+    const pages = Math.ceil(routes.length / 3);
+    const cards = routes.slice(topicPage * 3, topicPage * 3 + 3).map(route =>
+      '<button type="button" class="rq-topic" data-rq="' + (route.action || 'start') + '"' +
+      (route.action ? '' : ' data-route="' + escape(route.value) + '"') + '><span><strong>' + escape(route.title) +
+      '</strong><small>' + escape(route.detail) + '</small></span><b aria-hidden="true">←</b></button>'
+    ).join('');
+    const pager = pages > 1 ? '<nav class="rq-topic-pager" aria-label="דפדוף בנושאים">' +
+      '<button type="button" data-rq="topics-prev" aria-label="לעמוד הקודם"' + (topicPage === 0 ? ' disabled' : '') + '>→</button>' +
+      '<span aria-live="polite"><bdi>' + (topicPage + 1) + '/' + pages + '</bdi></span>' +
+      '<button type="button" data-rq="topics-next" aria-label="לעמוד הבא"' + (topicPage === pages-1 ? ' disabled' : '') + '>←</button></nav>' : '';
+    return '<section class="rq-topic-screen" style="--cover:url(' + art(mode) + ')"><div class="rq-topic-book"><h2 tabindex="-1">' +
+      chooseLabel + '</h2><div class="rq-topic-list">' + cards + '</div><footer>' +
+      button('topics-back', '→ חזרה') + pager + '</footer></div></section>';
   }
   function workshopView() {
     const { unitStage, unitLessons, unitVoice } = workshop;
@@ -292,6 +325,20 @@ export function mountResearch(root, api, mode, banks) {
       return { body: documentView(mode, 'מה מעניין אותך למדוד?', cards, '') };
     }
     const { topic, lesson, phase, task, sample, record } = stage;
+    if (topic === 'kilo' && phase === 'intro') {
+      const bags = Math.max(0, Math.min(4, Number(record.bags) || 0));
+      const full = bags === 4;
+      const pieces = Array.from({length:4}, (_, i) =>
+        '<i class="' + (i < bags ? 'rq-bag' : 'rq-bag-space') + '">' + (i < bags ? '250' : '') + '</i>').join('');
+      return {body: '<section class="rq-scale"><div class="rq-scale-copy"><h2 tabindex="-1">כמה שקיות ימלאו קילוגרם?</h2>' +
+        '<p>' + (full ? 'קילו פירושו אלף. גם בקילומטר אחד יש אלף מטרים.' : 'בכל שקית יש 250 גרם. הניחי שקיות על המאזניים.') +
+        '</p></div><div class="rq-scale-model"><div class="rq-scale-pan" aria-hidden="true">' + pieces + '</div>' +
+        '<output aria-live="polite">' + (full ? '<bdi dir="ltr">4 × 250 = 1,000</bdi> גרם · קילוגרם אחד' : '<bdi>' + bags * 250 + '</bdi> גרם') +
+        '</output></div><div class="rq-scale-actions">' + button(full ? 'unit-empty' : 'unit-bag',
+          full ? 'רוקני את הכף' : 'הניחי שקית · 250 גרם', full ? '' : 'rq-primary') +
+        button('unit-next','ננסה יחד',full ? 'rq-primary' : '') + button('unit-map','ליחידות נוספות','rq-other-units') +
+        '</div></section>', line:researchWorkshopRecordings[full ? 1 : 0]};
+    }
     const choice = Number.isInteger(record.choice) ? record.choice : null;
     let blocks, action;
     if (phase === 'intro') {
@@ -418,6 +465,12 @@ export function mountResearch(root, api, mode, banks) {
         guideClue(current),
         button('close', 'חזרה לחידה', 'rq-primary'),
       );
+    } else if (tool === 'topics') {
+      head = progressHeader(mode, meta.title);
+      body = topicView();
+      const guide = mode === 'expedition' ? 'research-expedition-routes' :
+        'research-topics-' + (meta.area === 'english' ? 'pip' : meta.area === 'classroom' ? 'luma' : 'kepler');
+      recording = researchTopicRecordings.find(line => line.id === guide);
     } else if (view === 'welcome' || (!run && !last)) {
       body =
         '<section class="rq-launch" style="--cover:url(' +
@@ -425,10 +478,7 @@ export function mountResearch(root, api, mode, banks) {
         ')"><div class="rq-launch-copy"><h1>' +
         escape(meta.title) +
         '</h1>' +
-        para(meta.intro) + routeSelect() +
-        button('start', mode === 'expedition' ? 'למסע · 20 חידות' : 'לסיבוב · 5 חידות', 'rq-primary') +
-        (mode === 'class-clock' ? button('open-dial', state.clockDial ? 'להמשיך עם המחוגים' : 'להזיז מחוגים עם לומה') : '') +
-        (workshop ? button('unit-map', 'להכיר את היחידות') : '') +
+        para(meta.intro) + '<div class="rq-landing-actions">' + welcomeAction() + button('topics',chooseLabel,'rq-more') + '</div>' +
         '</div><div class="rq-welcome-crew"></div>' + coverClue + '</section>';
     } else if (view === 'result' && last) {
       const right = correctCount(last);
@@ -443,9 +493,9 @@ export function mountResearch(root, api, mode, banks) {
         last.results.length +
         ' תשובות נכונות' +
         (right > 0 && last.clean === last.results.length ? ' · כולן בכוחות עצמך' : '') +
-        '</p>' + routeSelect() + '<div class="rq-actions">' +
+        '</p><div class="rq-actions">' +
         button('start', 'לסיבוב חדש', 'rq-primary') +
-        button('review', 'מחברת הפתרונות') +
+        button('topics', chooseLabel) + button('review', 'מחברת הפתרונות') +
         '<middot-invitation data-mid-slot="' + meta.area + '" data-mid-context="' + (last.results.some(receipt=>receipt.assisted) ? 'after-help' : 'after-round') + '" data-mid-return="#' + mode + '"></middot-invitation>' +
         '</div></div><div class="rq-welcome-crew"></div>' + coverClue + '</section>';
     } else if (c?.phase === 'feedback' && c.inquiry) {
@@ -540,11 +590,13 @@ export function mountResearch(root, api, mode, banks) {
     headerTools();
     layout();
     const localWorkshop = workshop && state.units?.open;
-    const narration = localWorkshop && recording ? recording :
+    const narration = recording && (localWorkshop || tool === 'topics') ? recording :
       narrateResearch(root, mode, view, localWorkshop ? 'unit-map' : tool || c?.inquiry || c?.phase, current?.id);
     api.setNarration?.({ ...narration, ...(recording ? { recordingId: recording.id } : {}) });
     if (focus) {
       const target = [
+        qsel('.rq-scale h2'),
+        qsel('.rq-topic-book h2'),
         qsel('.rq-document h2'),
         qsel('.rq-launch :is(h1,h2)'),
         qsel('.rq-visible'),
@@ -690,13 +742,36 @@ export function mountResearch(root, api, mode, banks) {
       }
       if (workshop && b.dataset.rq?.startsWith('unit-')) {
         const [, action, arg] = b.dataset.rq.split('-');
-        change(s => workshop.unitAction(s, action, action === 'answer' ? Number(arg) : arg));
+        const update = () => change(s => workshop.unitAction(s, action, action === 'answer' ? Number(arg) : arg));
+        if (qsel('.rq-scale')) {
+          // A second tap on the pan may arrive while the shared notebook is acquiring its write lock.
+          const applyOnScale = async () => {
+            if (disposed || !qsel('.rq-scale')) return;
+            await update();
+            if (action === 'bag' || action === 'empty') qsel('.rq-scale-actions button')?.focus({preventScroll:true});
+          };
+          scaleChanges = scaleChanges.then(applyOnScale, applyOnScale);
+        } else update();
         return;
       }
       switch (b.dataset.rq) {
+        case 'topics':
+          topicPage = 0;
+          openTool('topics');
+          break;
+        case 'topics-back':
+          openTool('');
+          qsel('[data-rq=topics]')?.focus({preventScroll:true});
+          break;
+        case 'topics-prev':
+        case 'topics-next':
+          topicPage += b.dataset.rq === 'topics-next' ? 1 : -1;
+          render();
+          qsel('.rq-topic')?.focus({preventScroll:true});
+          break;
         case 'start':
           change((s) => {
-            startFlight(s, mode, index, Math.random, qsel('[data-route]')?.value);
+            startFlight(s, mode, index, Math.random, b.dataset.route || '');
             tool = '';
             view = 'flight';
           });
@@ -777,7 +852,8 @@ export function mountResearch(root, api, mode, banks) {
       }
       if (e.key === 'Escape' && tool) {
         e.preventDefault();
-        openTool('');
+        if (tool === 'topics') qsel('[data-rq=topics-back]')?.click();
+        else openTool('');
         return;
       }
       if (e.key === 'Escape' && run?.current.inquiry) {

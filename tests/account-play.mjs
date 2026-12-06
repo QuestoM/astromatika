@@ -281,6 +281,9 @@ async function badgeState(p, expectedXp, expected, onPages = false) {
 }
 async function finishLevel(p, level) {
   await go(p, '/math.html?world=0');
+  const chapters = p.locator('[data-all-stages]');
+  await chapters.waitFor();
+  if (!await p.locator('[data-level="' + level + '"]').isVisible()) await chapters.click();
   await (await visibleMath(p, '[data-level="' + level + '"]')).click();
   await p.locator('.flight-dialog[open]').waitFor();
   for (let question = 0; question < 5; question++) {

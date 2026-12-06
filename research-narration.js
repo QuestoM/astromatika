@@ -10,6 +10,18 @@ export const researchRecordings = [
   { id: 'research-class-measure-welcome', speaker: 'luma', text: 'בסדנת הציוד שלי בודקות אם יש מספיק חבל, חומר או נוזל למשימה. נסתכל מקרוב על כלי המדידה ונשווה כמויות באותה יחידה.' },
 ];
 
+export const researchTopicRecordings = [
+  { id:'research-topics-kepler', speaker:'kepler', text:'בחרי נושא שמסקרן אותך, והחידה הראשונה תיפתח. אם תרצי לראות נושאים נוספים, דפדפי. ליד כל נושא שכבר תרגלת תוכלי לראות כמה רמות פיצחת.' },
+  { id:'research-topics-pip', speaker:'pip', text:'כאן פיפ. איזה נושא נארוז לסיבוב באנגלית? לחצי עליו כדי להתחיל. אפשר לדפדף ולראות אילו נושאים כבר תרגלת.' },
+  { id:'research-topics-luma', speaker:'luma', text:'בחרי במה תרצי להתנסות. אפשר לפתוח את הסדנה או לבחור נושא לסיבוב של חמש חידות. לחיצה על הנושא מתחילה את המשחק.' },
+  { id:'research-expedition-routes', speaker:'kepler', text:'למסע הזה יש שני מסלולים. במסלול בקצב שלך, החידות מתאימות את עצמן למה שכבר תרגלת. במסלול האתגר מחכות שלוש דרגות קושי. כל מסע כולל עשרים חידות.' },
+];
+
+export const researchWorkshopRecordings = [
+  { id:'research-kilo-scale', speaker:'luma', text:'בכל שקית יש מאתיים וחמישים גרם. הניחי בכל פעם שקית אחת על כף המאזניים. כמה שקיות יביאו אותך לקילוגרם? הסתכלי איך המשקל משתנה. אפשר לרוקן את הכף ולנסות שוב.' },
+  { id:'research-kilo-discovery', speaker:'luma', text:'ארבע שקיות של מאתיים וחמישים גרם ממלאות יחד קילוגרם אחד. קילו פירושו אלף. לכן קילוגרם הוא אלף גרם, וקילומטר הוא אלף מטרים.' },
+];
+
 export function narrateResearch(root, mode, view, phase, itemId) {
   const welcome = researchRecordings.find(line => line.id === 'research-' + mode + '-welcome');
   if (view === 'welcome' && !phase) return welcome;

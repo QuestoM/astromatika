@@ -8,7 +8,7 @@ const images = {
   scale:'knowledge/invention', chance:'supply-depot', growth:'knowledge/patterns',
 };
 const previews = {
-  linear:'מתי הרכב המהיר ידביק את מי שיצא לפניו?', balance:'כמה שוקלת קופסה סגורה?',
+  linear:'איזו נסיעה תעלה פחות כשהדרך מתארכת?', balance:'כמה שוקלת קופסה סגורה?',
   graph:'איך מוצאים כתובת בעזרת שני מספרים?', scale:'אם מכפילים אורך של דגם, מה קורה לשטח?',
   chance:'איך משנים את הסיכוי לשלוף כוכב מהשק?', growth:'כמה אריחים נצטרך לדגם הבא?',
 };
@@ -19,6 +19,30 @@ const gameHref = id => '#five/' + id;
 export function highestFiveLevel(state, gameId) {
   const completed = state.completed[gameId] || [];
   return Math.min((games.get(gameId)?.levels.length || 1) - 1, Math.max(0, state.placement[gameId] || 0, ...completed.map(n => n + 1)));
+}
+
+// Resume the most recent playable draft, including a checkpoint continued on another device.
+export function nextFiveTask(state) {
+  for (const key of Object.keys(state.drafts || {})) {
+    if (!key || !state.drafts?.[key]) continue;
+    const [id, number, mode] = key.split('/');
+    if (!games.has(id)) continue;
+    const href = fiveTaskHref(id, Number(number), mode);
+    const route = fiveRoute(href.slice(6).split('/'), state);
+    if (route.screen === 'game' || route.screen === 'transfer') return {...route, href:key === state.last ? '#five/resume' : href, resume:true};
+  }
+  const hasNext = game => (state.completed[game.id] || []).length < game.levels.length;
+  const game = fiveGames.find(game => highestFiveLevel(state, game.id) > 0 && hasNext(game)) ||
+    fiveGames.find(hasNext) || fiveGames[0];
+  const level = suggestedChapter(state, game);
+  return {game, level, mode:'practice', href:fiveTaskHref(game.id, level, 'practice'), resume:false};
+}
+
+function suggestedChapter(state, game) {
+  const open = highestFiveLevel(state, game.id);
+  const done = state.completed[game.id] || [];
+  if (!done.includes(open)) return open;
+  return Math.max(0, game.levels.findIndex((_, level) => level <= open && !done.includes(level)));
 }
 
 export function fiveTaskHref(gameId, level, mode) {
@@ -42,7 +66,7 @@ export function fiveRoute(parts, state) {
   if (!/^[1-9]\d*$/.test(number) || Number(number) > game.levels.length || parts.length !== 3) return {screen:'levels', game};
   const level = Number(number) - 1;
   const open = level <= highestFiveLevel(state, id);
-  if (action === 'transfer' && open) return {screen:'transfer', game, level};
+  if (action === 'transfer' && open) return {screen:'transfer', game, level, mode:'transfer'};
   if (action === 'play' && open) return {screen:'game', game, mode:'practice', level};
   if (action === 'placement' && !open) return {screen:'game', game, mode:'placement', level:level - 1};
   if (['jump','play','transfer'].includes(action) && !open) return {screen:'jump', game, level};
@@ -53,7 +77,6 @@ export function mountFiveRoad(root, api) {
   let progress = readFive();
   recoverFiveRuns().catch(() => {});
   const path = api.path || [];
-  const compact = window.matchMedia('(max-width: 570px), (max-height: 490px)');
   let page = fiveRoute(path, progress).page || 0;
   let disposed = false, gameDispose, inGame = false;
   const owner = window.AstroAccounts?.scope() || 'guest';
@@ -64,31 +87,40 @@ export function mountFiveRoad(root, api) {
   }
 
   function mapView() {
-    const shown = compact.matches ? fiveGames.slice(page * 3, page * 3 + 3) : fiveGames;
+    const shown = fiveGames.slice(page * 3, page * 3 + 3);
+    const next = nextFiveTask(progress);
     const total = Object.values(progress.completed).reduce((n, levels) => n + levels.length, 0);
     const cards = shown.map(game => {
       const count = progress.completed[game.id]?.length || 0;
       const level = highestFiveLevel(progress, game.id);
-      const stateLabel = count ? count + ' מתוך ' + game.levels.length + ' הושלמו' : level ? 'פתוח עד שלב ' + (level + 1) : 'שלב 1 פתוח';
+      const stateLabel = count ? count + ' מתוך ' + game.levels.length + ' הושלמו' : level ? 'פתוח עד שלב ' + (level + 1) : '';
       return '<a class="fr-card" href="' + gameHref(game.id) + '" data-fr-game="' + game.id + '">' +
         '<img src="' + art(game) + '" alt=""><span class="fr-card-copy"><strong>' + game.title + '</strong>' +
-        '<span>' + previews[game.id] + '</span><small>' + stateLabel + '</small></span><b aria-hidden="true">←</b></a>';
+        '<span>' + previews[game.id] + '</span>' + (stateLabel ? '<small>' + stateLabel + '</small>' : '') +
+        '</span><b aria-hidden="true">←</b></a>';
     }).join('');
-    const pages = compact.matches ? '<div class="fr-pages" aria-label="עמודי המשחקים">' +
+    const pages = '<div class="fr-pages" aria-label="עמודי המשחקים">' +
       '<button type="button" data-fr-page aria-controls="fr-list">' + (page ? 'לשלושה הקודמים →' : 'לשלושה הבאים ←') + '</button>' +
-      '<small aria-label="עמוד ' + (page + 1) + ' מתוך 2" aria-live="polite"><bdi>' + (page + 1) + '/2</bdi></small></div>' : '';
+      '<small aria-label="עמוד ' + (page + 1) + ' מתוך 2" aria-live="polite"><bdi>' + (page + 1) + '/2</bdi></small></div>';
     const summary = total ? '<span class="fr-total">' + total + ' מתוך ' + fiveLevelCount + ' שלבים הושלמו</span>' : '';
-    const resume = progress.last ? link('#five/resume','המשיכי במשימה השמורה','fr-primary') : '';
-    return '<div class="fr-road fr-map" data-fr-screen="map"><header class="fr-map-head"><div>' +
-      '<h1 tabindex="-1">הדרך ל־5 יחידות</h1><p>בחרי שאלה שמסקרנת אותך. קפלר ידגים, ואז תקבלי חידה משלך.</p></div>' +
-      '<div class="fr-map-tools">' + resume + summary + '</div></header>' +
-      '<div class="fr-map-list" id="fr-list">' + cards + '</div><footer class="fr-bottom">' +
-      link('./math.html','→ לכוכבי החידות') + pages + '</footer></div>';
+    const action = next.resume ? 'המשיכי' : total === fiveLevelCount ? 'שחקי שוב' : 'שחקי';
+    const detail = next.mode === 'free' ? 'התנסות חופשית' :
+      next.mode === 'placement' ? 'אתגר קפיצה' : next.screen === 'transfer' ? 'משימה מהחיים' : next.game.levels[next.level].title;
+    const play = '<a class="fr-primary fr-play" data-fr-play href="' + next.href + '">' +
+      '<b aria-hidden="true">▶︎</b><span><strong>' + action + ' · ' + next.game.title + '</strong><small>' + detail + '</small></span></a>';
+    return '<div class="fr-road fr-map" data-fr-screen="map"><header class="fr-map-head" style="--fr-art:url(' + art(next.game) + ')"><div>' +
+      '<h1 tabindex="-1">הדרך ל־5 יחידות</h1><p>' + previews[next.game.id] + '</p></div>' +
+      '<div class="fr-map-tools">' + play + summary + '</div></header>' +
+      '<section class="fr-destinations" aria-labelledby="fr-routes"><div class="fr-section-head"><h2 id="fr-routes">בחרי משחק</h2>' + pages +
+      '</div><div class="fr-map-list" id="fr-list">' + cards + '</div></section><footer class="fr-bottom">' +
+      link('./math.html','→ לכוכבי החידות') + '</footer></div>';
   }
 
   function levelsView(game) {
     const open = highestFiveLevel(progress, game.id);
     const done = progress.completed[game.id] || [];
+    const saved = Object.keys(progress.drafts).find(key => key.startsWith(game.id + '/') && key.endsWith('/practice') && Number(key.split('/')[1]) <= open);
+    const suggested = saved ? Number(saved.split('/')[1]) : suggestedChapter(progress, game);
     const rows = game.levels.map((level, i) => {
       const locked = i > open;
       const mode = locked ? 'jump' : 'play';
@@ -97,10 +129,10 @@ export function mountFiveRoad(root, api) {
       const status = locked ? (jumpDraft ? 'המשיכי באתגר הקפיצה' : 'אתגר קפיצה לפתיחה') :
         practice ? 'המשיכי מהשמירה' : done.includes(i) ? 'הושלם · שחקי שוב' :
         i > 0 && (progress.placement[game.id] || 0) >= i ? 'פתוח בזכות קפיצה' : 'דוגמה עם קפלר ואז תורך';
-      return '<a class="fr-level" data-fr-level="' + (i + 1) + '" data-open="' + !locked + '" href="' +
+      return '<a class="fr-level"' + (i === suggested ? ' data-fr-recommended' : '') + ' data-fr-level="' + (i + 1) + '" data-open="' + !locked + '" href="' +
         gameHref(game.id) + '/' + mode + '/' + (i + 1) + '"><span class="fr-number" aria-label="שלב ' +
         (i + 1) + '">' + (i + 1) + '</span><span><strong>' + level.title + '</strong><small>' + status +
-        '</small></span><b aria-hidden="true">←</b></a>';
+        '</small></span><b aria-hidden="true">' + (i === suggested ? '▶︎' : '←') + '</b></a>';
     }).join('');
     return '<div class="fr-road fr-detail" data-fr-screen="levels"><header class="fr-game-head" style="--fr-art:url(' +
       art(game) + ')"><div><h1 tabindex="-1">' + game.title + '</h1><p>' + previews[game.id] +
@@ -111,7 +143,7 @@ export function mountFiveRoad(root, api) {
   }
 
   function backToMap(game) {
-    return compact.matches && fiveGames.indexOf(game) >= 3 ? '#five/map/2' : '#five';
+    return fiveGames.indexOf(game) >= 3 ? '#five/map/2' : '#five';
   }
 
   function jumpView(game, level) {
@@ -202,13 +234,11 @@ export function mountFiveRoad(root, api) {
     root.querySelector('[data-fr-game]')?.focus({preventScroll:true});
   }
   root.addEventListener('click', onClick);
-  compact.addEventListener('change', render);
   render();
   function dispose() {
     // A departing lab flushes the last slider or text edit before being marked inactive.
     gameDispose?.();
     disposed = true;
-    compact.removeEventListener('change', render);
     root.removeEventListener('click', onClick);
   }
   dispose.refreshProgress = () => { progress = readFive(); if (!inGame) render(); };

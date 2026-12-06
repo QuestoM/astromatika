@@ -98,7 +98,10 @@ async function play(page) {
   await page.locator('.ty-reader .ty-correct').first().waitFor();
   for (const mode of Object.keys(research)) {
     await page.goto(site.base + '/#' + mode);
-    await page.locator('[data-rq=start]').click();
+    if (['class-clock','class-measure'].includes(mode)) {
+      await page.locator('[data-rq=topics]').click();
+      await page.locator('[data-route=""]').click();
+    } else await page.locator('[data-rq=start]').click();
     await page.locator('.rq-play').waitFor();
     const choices = page.locator('[data-rq=choices]');
     if (await choices.isVisible()) await choices.click();

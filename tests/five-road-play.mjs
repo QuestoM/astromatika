@@ -106,6 +106,9 @@ export async function checkFiveRoad(browser, base, profile = {}) {
     await activate(page.locator('dialog[open] .ap-close'));
     await activate(page.locator('a.five-road-entry'));
     await page.locator('[data-fr-screen="map"]').waitFor();
+    const play = page.locator('[data-fr-play]');
+    assert.equal(await play.getAttribute('href'),'#five/linear/play/1','a first visit launches a real first chapter');
+    assert.equal(await page.locator('[data-fr-game]').count(),3,'show three routes at a time on every size');
     const seen = await page.locator('[data-fr-game]').evaluateAll(nodes => nodes.map(n=>n.dataset.frGame));
     const pager=page.locator('[data-fr-page]');
     if(await pager.count()) {
@@ -117,6 +120,7 @@ export async function checkFiveRoad(browser, base, profile = {}) {
     await activate(page.locator('[data-fr-game="balance"]'));
     await page.locator('[data-fr-screen="levels"]').waitFor();
     assert.equal(await page.locator('[data-fr-level][data-open="true"]').count(),1);
+    assert.equal(await page.locator('[data-fr-recommended]').getAttribute('data-fr-level'),'1');
     const advanced=page.locator('[data-fr-level="3"]');
     assert.match(await advanced.innerText(),/משוואה/);
     await activate(advanced);
