@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { science } from '../science-tracks.js';
 import { scenario } from '../science-engine.js';
-import { physicsLevels } from '../physics-progression.js';
 
 export async function checkPhysicsUnlock(a, b, base) {
   const key = 'astromatika.physics.v1';
@@ -15,7 +14,7 @@ export async function checkPhysicsUnlock(a, b, base) {
   await a.locator('[data-journey-stations][href="#physics/map/1/stations"]').click();
   await a.locator('[data-station="inertia"]').waitFor();
   const initial = await a.locator('[data-station]').evaluateAll(nodes => nodes.map(node => node.dataset.station));
-  assert.deepEqual(initial, physicsLevels[0].ids);
+  assert.deepEqual(initial, ['inertia', 'lever-balance', 'wave-rope', 'thermal-particles', 'electric-loop']);
   assert.equal(await a.locator('[data-station].sc-locked').count(),0);
   await a.goBack();
   await a.locator('[data-chapter="2"]').click();
