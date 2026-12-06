@@ -37,6 +37,7 @@ export async function checkScienceJourneys(browser, base, device = {}) {
   }
   async function openMap(area) {
     await page.goto(base + '#' + area + '/map');
+    await atlas.locator('[data-chapter][href="#' + area + '/map/1"]').waitFor();
     await launch.waitFor();
   }
   async function afterLayout() {

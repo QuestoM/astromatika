@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { science } from '../science-tracks.js';
 import { scenario } from '../science-engine.js';
+import { physicsLevels } from '../physics-progression.js';
 
 export async function checkPhysicsUnlock(a, b, base) {
   const key = 'astromatika.physics.v1';
@@ -11,13 +12,14 @@ export async function checkPhysicsUnlock(a, b, base) {
   await a.emulateMedia({ reducedMotion:'reduce' });
   await a.goto(base + '/#physics');
   await a.locator('[data-seals="0"]').waitFor();
-  await a.locator('[data-journey-stations]').click();
+  await a.locator('[data-journey-stations][href="#physics/map/1/stations"]').click();
+  await a.locator('[data-station="inertia"]').waitFor();
   const initial = await a.locator('[data-station]').evaluateAll(nodes => nodes.map(node => node.dataset.station));
-  assert.equal(new Set(initial).size,5);
+  assert.deepEqual(initial, physicsLevels[0].ids);
   assert.equal(await a.locator('[data-station].sc-locked').count(),0);
   await a.goBack();
   await a.locator('[data-chapter="2"]').click();
-  await a.locator('[data-journey-stations]').click();
+  await a.locator('[data-journey-stations][href="#physics/map/2/stations"]').click();
   await a.locator('[data-station=free-fall].sc-locked').click();
   await phase(a, 'locked').waitFor();
   await b.goto(direct);
@@ -53,7 +55,7 @@ export async function checkPhysicsUnlock(a, b, base) {
   await b.goto(base + '/#physics');
   await b.locator('[data-seals="1"]').waitFor();
   await b.locator('[data-chapter="2"]').click();
-  await b.locator('[data-journey-stations]').click();
+  await b.locator('[data-journey-stations][href="#physics/map/2/stations"]').click();
   await b.locator('[data-station=free-fall]:not(.sc-locked)').waitFor();
   await b.goto(base + '/#physics/collision');
   await phase(b, 'locked').waitFor();

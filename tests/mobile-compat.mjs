@@ -370,7 +370,7 @@ async function science(page, base, portrait, landscape, chromiumTouch) {
   await page.locator('.sc-map').waitFor();
   await fits(page, 'physics atlas');
   await tap(page, '[data-chapter="2"]');
-  await tap(page, '[data-journey-stations]');
+  await tap(page, '[data-journey-stations][href="#physics/map/2/stations"]');
   await tap(page, '[data-station="free-fall"]');
   await page.locator('.sc-app[data-phase="locked"]').waitFor();
   await fits(page, 'locked physics station');
