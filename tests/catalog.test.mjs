@@ -1,10 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { extname } from 'node:path';
 import { areas, gameHref, gamesIn, tracks } from '../catalog.js';
 import { MORSE } from '../morse.js';
 
 const root = new URL('../', import.meta.url);
+
+test('shipped raster artwork is encoded as WebP or JPEG', () => {
+  const assets = readdirSync(new URL('assets/', root), { recursive: true }).map(path => 'assets/' + path);
+  const entries = readdirSync(root).filter(name => /\.(?:html|js|css)$/i.test(name));
+
+  function checkRaster(format, bytes, name) {
+    if (format === 'webp') {
+      assert.equal(bytes.toString('ascii', 0, 4), 'RIFF', name);
+      assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', name);
+    } else {
+      assert.ok(format === 'jpg' || format === 'jpeg', 'Expected WebP or JPEG artwork: ' + name);
+      assert.deepEqual([...bytes.subarray(0, 3)], [0xff, 0xd8, 0xff], name);
+    }
+  }
+
+  for (const name of [...entries, ...assets]) {
+    const format = extname(name).slice(1).toLowerCase();
+    if (/^(?:webp|jpe?g|png|apng|gif|avif|bmp|tiff?|ico)$/.test(format)) {
+      checkRaster(format, readFileSync(new URL(name, root)), name);
+    } else if (/^(?:html|js|css|svg)$/.test(format)) {
+      const source = readFileSync(new URL(name, root), 'utf8');
+      for (const [, mime, payload] of source.matchAll(/data:image\/([\w.+-]+);base64,([a-z\d+/=]+)/gi)) {
+        if (mime !== 'svg+xml') checkRaster(mime.toLowerCase(), Buffer.from(payload, 'base64'), name);
+      }
+    }
+  }
+});
+
 function assertSiblingIds(items) {
   assert.equal(new Set(items.map((item) => item.id)).size, items.length);
   for (const item of items) assert.match(item.id, /^[a-z][a-z0-9-]*$/);
