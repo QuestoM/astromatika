@@ -7,7 +7,7 @@ import { mergeKnowledge } from './knowledge-progress.js';
 import { foundIds } from './secret-progress.js';
 import { bestCorrect } from './research-score.js';
 import { foundationPhases } from './morse-intro.js';
-import { lessonPhases } from './science-engine.js?v=4';
+import { lessonPhases } from './science-engine.js?v=5';
 
 const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times'];
 export const PROGRESS_KEYS = Object.freeze(domainNames.map((name) => 'astromatika.' + name + '.v1'));

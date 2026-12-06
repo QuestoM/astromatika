@@ -54,7 +54,7 @@ test('every scientific instrument and discovery is reachable and sourced', () =>
   }
   assert.equal(
     scenes.reduce((n, s) => n + s.challenges.length, 0),
-    300,
+    317,
   );
 });
 test('comparison requires target setup, a committed prediction and complete measurement B', () => {

@@ -145,10 +145,21 @@ function drawRope(ctx, p, t) {
     beadY = base - 119 * ropeWave(p.frequency, beadX, t, p.speed).displacement;
   dashed(ctx, x0 + beadX * scale, 147, x0 + beadX * scale, 280, '#c8a782');
   orb(ctx, x0 + beadX * scale, beadY, 11, peach);
-  const end = x0 + model.wavelength * scale;
-  line(ctx, x0, 101, end, 101, lilac, 3);
-  for (const x of [x0, end]) line(ctx, x, 91, x, 111, lilac, 3);
-  text(ctx, 'אורך גל ' + fmt(model.wavelength, 2) + ' מ׳', (x0 + end) / 2, 74, chalk, 24);
+  // Mark actual neighbouring crests. If a long wave has only one visible
+  // crest, the ends of a full cycle still have the same displacement.
+  const firstCrest = (p.speed * t + model.wavelength / 4) % model.wavelength;
+  const startMeter = firstCrest + model.wavelength <= 8 ? firstCrest : 0;
+  const ends = [startMeter, startMeter + model.wavelength];
+  const [left, right] = ends.map(m => x0 + m * scale);
+  line(ctx, left, 101, right, 101, lilac, 4);
+  for (const m of ends) {
+    const x = x0 + m * scale, y = base - 119 * ropeWave(p.frequency, m, t, p.speed).displacement;
+    dashed(ctx, x, 101, x, 313, '#8d84ac');
+    line(ctx, x, 94, x, 109, lilac, 4);
+    circle(ctx, x, y, 6, lilac);
+    line(ctx, x, 305, x, 314, lilac, 4);
+  }
+  text(ctx, 'אורך גל ' + fmt(model.wavelength, 2) + ' מ׳', (left + right) / 2, 72, chalk, 24);
   for (let m = 0; m <= 8; m++) {
     const x = x0 + m * scale;
     line(ctx, x, 312, x, 322, dim, 2);
@@ -167,6 +178,10 @@ function drawSound(ctx, p, t) {
     real = t / soundTimeScale,
     m = soundPulse(mediums[p.medium], real, p.distance);
   const y = 193;
+  const clock = m.arrived ? m.arrival : real;
+  roundBox(ctx, 102, 18, 201, 68, 12, '#162c3e', '#638394');
+  text(ctx, m.arrived ? 'זמן הגעה' : 'מאז השידור', 202, 37, chalk, 19);
+  text(ctx, fmt(clock, 2) + ' שנ׳', 202, 66, m.arrived ? mint : peach, 29);
   if (p.medium !== 2) {
     for (let row = 0; row < 6; row++)
       for (let j = 1; j < 45; j++) {
@@ -205,7 +220,8 @@ function drawSound(ctx, p, t) {
   line(ctx, rx, 121, rx, 263, '#8a9bb4', 3);
   roundBox(ctx, rx - 20, 95, 40, 30, 8, m.arrived ? '#92e5bb' : '#384a60', '#a6b4c6');
   circle(ctx, rx, 109, 6, m.arrived ? '#e0ffe8' : '#122638');
-  text(ctx, m.arrived ? 'הגיע!' : 'מקלט', rx, 81, m.arrived ? mint : dim, 24);
+  text(ctx, 'רמקול', 62, 277, peach, 21);
+  text(ctx, m.arrived ? 'הגיע!' : 'מקלט', rx, 277, m.arrived ? mint : dim, 24);
   if (m.speed && m.front <= 420 && t > 0) {
     const x = start + m.front * scale;
     line(ctx, x, 121, x, 266, '#ffbe8b', 3);
@@ -245,6 +261,17 @@ function drawMirror(ctx, p, t) {
   const rev = { x: -m.incoming.x, y: -m.incoming.y };
   angleArc(ctx, x, y, 49, rev, m.normal, peach);
   angleArc(ctx, x, y, 63, m.normal, m.outgoing, mint);
+  for (const [direction, value, color, labelX] of [
+    [rev, m.incidence, peach, 280], [m.outgoing, m.reflection, mint, 510],
+  ]) {
+    const midAngle = Math.atan2(direction.y + m.normal.y, direction.x + m.normal.x);
+    const radius = direction === rev ? 49 : 63;
+    const sx = x + radius * Math.cos(midAngle), sy = y + radius * Math.sin(midAngle);
+    const edge = labelX + (labelX < x ? 30 : -30);
+    line(ctx, sx, sy, edge, 211, color, 1.5);
+    roundBox(ctx, labelX - 31, 195, 62, 32, 8, '#14253b', color);
+    text(ctx, fmt(value, 0) + '°', labelX, 211, color, 22);
+  }
   // A moving trace distinguishes incident and reflected paths; its speed is illustrative.
   const f = (t / 3) % 1;
   const dot = f < 0.5 ? point(m.incoming, -221 * (1 - 2 * f)) : point(m.outgoing, 226 * (f * 2 - 1));
@@ -278,6 +305,7 @@ function drawCircuit(ctx, p, t) {
   line(ctx, 491, top, 550, closed ? top : top - 38, chalk, 5);
   circle(ctx, 491, top, 6, lilac);
   circle(ctx, 550, top, 6, lilac);
+  text(ctx, closed ? 'מפסק סגור' : 'מפסק פתוח', 537, 40, chalk, 21);
   stroke(
     ctx,
     [
@@ -323,8 +351,11 @@ function drawCircuit(ctx, p, t) {
   const sensor = 544;
   line(ctx, sensor, 266, sensor, 296, lilac, 3);
   if (closed) arrow(ctx, sensor - 12, 317, sensor - 67, 317, peach, 3);
-  text(ctx, 'מטען שעבר במד', 374, 350, dim, 21);
-  text(ctx, fmt(m.current * t, 1) + ' C', 541, 350, chalk, 24);
+  roundBox(ctx, 282, 148, 236, 87, 12, '#19333e', '#678e8d');
+  text(ctx, 'זרם ברגע זה', 400, 171, dim, 19);
+  text(ctx, fmt(m.current, 2) + ' A', 400, 209, chalk, 31);
+  text(ctx, 'מטען שעבר במד', 363, 351, dim, 21);
+  text(ctx, fmt(m.current * t, 1) + ' C', 547, 351, chalk, 26);
 }
 function drawCompass(ctx, p) {
   sky(ctx, '#182d42', '#294059');
@@ -351,6 +382,14 @@ function drawCompass(ctx, p) {
   }
   circle(ctx, px, py, 32, '#f0e5cd', '#9ba8ae', 4);
   circle(ctx, px, py, 25, null, '#a9a6a2', 1.4);
+  // This mark stays on the instrument housing as the needle turns.
+  line(ctx, px, py - 31, px, py - 23, '#665d54', 3);
+  if (p.current !== 0) {
+    dashed(ctx, px, py - 49, px, py - 32, '#f3d49c');
+    ctx.beginPath();
+    ctx.arc(px, py, 41, -Math.PI / 2, -Math.PI / 2 + b.bearing * DEG, b.bearing < 0);
+    ctx.strokeStyle = '#ffd491'; ctx.lineWidth = 3; ctx.stroke();
+  }
   const angle = b.bearing * DEG,
     dx = Math.sin(angle),
     dy = -Math.cos(angle),
@@ -377,6 +416,9 @@ function drawCompass(ctx, p) {
   circle(ctx, px, py, 3, '#eee4c2');
   arrow(ctx, 112, 187, 112, 104, peach, 4);
   text(ctx, 'צפון', 112, 78, chalk, 24);
+  roundBox(ctx, 542, 130, 208, 84, 11, '#203448', '#708b97');
+  text(ctx, 'סטייה מהצפון', 646, 152, dim, 19);
+  text(ctx, fmt(Math.abs(b.bearing)) + '°', 646, 186, chalk, 29);
   text(ctx, p.current === 0 ? 'אין זרם' : p.current > 0 ? 'זרם אלייך' : 'זרם פנימה', wx, 365, peach, 22);
 }
 const liquidNames = ['מים', 'שמן'];
@@ -411,6 +453,7 @@ function drawPressure(ctx, p) {
     line(ctx, x - 12, ry, x, ry, dim, 2);
     text(ctx, String(d), x - 32, ry + 6, dim, 19);
   }
+  dashed(ctx, x, probeY, probeX - 18, probeY, '#e6ede7');
   dashed(ctx, probeX, 39, probeX, probeY, '#e0dbb7');
   const pressure = waterPressure(p.depth, water ? 1000 : 800),
     l = (pressure / 117720) * 43;
@@ -433,6 +476,9 @@ function drawPressure(ctx, p) {
   orb(ctx, probeX, probeY, 17, '#f0c68a');
   text(ctx, liquidNames[p.liquid], x + w - 54, y + 36, chalk, 23);
   text(ctx, 'עומק במטרים', x, 358, dim, 21);
+  roundBox(ctx, 272, 329, 369, 55, 10, '#1d3343', '#7d9eaa');
+  text(ctx, 'תוספת לחץ בעומק הזה', 514, 357, chalk, 18);
+  text(ctx, fmt(pressure / 1000) + ' kPa', 345, 357, '#ffe1a6', 24);
 }
 function drawCharges(ctx, p) {
   sky(ctx, '#232a46', '#313b5c');
@@ -461,7 +507,9 @@ function drawCharges(ctx, p) {
   line(ctx, x1, 90, x2, 90, lilac, 2);
   for (const x of [x1, x2]) line(ctx, x, 83, x, 97, lilac, 3);
   text(ctx, fmt(p.distance, 2) + ' מ׳', 400, 68, chalk, 25);
-  text(ctx, f > 0 ? 'דחייה' : 'משיכה', 400, 354, dim, 23);
+  roundBox(ctx, 209, 324, 382, 54, 11, '#24344d', '#9186a3');
+  text(ctx, f > 0 ? 'דחייה מכל צד' : 'משיכה מכל צד', 474, 351, chalk, 21);
+  text(ctx, fmt(Math.abs(f) * 1000) + ' mN', 301, 351, '#ffdbb1', 25);
 }
 
 const challenge = (setup, target, task, predict, choices, answer, why, hint) => ({
@@ -590,9 +638,9 @@ export const phenomenaScenes = [
     readout(p, t) {
       const m = soundPulse(mediumValue(p), t / soundTimeScale, p.distance);
       return m.speed
-        ? (m.arrived ? 'הקול הגיע' : 'זמן הגעה צפוי') +
+        ? (m.arrived ? 'הקול הגיע' : 'מאז השידור') +
             ' · ' +
-            fmt(m.arrival, 2) +
+            fmt(m.arrived ? m.arrival : t / soundTimeScale, 2) +
             ' שנ׳ · ' +
             m.speed +
             ' מ׳/שנ׳'

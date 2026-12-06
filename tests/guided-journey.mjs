@@ -1,3 +1,4 @@
+import { finishFirstReading } from './physics-observations-play.mjs';
 // Exercise the published entry points on two browsers signed in to the same new learner.
 import assert from 'node:assert/strict';
 import { science } from '../science-tracks.js';
@@ -131,11 +132,11 @@ async function setPulse(page, target, touch) {
   assert.equal(Number(await slider.inputValue()), target, 'The learner set the displayed control');
 }
 
-async function solveMission(page, scene, touch, guided) {
+async function solveIndependentMission(page, scene, touch) {
   await scienceAction(page, 'play', touch);
   const run = (await physics(page)).run;
   const planned = scenario(scene, run);
-  assert.equal(run.guided, guided);
+  assert.equal(run.guided, false);
   if (run.phase === 'tune') {
     await setPulse(page, planned.b.pulse, touch);
     await scienceAction(page, 'predict', touch);
@@ -146,7 +147,7 @@ async function solveMission(page, scene, touch, guided) {
   const record = await physics(page);
   assert.equal(record.run.id, run.id);
   assert.equal(record.history.at(-1).correct, true);
-  assert.equal(record.history.at(-1).assisted, guided);
+  assert.equal(record.history.at(-1).assisted, false);
   return record;
 }
 
@@ -194,6 +195,7 @@ export async function checkGuidedJourney(desktop, phone, base) {
   await scienceAction(desktop, 'lesson-observe', false);
   await sciencePhase(desktop, 'lesson-observe');
   await scienceAction(desktop, 'play', false);
+  await finishFirstReading(desktop, sceneId);
   await sciencePhase(desktop, 'lesson-change');
   await setPulse(desktop, scenario(scene, { index: 0 }).b.pulse, false);
   await scienceAction(desktop, 'lesson-run', false);
@@ -222,13 +224,18 @@ export async function checkGuidedJourney(desktop, phone, base) {
     0,
     'Completing the walk-through grants no independent success',
   );
-  const coached = await solveMission(phone, scene, true, true);
-  assert.deepEqual(coached.clean, []);
+  const applied = await solveIndependentMission(phone, scene, true);
+  assert.equal(scene.challenges[applied.run.index].kind, 'transfer');
+  assert.deepEqual(applied.clean, [applied.run.index]);
+  assert.equal(applied.mastered, false);
   await scienceAction(phone, 'next', true);
   await sciencePhase(phone, 'observe');
-  const independent = await solveMission(phone, scene, true, false);
-  assert.notEqual(independent.run.index, coached.run.index);
-  assert.deepEqual(independent.clean, [independent.run.index]);
+  const independent = await solveIndependentMission(phone, scene, true);
+  const mystery = scenario(scene, independent.run);
+  assert.equal(mystery.challenge.kind, 'mystery');
+  assert.notDeepEqual(mystery.a, mystery.b);
+  assert.deepEqual(new Set(independent.clean), new Set([applied.run.index, independent.run.index]));
+  assert.equal(independent.mastered, true);
 
   await go(phone, base, 'home');
   await activate(phone.locator('.st-knowledge-link:visible').first(), true);
@@ -249,6 +256,7 @@ export async function checkGuidedJourney(desktop, phone, base) {
   await knowledgeStage(desktop, 'first-retry');
   assert.equal((await physics(desktop)).history.at(-1).id, independent.run.id);
   assert.deepEqual((await physics(desktop)).clean, independent.clean);
+  assert.equal((await physics(desktop)).mastered, true);
   assert.equal(
     await desktop.locator('academy-header .av-mute:visible').getAttribute('aria-pressed'),
     'true',

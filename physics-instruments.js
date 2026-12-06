@@ -7,6 +7,37 @@ import { sky, text } from './space-art.js';
 const fmt = (n) => String(Number(n.toFixed(2)));
 const duration = 4;
 const sourceLabel = 'OpenStax · College Physics';
+// Two pure tones with the graph's frequencies and relative amplitudes form
+// the physical beat. A short fade avoids adding a click to either endpoint.
+function hearTuningForks(context, parameters, onEnd) {
+  const start = context.currentTime;
+  const stop = start + 2;
+  const output = context.createGain();
+  output.gain.setValueAtTime(0, start);
+  output.gain.linearRampToValueAtTime(0.075, start + 0.025);
+  output.gain.setValueAtTime(0.075, stop - 0.025);
+  output.gain.linearRampToValueAtTime(0, stop);
+  output.connect(context.destination);
+  const forks = [[440, 1], [440 + parameters.difference, parameters.amplitude]].map(([frequency, gain]) => {
+    const oscillator = context.createOscillator(), level = context.createGain();
+    oscillator.frequency.value = frequency;
+    level.gain.value = gain;
+    oscillator.connect(level).connect(output);
+    oscillator.start(start);
+    oscillator.stop(stop);
+    return { oscillator, level };
+  });
+  forks[1].oscillator.onended = onEnd;
+  return () => {
+    for (const { oscillator, level } of forks) {
+      oscillator.onended = null;
+      oscillator.stop();
+      oscillator.disconnect();
+      level.disconnect();
+    }
+    output.disconnect();
+  };
+}
 const controlsFor = (data) =>
   data.dials.map(([id, label, values, unit, initial]) => ({
     id,
@@ -78,7 +109,7 @@ function instrument(id, data) {
       target,
       task,
       predict: i === 4 ? data.transferQuestion : meterQuestion,
-      ...(i === 4 ? {choiceOrder: data.transferOrder} : {}),
+      ...(i === 4 ? {kind: 'transfer', choiceOrder: data.transferOrder} : {}),
       choices,
       answer,
       hint: i === 4 ? data.transferHint : data.idea,
@@ -109,6 +140,14 @@ function instrument(id, data) {
       why: 'ההגדרה הייתה ' + o.label + '. ' + data.idea,
     });
   }
+  // A first reading can show just the instrument. The same state drives the
+  // regular numeric summary on all the other experiment screens.
+  function drawObservation(ctx, p, t) {
+    const value = model(p, t);
+    sky(ctx, '#152b43', '#183745');
+    benchDrawings[id](ctx, p, t, value);
+    return value;
+  }
   return {
     id,
     title: data.title,
@@ -120,11 +159,11 @@ function instrument(id, data) {
     fact: { text: data.fact, source: sourceLabel, url: data.url },
     challenges,
     readout: reading,
+    drawObservation,
     ...(id === 'echo-ranging' ? { audioArrival: (p) => 4 * model(p, 0).delay } : {}),
+    ...(id === 'tuning-beats' ? { audition: { label: 'להאזנה לקולנים', play: hearTuningForks } } : {}),
     draw(ctx, p, t) {
-      sky(ctx, '#152b43', '#183745');
-      const v = model(p, t);
-      benchDrawings[id](ctx, p, t, v);
+      const v = drawObservation(ctx, p, t);
       text(ctx, mainReading(v), 400, 324, '#ffe09b', 24);
       text(ctx, secondary(id, v).replace(/^ · /, '') || data.detail, 400, 365, '#c8e9e3', 17);
     },

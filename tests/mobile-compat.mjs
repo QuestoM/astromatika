@@ -1,3 +1,4 @@
+import { checkPhoneObservation } from './physics-observations-play.mjs';
 import { checkConceptHelp } from './science-concepts-play.mjs';
 import { checkScienceJourneys } from './science-journey-play.mjs';
 import { checkPassportArt } from './passport-art-play.mjs';
@@ -560,6 +561,7 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
       morse: () => morse(page, base, portrait, landscape, engine === chromium),
       research: () => research(page, base, portrait, landscape),
       vocabulary: () => checkVocabulary(browser, base, descriptor),
+      firstReading: () => checkPhoneObservation(browser, base, descriptor),
       conceptHelp: () => checkConceptHelp(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
       scienceJourneys: () => checkScienceJourneys(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
       ...(process.env.ACADEMY_URL ? {} : {passportArt: () => checkPassportArt(browser, base, { ...descriptor, viewport: portrait, screen: portrait })}),

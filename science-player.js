@@ -6,6 +6,7 @@ import { scienceUnits, scienceUnitVoiceLines } from './science-units.js';
 import { markConcepts, mountConceptHelp } from './concept-help.js';
 import { scienceConcepts, stationConcepts, scienceConceptVoiceLines } from './science-glossary.js';
 import { scienceLessons } from './science-lessons.js';
+import { physicsObservations, observationWindow } from './physics-observations.js';
 import { scienceMapView, paintScienceMap } from './science-voyage-map.js';
 import { scienceVoyages } from './science-voyages.js';
 import { scienceFieldNotes } from './science-field-notes.js';
@@ -79,6 +80,10 @@ export function mountScience(root, api, area, scenes) {
   let scene = requestedScene && allowed(requestedScene.id) ? requestedScene : undefined;
   const demonstration = requestedScene && scenario(requestedScene, { index: 0 });
   const fieldNote = requestedScene && scienceFieldNotes[requestedScene.id];
+  const observation = isPhysics && requestedScene && physicsObservations[requestedScene.id];
+  const readingWindow = observation && observationWindow(observation.region);
+  let magnifiedReading = false;
+  let readingCaptionOpen = false;
   let book = path[0] === 'notebook',
     overlay = '',
     drawingReturn = '',
@@ -103,6 +108,7 @@ export function mountScience(root, api, area, scenes) {
     lastText = -1,
     audio = null,
     receiverBus = null,
+    endSample = null,
     heard = false;
   let freeParams = scene ? settings(scene, rec.free?.params) : {};
   let hand = null;
@@ -120,6 +126,7 @@ export function mountScience(root, api, area, scenes) {
   const $ = (s) => root.querySelector(s),
     teaching = () => lessonInProgress(rec.lesson),
     active = () => (mission && scene && !teaching() ? rec.run : null);
+  const readingInstrument = () => observation && ['reading', 'readback'].includes(rec.lesson?.phase);
   function neutralHelpOnly() {
     const run = active();
     return teaching() && rec.lesson.phase === 'check' ||
@@ -136,6 +143,7 @@ export function mountScience(root, api, area, scenes) {
     narration: (id, expanded) => explanatoryVoice.get(
       (id.startsWith('unit-') ? id : 'concept-' + id) + (expanded ? '-more' : '')),
     onOpen() {
+      stopSample();
       if (comparePlaying) {
         stopCompare();
         const playButton = $('[data-sc="compare-play"]');
@@ -315,16 +323,26 @@ export function mountScience(root, api, area, scenes) {
     if (!ctx) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const k = Math.min(w / 800, h / 400, (sharedScale ?? Infinity) * dpr);
+    const mainLesson = canvas.classList.contains('sc-instrument') && teaching() && !overlay;
+    const closeup = mainLesson && readingInstrument() && magnifiedReading;
+    const [viewX, viewY, worldWidth, worldHeight] = closeup ? readingWindow : [0, 0, 800, 400];
+    const k = Math.min(w / worldWidth, h / worldHeight, (sharedScale ?? Infinity) * dpr);
     ctx.save();
-    ctx.translate((w - 800 * k) / 2, (h - 400 * k) / 2);
+    ctx.translate((w - worldWidth * k) / 2, (h - worldHeight * k) / 2);
     ctx.scale(k, k);
+    ctx.translate(-viewX, -viewY);
     ctx.beginPath();
-    ctx.rect(0, 0, 800, 400);
+    ctx.rect(viewX, viewY, worldWidth, worldHeight);
     ctx.clip();
-    s.draw(ctx, params, at, instrumentView);
-    if (canvas.classList.contains('sc-instrument') && teaching() && !overlay) {
-      const [x, y, width, height] = scienceLessons[s.id].focus;
+    // During a ruler-reading task, leave the scale visible before displaying
+    // its written answer. The equivalent text is one tap away in the caption.
+    if (mainLesson && rec.lesson.phase === 'reading' && !readingCaptionOpen && s.drawObservation) {
+      s.drawObservation(ctx, params, at, instrumentView);
+    } else {
+      s.draw(ctx, params, at, instrumentView);
+    }
+    if (mainLesson && (!readingInstrument() || rec.lesson.readingClue || rec.lesson.phase === 'readback' || closeup)) {
+      const [x, y, width, height] = readingInstrument() ? observation.region : scienceLessons[s.id].focus;
       const locator = canvas.parentElement.querySelector('[data-sc="lesson-object"]');
       if (locator) {
         // The hit area follows the drawn object through letterboxing and screen rotation.
@@ -413,10 +431,33 @@ export function mountScience(root, api, area, scenes) {
       };
     }
   }
+  function sampleButton() {
+    const button = $('[data-sc="instrument-sample"]');
+    if (!button || !scene?.audition) return;
+    button.disabled = !!window.AstroVoice?.muted;
+    button.textContent = button.disabled ? 'הצליל מושתק' : endSample ? 'עצירת הצליל' : scene.audition.label;
+    button.setAttribute('aria-pressed', String(!!endSample));
+  }
+  function stopSample() {
+    if (!endSample) return;
+    endSample();
+    endSample = null;
+    sampleButton();
+  }
+  function toggleSample() {
+    if (endSample) return stopSample();
+    if (!scene?.audition || neutralHelpOnly() || window.AstroVoice?.muted) return;
+    window.AstroVoice?.stop();
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    const cancel = scene.audition.play(audio, valuesForFrame(), stopSample);
+    endSample = cancel;
+    audio.resume().catch(() => { if (endSample === cancel) stopSample(); });
+    sampleButton();
+  }
   function ended() {
     stop();
     if (teaching()) {
-      rec.lesson.phase = rec.lesson.phase === 'observe' ? 'change' : 'check';
+      rec.lesson.phase = rec.lesson.phase === 'observe' ? (observation ? 'reading' : 'change') : 'check';
       large = false;
       side = 'b';
     } else if (mission) {
@@ -561,6 +602,7 @@ export function mountScience(root, api, area, scenes) {
     if (goal) goal.dataset.reached = String(value === Number(goal.dataset.target));
   }
   function updateParams(patch) {
+    stopSample();
     const r = active();
     if (r && r.phase !== 'tune' || teaching() && rec.lesson.phase !== 'change') return;
     if (!r && !teaching() && scene.originControl && scene.originControl in patch) {
@@ -631,14 +673,58 @@ export function mountScience(root, api, area, scenes) {
     const compact = bench && !large && root.clientWidth <= 560 && root.clientHeight <= 560 &&
       root.clientWidth <= 1.29 * root.clientHeight;
     if (!compact) taskReading = false;
+    const panel = v.closest('.sc-panel');
+    const choices = panel.querySelector('.sc-actions [data-choice]');
+    bench?.classList.remove('sc-quiz-preview', 'sc-quiz-sheet');
     bench?.classList.toggle('sc-task-reading', taskReading);
     if (!taskReading) bench?.classList.remove('sc-task-only');
     delete n.dataset.expand;
     const previous = n.firstElementChild, next = n.lastElementChild, status = n.querySelector('span');
     previous.hidden = false;
+    next.hidden = false;
     status.hidden = false;
     next.textContent = 'הבא ←';
     n.hidden = !taskReading;
+    if (compact && choices) {
+      // The drawing keeps its native shape. If there is not enough room for
+      // the complete question and its choices, give answering a separate sheet.
+      if (taskReading) bench.classList.add('sc-task-only', 'sc-quiz-sheet');
+      const blocks = [...tpl.content.children].map((source, index) => {
+        const block = source.cloneNode(true);
+        block.dataset.block = index;
+        return block;
+      });
+      m.replaceChildren(...blocks);
+      const actions = choices.parentElement;
+      const fits = actions.getBoundingClientRect().bottom <= panel.getBoundingClientRect().bottom - 1 &&
+        m.scrollHeight <= m.clientHeight + 1;
+      if (!taskReading && !fits) {
+        bench.classList.add('sc-quiz-preview');
+        n.hidden = false;
+        n.dataset.expand = '';
+        previous.hidden = status.hidden = true;
+        next.disabled = false;
+        next.textContent = 'לבחירת תשובה ←';
+        // Show the question or specific clue under the instrument. A paragraph
+        // that cannot fit in full is always available on the answer sheet.
+        while (m.lastElementChild && m.scrollHeight > m.clientHeight + 1) m.lastElementChild.remove();
+        showBlocks(v, [...m.children]);
+        m.replaceChildren();
+        return;
+      }
+      m.replaceChildren();
+      const sheets = taskReading ? paginateBlocks(m, blocks) : [blocks];
+      readPage = clampPage(readPage, sheets.length);
+      showBlocks(v, sheets[readPage] || []);
+      if (taskReading) {
+        previous.disabled = false;
+        previous.textContent = readPage ? '→ הקודם' : '↩ חזרה לניסוי';
+        next.hidden = status.hidden = sheets.length <= 1;
+        next.disabled = readPage >= sheets.length - 1;
+        status.textContent = readPage + 1 + ' / ' + sheets.length;
+      }
+      return;
+    }
     let list = paginateBlocks(m, tpl.content.children);
     if (list.length > 1) {
       n.hidden = false;
@@ -714,7 +800,7 @@ export function mountScience(root, api, area, scenes) {
     );
   }
   function stationHead(name) {
-    const tourPart = teaching() && {intro:1, landmark:1, observe:2, change:3, repeat:3, check:4, explain:4}[rec.lesson.phase];
+    const tourPart = teaching() && {intro:1, landmark:1, observe:2, reading:2, readback:2, change:3, repeat:3, check:4, explain:4}[rec.lesson.phase];
     const partNames = ['מכירות את המכשיר', 'מודדות פעם אחת', 'משנות ומודדות', 'משוות תוצאות'];
     return (
       '<header class="sc-station-head"><a href="' +
@@ -746,7 +832,7 @@ export function mountScience(root, api, area, scenes) {
     compareClock = null;
   }
   function canReviewFirst() {
-    return teaching() ? rec.lesson.phase === 'change' : mission && ['tune', 'predict'].includes(rec.run?.phase);
+    return teaching() ? ['reading', 'change'].includes(rec.lesson.phase) : mission && ['tune', 'predict'].includes(rec.run?.phase);
   }
   function openFirstReading() {
     if (!scene || !canReviewFirst()) return;
@@ -886,6 +972,11 @@ export function mountScience(root, api, area, scenes) {
   function placeConceptMarker() {
     const marker = $('.concept-point'), view = $('.sc-view'), anchor = stationGlossary()?.anchor;
     if (!marker || !view) return;
+    if (readingInstrument()) {
+      // Keep the magnified evidence clear. The concept remains in the caption.
+      marker.classList.remove('at-object');
+      return;
+    }
     if (!anchor) return;
     const rect = view.getBoundingClientRect();
     const {width, height} = rect;
@@ -912,10 +1003,17 @@ export function mountScience(root, api, area, scenes) {
     const r = active(),
       playable = teaching() ? ['observe','repeat'].includes(rec.lesson.phase) : !r || ['observe', 'reveal'].includes(r.phase),
       free = !r && !teaching();
+    const readingQuestion = observation && rec.lesson?.phase === 'reading';
+    const measurement = '<output class="sc-reading" aria-live="off"></output>' +
+      (scene.audition && !neutralHelpOnly() && (window.AudioContext || window.webkitAudioContext) ?
+        btn('instrument-sample', scene.audition.label, false, 'class="sc-review-first" aria-pressed="false"') : '') +
+      (canReviewFirst() ? btn('review-first', 'עיון במדידה א׳', false, 'class="sc-review-first"') : '');
     const sensor = teaching() ? ({
       intro: 'לפני ההפעלה',
       landmark: 'לפני ההפעלה',
       observe: 'מדידה ראשונה',
+      reading: 'סוף המדידה הראשונה',
+      readback: 'סוף המדידה הראשונה',
       change: 'תצוגה מקדימה',
       repeat: 'מדידה ב׳',
       explain: 'מדידה ב׳',
@@ -943,17 +1041,22 @@ export function mountScience(root, api, area, scenes) {
       (free && scene.holdControl
         ? '<button type="button" class="sc-thrust" data-hand aria-label="החזיקי לדחיפה בעכבר או במקש הרווח, ושחררי לגלישה" aria-pressed="false">החזיקי לדחיפה</button>'
         : '') +
-      '<button type="button" class="sc-enlarge" data-sc="enlarge" aria-label="' +
+      (readingInstrument() && readingWindow[2] < 755 && !large
+        ? btn('reading-zoom', magnifiedReading ? '↙' : '⌕', false, 'class="sc-enlarge" aria-pressed="' + magnifiedReading +
+          '" aria-label="' + (magnifiedReading ? 'חזרה לאיור השלם' : 'הגדלת אזור המדידה') + '"')
+        : '<button type="button" class="sc-enlarge" data-sc="enlarge" aria-label="' +
         (large ? 'חזרה למכשירים' : 'הגדלת התצוגה') + '">' +
-        (large && teaching() ? '↙ חזרה לסיור' : large ? '↙' : '⛶') + '</button>' +
+        (large && teaching() ? '↙ חזרה לסיור' : large ? '↙' : '⛶') + '</button>') +
       '</div>' +
       '<div class="sc-sensor"><div class="sc-sensor-body">' + (teaching() && ['check','explain'].includes(rec.lesson.phase)
         ? '<div class="sc-sides" role="group" aria-label="בחרי איזו מדידה להציג במכשיר">' +
           btn('side-a', 'לפני השינוי', false, 'aria-pressed="' + (side === 'a') + '"') +
           btn('side-b', 'אחרי השינוי', false, 'aria-pressed="' + (side === 'b') + '"') +
           btn('compare', 'שתיהן יחד', false, 'aria-label="השוואת שתי ההרצות יחד"') + '</div>'
-        : '<b>' + sensor + '</b>') + '<output class="sc-reading" aria-live="off"></output>' +
-      (canReviewFirst() ? btn('review-first', 'עיון במדידה א׳', false, 'class="sc-review-first"') : '') + '</div>' + conceptMarker() + '</div>' +
+        : '<b>' + sensor + '</b>') + (readingQuestion
+          ? btn('reading-caption', 'המדידה במילים', false, 'class="sc-review-first" aria-controls="sc-measurement-words" aria-expanded="' + readingCaptionOpen + '"') +
+            '<span id="sc-measurement-words"' + (readingCaptionOpen ? '' : ' hidden') + '>' + measurement + '</span>'
+          : measurement) + '</div>' + conceptMarker() + '</div>' +
       (free
         ? '<label class="sc-scrub"><span>מהלך ההדמיה</span><input dir="ltr" type="range" data-scrub min="0" max="100" step="1" value="0" aria-label="מהלך ההדמיה באחוזים"></label>'
         : '') +
@@ -978,6 +1081,8 @@ export function mountScience(root, api, area, scenes) {
   }
   function replayLesson() {
     stop(true);
+    magnifiedReading = false;
+    readingCaptionOpen = false;
     if (rec.run && !rec.run.scored) rec.run.helped = true;
     rec.lesson = startLesson(scene, true);
     t = 0;
@@ -1004,6 +1109,16 @@ export function mountScience(root, api, area, scenes) {
       return panel(fieldNote.object, p(fieldNote.landmark), btn('lesson-observe', 'מה לחפש במדידה?', true));
     if (phase === 'observe')
       return panel('במה להתבונן?', p(look), btn('play', playing ? 'השהיה' : reduced.matches ? 'הציגי את סוף המדידה' : 'התחילי מדידה ראשונה', true));
+    if (phase === 'reading' && observation) {
+      const help = rec.lesson.readingClue ? '<p class="sc-field-clue" role="status">' + esc(observation.clue) + '</p>'
+        : btn('reading-clue', 'איפה להסתכל?', false, 'class="sc-reading-help"');
+      return panel('קוראות את המכשיר', p(observation.prompt) + help,
+        (observation.displayChoices || observation.choices).map((choice, index) => btn('reading-answer', measured(choice), false,
+          'data-choice="' + index + '"' + (observation.displayChoices ? ' aria-label="' + esc(observation.choices[index]) + '"' : '') +
+          (index === rec.lesson.readingMiss ? ' disabled' : ''))).join(''));
+    }
+    if (phase === 'readback' && observation)
+      return panel('כך רואים את זה', p(observation.explain), btn('reading-next', 'לשנות ולמדוד שוב', true));
     if (phase === 'change')
       return panel('כווני למדידה השנייה', p(change) + changed.map((c) => controlMarkup(c, rec.lesson.params[c.id], b[c.id])).join(''),
         btn('lesson-run', lessonRunLabel(), true));
@@ -1028,7 +1143,8 @@ export function mountScience(root, api, area, scenes) {
       return panel(
         r.guided ? 'ניסוי עם ' + meta.host : c.kind === 'mystery' ? 'תעלומת המדידה' : 'חיזוי עצמאי',
         p(c.kind === 'mystery' ? c.task : c.predict) +
-          p('במדידה הראשונה · ' + changed.map(v => v.label + ' ' + labelValue(v, a[v.id])).join(' · ')),
+          p('במדידה הראשונה · ' + (c.kind === 'mystery' ? measured(c.referenceLabel)
+            : changed.map(v => v.label + ' ' + labelValue(v, a[v.id])).join(' · '))),
         btn('play', playing ? 'השהיה' : r.t > 0 ? 'המשך המדידה' : 'הפעילי מדידה א׳', true),
       );
     if (r.phase === 'tune')
@@ -1043,8 +1159,8 @@ export function mountScience(root, api, area, scenes) {
         ? p('המדידה המסתורית · ' + measured(c.observation)) + p('במדידה א׳ · ' + measured(c.referenceLabel))
         : '';
       return panel(
-        c.predict,
-        clue || (r.guided ? p(c.hint) : ''),
+        c.kind === 'mystery' ? 'מה היה הכיוון המוסתר?' : 'מה התחזית שלך?',
+        p(c.predict) + (clue || (r.guided ? p(c.hint) : '')),
         scienceChoiceOrder(c).map(i => btn('answer', measured(c.choices[i]), false, 'data-choice="' + i + '"')).join(''),
       );
     }
@@ -1284,6 +1400,7 @@ export function mountScience(root, api, area, scenes) {
   }
   function render(focus = false) {
     if (disposed) return;
+    stopSample();
     glossary.close(false);
     const locked = requestedScene && !scene;
     const phase = locked ? 'locked' : teaching() ? 'lesson-' + rec.lesson.phase : active()?.phase || 'free';
@@ -1335,6 +1452,7 @@ export function mountScience(root, api, area, scenes) {
     const crew = $('.sc-crew');
     if (crew) api.showCrew?.(crew, 'welcome', area + '-entry');
     headerActions();
+    sampleButton();
     publishVoice();
     layout();
     if (focus) {
@@ -1376,6 +1494,44 @@ export function mountScience(root, api, area, scenes) {
       const b = e.target.closest('[data-sc]');
       if (!b || b.disabled) return;
       switch (b.dataset.sc) {
+        case 'instrument-sample':
+          toggleSample();
+          break;
+        case 'reading-caption':
+          if (!observation || rec.lesson?.phase !== 'reading') break;
+          readingCaptionOpen = !readingCaptionOpen;
+          b.setAttribute('aria-expanded', String(readingCaptionOpen));
+          $('#sc-measurement-words').hidden = !readingCaptionOpen;
+          scheduleLayout();
+          break;
+        case 'reading-zoom':
+          if (!readingInstrument()) break;
+          magnifiedReading = !magnifiedReading;
+          b.setAttribute('aria-pressed', String(magnifiedReading));
+          b.setAttribute('aria-label', magnifiedReading ? 'חזרה לאיור השלם' : 'הגדלת אזור המדידה');
+          b.textContent = magnifiedReading ? '↙' : '⌕';
+          paint(true);
+          break;
+        case 'reading-clue':
+        case 'reading-answer': {
+          if (!observation || rec.lesson?.phase !== 'reading') break;
+          if (b.dataset.sc === 'reading-answer' && Number(b.dataset.choice) === observation.answer) {
+            rec.lesson.phase = 'readback';
+          } else {
+            rec.lesson.readingClue = true;
+            if (b.dataset.sc === 'reading-answer') rec.lesson.readingMiss = Number(b.dataset.choice);
+          }
+          persist();
+          render(true);
+          break;
+        }
+        case 'reading-next':
+          if (rec.lesson?.phase !== 'readback') break;
+          magnifiedReading = false;
+          rec.lesson.phase = 'change';
+          persist();
+          render(true);
+          break;
         case 'rotate-view':
           instrumentView?.rotate();
           paint(true);
@@ -1456,6 +1612,8 @@ export function mountScience(root, api, area, scenes) {
           }
           fitPanel(move);
           paint(true);
+          if (move === 'expand' && $('.sc-quiz-sheet')) $('.sc-panel h2')?.focus({preventScroll:true});
+          if (move === 'summary' && $('.sc-quiz-preview')) $('[data-sc="read-next"]')?.focus({preventScroll:true});
           break;
         }
         case 'enlarge':
@@ -1641,6 +1799,7 @@ export function mountScience(root, api, area, scenes) {
     opt,
   );
   const suspend = () => {
+    stopSample();
     if (hand) {
       stop(true);
       render();
@@ -1663,9 +1822,20 @@ export function mountScience(root, api, area, scenes) {
   );
   window.addEventListener('pagehide', suspend, opt);
   window.addEventListener('academy-audio-mute', (event) => {
+    if (event.detail.muted) stopSample();
+    sampleButton();
     if (receiverBus) receiverBus.gain.setValueAtTime(Number(sound && !event.detail.muted), audio.currentTime);
     if (playing && scene?.audioArrival) publishVoice();
   }, opt);
+  window.addEventListener('academy-voice-change', () => {
+    if (window.AstroVoice?.active) stopSample();
+  }, opt);
+  document.addEventListener('click', e => {
+    if (endSample && !e.target.closest('[data-sc="instrument-sample"]')) stopSample();
+  }, {capture:true, signal:abort.signal});
+  document.addEventListener('toggle', e => {
+    if (endSample && e.target.matches?.('dialog[open]')) stopSample();
+  }, {capture:true, signal:abort.signal});
   window.addEventListener(
     'blur',
     () => {
@@ -1731,6 +1901,7 @@ export function mountScience(root, api, area, scenes) {
   render();
   return () => {
     stop();
+    stopSample();
     stopCompare();
     cancelAnimationFrame(layoutFrame);
     clearTimeout(saveTimer);

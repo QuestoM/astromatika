@@ -12,6 +12,7 @@ import { checkPassportArt } from './passport-art-play.mjs';
 import { checkScienceJourneys } from './science-journey-play.mjs';
 import { checkScience } from './science-play.mjs';
 import { checkThermalChamber } from './thermal-chamber-play.mjs';
+import { checkForkAudition } from './physics-beats-play.mjs';
 import { checkVocabulary } from './vocabulary-play.mjs';
 import { checkResearch } from './research-play.mjs';
 import { checkClockDial } from './clock-dial-play.mjs';
@@ -212,6 +213,7 @@ try {
   await checkScience(browser, base);
   await checkThermalChamber(browser, base);
   await checkThermalChamber(browser, base, {forceFallback:true});
+  await checkForkAudition(browser, base);
   await checkResearch(browser, base);
   await checkVocabulary(browser, base);
   await checkFivePuzzles(browser, base);

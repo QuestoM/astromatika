@@ -69,7 +69,13 @@ export const benchModels = {
   },
   'gas-piston'({ volume, temp }, t) {
     const current = 2 + (volume - 2) * ramp(t, 3);
-    return { pressure: 100 * (temp / 300) * (2 / current), current };
+    // The wall moves at a constant rate for three seconds. Accumulate the
+    // distance in chamber-heights: a warmer particle travels faster, while
+    // a smaller space shortens each trip at the same temperature.
+    const moving = Math.min(3, t);
+    const travelWhileMoving = volume === 2 ? moving : 6 * Math.log(current / 2) / (volume - 2);
+    const verticalClock = travelWhileMoving + Math.max(0, t - 3) * 2 / volume;
+    return { pressure: 100 * (temp / 300) * (2 / current), current, verticalClock };
   },
   'parallel-branches'({ resistor, voltage }) {
     const upper = voltage / resistor,

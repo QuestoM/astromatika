@@ -57,10 +57,25 @@ for (const scene of physicsInstruments) {
             },
           );
           scene.draw(ctx, p, t);
+          if (scene.id === 'gear-train') {
+            const inputs = t * p.rpm / 60;
+            const outputs = inputs * 20 / p.teeth;
+            const odometers = shown.filter(label => label.startsWith('סיבובים שלמים'));
+            assert.deepEqual(odometers.map(label => Number(label.split(' ').at(-1))),
+              [Math.floor(inputs), Math.floor(outputs)]);
+          }
           assert.ok(
             shown.some((label) => scene.readout(p, t).startsWith(label)),
             `${scene.id} has no matching visual measurement`,
           );
+          const instrumentLabels = shown.slice(0, -2);
+          shown.length = 0;
+          scene.drawObservation(ctx, p, t);
+          assert.ok(shown.length > 0, `${scene.id} needs a readable instrument`);
+          assert.deepEqual(shown, instrumentLabels, 'the reading task keeps the instrument and hides the two summary rows');
+          if (scene.id === 'pendulum-clock') {
+            assert.ok(shown.includes('זמן מחזור') && shown.includes(rounded(reference[scene.id](p)) + ' שנ׳'));
+          }
         }
       }
     assert.equal(scene.challenges.length, 8);
@@ -161,4 +176,18 @@ test('transients, measurement availability and inverse quantities have physicall
     sample('capacitor-charge', { resistance: 2, capacitance: 0.5 }, 1).voltage / 6,
     1 - 1 / Math.E,
   );
+});
+
+test('piston particles cross a smaller chamber more often at constant temperature', () => {
+  const piston = benchModels['gas-piston'];
+  for (const volume of [1, 2, 4]) {
+    const params = { volume, temp: 300 };
+    const start = piston(params, 0), stop = piston(params, 3), later = piston(params, 3.5);
+    close(start.verticalClock, 0);
+    close(stop.current, volume);
+    // The same flight covers the same vertical distance in all three chambers.
+    close((later.verticalClock - stop.verticalClock) * volume, 1);
+    close(later.pressure * later.current, 200);
+    assert.ok(Math.abs(stop.verticalClock - piston(params, 2.99999).verticalClock) < 0.00003);
+  }
 });

@@ -1,3 +1,4 @@
+import { finishFirstReading, visibleScienceChoice } from './physics-observations-play.mjs';
 import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 import { science } from '../science-tracks.js';
@@ -90,6 +91,7 @@ export async function checkScience(browser, base) {
     assert.ok((await page.locator('.sc-instrument').getAttribute('aria-label')).includes(
       (await page.locator('.sc-panel template').evaluate(el=>el.content.querySelector('p').textContent))));
     await action('play').click();
+    if (area === 'physics') await finishFirstReading(page, scene.id);
     await phase('change').waitFor();
     assert.ok(await action('lesson-run').isEnabled(), 'Assisted target placement is always available');
     if (scene.id === 'lunar-phases') {
@@ -157,15 +159,21 @@ export async function checkScience(browser, base) {
     }
     await reviewPair();
     const observation = scienceFieldNotes[scene.id];
-    await page.locator('[data-sc=lesson-answer][data-choice="' + (1 - observation.answer) + '"]:visible').click();
+    await (await visibleScienceChoice(page, 'lesson-answer', 1 - observation.answer)).click();
+    await visibleScienceChoice(page, 'lesson-answer', observation.answer);
     await page.locator('.sc-visible .sc-field-clue').waitFor();
     await fits();
-    const [, totalPages] = (await page.locator('.sc-pages span').textContent()).split('/');
+    const pager = page.locator('.sc-pages span:visible');
+    const totalPages = await pager.count() ? (await pager.textContent()).split('/')[1] : 1;
     assert.ok(Number(totalPages) <= 5, 'The retry clue and original question fit in a few readable pages');
-    await page.locator('[data-sc=lesson-answer][data-choice="' + observation.answer + '"]:visible').click();
+    await (await visibleScienceChoice(page, 'lesson-answer', observation.answer)).click();
     await phase('explain').waitFor();
     await reviewPair();
     await page.setViewportSize(originalViewport);
+    await page.waitForFunction(({width,height}) => {
+      const shell = document.body.getBoundingClientRect();
+      return Math.abs(shell.width - width) < 1 && Math.abs(shell.height - height) < 1;
+    }, originalViewport);
     await fits();
     const explanation = unisolate(await phase('explain').textContent());
     assert.ok(explanation.includes('לפני השינוי · ' + scene.readout(target.a, scene.duration)));
@@ -256,8 +264,8 @@ export async function checkScience(browser, base) {
       assert.equal(entry.run.phase, mystery ? 'predict' : 'tune');
       if (mystery) {
         assert.equal(step, 'clean');
-        const observation = await panelControl('p');
-        assert.ok(unisolate(await observation.innerText()).includes(model.challenge.observation));
+        const observation = await panelControl('p:has-text("המדידה המסתורית")');
+        assert.equal(unisolate(await observation.innerText()), 'המדידה המסתורית · ' + model.challenge.observation);
         await page.reload();
         await action('answer').waitFor();
         assert.equal((await record('astronomy', moon.id)).run.index, entry.run.index);
