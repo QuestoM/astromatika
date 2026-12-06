@@ -26,14 +26,33 @@ export async function checkClockDial(browser, base, device={}) {
       assert.equal(await page.locator('.cd-room h2').innerText(),stop.title);
       const state=page.locator('.cd-model .rq-dial');
       const before=await state.getAttribute('aria-label');
-      if (i===1) await page.setViewportSize({width:568,height:320});
+      if (i===1) {
+        await page.setViewportSize({width:568,height:320});
+        // A browser can deliver the new viewport dimensions before the resize
+        // event that fits the academy to the visible screen.
+        await page.waitForFunction(() => {
+          const height = parseFloat(document.documentElement.style.getPropertyValue('--visible-height'));
+          return innerHeight === 320 && Math.abs(height - window.visualViewport.height) < 1;
+        });
+      }
       await act('check');
       await page.locator('.cd-clue').waitFor();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
       for(const selector of ['.cd-task','.cd-clue','[data-dial=check]']) {
-        assert.ok(await page.locator(selector).evaluate(el=>{
+        const geometry = await page.locator(selector).evaluate(el => {
           const r=el.getBoundingClientRect();
-          return r.width && r.height && r.y>=0 && r.bottom<=innerHeight+1 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-        }),selector+' is usable at '+stop.id);
+          const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+          return {
+            box:[r.x,r.y,r.width,r.height], viewport:[innerWidth,innerHeight],
+            hit:hit?.tagName+'.'+hit?.className,
+            usable:r.width>0 && r.height>0 && r.x>=0 && r.y>=0 &&
+              r.right<=innerWidth+1 && r.bottom<=innerHeight+1 && el.contains(hit),
+          };
+        });
+        assert.ok(geometry.usable,selector+' is usable at '+stop.id+' '+JSON.stringify(geometry));
       }
       const forward=stop.target>stop.start;
       const step=forward?5:-5;
