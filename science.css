@@ -480,14 +480,14 @@
   .sc-control select {
     font-size: 13px;
   }
+  .sc-app[data-phase='lesson-check'] .sc-sheet {
+    font-size: 14px;
+  }
   .sc-actions button {
     font-size: 12px;
   }
-  .sc-sensor b {
-    display: none;
-  }
   .sc-reading {
-    font-size: 11px;
+    font-size: 13px;
   }
   .sc-control {
     padding: 3px 6px;
@@ -511,9 +511,6 @@
 }
 
 @container science (max-width:560px) and (max-height:560px) and (max-aspect-ratio:1.29) {
-  .sc-app:is([data-phase='predict'],[data-phase='lesson-check']) .sc-bench:not(.sc-theater) {
-    grid-template-rows: minmax(80px, 33%) minmax(0, 1fr);
-  }
   .sc-app:is([data-phase='predict'],[data-phase='lesson-check']) .sc-actions {
     gap: 4px;
   }
@@ -677,17 +674,6 @@
 }
 .sc-app[data-phase='lesson-change'] .sc-control {
   border-color: var(--science);
-}
-@container science (max-width: 560px) and (max-height: 560px) and (max-aspect-ratio: 1.29) {
-  .sc-app[data-phase^='lesson-'] .sc-bench {
-    grid-template-rows: minmax(78px, 34%) minmax(0, 1fr);
-  }
-  .sc-app:is([data-phase='lesson-intro'], [data-phase='lesson-landmark']) .sc-bench {
-    grid-template-rows: minmax(100px, 46%) minmax(0, 1fr);
-  }
-  .sc-app:is([data-phase='lesson-intro'], [data-phase='lesson-landmark']) .sc-bench:not(.sc-theater) .sc-sensor {
-    display: none;
-  }
 }
 
 .sc-gate {
@@ -935,22 +921,6 @@
   height: 40px;
   transform: translate(-50%, -50%);
 }
-.sc-app button.concept-point.in-heading {
-  position: relative;
-  display: inline-flex;
-  width: 29px;
-  height: 29px;
-  margin: 0 0 0 8px;
-  vertical-align: middle;
-}
-.concept-point.in-heading .sc-guide-face { margin: 0; }
-.concept-point.in-heading span {
-  position: absolute;
-  inset: auto auto -2px -3px;
-  height: 15px;
-  width: 15px;
-  font-size: 11px;
-}
 .sc-sensor-body {
   display: flex;
   align-items: center;
@@ -963,7 +933,69 @@
   grid-template-columns: minmax(0,1fr) auto;
 }
 @container science (max-width: 760px) {
-  .sc-sensor:has(.concept-point:not(.at-object)) b { display: none; }
+  .sc-sensor { padding: 4px 7px; gap: 3px 6px; }
+  .sc-sensor-body { display: block; line-height: 1.3; }
+  .sc-sensor-body > b { margin-inline-end: .45em; }
+  .sc-sensor-body > .sc-review-first { margin-inline-start: .4em; }
+  .sc-sensor .sc-reading { overflow-wrap: break-word; }
+}
+/* Reserve the drawing's actual 800 × 400 ratio. The caption, scrubber
+   and vocabulary buttons take their own natural height below the glass. */
+@media (max-width:600px) and (max-aspect-ratio:1.29) {
+  #content.sc-main[data-view='game'] { width: calc(100% - 10px); }
+}
+@container science (max-width:760px) and (max-aspect-ratio:1.29) {
+  .sc-bench:not(.sc-theater) { grid-template-rows: auto minmax(0, 1fr); }
+  .sc-bench:not(.sc-theater) > .sc-display .sc-view { flex: none; width: 100%; aspect-ratio: 2; }
+  .sc-bench:not(.sc-theater) .sc-display:has(.sc-capture) {
+    display: grid;
+    grid-template: 'glass glass' auto 'caption caption' auto 'scrub camera' auto / minmax(0,1fr) auto;
+  }
+  .sc-display:has(.sc-capture) .sc-view { grid-area: glass; }
+  .sc-display:has(.sc-capture) .sc-sensor { grid-area: caption; }
+  .sc-display:has(.sc-capture) .sc-scrub { grid-area: scrub; }
+  .sc-display .sc-capture { grid-area: camera; position: static; align-self: center; padding: 1px 5px 3px; }
+  .sc-duet { gap: 4px; }
+  .sc-duet-cards { gap: 4px; }
+  .sc-duet-card { grid-template-rows: minmax(0,1fr) auto auto; }
+  .sc-duet-card > div { grid-row: 1; }
+  .sc-duet-card figcaption { grid-row: 2; padding: 3px 7px 0; }
+  .sc-duet-card output { grid-row: 3; padding: 0 7px 3px; }
+}
+@container science (max-width:560px) and (max-height:560px) and (max-aspect-ratio:1.29) {
+  .sc-bench { gap: 4px; }
+  .sc-bench .sc-panel { padding: 6px 8px; gap: 3px; }
+  .sc-bench .sc-panel > h2 { display: flex; align-items: center; gap: 5px; font-size: 18px; line-height: 1.12; }
+  .sc-bench .sc-panel h2 :is(.pal-picture, .sc-guide-face) { flex: none; margin: 0; }
+  .sc-bench .sc-sheet { padding: 1px 2px; font-size: 14px; line-height: 1.35; }
+  .sc-bench .sc-pages { min-height: 26px; }
+  .sc-bench .sc-pages button { min-height: 26px; padding: 2px 6px; }
+  .sc-bench .sc-panel:has(.sc-pages:not([hidden])):has(.sc-actions > :only-child) {
+    grid-template: auto minmax(0,1fr) auto / minmax(0,1fr) auto;
+  }
+  .sc-bench .sc-panel:has(.sc-pages:not([hidden])):has(.sc-actions > :only-child) > :is(h2,.sc-paper) {
+    grid-column: 1 / -1;
+  }
+  .sc-bench .sc-panel:has(.sc-pages:not([hidden])):has(.sc-actions > :only-child) > .sc-actions {
+    grid-area: 3 / 1;
+  }
+  .sc-bench .sc-panel:has(.sc-pages:not([hidden])):has(.sc-actions > :only-child) > .sc-pages {
+    grid-area: 3 / 2; gap: 3px;
+  }
+  .sc-bench .sc-pages > [hidden] { display: none; }
+  .sc-bench.sc-task-reading .sc-panel > h2 { display: none; }
+  .sc-bench.sc-task-reading .sc-panel { grid-template-rows: minmax(0,1fr) auto auto; }
+  .sc-bench.sc-task-reading .sc-panel:has(.sc-actions > :only-child) { grid-template-rows: minmax(0,1fr) auto; }
+  .sc-bench.sc-task-reading .sc-panel:has(.sc-actions > :only-child) > :is(.sc-actions,.sc-pages) { grid-row: 2; }
+  .sc-bench.sc-task-only { grid-template-rows: minmax(0,1fr); }
+  .sc-bench.sc-task-only > .sc-display { display: none; }
+  .sc-bench.sc-task-only .sc-panel > h2 { display: flex; }
+  .sc-bench.sc-task-only .sc-panel { grid-template-rows: auto minmax(0,1fr) auto auto; }
+  .sc-bench.sc-task-only .sc-panel:has(.sc-actions > :only-child) { grid-template-rows: auto minmax(0,1fr) auto; }
+  .sc-bench.sc-task-only .sc-panel:has(.sc-actions > :only-child) > :is(.sc-actions,.sc-pages) { grid-row: 3; }
+  .sc-station-head { gap: 5px; padding: 2px 0 4px; }
+  .sc-station-head h1 { font-size: 16px; }
+  .sc-station-head :is([data-sc='lesson-skip'],[data-sc='lesson-replay']) { padding-inline: 5px; }
 }
 .concept-point span {
   display: grid;
@@ -1071,3 +1103,27 @@
   .sc-view > .sc-rotate {inset:35px auto auto 5px;width:29px;padding:2px;font-size:16px;}
   .sc-rotate-label {display:none;}
 }
+
+.sc-app button.unit-term {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: .15em;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  line-height: inherit;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+  text-decoration: underline dotted;
+  text-underline-offset: .2em;
+  cursor: help;
+}
+.sc-app button.unit-term:is(:hover, :focus-visible) {
+  background: #1a655e;
+  color: white;
+}
+.sc-duet-card button.unit-term { font-size: inherit; }
+
+.concept-card .concept-notation { margin: -.2em 0 .6em; color: #365c52; font-size: .9em; }

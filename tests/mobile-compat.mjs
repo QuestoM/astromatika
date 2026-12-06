@@ -1,5 +1,6 @@
 import { checkConceptHelp } from './science-concepts-play.mjs';
 import { checkScienceJourneys } from './science-journey-play.mjs';
+import { checkPassportArt } from './passport-art-play.mjs';
 import { scienceFieldNotes } from '../science-field-notes.js';
 import { checkTimesRoom } from './times-play.mjs';
 import { newSignedInPage, registerSignedInSite, withSignedInAccounts } from './signed-in-fixture.mjs';
@@ -32,7 +33,7 @@ const fileTypes = {
 async function serve() {
   const server = createServer(withSignedInAccounts(async (req, res) => {
     const name = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
-    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|journeys|crew-gestures|vendor\/(?:fflate|ogl))\/)?)?[\w.-]+$/.test(name)) {
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|journeys|passport|crew-gestures|vendor\/(?:fflate|ogl))\/)?)?[\w.-]+$/.test(name)) {
       res.writeHead(404).end();
       return;
     }
@@ -394,13 +395,22 @@ async function science(page, base, portrait, landscape, chromiumTouch) {
     '.sc-visible [data-param="pulse"]',
     '[data-sc="read-next"]',
   );
+  // A small change in the visible viewport (e.g. phone address bar) must not
+  // replace the live knob between locating it and the start of a touch drag.
+  const liveKnob = await slider.elementHandle();
+  try {
+    await page.setViewportSize({ ...portrait, height: portrait.height - 12 });
+    await afterLayout(page);
+    await page.setViewportSize(portrait);
+    await afterLayout(page);
+    assert.equal(await slider.evaluate((current, original) => current === original, liveKnob), true);
+  } finally {
+    await liveKnob.dispose();
+  }
   // Tap toward the end of the range rather than injecting a programmatic value.
-  await slider.tap({
-    position: {
-      x: Math.floor((await slider.boundingBox()).width * 0.88),
-      y: Math.floor((await slider.boundingBox()).height / 2),
-    },
-  });
+  const pulseBox = await slider.boundingBox();
+  assert.ok(pulseBox?.width && pulseBox.height, 'pulse control has a reachable touch area');
+  await slider.tap({ position: { x: Math.floor(pulseBox.width * 0.88), y: Math.floor(pulseBox.height / 2) } });
   await tap(page, '[data-sc="compare-free"]');
   await page.locator('[data-compare-time]').waitFor();
   await page.setViewportSize(landscape);
@@ -526,6 +536,7 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
       vocabulary: () => checkVocabulary(browser, base, descriptor),
       conceptHelp: () => checkConceptHelp(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
       scienceJourneys: () => checkScienceJourneys(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
+      ...(process.env.ACADEMY_URL ? {} : {passportArt: () => checkPassportArt(browser, base, { ...descriptor, viewport: portrait, screen: portrait })}),
       science: () => science(page, base, portrait, landscape, engine === chromium),
       book: () => book(page, base),
     };

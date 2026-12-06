@@ -55,8 +55,23 @@ export function arrow(ctx, x1, y1, x2, y2, color = '#ffc078', width = 3) {
   ctx.fill();
   ctx.restore();
 }
+// Collect the strings used by the same drawing, only when a learner opens
+// its text equivalent. The live canvas and its rendering context stay intact.
+const labelsForTextView = new WeakMap();
+export function diagramLabels(draw) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 800;
+  canvas.height = 400;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return [];
+  const labels = new Set();
+  labelsForTextView.set(ctx, labels);
+  draw(ctx);
+  return [...labels];
+}
 export function text(ctx, string, x, y, color = '#fff', size = 20, align = 'center') {
   ctx.save();
+  labelsForTextView.get(ctx)?.add(String(string));
   ctx.font = '550 ' + size + 'px Rubik, Arial, sans-serif';
   ctx.fillStyle = color;
   ctx.textAlign = align;

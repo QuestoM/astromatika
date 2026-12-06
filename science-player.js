@@ -1,5 +1,8 @@
 import { secretSlot } from './secrets-catalog.js';
 import { scienceVoice } from './science-narration.js';
+import { diagramLabels } from './space-art.js';
+import { writeUnitReading, markUnitText, unitReadingParts, diagramReadingsVoice } from './science-unit-readings.js';
+import { scienceUnits, scienceUnitVoiceLines } from './science-units.js';
 import { markConcepts, mountConceptHelp } from './concept-help.js';
 import { scienceConcepts, stationConcepts, scienceConceptVoiceLines } from './science-glossary.js';
 import { scienceLessons } from './science-lessons.js';
@@ -30,6 +33,11 @@ import {
 import { paginateBlocks } from './page-fragments.js';
 import { extraDiscoveries } from './science-discoveries.js';
 
+const glossaryEntries = {
+  ...scienceConcepts,
+  ...Object.fromEntries(Object.entries(scienceUnits).map(([id, entry]) => ['unit-' + id, entry])),
+};
+const explanatoryVoice = new Map([...scienceConceptVoiceLines, ...scienceUnitVoiceLines].map(line => [line.id, line]));
 const esc = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -73,11 +81,14 @@ export function mountScience(root, api, area, scenes) {
   const fieldNote = requestedScene && scienceFieldNotes[requestedScene.id];
   let book = path[0] === 'notebook',
     overlay = '',
+    drawingReturn = '',
+    drawingRows = [],
     mapPage = 0,
     mapVoice = null,
     observedPaper = null,
     bookIndex = 0,
     readPage = 0,
+    taskReading = false,
     side = 'b',
     large = false;
   let rec = sceneRecord(scene && store.scenes[scene.id]);
@@ -109,18 +120,27 @@ export function mountScience(root, api, area, scenes) {
   const $ = (s) => root.querySelector(s),
     teaching = () => lessonInProgress(rec.lesson),
     active = () => (mission && scene && !teaching() ? rec.run : null);
-  function stationGlossary() {
-    if (!scene || overlay || book || teaching() && rec.lesson.phase === 'check') return;
+  function neutralHelpOnly() {
     const run = active();
-    if (run && (!run.guided || run.phase === 'predict') && !['result', 'reveal'].includes(run.phase)) return;
-    return stationConcepts[scene.id];
+    return teaching() && rec.lesson.phase === 'check' ||
+      run && (!run.guided || run.phase === 'predict') && !['result', 'reveal'].includes(run.phase);
+  }
+  function stationGlossary() {
+    if (scene && !overlay && !book && !neutralHelpOnly()) return stationConcepts[scene.id];
   }
   const glossary = mountConceptHelp(root, {
-    entries: scienceConcepts,
+    entries: glossaryEntries,
     fallbackFocus: () => $('.sc-panel h2'),
-    topics: () => stationGlossary()?.terms || [],
-    narration: (id, expanded) => scienceConceptVoiceLines.find(line => line.id === 'concept-' + id + (expanded ? '-more' : '')),
+    topics: id => id.startsWith('unit-') ? [] : stationGlossary()?.terms || [],
+    allowDepth: () => !neutralHelpOnly(),
+    narration: (id, expanded) => explanatoryVoice.get(
+      (id.startsWith('unit-') ? id : 'concept-' + id) + (expanded ? '-more' : '')),
     onOpen() {
+      if (comparePlaying) {
+        stopCompare();
+        const playButton = $('[data-sc="compare-play"]');
+        if (playButton) playButton.textContent = reviewPlayLabel();
+      }
       if (!playing) return;
       stop(true);
       for (const button of root.querySelectorAll('[data-sc="play"]')) {
@@ -218,7 +238,7 @@ export function mountScience(root, api, area, scenes) {
       input.value = v;
       input.setAttribute('aria-valuetext', display);
     }
-    if (out) out.textContent = measured(display);
+    writeUnitReading(out, display);
     const compare = $('[data-sc="compare-free"]');
     if (compare) compare.disabled = !canCompareFree();
   }
@@ -362,7 +382,7 @@ export function mountScience(root, api, area, scenes) {
       }
       const reading = measured(scene.readout(vals, at));
       const out = $('.sc-reading');
-      if (out) out.textContent = reading;
+      writeUnitReading(out, reading);
       let looking = '';
       if (teaching() && rec.lesson.phase === 'observe') looking = scienceLessons[scene.id].look + ' ';
       if (teaching() && rec.lesson.phase === 'landmark') looking = fieldNote.object + '. ' + fieldNote.landmark + ' ';
@@ -477,10 +497,10 @@ export function mountScience(root, api, area, scenes) {
   function controlMarkup(c, value, target) {
     const goal = target === undefined ? '' : '<small class="sc-target" data-target="' + target +
       '" data-reached="' + (value === target) + '">יעד · ' + esc(measured(labelValue(c, target))) + '</small>';
-    const label = '<label for="sc-param-' + c.id + '">' + esc(c.label) + goal + '</label>';
+    const label = '<span class="sc-param-label"><label for="sc-param-' + c.id + '">' + esc(c.label) + '</label>' + goal + '</span>';
     if (c.options)
       return (
-        '<div class="sc-control sc-select">' +
+        '<div class="sc-control sc-select" data-keep-together>' +
         label +
         '<select id="sc-param-' +
         c.id +
@@ -502,9 +522,9 @@ export function mountScience(root, api, area, scenes) {
         '</select></div>'
       );
     return (
-      '<div class="sc-control"><div>' +
+      '<div class="sc-control" data-keep-together><div>' +
       label +
-      '<output data-value="' +
+      '<output aria-live="off" data-value="' +
       c.id +
       '" for="sc-param-' +
       c.id +
@@ -536,7 +556,7 @@ export function mountScience(root, api, area, scenes) {
     input.setAttribute('aria-valuetext', display);
     const control = input.closest('.sc-control');
     const output = control.querySelector('output');
-    if (output) output.textContent = measured(display);
+    writeUnitReading(output, display);
     const goal = control.querySelector('[data-target]');
     if (goal) goal.dataset.reached = String(value === Number(goal.dataset.target));
   }
@@ -580,23 +600,96 @@ export function mountScience(root, api, area, scenes) {
     '<span aria-live="polite"></span>' +
     btn('read-next', 'הבא ←') +
     '</div>';
-  function fitPanel() {
+  // Keep live range inputs mounted when a late font, caption or viewport
+  // resize remeasures the same logical page. Replacing one during a drag
+  // loses pointer capture and can also lose keyboard focus.
+  function showBlocks(sheet, blocks) {
+    const old = [...sheet.children];
+    const nodes = blocks.map(block => {
+      const key = [block.dataset.block, block.dataset.word ?? '', block.hasAttribute('data-keep-together') ? 'control' : block.textContent.length].join('/');
+      const existing = old.find(node => node.dataset.pageItem === key);
+      if (existing) return existing;
+      const node = block.cloneNode(true);
+      node.dataset.pageItem = key;
+      return node;
+    });
+    for (const node of [...sheet.childNodes]) if (!nodes.includes(node)) node.remove();
+    nodes.forEach((node, index) => {
+      if (node !== sheet.children[index]) sheet.insertBefore(node, sheet.children[index] || null);
+    });
+  }
+  function fitPanel(move = '') {
     const m = $('.sc-measure'),
       v = $('.sc-visible'),
       n = $('.sc-pages'),
       tpl = $('template[data-content]');
-    if (!m?.clientHeight || !m.clientWidth || !tpl) return;
-    n.hidden = true;
+    if (!m || !m.clientWidth || !tpl) return;
+    const selectedControl = !move && (v.contains(document.activeElement) && document.activeElement.dataset.param ||
+      v.dataset.selectedControl);
+    const activeControl = selectedControl || (!move && v.querySelector('[data-param]')?.dataset.param);
+    const bench = m.closest('.sc-bench');
+    const compact = bench && !large && root.clientWidth <= 560 && root.clientHeight <= 560 &&
+      root.clientWidth <= 1.29 * root.clientHeight;
+    if (!compact) taskReading = false;
+    bench?.classList.toggle('sc-task-reading', taskReading);
+    if (!taskReading) bench?.classList.remove('sc-task-only');
+    delete n.dataset.expand;
+    const previous = n.firstElementChild, next = n.lastElementChild, status = n.querySelector('span');
+    previous.hidden = false;
+    status.hidden = false;
+    next.textContent = 'הבא ←';
+    n.hidden = !taskReading;
     let list = paginateBlocks(m, tpl.content.children);
     if (list.length > 1) {
       n.hidden = false;
       list = paginateBlocks(m, tpl.content.children);
     }
+    let oversized = false;
+    if (compact) {
+      for (const control of tpl.content.querySelectorAll('[data-keep-together]')) {
+        m.replaceChildren(control.cloneNode(true));
+        if (m.scrollHeight > m.clientHeight + 1) oversized = true;
+      }
+      m.replaceChildren();
+    }
+    if (taskReading && oversized && !bench.classList.contains('sc-task-only')) {
+      // The learner explicitly asked to adjust a control. On unusually short
+      // screens give the task panel the room needed for an intact instrument.
+      bench.classList.add('sc-task-only');
+      list = paginateBlocks(m, tpl.content.children);
+    }
+    const condensed = compact && !taskReading && (oversized || (m.clientHeight < 60 && list.length > 2));
+    if (condensed && selectedControl) {
+      taskReading = true;
+      fitPanel();
+      return;
+    }
+    if (condensed) {
+      readPage = 0;
+      n.hidden = false;
+      n.dataset.expand = '';
+      previous.hidden = true;
+      status.hidden = true;
+      next.textContent = tpl.content.querySelector('[data-param]') ? 'להנחיות ולכיוון ←' : 'לכל ההנחיות ←';
+    } else if (activeControl || move === 'expand') {
+      const anchor = activeControl || tpl.content.querySelector('[data-param]')?.dataset.param;
+      const samePage = anchor && list.findIndex(page => page.some(block => block.querySelector('[data-param]')?.dataset.param === anchor));
+      if (Number.isInteger(samePage) && samePage >= 0) readPage = samePage;
+    }
     readPage = clampPage(readPage, list.length);
-    v.replaceChildren(...(list[readPage] || []).map((el) => el.cloneNode(true)));
-    n.querySelector('span').textContent = readPage + 1 + ' / ' + list.length;
-    n.firstElementChild.disabled = readPage === 0;
-    n.lastElementChild.disabled = readPage >= list.length - 1;
+    const shown = list[readPage] || [];
+    if (condensed && oversized && shown.some(block => block.hasAttribute('data-keep-together'))) {
+      v.textContent = shown.find(block => block.hasAttribute('data-keep-together')).querySelector('label')?.textContent || '';
+    } else {
+      showBlocks(v, shown);
+    }
+    if (move) {
+      v.dataset.selectedControl = move === 'summary' ? '' : v.querySelector('[data-param]')?.dataset.param || '';
+    }
+    previous.textContent = taskReading && !readPage ? '↩ לתקציר' : '→ הקודם';
+    status.textContent = readPage + 1 + ' / ' + list.length;
+    previous.disabled = !taskReading && readPage === 0;
+    next.disabled = !condensed && readPage >= list.length - 1;
     if (scene && !overlay && !book) {
       const values = teaching() ? rec.lesson.params : mission ? rec.run.params : freeParams;
       for (const c of scene.controls) syncControl(c, values[c.id]);
@@ -704,7 +797,7 @@ export function mountScience(root, api, area, scenes) {
           '</figcaption>' +
           '<div><canvas data-duet="' +
           i +
-          '" role="img" aria-label="הדמיה השוואתית"></canvas></div><output data-duet-value="' +
+          '" role="img" aria-label="הדמיה השוואתית"></canvas></div><output aria-live="off" data-duet-value="' +
           i +
           '"></output></figure>'
         );
@@ -734,7 +827,7 @@ export function mountScience(root, api, area, scenes) {
       const i = Number(c.dataset.duet),
         reading = measured(scene.readout(comparePair[i], compareT));
       c.setAttribute('aria-label', reading);
-      $('[data-duet-value="' + i + '"]').textContent = reading;
+      writeUnitReading($('[data-duet-value="' + i + '"]'), reading);
     }
     const scale = Math.min(
       ...canvases.map((c) => {
@@ -793,23 +886,6 @@ export function mountScience(root, api, area, scenes) {
   function placeConceptMarker() {
     const marker = $('.concept-point'), view = $('.sc-view'), anchor = stationGlossary()?.anchor;
     if (!marker || !view) return;
-    const sensor = $('.sc-sensor'), portrait = $('.sc-guide-face');
-    // The first two tour pages devote the small portrait screen to the
-    // illustration. The guide's portrait carries the same help control there.
-    if (portrait && getComputedStyle(sensor).display === 'none') {
-      if (!marker.contains(portrait)) {
-        portrait.replaceWith(marker);
-        marker.prepend(portrait);
-      }
-      marker.classList.remove('at-object');
-      marker.classList.add('in-heading');
-      return;
-    }
-    if (marker.classList.contains('in-heading')) {
-      if (portrait) marker.before(portrait);
-      sensor.append(marker);
-      marker.classList.remove('in-heading');
-    }
     if (!anchor) return;
     const rect = view.getBoundingClientRect();
     const {width, height} = rect;
@@ -876,7 +952,7 @@ export function mountScience(root, api, area, scenes) {
           btn('side-a', 'לפני השינוי', false, 'aria-pressed="' + (side === 'a') + '"') +
           btn('side-b', 'אחרי השינוי', false, 'aria-pressed="' + (side === 'b') + '"') +
           btn('compare', 'שתיהן יחד', false, 'aria-label="השוואת שתי ההרצות יחד"') + '</div>'
-        : '<b>' + sensor + '</b>') + '<output class="sc-reading"></output>' +
+        : '<b>' + sensor + '</b>') + '<output class="sc-reading" aria-live="off"></output>' +
       (canReviewFirst() ? btn('review-first', 'עיון במדידה א׳', false, 'class="sc-review-first"') : '') + '</div>' + conceptMarker() + '</div>' +
       (free
         ? '<label class="sc-scrub"><span>מהלך ההדמיה</span><input dir="ltr" type="range" data-scrub min="0" max="100" step="1" value="0" aria-label="מהלך ההדמיה באחוזים"></label>'
@@ -934,9 +1010,10 @@ export function mountScience(root, api, area, scenes) {
     if (phase === 'repeat')
       return panel('הניסוי אחרי השינוי', p('עקבי שוב אחרי אותה מדידה. מה השתנה מאז ההפעלה הראשונה?'), btn('play', playing ? 'השהיה' : 'המשיכי את המדידה', true));
     if (phase === 'check') {
-      const clue = rec.lesson.revisit ? '<p class="sc-field-clue" role="status">' + esc(fieldNote.clue) + '</p>' : '';
-      return panel(fieldNote.question,
-        clue + p('השווי במכשיר בין ״לפני השינוי״ ל״אחרי השינוי״. בחרי מה ראית.'),
+      const revisit = rec.lesson.revisit;
+      return panel(revisit ? 'במה להתבונן?' : fieldNote.question,
+        revisit ? '<p class="sc-field-clue" role="status">' + esc(fieldNote.clue) + '</p>' + p(fieldNote.question)
+          : p('השווי במכשיר בין ״לפני השינוי״ ל״אחרי השינוי״. בחרי מה ראית.'),
         fieldNote.choices.map((choice, index) => btn('lesson-answer', choice, false, 'data-choice="' + index + '"')).join(''));
     }
     return panel('מה גילינו?', p(explain) +
@@ -1032,7 +1109,30 @@ export function mountScience(root, api, area, scenes) {
       '</div>'
     );
   }
+  function openDrawingReadings() {
+    if (!scene) return;
+    stop(true);
+    stopCompare();
+    drawingReturn = overlay;
+    const paired = reviewing();
+    const at = paired ? compareT : frameTime();
+    const setups = paired ? comparePair : [valuesForFrame()];
+    drawingRows = setups.map((params, i) => {
+      const reading = scene.readout(params, at);
+      const labels = diagramLabels(ctx => scene.draw(ctx, params, at, instrumentView))
+        .filter(text => unitReadingParts(text, true).some(part => part.id));
+      return (paired ? '<h3>' + (i ? 'מדידה ב׳' : 'מדידה א׳') + '</h3>' : '') +
+        p(reading) + labels.filter(text => !reading.includes(text)).map(text =>
+          '<p data-drawing-row>' + esc(text) + '</p>').join('');
+    });
+    overlay = 'diagram-readings';
+    readPage = 0;
+    render(true);
+  }
   function note() {
+    if (overlay === 'diagram-readings')
+      return stationHead(scene.title) + '<div class="sc-gate">' +
+        panel('הקריאות שבאיור', drawingRows.join(''), btn('close', 'חזרה למדידה', true)) + '</div>';
     const journal = book || overlay === 'book';
     const which = journal ? byId.get(allIds[bookIndex]) : scene;
     const r = journal ? currentRecord(which.id) : rec;
@@ -1079,9 +1179,11 @@ export function mountScience(root, api, area, scenes) {
   }
   function headerActions() {
     const actions = [];
+    if (scene && (!overlay || reviewing()))
+      actions.push({label: 'הקריאות שבאיור', run: openDrawingReadings});
     if (scene && !overlay) {
       if (teaching()) {
-        api.setHeaderActions?.([]);
+        api.setHeaderActions?.(actions);
         return;
       }
       actions.push({ label: 'הדרכה עם ' + meta.host, run: replayLesson });
@@ -1143,6 +1245,14 @@ export function mountScience(root, api, area, scenes) {
   }
   function openNote(which) {
     stop();
+    if (overlay === 'diagram-readings' && !which) {
+      overlay = drawingReturn;
+      drawingRows = [];
+      readPage = 0;
+      render(true);
+      if (reviewing()) $('[data-compare-time]')?.focus({preventScroll:true});
+      return;
+    }
     const returningToFirstReading = overlay === 'first-reading' && !which;
     const returningToLessonComparison = teaching() && overlay === 'compare' && !which;
     stopCompare();
@@ -1157,6 +1267,10 @@ export function mountScience(root, api, area, scenes) {
     if (returningToLessonComparison) $('.sc-sides [data-sc="compare"]')?.focus({ preventScroll: true });
   }
   function publishVoice() {
+    if (overlay === 'diagram-readings') {
+      api.setNarration?.({...diagramReadingsVoice, auto:false, exactOnly:true});
+      return;
+    }
     if (mapVoice && !scene && !requestedScene && !book && !overlay) {
       api.setNarration?.({...mapVoice, auto:false});
       return;
@@ -1176,6 +1290,7 @@ export function mountScience(root, api, area, scenes) {
     const key = [scene?.id, phase, teaching() && rec.lesson.revisit, overlay, bookIndex].join('|');
     if (key !== currentPanelKey) {
       readPage = 0;
+      taskReading = false;
       currentPanelKey = key;
     }
     let body;
@@ -1210,6 +1325,8 @@ export function mountScience(root, api, area, scenes) {
     if ($('[data-new-unlock]')) celebrateChapter = 0;
     const glossaryEntry = stationGlossary();
     const instructions = $('template[data-content]');
+    if (instructions) markUnitText(instructions.content);
+    for (const caption of root.querySelectorAll('.sc-duet-card figcaption')) markUnitText(caption);
     if (glossaryEntry && instructions) markConcepts(instructions.content, glossaryEntry.terms, scienceConcepts);
     if (observedPaper) observer.unobserve(observedPaper);
     // A guide portrait or a wrapping title can resize the reading area without resizing the app.
@@ -1325,10 +1442,22 @@ export function mountScience(root, api, area, scenes) {
           if (e.detail === 0) $('.voy-row:not([hidden])')?.focus({preventScroll:true});
           break;
         case 'read-prev':
-        case 'read-next':
-          readPage += b.dataset.sc === 'read-next' ? 1 : -1;
-          fitPanel();
+        case 'read-next': {
+          let move = 'page';
+          if (b.dataset.sc === 'read-next' && b.closest('[data-expand]')) {
+            taskReading = true;
+            readPage = 0;
+            move = 'expand';
+          } else if (b.dataset.sc === 'read-prev' && taskReading && readPage === 0) {
+            taskReading = false;
+            move = 'summary';
+          } else {
+            readPage += b.dataset.sc === 'read-next' ? 1 : -1;
+          }
+          fitPanel(move);
+          paint(true);
           break;
+        }
         case 'enlarge':
           large = !large;
           render();

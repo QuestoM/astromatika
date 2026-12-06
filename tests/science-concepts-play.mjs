@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkUnitReadings } from './science-unit-play.mjs';
 import { newSignedInPage } from './signed-in-fixture.mjs';
 import { scienceConcepts } from '../science-glossary.js';
 
@@ -7,6 +8,7 @@ export async function checkConceptHelp(browser, base, device = {}) {
   const page = await newSignedInPage(browser, base, {locale:'he-IL', reducedMotion:'reduce', ...device});
   try {
     await exerciseConceptHelp(page, base);
+    await checkUnitReadings(page, base);
   } finally {
     await page.close();
   }

@@ -36,6 +36,10 @@ export function paginateBlocks(measure, blocks) {
     finish();
     measure.append(block);
     if (fits()) return;
+    if (block.hasAttribute('data-keep-together')) {
+      finish();
+      return;
+    }
     block.remove();
     const ends = wordEnds(block);
     let first = 0;

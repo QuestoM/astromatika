@@ -51,7 +51,7 @@ export function markConcepts(container, ids, entries) {
   }
 }
 
-export function mountConceptHelp(root, {entries, topics, narration, onOpen, fallbackFocus}) {
+export function mountConceptHelp(root, {entries, topics, narration, onOpen, fallbackFocus, allowDepth = () => true}) {
   const uid = 'concept-' + (++instance);
   const owner = uid + '-voice';
   const abort = new AbortController();
@@ -70,6 +70,7 @@ export function mountConceptHelp(root, {entries, topics, narration, onOpen, fall
     '<div class="concept-top"><h2 id="' + uid + '-title" tabindex="-1"></h2>' +
       '<button type="button" data-concept-close aria-label="סגירת ההסבר">×</button></div>' +
     '<p class="concept-copy" aria-live="polite"></p>' +
+    '<p class="concept-notation" hidden>סימון בין־לאומי · <bdi dir="ltr"></bdi></p>' +
     '<div class="concept-actions"><button type="button" data-concept-listen></button>' +
       '<button type="button" data-concept-depth></button></div>' +
     '<nav class="concept-nav" aria-label="עוד מושגים בניסוי">' +
@@ -124,10 +125,13 @@ export function mountConceptHelp(root, {entries, topics, narration, onOpen, fall
     const entry = entries[term];
     title.textContent = entry.label;
     copy.textContent = expanded ? entry.more : entry.brief;
-    depth.hidden = !entry.more;
+    const notation = card.querySelector('.concept-notation');
+    notation.hidden = !expanded || !entry.notation;
+    notation.querySelector('bdi').textContent = entry.example || entry.notation || '';
+    depth.hidden = !entry.more || !allowDepth(term);
     depth.setAttribute('aria-expanded', String(expanded));
     depth.textContent = expanded ? 'להסבר הקצר' : 'לגלות עוד';
-    const ids = topics();
+    const ids = topics(term);
     const index = ids.indexOf(term);
     nav.hidden = index < 0 || ids.length <= 1;
     prev.disabled = index === 0;
@@ -212,7 +216,7 @@ export function mountConceptHelp(root, {entries, topics, narration, onOpen, fall
     }
     if (button === depth) expanded = !expanded;
     else if (button === next || button === prev) {
-      const ids = topics();
+      const ids = topics(term);
       term = ids[ids.indexOf(term) + (button === next ? 1 : -1)];
       expanded = false;
     }

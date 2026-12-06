@@ -157,6 +157,11 @@ export async function checkScience(browser, base) {
     }
     await reviewPair();
     const observation = scienceFieldNotes[scene.id];
+    await page.locator('[data-sc=lesson-answer][data-choice="' + (1 - observation.answer) + '"]:visible').click();
+    await page.locator('.sc-visible .sc-field-clue').waitFor();
+    await fits();
+    const [, totalPages] = (await page.locator('.sc-pages span').textContent()).split('/');
+    assert.ok(Number(totalPages) <= 5, 'The retry clue and original question fit in a few readable pages');
     await page.locator('[data-sc=lesson-answer][data-choice="' + observation.answer + '"]:visible').click();
     await phase('explain').waitFor();
     await reviewPair();

@@ -12,7 +12,7 @@ const art = (name) => './assets/' + name;
 const arrow = '<span class="st-enter" aria-hidden="true">' + icon('left') + '</span>';
 const countGames = (n) => (n === 1 ? 'משחק אחד' : n + ' משחקים');
 
-function card({ title, cover, description, label, href, track, tint, pale, progress, subject, host, replay, mark }) {
+function card({ title, cover, focalPoint, description, label, href, track, tint, pale, progress, subject, host, replay, mark }) {
   const meter = Number.isFinite(progress)
     ? '<progress value="' + progress + '" max="100" aria-label="התקדמות"></progress>'
     : '';
@@ -26,8 +26,7 @@ function card({ title, cover, description, label, href, track, tint, pale, progr
     (track ? ' data-track="' + track + '"' : '') +
     '>' +
     '<div class="st-art"><img src="' +
-    art(cover) +
-    '" alt="">' +
+    art(cover) + '"' + (focalPoint ? ' style="object-position:' + focalPoint + '"' : '') + ' alt="">' +
     (host ? '<img class="st-cast-portrait" data-crew-area="' + host + '" src="' + AstroCrew.portrait(host) + '" alt="">' : '') +
     (subject ? '<span class="st-subject-name">' + subject + '</span>' : '') +
     (mark ? '<span class="pp-mark" aria-hidden="true">' + mark + '</span>' : '') +
@@ -346,11 +345,11 @@ export function passportView([areaId, cardId, side]) {
         label: earned ? 'לפתוח את הגלויה' : 'בדרך לגלויה · ' + progress + ' מתוך ' + needed,
         href: path + (i === 0 ? '/first' : '/second')});
     });
-    cards.push(card({...paint, ...target, cover: area.art}));
+    cards.push(card({...paint, ...target, cover: collection.covers.resume}));
     // A child can choose a different subject even when a saved flight is suggested.
-    cards.push(card({...paint, title: 'מה עוד אפשר לנסות?', cover: collection.cards[1].art,
+    cards.push(card({...paint, title: 'מה עוד אפשר לנסות?', cover: collection.covers.explore, focalPoint: collection.exploreFocalPoint,
       description: area.description, label: 'לכל המשחקים באזור', href: '#games/' + area.id}));
-    return '<div class="st-library pp-map" data-passport-voice="passport-' + area.id + '">' + deck(area.title + ' · גלויות הצוות', cards,
+    return '<div class="st-library pp-map pp-collection" data-passport-voice="passport-' + area.id + '">' + deck(area.title + ' · גלויות הצוות', cards,
       back('#passport', 'לכל התחומים')) + '</div>';
   }
   const needed = position ? 3 : 1, earned = progress >= needed;
@@ -422,6 +421,7 @@ export function fitDeck(main) {
     pager = main.querySelector('.st-pager');
   const worldMap = !!grid.closest('.st-home-view');
   const areaMap = !!grid.closest('.st-area-view');
+  const passportCollection = !!grid.closest('.pp-collection');
   const route = location.hash || '#home';
   const scope = window.AstroAccounts?.scope() || 'guest';
   const saved = history.state?.academyDeck;
@@ -448,7 +448,8 @@ export function fitDeck(main) {
     const cols = worldMap
       ? Math.min(items.length, width >= 980 ? 6 : width >= 500 ? 3 : width >= 240 ? 2 : 1)
       : Math.max(1, Math.min(crewCollection ? 6 : 4, items.length, Math.floor((width + gap) / (minWidth + gap))));
-    const minHeight = worldMap ? 44 : areaMap ? 112 : width < 640 ? 140 : 165;
+    // An illustrated passport card needs room for both its cover and its action.
+    const minHeight = worldMap ? 44 : areaMap ? 112 : passportCollection ? 255 : width < 640 ? 140 : 165;
     const rows = Math.max(
       1,
       Math.min(
