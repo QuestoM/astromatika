@@ -2,6 +2,7 @@ import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 import { science } from '../science-tracks.js';
 import { defaults, scenario } from '../science-engine.js';
+import { scienceFieldNotes } from '../science-field-notes.js';
 
 const unisolate = (text) => text.replace(/[\u2066-\u2069]/g, '');
 
@@ -82,6 +83,9 @@ export async function checkScience(browser, base) {
     await phase('intro').waitFor();
     assert.ok((await page.locator('.sc-panel h2').innerText()).includes('?'), 'The tour opens with its investigation question');
     await action('lesson-start').click();
+    await phase('landmark').waitFor();
+    assert.ok((await phase('landmark').textContent()).includes(scienceFieldNotes[scene.id].object));
+    await action('lesson-observe').click();
     await phase('observe').waitFor();
     assert.ok((await page.locator('.sc-instrument').getAttribute('aria-label')).includes(
       (await page.locator('.sc-panel template').evaluate(el=>el.content.querySelector('p').textContent))));
@@ -136,6 +140,9 @@ export async function checkScience(browser, base) {
       assert.equal(unisolate(await page.locator('.sc-reading').innerText()), scene.readout(target.b, scene.duration));
     }
     await action('lesson-run').click();
+    await phase('check').waitFor();
+    const observation = scienceFieldNotes[scene.id];
+    await page.locator('[data-sc=lesson-answer][data-choice="' + observation.answer + '"]:visible').click();
     await phase('explain').waitFor();
     const explanation = unisolate(await phase('explain').textContent());
     assert.ok(explanation.includes('לפני השינוי · ' + scene.readout(target.a, scene.duration)));

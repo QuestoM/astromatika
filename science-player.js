@@ -1,6 +1,7 @@
 import { secretSlot } from './secrets-catalog.js';
 import { scienceVoice } from './science-narration.js';
 import { scienceLessons } from './science-lessons.js';
+import { scienceFieldNotes } from './science-field-notes.js';
 import { science } from './science-tracks.js';
 import { physicsAccess, physicsLevelFor, physicsLevels, sealGoal } from './physics-progression.js';
 import { ideas, relatedInstruments } from './science-ideas.js';
@@ -18,6 +19,7 @@ import {
   prepared,
   beginMission,
   commitPrediction,
+  scienceChoiceOrder,
   finishComparison,
   finishObservation,
 } from './science-engine.js';
@@ -63,6 +65,7 @@ export function mountScience(root, api, area, scenes) {
   const allowed = id => !isPhysics || access.available(id);
   let scene = requestedScene && allowed(requestedScene.id) ? requestedScene : undefined;
   const demonstration = requestedScene && scenario(requestedScene, { index: 0 });
+  const fieldNote = requestedScene && scienceFieldNotes[requestedScene.id];
   let book = path[0] === 'notebook',
     overlay = '',
     groupIndex = 0,
@@ -230,7 +233,7 @@ export function mountScience(root, api, area, scenes) {
   function valuesForFrame() {
     if (teaching()) {
       if (rec.lesson.phase === 'change') return rec.lesson.params;
-      if (rec.lesson.phase === 'explain') return demonstration[side];
+      if (rec.lesson.phase === 'check' || rec.lesson.phase === 'explain') return demonstration[side];
       return rec.lesson.phase === 'repeat' ? demonstration.b : demonstration.a;
     }
     if (!mission) return freeParams;
@@ -272,8 +275,21 @@ export function mountScience(root, api, area, scenes) {
     ctx.rect(0, 0, 800, 400);
     ctx.clip();
     s.draw(ctx, params, at);
-    if (canvas.classList.contains('sc-instrument') && teaching() && !overlay && rec.lesson.phase !== 'intro') {
+    if (canvas.classList.contains('sc-instrument') && teaching() && !overlay) {
       const [x, y, width, height] = scienceLessons[s.id].focus;
+      const locator = canvas.parentElement.querySelector('[data-sc="lesson-object"]');
+      if (locator) {
+        // The hit area follows the drawn object through letterboxing and screen rotation.
+        const scale = k / dpr;
+        const hitWidth = Math.min(rect.width, Math.max(36, width * scale));
+        const hitHeight = Math.min(rect.height, Math.max(36, height * scale));
+        const centerX = rect.width / 2 + (x + width / 2 - 400) * scale;
+        const centerY = rect.height / 2 + (y + height / 2 - 200) * scale;
+        locator.style.left = Math.max(0, Math.min(rect.width - hitWidth, centerX - hitWidth / 2)) + 'px';
+        locator.style.top = Math.max(0, Math.min(rect.height - hitHeight, centerY - hitHeight / 2)) + 'px';
+        locator.style.width = hitWidth + 'px';
+        locator.style.height = hitHeight + 'px';
+      }
       // Corner marks point at the observation without covering the moving instrument.
       ctx.beginPath();
       for (const [cx, cy, dx, dy] of [
@@ -314,7 +330,9 @@ export function mountScience(root, api, area, scenes) {
       const reading = measured(scene.readout(vals, at));
       const out = $('.sc-reading');
       if (out) out.textContent = reading;
-      const looking = teaching() && rec.lesson.phase === 'observe' ? scienceLessons[scene.id].look + ' ' : '';
+      let looking = '';
+      if (teaching() && rec.lesson.phase === 'observe') looking = scienceLessons[scene.id].look + ' ';
+      if (teaching() && rec.lesson.phase === 'landmark') looking = fieldNote.object + '. ' + fieldNote.landmark + ' ';
       c.setAttribute('aria-label', scene.title + '. ' + looking + reading);
       const scrub = $('[data-scrub]');
       if (scrub) scrub.value = String(Math.round((at / scene.duration) * 100));
@@ -345,7 +363,8 @@ export function mountScience(root, api, area, scenes) {
   function ended() {
     stop();
     if (teaching()) {
-      rec.lesson.phase = rec.lesson.phase === 'observe' ? 'change' : 'explain';
+      rec.lesson.phase = rec.lesson.phase === 'observe' ? 'change' : 'check';
+      large = false;
       side = 'b';
     } else if (mission) {
       if (rec.run.phase === 'observe') {
@@ -647,13 +666,15 @@ export function mountScience(root, api, area, scenes) {
     );
   }
   function stationHead(name) {
+    const tourPart = teaching() && {intro:1, landmark:1, observe:2, change:3, repeat:3, check:4, explain:4}[rec.lesson.phase];
     return (
       '<header class="sc-station-head"><a href="' +
       route('map') +
       '" aria-label="חזרה למפת התחנות">⌁ <span>למפה</span></a><h1>' +
       esc(name) +
       '</h1>' +
-      (teaching() && !overlay ? btn('lesson-skip', 'דילוג על ההדרכה') :
+      (teaching() && !overlay ? '<span class="sc-phase sc-tour-part" aria-label="שלב ' + tourPart +
+        ' מתוך ארבעה בסיור"><bdi dir="ltr">' + tourPart + '/4</bdi></span>' + btn('lesson-skip', 'דילוג על ההדרכה') :
         scene && !overlay ? '<span class="sc-phase">' + (mission ? 'משימת חקר' : 'חקירה חופשית') + '</span>' +
           btn('lesson-replay', 'סיור עם ' + meta.host) : '') +
       '</header>'
@@ -676,7 +697,10 @@ export function mountScience(root, api, area, scenes) {
   }
   function openCompare() {
     if (!scene) return;
-    if (mission) {
+    if (teaching()) {
+      if (rec.lesson.phase !== 'check' && rec.lesson.phase !== 'explain') return;
+      comparePair = [demonstration.a, demonstration.b];
+    } else if (mission) {
       if (rec.run.phase !== 'result') return;
       const { a, b } = scenario(scene, rec.run);
       comparePair = [a, b];
@@ -685,7 +709,7 @@ export function mountScience(root, api, area, scenes) {
       comparePair = [settings(scene, rec.reference), { ...freeParams }];
     }
     stop(true);
-    compareT = scene.duration;
+    compareT = teaching() ? 0 : scene.duration;
     overlay = 'compare';
     readPage = 0;
     render(true);
@@ -778,10 +802,11 @@ export function mountScience(root, api, area, scenes) {
   }
   function instrument() {
     const r = active(),
-      playable = !r || ['observe', 'reveal'].includes(r.phase),
+      playable = teaching() ? ['observe','repeat'].includes(rec.lesson.phase) : !r || ['observe', 'reveal'].includes(r.phase),
       free = !r && !teaching();
     const sensor = teaching() ? ({
       intro: 'לפני ההפעלה',
+      landmark: 'לפני ההפעלה',
       observe: 'מדידה ראשונה',
       change: 'תצוגה מקדימה',
       repeat: 'מדידה ב׳',
@@ -799,6 +824,9 @@ export function mountScience(root, api, area, scenes) {
       '<div class="sc-display"><div class="sc-view"><canvas class="sc-instrument" role="img" aria-label="' +
       esc(scene.title) +
       '"></canvas>' +
+      (teaching() && rec.lesson.phase === 'intro'
+        ? '<button type="button" class="sc-object-marker" data-sc="lesson-object" aria-label="' +
+          esc('מה רואים במסגרת? ' + fieldNote.object) + '"><span aria-hidden="true">?</span></button>' : '') +
       (!mission && scene.curiosity
         ? '<span class="sc-etching" data-etching="' + scene.curiosity.id + '">' +
           '<span class="ss-etch" aria-hidden="true"></span>' + secretSlot(scene.curiosity.id, true) + '</span>'
@@ -806,10 +834,11 @@ export function mountScience(root, api, area, scenes) {
       (free && scene.holdControl
         ? '<button type="button" class="sc-thrust" data-hand aria-label="החזיקי לדחיפה בעכבר או במקש הרווח, ושחררי לגלישה" aria-pressed="false">החזיקי לדחיפה</button>'
         : '') +
-      (teaching() ? '' : '<button type="button" class="sc-enlarge" data-sc="enlarge" aria-label="' +
-        (large ? 'חזרה למכשירים' : 'הגדלת התצוגה') + '">' + (large ? '↙' : '⛶') + '</button>') +
+      (teaching() && rec.lesson.phase === 'intro' ? '' : '<button type="button" class="sc-enlarge" data-sc="enlarge" aria-label="' +
+        (large ? 'חזרה למכשירים' : 'הגדלת התצוגה') + '">' +
+        (large && teaching() ? '↙ חזרה לסיור' : large ? '↙' : '⛶') + '</button>') +
       '</div>' +
-      '<div class="sc-sensor">' + (teaching() && rec.lesson.phase === 'explain'
+      '<div class="sc-sensor">' + (teaching() && ['check','explain'].includes(rec.lesson.phase)
         ? '<div class="sc-sides" role="group" aria-label="בחרי איזו מדידה להציג במכשיר">' +
           btn('side-a', 'לפני השינוי', false, 'aria-pressed="' + (side === 'a') + '"') +
           btn('side-b', 'אחרי השינוי', false, 'aria-pressed="' + (side === 'b') + '"') + '</div>'
@@ -825,7 +854,7 @@ export function mountScience(root, api, area, scenes) {
             : btn('pin', 'צלמי מצב א׳')) +
           '</div>'
         : '') +
-      (large && playable ? btn('play', r ? (playing ? 'השהיה' : 'הפעלה') : freePlayLabel(), true) : '') +
+      (large && playable ? btn('play', free ? freePlayLabel() : playing ? 'השהיה' : 'הפעלה', true) : '') +
       '</div>'
     );
   }
@@ -847,6 +876,7 @@ export function mountScience(root, api, area, scenes) {
   }
   function leaveLesson(finished) {
     stop();
+    large = false;
     rec.lesson.phase = finished ? 'done' : 'skipped';
     restoreRecord(rec);
     persist();
@@ -858,7 +888,9 @@ export function mountScience(root, api, area, scenes) {
     const { a, b, changed } = demonstration;
     const phase = rec.lesson.phase;
     if (phase === 'intro')
-      return panel(question, p(intro), btn('lesson-start', 'הראי לי איפה להסתכל', true));
+      return panel(question, p(intro), btn('lesson-start', 'מה רואים במסגרת?', true));
+    if (phase === 'landmark')
+      return panel(fieldNote.object, p(fieldNote.landmark), btn('lesson-observe', 'למדידה הראשונה', true));
     if (phase === 'observe')
       return panel('מדידה ראשונה · במה להתבונן?', p(look), btn('play', playing ? 'השהיה' : 'הפעילי את המכשיר', true));
     if (phase === 'change')
@@ -866,6 +898,13 @@ export function mountScience(root, api, area, scenes) {
         btn('lesson-run', lessonRunLabel(), true));
     if (phase === 'repeat')
       return panel('הניסוי אחרי השינוי', p('עקבי שוב אחרי אותה מדידה. מה השתנה מאז ההפעלה הראשונה?'), btn('play', playing ? 'השהיה' : 'המשיכי את המדידה', true));
+    if (phase === 'check') {
+      const clue = rec.lesson.revisit ? '<p class="sc-field-clue" role="status">' + esc(fieldNote.clue) + '</p>' : '';
+      return panel(fieldNote.question,
+        clue + p('השווי במכשיר בין ״לפני השינוי״ ל״אחרי השינוי״. בחרי מה ראית.') +
+          btn('compare', 'שתי ההרצות יחד'),
+        fieldNote.choices.map((choice, index) => btn('lesson-answer', choice, false, 'data-choice="' + index + '"')).join(''));
+    }
     return panel('מה גילינו?', p(explain) +
       p('לפני השינוי · ' + measured(scene.readout(a, scene.duration))) +
       p('אחרי השינוי · ' + measured(scene.readout(b, scene.duration))),
@@ -895,7 +934,7 @@ export function mountScience(root, api, area, scenes) {
       return panel(
         c.predict,
         clue || (r.guided ? p(c.hint) : ''),
-        c.choices.map((choice, i) => btn('answer', measured(choice), false, 'data-choice="' + i + '"')).join(''),
+        scienceChoiceOrder(c).map(i => btn('answer', measured(c.choices[i]), false, 'data-choice="' + i + '"')).join(''),
       );
     }
     if (r.phase === 'reveal')
@@ -1084,7 +1123,7 @@ export function mountScience(root, api, area, scenes) {
     if (disposed) return;
     const locked = requestedScene && !scene;
     const phase = locked ? 'locked' : teaching() ? 'lesson-' + rec.lesson.phase : active()?.phase || 'free';
-    const key = [scene?.id, phase, overlay, bookIndex].join('|');
+    const key = [scene?.id, phase, teaching() && rec.lesson.revisit, overlay, bookIndex].join('|');
     if (key !== currentPanelKey) {
       readPage = 0;
       currentPanelKey = key;
@@ -1164,6 +1203,14 @@ export function mountScience(root, api, area, scenes) {
           replayLesson();
           break;
         case 'lesson-start':
+        case 'lesson-object':
+          if (!teaching() || rec.lesson.phase !== 'intro') break;
+          rec.lesson.phase = 'landmark';
+          persist();
+          render(true);
+          break;
+        case 'lesson-observe':
+          if (!teaching() || rec.lesson.phase !== 'landmark') break;
           rec.lesson.phase = 'observe';
           persist();
           render(true);
@@ -1175,6 +1222,17 @@ export function mountScience(root, api, area, scenes) {
           t = 0;
           persist();
           play();
+          break;
+        case 'lesson-answer':
+          if (!teaching() || rec.lesson.phase !== 'check') break;
+          if (Number(b.dataset.choice) === fieldNote.answer) {
+            rec.lesson.phase = 'explain';
+            delete rec.lesson.revisit;
+          } else {
+            rec.lesson.revisit = true;
+          }
+          persist();
+          render(true);
           break;
         case 'lesson-finish':
         case 'lesson-skip':

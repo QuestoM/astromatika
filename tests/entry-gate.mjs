@@ -56,10 +56,10 @@ async function checkRecoveryContact(page, {touch=false, rotate=false}={}) {
     await buttonHit(opener);
     await activate(opener);
     const contact = entry.locator('[data-aa-recovery]');
-    await entry.getByRole('heading', {name:'שחזור חשבון באסטרו־מתיקה'}).waitFor();
+    await entry.getByRole('heading', {name:'שחזור חשבון במשחוק'}).waitFor();
     const link = contact.getByRole('link'), back = entry.locator('[data-aa=recovery-back]');
     assert.equal(await link.count(), 1);
-    assert.match(await link.innerText(), /אסטרו־מתיקה/);
+    assert.match(await link.innerText(), /משחוק/);
     assert.equal(await link.getAttribute('href'), 'tel:+972522313366');
     const digits = link.getByText('052-231-3366', {exact:true});
     assert.equal(await digits.evaluate(el => getComputedStyle(el).direction), 'ltr');

@@ -277,7 +277,7 @@
   }
   let mergeModule;
   const merger = () =>
-    (mergeModule ??= import('./progress-merge.js?v=7').catch((err) => {
+    (mergeModule ??= import('./progress-merge.js?v=8').catch((err) => {
       mergeModule = null;
       throw err;
     }));
@@ -641,7 +641,7 @@
     }
   }
   async function open(options) {
-    const ui = await import('./account-panel.js?v=7');
+    const ui = await import('./account-panel.js?v=8');
     await ui.openAccountPanel(options);
   }
   // Only the first-party account origin receives credentials.

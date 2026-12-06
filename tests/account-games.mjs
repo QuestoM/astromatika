@@ -1,5 +1,6 @@
 // Earn checkpoints through the games, then read them from a new browser profile and after logout.
 import assert from 'node:assert/strict';
+import { checkGuidedTwoDevices } from './guided-two-devices.mjs';
 import { randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
 import { research, researchKey } from '../research-tracks.js';
@@ -126,7 +127,8 @@ async function play(page) {
       await page.goto(site.base + '/#physics/' + group.first + '/mission');
       await page.locator('academy-header .ac-trigger').click();
       await page.getByRole('button', { name: 'הדרכה עם ' + group.host, exact: true }).click();
-      await page.locator('[data-sc=lesson-start]').click();
+      await page.locator('[data-sc=lesson-start]:visible').click();
+      await page.locator('[data-sc=lesson-observe]:visible').click();
       await page.locator('.sc-app[data-phase=lesson-observe]').waitFor();
     }
   }
@@ -169,6 +171,7 @@ async function verify(page, runs) {
 
 try {
   browser = await chromium.launch();
+  await checkGuidedTwoDevices(browser,site);
   await checkVocabularyAccounts(browser,site.base);
   // A fresh authenticated student uses every instrument; historical guest
   // imports are exercised separately by account-play and the offline suite.

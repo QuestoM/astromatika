@@ -74,6 +74,8 @@ export function researchTracks() {
           const banks = Object.fromEntries(entries);
           return (root, api) => game.mountResearch(root, api, mode, banks);
         },
+        ...(mode === 'class-clock' && { resumeHref: state =>
+          state.clockDial && !state.clockDial.finished && !state.runs?.[mode] ? '#class-clock/dial' : '#class-clock' }),
         summary(state) {
           const run = state.runs?.[mode],
             stats = state.stats?.[mode],
@@ -81,6 +83,7 @@ export function researchTracks() {
           const atResults = run?.results?.length === total && run.id !== state.last?.[mode]?.id;
           const best = Math.min(total, Math.max(bestCorrect(state, mode), atResults ? correctCount(run) : 0));
           const rounds = Math.max(state.last?.[mode] ? 1 : 0, Number(stats?.rounds) || 0) + Number(atResults);
+          const adjustingClock = mode === 'class-clock' && state.clockDial && !state.clockDial.finished;
           const workshop = mode === 'class-measure' && state.units;
           const proofs = Object.values(workshop?.topics || {}).reduce((n, topic) => n + Object.values(topic.proofs || {}).filter(Boolean).length, 0);
           const unitProgress = proofs ? 'מקרי מדידה שנפתרו בעצמך · ' + proofs : '';
@@ -90,9 +93,9 @@ export function researchTracks() {
               ? 'שיא תשובות נכונות · ' + best + ' מתוך ' + total
               : run
                 ? 'סיבוב בתהליך'
-                : workshop?.open ? 'חקירת יחידות בתהליך' : 'טרם הושלם סיבוב',
+                : workshop?.open ? 'חקירת יחידות בתהליך' : adjustingClock ? 'המחוגים שלך מחכים' : 'טרם הושלם סיבוב',
             detail: [rounds ? 'סיבובים שהושלמו · ' + rounds : '', unitProgress].filter(Boolean).join(' · '),
-            resume: !!run || !!workshop?.open,
+            resume: !!run || !!workshop?.open || !!adjustingClock,
             journal: workshop?.open ? 'אפשר להמשיך במעבדת היחידות' : atResults ? 'למשוב ולתוצאות הסיבוב' : run
               ? 'אפשר להמשיך בחידה ' + Math.min(total, run.index + 1) + ' מתוך ' + total
               : rounds

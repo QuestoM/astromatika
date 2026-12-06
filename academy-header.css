@@ -385,11 +385,15 @@ academy-voice button:is(:focus-visible,:hover) { outline: 2px solid #9369bd; out
 .aa-inner header academy-voice { margin-inline-start: auto; }
 @media (max-width: 540px) {
   .ac-bar { gap: 4px; }
-  .ac-brand > span:last-child { display: none; }
   .ac-bar academy-voice { margin-inline-start: auto; }
   .av-play img { width: 29px; height: 29px; }
   academy-voice .av-play { width: 32px; height: 32px; }
   academy-voice .av-mute { width: 30px; height: 30px; }
+}
+@media (max-width: 360px) {
+  .ac-bar { width: calc(100% - 12px); }
+  .ac-nav svg, .ac-trigger > svg { display: none; }
+  .ac-nav a { min-width: 30px; }
 }
 @media (max-height: 450px) {
   .ap-intro academy-voice, .ap-world-banner academy-voice { margin-inline-end: 34px; }

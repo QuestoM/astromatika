@@ -304,6 +304,39 @@
   height: 100%;
   touch-action: none;
 }
+.sc-app button.sc-object-marker {
+  position: absolute;
+  display: block;
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #222b3d;
+  cursor: pointer;
+}
+.sc-object-marker span {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #202e40;
+  border-radius: 50%;
+  background: #fff19e;
+  color: #202e40;
+  font-weight: 800;
+}
+.sc-app button.sc-object-marker:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+.sc-app .sc-field-clue {
+  border-inline-start: 3px solid #967130;
+  padding-inline-start: .6em;
+}
 .sc-app .sc-enlarge {
   position: absolute;
   top: 5px;
@@ -720,13 +753,13 @@
   border-color: #ffffff77;
 }
 @container science (max-width:560px) and (max-height:560px) and (max-aspect-ratio:1.29) {
-  .sc-app[data-phase='predict'] .sc-bench:not(.sc-theater) {
+  .sc-app:is([data-phase='predict'],[data-phase='lesson-check']) .sc-bench:not(.sc-theater) {
     grid-template-rows: minmax(80px, 33%) minmax(0, 1fr);
   }
-  .sc-app[data-phase='predict'] .sc-actions {
+  .sc-app:is([data-phase='predict'],[data-phase='lesson-check']) .sc-actions {
     gap: 4px;
   }
-  .sc-app[data-phase='predict'] .sc-actions button {
+  .sc-app:is([data-phase='predict'],[data-phase='lesson-check']) .sc-actions button {
     font-size: 13px;
   }
   .sc-map-hero .sc-link {

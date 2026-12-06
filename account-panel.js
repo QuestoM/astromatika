@@ -66,9 +66,9 @@ function openRecoveryContact(opener) {
   const contact = document.createElement('section');
   contact.className = 'aa-inner';
   contact.dataset.aaRecovery = '';
-  contact.innerHTML = '<header><h2 id="aa-recovery-title" tabindex="-1">שחזור חשבון באסטרו־מתיקה</h2><academy-voice></academy-voice></header>' +
-    '<p>לעזרה בשם המשתמש או בסיסמה, אפשר להתקשר עם הורה לצוות אסטרו־מתיקה.</p>' +
-    '<a class="aa-phone" href="tel:' + tel + '"><span>חיוג לאסטרו־מתיקה</span><bdi dir="ltr">' + phone + '</bdi></a>' +
+  contact.innerHTML = '<header><h2 id="aa-recovery-title" tabindex="-1">שחזור חשבון במשחוק</h2><academy-voice></academy-voice></header>' +
+    '<p>לעזרה בשם המשתמש או בסיסמה, אפשר להתקשר עם הורה לצוות משחוק.</p>' +
+    '<a class="aa-phone" href="tel:' + tel + '"><span>חיוג למשחוק</span><bdi dir="ltr">' + phone + '</bdi></a>' +
     '<div class="aa-buttons">' + button('recovery-back', 'בחזרה לכניסה') + '</div>';
   // Keep the original form and its live input values for the return trip.
   previous.replaceWith(contact);
@@ -148,11 +148,11 @@ function paint(focus = false) {
   leaveSideView();
   const epoch = ++version,
     s = api.status();
-  let title = 'חשבון האקדמיה',
+  let title = 'החשבון במשחוק',
     body = '';
   if (mode === 'gate') {
     const hasSave = api.hasGuest();
-    title = 'ברוכות הבאות לאסטרו־מתיקה';
+    title = 'ברוכות הבאות למשחוק';
     body = '<p>נכנסות לחשבון האקדמיה כדי להמשיך למשחק שבחרת ולשמור את ההתקדמות בכל המשחקים.</p>' +
       (hasSave ? '<p>מצאנו משחקים ששמרת בדפדפן הזה. לקחת אותם איתך?</p>' : '') +
       '<div class="aa-buttons">' +
@@ -183,7 +183,7 @@ function paint(focus = false) {
       '<button type="button" data-aa="discard" class="aa-danger">מחיקת העותק ויציאה</button></div>';
   } else if (mode === 'login' || mode === 'register') {
     const register = mode === 'register';
-    title = register ? 'הרשמה לאקדמיה' : 'כניסה לאקדמיה';
+    title = register ? 'הרשמה למשחוק' : 'כניסה למשחוק';
     body =
       '<form data-kind="' +
       mode +
@@ -231,7 +231,7 @@ function paint(focus = false) {
       (s.canPlay ? button('close', 'למשחק', true) : button('restore', 'טעינת ההתקדמות', true)) +
       '</div>';
   } else {
-    title = s.user?.name ? 'החשבון של ' + s.user.name : 'חשבון האקדמיה';
+    title = s.user?.name ? 'החשבון של ' + s.user.name : 'החשבון במשחוק';
     body =
       '<p class="aa-status" role="status">' +
       syncText[s.sync] +

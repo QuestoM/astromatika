@@ -17,7 +17,7 @@ const topFields={
   progress:'version xp missions exams dailyDate sound completed drafts lastMission awards',
   morse:'version completed deliveries foundation evidence accessMethod legacyRun pausedCourse certified credential speed channel run practiceKeys xp percent',
   typing:'version completed level passed practiced selected best weak checks hints run',
-  research:'version draws revisits pairs scenes skills due taught runs last stats tick answers units',
+  research:'version draws revisits pairs scenes skills due taught runs last stats tick answers units clockDial',
   physics:'version scenes last lastMode', astronomy:'version scenes last lastMode',
   vocabulary:'version words lists run parked finished last stats',
   station:'track updatedAt',

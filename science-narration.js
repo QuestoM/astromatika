@@ -1,6 +1,10 @@
+import { scienceChoiceOrder } from './science-engine.js';
 import { scienceLessons } from './science-lessons.js';
+import { scienceFieldVoiceLines } from './science-field-notes.js';
 import { ideas } from './science-ideas.js';
 import { stationLine } from './station-narration.js';
+
+const fieldLines = new Map(scienceFieldVoiceLines.map(line => [line.id, line]));
 
 function spokenMeasurement(line) {
   return line.replaceAll('מ׳/שנ׳', 'מטר לשנייה').replaceAll('מ׳/ש׳', 'מטר לשנייה')
@@ -38,6 +42,11 @@ export function scienceVoice({ area, scene, book, notebookScene, overlay, lesson
     return authored(stationId + '-hint-' + firstHint, spokenMeasurement(challenge.hint));
   }
   if (lesson) {
+    if (lesson.phase === 'landmark' || lesson.phase === 'check') {
+      const part = lesson.phase === 'landmark' ? 'landmark' : lesson.revisit ? 'clue' : 'question';
+      const field = fieldLines.get('field-' + scene.id + '-' + part);
+      return authored(field.id, field.text);
+    }
     if (lesson.phase === 'repeat') return line('repeat', false);
     const step = lesson.phase === 'observe' ? 'look' : lesson.phase;
     return authored('tour-' + scene.id + '-' + step, scienceLessons[scene.id][step]);
@@ -48,7 +57,7 @@ export function scienceVoice({ area, scene, book, notebookScene, overlay, lesson
   if (run.phase === 'predict') {
     const clue = challenge.observation ? 'המדידה המסתורית. ' + challenge.observation + '. ' : '';
     // Every option is spoken in display order. Correctness and help text are unavailable to this line.
-    const prompt = clue + challenge.predict + ' האפשרויות הן: ' + challenge.choices.join('. או, ') + '.';
+    const prompt = clue + challenge.predict + ' האפשרויות הן: ' + scienceChoiceOrder(challenge).map(index => challenge.choices[index]).join('. או, ') + '.';
     return authored(stationId + '-predict-' + run.index, spokenMeasurement(prompt), true, challenge.kind === 'mystery' ? 'mystery' : 'predict');
   }
   if (run.phase === 'result') return authored(stationId + '-explain-' + run.index, spokenMeasurement(challenge.why), true, 'result');

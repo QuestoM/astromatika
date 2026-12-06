@@ -10,6 +10,7 @@ import { checkCrew } from './crew-experience.mjs';
 import { checkScience } from './science-play.mjs';
 import { checkVocabulary } from './vocabulary-play.mjs';
 import { checkResearch } from './research-play.mjs';
+import { checkClockDial } from './clock-dial-play.mjs';
 import { checkUnitWorkshop } from './unit-workshop-play.mjs';
 import { checkFivePuzzles } from './five-puzzles.mjs';
 import { checkFiveTransfer } from './five-transfer-play.mjs';
@@ -213,6 +214,7 @@ try {
   await checkFeelings(browser, base);
   await checkMiddot(browser, base);
   await checkUnitWorkshop(browser, base);
+  await checkClockDial(browser, base);
   await checkCrew(browser, base);
   await checkVoice(browser, base);
   console.log('Verified six guides, spaced guest visits, quiet mode, reduced motion and brand chapter');

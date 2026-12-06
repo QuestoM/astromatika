@@ -70,16 +70,18 @@ function instrument(id, data) {
       i === 0
         ? instrumentTours[id].change
         : 'כווני את הבורר ״' + dial.label + '״ לערך ' + to.label + '.';
+    const meterQuestion = numeric
+      ? 'איזו קריאה תתקבל בסוף ההרצה במד ״' + label + '״?'
+      : 'בהשוואה להרצה הראשונה, איזו קריאה תתקבל בסוף במד ״' + label + '״?';
     return {
       setup,
       target,
       task,
-      predict: numeric
-        ? 'איזו קריאה תתקבל בסוף ההרצה במד ״' + label + '״?'
-        : 'בהשוואה להרצה הראשונה, איזו קריאה תתקבל בסוף במד ״' + label + '״?',
+      predict: i === 4 ? data.transferQuestion : meterQuestion,
+      ...(i === 4 ? {choiceOrder: data.transferOrder} : {}),
       choices,
       answer,
-      hint: data.idea,
+      hint: i === 4 ? data.transferHint : data.idea,
       why:
         data.idea +
         ' בהרצה הראשונה התקבלה הקריאה ' +

@@ -170,6 +170,7 @@ export async function checkKnowledge(browser, base, device = {}) {
   }
   async function findInDeck(action, item, max) {
     await act(control(action));
+    if (await room.getAttribute('data-stage')==='first-show') await act(control('demo-skip'));
     await stage(action === 'time' ? 'order' : 'investigate');
     for (let i = 0; i < max && await id() !== item.id; i++) await act(control('next'));
     assert.equal(await id(), item.id, 'playable full deck reaches ' + item.id);
@@ -260,9 +261,15 @@ export async function checkKnowledge(browser, base, device = {}) {
     assert.ok(!(await raw()).proofs[longTime.id]);
     await bothSizes('wrong timeline order ' + longTime.id);
     await act(choice(0));
+    await act(control('clue'));
+    await stage('clue');
     await page.reload();
+    await stage('clue');
+    assert.ok(!(await raw()).proofs[longTime.id], 'opening a clue has no completion receipt');
+    await act(control('clue-back'));
     await stage('order');
-    assert.ok(await choice(0).isDisabled(), 'the first ordered event survives interruption');
+    assert.ok(await choice(0).isDisabled(), 'the first ordered event survives a clue and interruption');
+    assert.equal(await choice(0).getAttribute('data-kn-position'),'1');
     await act(choice(1));
     await act(choice(2));
     await stage('finish');

@@ -9,7 +9,7 @@ import { routeCloudGuides } from '../scripts/cloud-library-guides.mjs';
 
 test('the account site can stream new learning clips during and after a Pages deployment', () => {
   const file = 'assets/guides/know-example.0123456789abcdef.mp3';
-  const local = { existing: { src: './assets/voices/home.mp3' }, guide: { src: './' + file } };
+  const local = { existing: { src: './assets/voices/area-thinking.mp3' }, guide: { src: './' + file } };
   const sha = 'a'.repeat(40);
   const transformed = JSON.parse(routeCloudGuides(JSON.stringify(local), sha));
   assert.deepEqual(transformed.existing, local.existing);

@@ -22,6 +22,7 @@ export function readResearch(raw = {}) {
     last: s.last || {},
     stats: s.stats || {},
     ...(s.units && { units: s.units }),
+    ...(s.clockDial && { clockDial: s.clockDial }),
     tick: s.tick || 0,
     answers: s.answers || 0,
   };

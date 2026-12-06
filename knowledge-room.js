@@ -4,10 +4,11 @@ import { topics } from './knowledge-meta.js';
 import { cases, timelines, gameOptions, knowledgeGuideLines } from './knowledge-games.js';
 import { knowledgeNarration, topicSpeakers } from './knowledge-narration.js';
 import { readKnowledge, recordKnowledge } from './knowledge-progress.js';
+import { firstGames, gameClues, knowledgeFirstVoiceLines, firstTable, nextFirstStep } from './knowledge-first.js';
 import { createKnowledgeLayout } from './knowledge-layout.js';
 
 const byId = new Map([...facts, ...cases, ...timelines].map(item => [item.id, item]));
-const guides = new Map(knowledgeGuideLines.map(line => [line.id, line]));
+const guides = new Map([...knowledgeGuideLines,...knowledgeFirstVoiceLines].map(line => [line.id, line]));
 const homes = { luma:'classroom', nitza:'physics', lyra:'astronomy', roni:'skills', kepler:'thinking', pip:'english' };
 const names = { luma:'לומה', nitza:'ניצה', lyra:'לירה', roni:'רוני', kepler:'קפלר', pip:'פיפ' };
 const escape = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -54,7 +55,9 @@ function restore(raw) {
   if (!raw || !Object.hasOwn(variants,raw.mode) || !variants[raw.mode].some(i=>i.id===raw.id) ||
       !validStages[raw.mode].includes(raw.stage) || !Number.isInteger(raw.seed)) return null;
   return {...makeState(raw.mode, Object.hasOwn(topics,raw.filter) || Object.hasOwn(places,raw.filter) || raw.filter==='favorites' ? raw.filter : 'all', raw.seed, raw.id),
-    stage:raw.stage, misses:Math.max(0,Number(raw.misses)||0),
+    stage:raw.stage,
+    workshop:firstGames[raw.mode] && Object.hasOwn(firstGames[raw.mode].steps,raw.workshop) ? raw.workshop : null,
+    clue:!!gameClues[raw.id] && raw.clue===true, misses:Math.max(0,Number(raw.misses)||0),
     picks:Array.isArray(raw.picks) ? raw.picks.filter(Number.isInteger).slice(0,3) : []};
 }
 const galleryButton = (action,title,detail,topic) => '<button class="kn-gate" type="button" data-kn="'+action+'"><img src="'+topicArt(topic)+'" alt=""><span><strong>'+title+'</strong><small>'+detail+'</small></span><i aria-hidden="true">←</i></button>';
@@ -76,6 +79,12 @@ export function mountKnowledge(root, api) {
     const first=target || options.find(c=>mode==='cards' ? !progress.explored.includes(c.id) : !progress.proofs[c.id]?.length) || options[0];
     if (!first) { screen='empty'; state=null; return; }
     screen='play'; state=makeState(mode,filter,salt,first.id);
+    if (firstGames[mode] && !options.some(item=>progress.proofs[item.id]?.length)) {
+      // An explicit skip or a return to an active case must keep its place.
+      const previous=restore(progress.resume);
+      if (previous?.mode===mode && previous.stage!=='finish') state=previous;
+      else state.workshop='show';
+    }
   }
   if (path==='resume' && history) {state=history; screen='play';}
   else if (path==='card' && facts.some(f=>f.id===id)) {
@@ -105,8 +114,15 @@ export function mountKnowledge(root, api) {
       '</optgroup>'+(state.filter==='favorites'?'<option value="favorites" selected>המדף שלי</option>':'')+'</select></label>';
   }
   function choices(options, selected = []) {
-    return '<div class="kn-options">'+options.map(({label,i}) => button('answer',label,'kn-answer',
-      'data-n="'+i+'" '+(selected.includes(i)?'disabled':''))).join('')+'</div>';
+    return '<div class="kn-options">'+options.map(({label,i}) => {
+      const rank=selected.indexOf(i)+1;
+      let attrs='data-n="'+i+'"';
+      if (rank) {
+        attrs+=' disabled';
+        if (state.stage==='order') attrs+=' data-kn-position="'+rank+'" aria-label="'+escape('תחנה '+rank+' · '+label)+'"';
+      }
+      return button('answer',label,'kn-answer',attrs);
+    }).join('')+'</div>';
   }
   function factView(f) {
     const favorite=progress.favorites.includes(f.id);
@@ -133,7 +149,19 @@ export function mountKnowledge(root, api) {
     return {title,copy,play,actions,pin:fav,narration:state.stage==='intro'?guideById('knowledge-explore'):state.stage==='try'?{id:'try-'+f.id,speaker:topicSpeakers[f.topic],text:copy}:
       knowledgeNarration(f,choice?'quiz':finished?'why':'know')};
   }
+  function workshopView() {
+    const game=firstGames[state.mode], step=game.steps[state.workshop];
+    const options=step.choices ? '<div class="kn-options">'+step.choices.map((label,i)=>
+      button('demo-pick',label,'kn-answer','data-n="'+i+'"')).join('')+'</div>' : '';
+    return {title:step.title,copy:step.copy,play:options,
+      actions:step.action ? button('demo-next',step.action,'kn-primary') : '',
+      narration:guideById('knowledge-first-'+state.mode+'-'+state.workshop),
+      table:firstTable(step.scene)};
+  }
   function gameView(item) {
+    if (state.workshop) return workshopView();
+    if (state.clue) return {title:'רמז ל'+modeNames[state.mode],copy:gameClues[item.id],
+      actions:button('clue-back','בחזרה לחידה','kn-primary')+button('demo-again','לשחק בדוגמה','kn-quiet'),narration:guideById(item.id+'-clue')};
     const end=state.stage==='finish';
     let title=item.title, copy='', play='', actions='';
     if (end) {
@@ -153,6 +181,11 @@ export function mountKnowledge(root, api) {
     }
     return {title,copy,play,actions,pin:'',narration:guideById(item.id+(end?'-result':state.stage==='interpret'?'-interpret':''))};
   }
+  function visibleStage() {
+    if (screen!=='play') return screen;
+    if (state.workshop) return 'first-'+({hit:'observe',miss:'observe'}[state.workshop] || state.workshop);
+    return state.clue ? 'clue' : state.stage;
+  }
   function render(focus=false) {
     if (disposed) return;
     let body, reading;
@@ -162,24 +195,27 @@ export function mountKnowledge(root, api) {
       reading=guideById('knowledge-shelf');
     } else {
       const item=byId.get(state.id), speaker=topicSpeakers[item.topic];
-      const {title,copy,play,actions,pin,narration}=state.mode==='cards' ? factView(item) : gameView(item);
+      const {title,copy,play,actions,pin,narration,table}=state.mode==='cards' ? factView(item) : gameView(item);
       reading=narration;
       const sub=state.mode==='cards'?topics[item.topic]:item.title;
       const eligible = state.mode==='cards' ? !progress.solved.includes(item.id) : !progress.proofs[item.id]?.length;
       const earning = eligible && state.stage==='quiz' ? 'שני כוכבים על פתרון עצמאי' : eligible && ['order','investigate','interpret'].includes(state.stage) ? 'שלושה כוכבים על השלמה ראשונה' : '';
       body='<div class="kn-bar">'+button('hub','בית הסקרנות','kn-back')+
-        (state.mode==='cards' ? selectTopic() : '<b>'+modeNames[state.mode]+'</b>')+(pin||'')+'</div>'+
-        '<div class="kn-exhibit"><aside class="kn-plate"><img src="'+topicArt(item.topic)+'" alt=""><div><span>'+escape(sub)+'</span><small>'+names[speaker]+'</small></div>'+
-        (['intro','read','finish','correct','learn'].includes(state.stage)?host(speaker):'')+'</aside>'+
+        (state.mode==='cards' ? selectTopic() : '<b>'+modeNames[state.mode]+'</b>')+
+        (state.mode!=='cards' && !state.workshop && !state.clue && state.stage!=='finish' ?
+          button('clue','רמז','kn-quiet') : '')+(pin||'')+'</div>'+
+        '<div class="kn-exhibit">'+(table || '<aside class="kn-plate"><img src="'+topicArt(item.topic)+'" alt=""><div><span>'+escape(sub)+'</span><small>'+names[speaker]+'</small></div>'+
+        (['intro','read','finish','correct','learn'].includes(state.stage)?host(speaker):'')+'</aside>')+
         '<section class="kn-paper" aria-label="'+escape(title)+'"><div class="kn-window"><div class="kn-passage"><h1 tabindex="-1">'+escape(title)+'</h1>'+
         (copy?'<p>'+escape(copy)+'</p>':'')+(play||'')+'</div></div>'+
         '<nav class="kn-page-nav" aria-label="עמודי התרגיל" hidden><button type="button" data-kn-page="-1" aria-label="לעמוד הקודם בתרגיל">→ הקודם</button><small role="status"></small><button type="button" data-kn-page="1" aria-label="לעמוד הבא בתרגיל">המשך ←</button></nav>'+
         note()+(actions?'<div class="kn-controls">'+actions+'</div>':'')+'</section></div>'+
-        '<nav class="kn-footer" aria-label="ניווט במשחק">'+link('#log/stars',earning||'יומן הכוכבים')+
-        button('next', ['correct','learn','finish','read'].includes(state.stage)?'הבאה ←':'דלגי להבא ←','kn-next')+'</nav>';
+        '<nav class="kn-footer" aria-label="ניווט במשחק">'+(state.workshop ?
+          '<span class="kn-demo-caption">'+firstGames[state.mode].name+'</span>'+button('demo-skip','ישר למשחק ←','kn-quiet') :
+          link('#log/stars',earning||'יומן הכוכבים')+button('next', ['correct','learn','finish','read'].includes(state.stage)?'הבאה ←':'דלגי להבא ←','kn-next'))+'</nav>';
     }
     const attrs=screen==='play' ? ' data-kn-id="'+escape(state.id)+'" data-kn-mode="'+escape(state.mode)+'"' : '';
-    root.innerHTML='<div class="kn-room" data-stage="'+(screen==='play'?state.stage:screen)+'"'+attrs+'>'+body+'</div>';
+    root.innerHTML='<div class="kn-room" data-stage="'+visibleStage()+'"'+attrs+'>'+body+'</div>';
     layout.attach(root.firstElementChild);
     if (reading) api.setNarration({...reading, auto:screen==='play' && state.stage!=='intro'});
     if (focus) root.querySelector('h1')?.focus({preventScroll:true});
@@ -207,7 +243,15 @@ export function mountKnowledge(root, api) {
     }
     if (!state) return;
     const item=byId.get(state.id);
+    if (state.workshop) {
+      state.workshop = action==='demo-skip' ? null : nextFirstStep(state.mode,state.workshop,action,number);
+      return persist();
+    }
+    if (action==='clue' && gameClues[item.id] && state.stage!=='finish') {state.clue=true;return persist();}
+    if (action==='demo-again' && state.clue) {state.clue=false;state.workshop='show';return persist();}
+    if (action==='clue-back') {state.clue=false;return persist();}
     if (action==='next') {advance();return persist();}
+    if (state.clue) return;
     if (action==='favorite') return persist({favorite:!progress.favorites.includes(item.id)});
     if (action==='reveal' && state.stage==='intro') {state.stage='read';return persist({explored:true});}
     if(action==='try' && state.stage==='read' && everyday[item.id]) {state.stage='try';return persist();}
