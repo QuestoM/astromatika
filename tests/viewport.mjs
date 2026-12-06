@@ -25,6 +25,7 @@ import { checkFiveInstruments } from './five-instruments-play.mjs';
 import { checkFiveWalkthrough } from './five-walkthrough-play.mjs';
 import { checkDiscoveries } from './discovery-play.mjs';
 import { checkKnowledge } from './knowledge-play.mjs';
+import { checkKnowledgeWorkshopArt } from './knowledge-workshop-art-play.mjs';
 import { checkFeelings } from './feelings-play.mjs';
 import { checkMiddot } from './middot-play.mjs';
 
@@ -221,6 +222,7 @@ try {
   await checkFivePuzzles(browser, base);
   await checkDiscoveries(browser, base);
   await checkKnowledge(browser, base);
+  await checkKnowledgeWorkshopArt(browser, base);
   await checkFiveRoad(browser, base);
   await checkFiveInstruments(browser, base);
   await checkFiveWalkthrough(browser, base);

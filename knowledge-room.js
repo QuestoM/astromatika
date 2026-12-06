@@ -4,7 +4,8 @@ import { topics } from './knowledge-meta.js';
 import { cases, timelines, gameOptions, knowledgeGuideLines } from './knowledge-games.js';
 import { knowledgeNarration, topicSpeakers } from './knowledge-narration.js';
 import { readKnowledge, recordKnowledge } from './knowledge-progress.js';
-import { firstGames, gameClues, knowledgeFirstVoiceLines, firstTable, nextFirstStep } from './knowledge-first.js';
+import { firstGames, gameClues, knowledgeFirstVoiceLines, firstTable, nextFirstStep, canReplayWorkshop } from './knowledge-first.js';
+import { trailTable } from './knowledge-trail-art.js';
 import { createKnowledgeLayout } from './knowledge-layout.js';
 
 const byId = new Map([...facts, ...cases, ...timelines].map(item => [item.id, item]));
@@ -110,7 +111,12 @@ export function mountKnowledge(root, api) {
   else if (path==='card' && facts.some(f=>f.id===id)) {
     if (history?.id===id) {state=history;screen='play';} else start('cards','all',byId.get(id));
   } else if (path==='favorites') start('cards','favorites');
-  else if (path==='explore' || path==='time' || path==='case') start(path==='explore'?'cards':path);
+  else if (firstGames[path] && (id === 'workshop' || variants[path].some(item => item.id === id))) {
+    const item = id === 'workshop' ? variants[path][0] : byId.get(id);
+    state = makeState(path,'all',seed(),item.id);
+    if (id === 'workshop') state.workshop = 'show';
+    screen = 'play';
+  } else if (path==='explore' || path==='time' || path==='case') start(path==='explore'?'cards':path);
   const host = speaker => '<span class="kn-host" data-companion-area="'+homes[speaker]+'" data-companion-topic="knowledge"></span>';
   const source = item => item.source ? '<a class="kn-source" href="'+escape(item.source)+'" target="_blank" rel="noopener noreferrer">למקור התגלית ↗</a>' : '';
   function hub(saved) {
@@ -187,7 +193,7 @@ export function mountKnowledge(root, api) {
     return {title:step.title,copy:step.copy,play:options,
       actions:step.action ? button('demo-next',step.action,'kn-primary') : '',
       narration:guideById('knowledge-first-'+state.mode+'-'+state.workshop),
-      table:firstTable(step.scene)};
+      table:firstTable(step.scene, state.workshop)};
   }
   function gameView(item) {
     if (state.workshop) return workshopView();
@@ -197,7 +203,7 @@ export function mountKnowledge(root, api) {
     let title=item.title, copy='', play='', actions='';
     if (end) {
       copy=item.why;
-      play=state.mode==='time' ? '<div class="kn-chain kn-timeline-end">'+item.steps.map((s,i)=>'<span>'+ (i+1) +' · '+escape(s)+'</span>').join('')+'</div>' : '';
+      // The illustrated timeline holds the earned sequence in order.
       actions=source(item)+'<middot-invitation data-mid-slot="thinking" data-mid-context="explore" data-mid-return="#knowledge"></middot-invitation>';
     } else if (state.mode==='time') {
       copy=item.prompt;
@@ -210,7 +216,7 @@ export function mountKnowledge(root, api) {
       title='איזו מסקנה נתמכת בראיה?';copy=item.observation;
       play=choices(gameOptions(item,'interpret'),state.picks);
     }
-    return {title,copy,play,actions,pin:'',narration:guideById(item.id+(end?'-result':state.stage==='interpret'?'-interpret':''))};
+    return {title,copy,play,actions,pin:'',table:trailTable(state.mode,item,state.stage,state.picks),narration:guideById(item.id+(end?'-result':state.stage==='interpret'?'-interpret':''))};
   }
   function visibleStage() {
     if (screen!=='play') return screen;
@@ -236,6 +242,8 @@ export function mountKnowledge(root, api) {
       const earning = eligible && state.stage==='quiz' ? 'שני כוכבים על פתרון עצמאי' : eligible && ['order','investigate','interpret'].includes(state.stage) ? 'שלושה כוכבים על השלמה ראשונה' : '';
       body='<div class="kn-bar">'+button('hub','בית הסקרנות','kn-back')+
         (state.mode==='cards' ? selectTopic() : '<b>'+modeNames[state.mode]+'</b>')+
+        (table && !state.workshop ? button('view-trail', state.mode==='time' ? 'רצף האירועים' : 'לוח הראיות',
+          'kn-trail-toggle kn-quiet','aria-expanded="false" aria-controls="kn-trail"') : '')+
         (state.mode!=='cards' && !state.workshop && !state.clue && state.stage!=='finish' ?
           button('clue','רמז','kn-quiet') : '')+(pin||'')+'</div>'+
         '<div class="kn-exhibit">'+(table || '<aside class="kn-plate"><img src="'+topicArt(item.topic)+'" alt=""><div><span>'+escape(sub)+'</span><small>'+names[speaker]+'</small></div>'+
@@ -245,8 +253,11 @@ export function mountKnowledge(root, api) {
         '<nav class="kn-page-nav" aria-label="עמודי התרגיל" hidden><button type="button" data-kn-page="-1" aria-label="לעמוד הקודם בתרגיל">→ הקודם</button><small role="status"></small><button type="button" data-kn-page="1" aria-label="לעמוד הבא בתרגיל">המשך ←</button></nav>'+
         note()+(actions?'<div class="kn-controls">'+actions+'</div>':'')+'</section></div>'+
         '<nav class="kn-footer" aria-label="ניווט במשחק">'+(state.workshop ?
-          '<span class="kn-demo-caption">'+firstGames[state.mode].name+'</span>'+button('demo-skip','ישר למשחק ←','kn-quiet') :
-          link('#log/stars',earning||'יומן הכוכבים')+button('next', ['correct','learn','finish','read'].includes(state.stage)?'הבאה ←':'דלגי להבא ←','kn-next'))+'</nav>';
+          '<span class="kn-demo-caption">'+firstGames[state.mode].name+'</span>'+
+          (canReplayWorkshop(state.mode,state.workshop) ? button('replay-scene','↻ שוב','kn-replay kn-quiet','aria-label="הצגה חוזרת של ההדגמה"') : '')+
+          button('demo-skip','ישר למשחק ←','kn-quiet') :
+          link('#log/stars',earning||'יומן הכוכבים')+(table && state.stage==='finish' ? host(speaker) : '')+
+          button('next', ['correct','learn','finish','read'].includes(state.stage)?'הבאה ←':'דלגי להבא ←','kn-next'))+'</nav>';
     }
     const attrs=screen==='play' ? ' data-kn-id="'+escape(state.id)+'" data-kn-mode="'+escape(state.mode)+'"' : '';
     root.innerHTML='<div class="kn-room" data-stage="'+visibleStage()+'"'+attrs+'>'+body+'</div>';
@@ -343,6 +354,19 @@ export function mountKnowledge(root, api) {
     const target=event.target.closest('button[data-kn],select[data-kn-filter]');
     if (!target || pending || disposed || (event.type==='change')!==(target.tagName==='SELECT')) return;
     const isFilter=target.tagName==='SELECT', action=target.dataset.kn;
+    if (action==='replay-scene' && state?.workshop) {
+      const scene = firstGames[state.mode].steps[state.workshop].scene;
+      const table = root.querySelector('[data-first-table]');
+      if (table) table.outerHTML = firstTable(scene,state.workshop);
+      return;
+    }
+    if (action==='view-trail') {
+      const room = target.closest('.kn-room');
+      const open = room.toggleAttribute('data-view-trail');
+      target.setAttribute('aria-expanded', String(open));
+      target.textContent = open ? (state.stage === 'finish' ? 'חזרה לתוצאה' : 'חזרה לשאלה') : state.mode === 'time' ? 'רצף האירועים' : 'לוח הראיות';
+      return;
+    }
     if (action==='answer' && state?.stage==='order' && !state.workshop && !state.clue)
       return placeTimelineEvent(Number(target.dataset.n));
     pending=true;
@@ -364,6 +388,10 @@ export function mountKnowledge(root, api) {
   }
   render();
   function dispose() {disposed=true;layout.destroy();root.removeEventListener('click',handle);root.removeEventListener('change',handle);}
-  dispose.refreshProgress=()=>{progress=readKnowledge(); if(!pending)render();};
+  dispose.refreshProgress=()=>{
+    progress=readKnowledge();
+    // Keep the active demonstration and keyboard focus when a cloud save arrives.
+    if (!pending && !state?.workshop && !root.querySelector('.kn-room[data-view-trail]')) render();
+  };
   return dispose;
 }

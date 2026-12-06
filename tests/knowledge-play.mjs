@@ -311,7 +311,15 @@ export async function checkKnowledge(browser, base, device = {}) {
     }
     await stage('finish');
     assert.deepEqual((await raw()).proofs[longTime.id], ['timeline']);
-    assert.ok((await reading('.kn-chain span,.kn-result-event')).includes(longTime.steps[2]));
+    const trailToggle = control('view-trail');
+    if (await trailToggle.isVisible()) await press(trailToggle);
+    const events = room.locator('.kn-trail [data-trail-event][data-placed="true"]');
+    assert.equal(await events.count(), longTime.steps.length);
+    for (const [i, step] of longTime.steps.entries()) {
+      assert.ok(await events.nth(i).isVisible());
+      assert.ok((await events.nth(i).innerText()).includes(step));
+    }
+    if (await trailToggle.isVisible()) await press(trailToggle);
     await bothSizes('finished timeline ' + longTime.id);
     await act(control('hub'));
     assert.equal(await control('resume').count(),0,'a finished investigation is never presented as unfinished');

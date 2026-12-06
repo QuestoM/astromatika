@@ -1,0 +1,83 @@
+.kn-mail-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+.kn-mail-grip,
+.kn-mail-die {
+  transform-origin: 0 0;
+}
+.kn-mail-grip { transform: rotate(-18deg); }
+.kn-mail-ink, .kn-mail-still-route { opacity: 0; }
+.kn-mail-scene:is([data-mail-phase='try'], [data-mail-phase='miss']) .kn-mail-tool {
+  transform: translate(367px, 124px);
+}
+.kn-mail-scene[data-mail-phase='hit'] .kn-mail-tool { transform: translate(357px, 120px); }
+.kn-mail-scene[data-mail-phase='hit'] .kn-mail-ink { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .kn-mail-scene:is([data-mail-phase='try'], [data-mail-phase='miss']) .kn-mail-tool {
+    animation: kn-mail-dry-route 1.25s ease-in-out both;
+  }
+  .kn-mail-scene:is([data-mail-phase='try'], [data-mail-phase='miss']) .kn-mail-grip {
+    animation: kn-mail-dry-grip 1.25s ease-in-out both;
+  }
+  .kn-mail-scene:is([data-mail-phase='try'], [data-mail-phase='miss']) .kn-mail-die {
+    animation: kn-mail-dry-die 1.25s ease-in-out both;
+  }
+  .kn-mail-scene[data-mail-phase='hit'] .kn-mail-tool { animation: kn-mail-ink-route 3.2s ease-in-out both; }
+  .kn-mail-scene[data-mail-phase='hit'] .kn-mail-grip { animation: kn-mail-ink-grip 3.2s ease-in-out both; }
+  .kn-mail-scene[data-mail-phase='hit'] .kn-mail-die { animation: kn-mail-ink-die 3.2s ease-in-out both; }
+  .kn-mail-scene[data-mail-phase='hit'] .kn-mail-ink { animation: kn-mail-coat 3.2s linear both; }
+  .kn-mail-scene[data-mail-phase='hit'] .kn-mail-print { animation: kn-mail-transfer 3.2s linear both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kn-mail-scene[data-mail-phase='hit'] .kn-mail-still-route { opacity: .8; }
+}
+
+/* Both routes pause with the sole horizontal at the actual point of contact.
+   The impression is deposited underneath the tool, then exposed by the lift. */
+@keyframes kn-mail-dry-route {
+  0% { transform: translate(282px, 120px); }
+  30% { transform: translate(452px, 127px); }
+  50%, 62% { transform: translate(461px, 185px); }
+  82% { transform: translate(449px, 129px); }
+  100% { transform: translate(367px, 124px); }
+}
+@keyframes kn-mail-dry-grip {
+  0%, 100% { transform: rotate(-18deg); }
+  40%, 69% { transform: rotate(0); }
+}
+@keyframes kn-mail-dry-die {
+  0%, 100% { transform: scaleY(1); }
+  44%, 67% { transform: scaleY(.04); }
+}
+@keyframes kn-mail-ink-route {
+  0% { transform: translate(282px, 120px); }
+  14% { transform: translate(124px, 141px); }
+  22%, 30% { transform: translate(123px, 203px); }
+  41% { transform: translate(137px, 126px); }
+  48% { transform: translate(233px, 116px); }
+  57% { transform: translate(455px, 127px); }
+  64%, 73% { transform: translate(461px, 185px); }
+  85% { transform: translate(453px, 132px); }
+  100% { transform: translate(357px, 120px); }
+}
+@keyframes kn-mail-ink-grip {
+  0%, 43%, 100% { transform: rotate(-18deg); }
+  19%, 31%, 61%, 75% { transform: rotate(0); }
+}
+@keyframes kn-mail-ink-die {
+  0%, 42%, 51%, 100% { transform: scaleY(1); }
+  21%, 31%, 63%, 75% { transform: scaleY(.04); }
+}
+@keyframes kn-mail-coat {
+  0%, 24% { opacity: 0; }
+  28%, 100% { opacity: 1; }
+}
+@keyframes kn-mail-transfer {
+  0%, 67% { opacity: 0; }
+  69%, 100% { opacity: 1; }
+}

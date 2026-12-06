@@ -1,0 +1,46 @@
+.kn-evidence {
+  display: block;
+  width: min(97%, 340cqh);
+  height: auto;
+  max-height: 97%;
+  direction: rtl;
+  font-family: inherit;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.kn-evidence-passage { transform: translateX(var(--to)); }
+.kn-evidence-clock { stroke-dasharray: 100; stroke-dashoffset: 0; }
+.kn-evidence-counter > [data-tally] { opacity: 0; }
+.kn-evidence-counter > [data-tally]:last-child { opacity: 1; }
+.kn-evidence[data-evidence-step="miss"] .kn-evidence-ended text,
+.kn-evidence[data-evidence-step="retry"] [data-clock] text {
+  fill: #ffdb87;
+  font-weight: 750;
+}
+.kn-evidence[data-evidence-step="done"] [data-tally]:last-child rect {
+  stroke: #ffdc8a;
+  stroke-width: 3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kn-evidence-passage {
+    animation: kn-evidence-cross var(--duration) linear var(--start) 1 both;
+  }
+  .kn-evidence-clock { animation: kn-evidence-elapsed var(--duration) linear var(--cue) 1 both; }
+  .kn-evidence-counter > [data-tally], .kn-evidence-ended {
+    animation: kn-evidence-count 1ms steps(1,end) var(--cue) 1 both;
+  }
+}
+@keyframes kn-evidence-cross {
+  0% { opacity: 0; transform: translateX(var(--from)); }
+  8% { opacity: 1; }
+  52% { opacity: 1; transform: translateX(var(--line)); }
+  100% { opacity: 1; transform: translateX(var(--to)); }
+}
+@keyframes kn-evidence-elapsed {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes kn-evidence-count {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
