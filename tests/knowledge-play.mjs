@@ -83,11 +83,14 @@ export async function checkKnowledge(browser, base, device = {}) {
     if (touch) await el.tap();
     else await el.press('Enter');
   }
-  async function act(el) {
+  async function revealChoicePage(el) {
     if (!(await el.count()) && await pageTurn(1).isVisible()) {
       while (await pageTurn(-1).isEnabled()) await press(pageTurn(-1));
       while (!(await el.count()) && await pageTurn(1).isEnabled()) await press(pageTurn(1));
     }
+  }
+  async function act(el) {
+    await revealChoicePage(el);
     // A rotation may repaint a sheet in place. Only the game action replaces the room.
     const old = await room.elementHandle();
     await press(el);
@@ -270,8 +273,21 @@ export async function checkKnowledge(browser, base, device = {}) {
     await stage('order');
     assert.ok(await choice(0).isDisabled(), 'the first ordered event survives a clue and interruption');
     assert.equal(await choice(0).getAttribute('data-kn-position'),'1');
-    await act(choice(1));
-    await act(choice(2));
+    // A second tab can hold this account's write lock. The next two real
+    // choices must still be accepted while neither checkpoint can be saved.
+    await page.evaluate(key=>new Promise(ready=>{
+      navigator.locks.request(key+':'+AstroAccounts.scope(),()=>
+        new Promise(release=>{window.releaseTimelineTestWrite=release;ready();}));
+    }),knowledgeKey);
+    try {
+      for (const n of [1,2]) {
+        await revealChoicePage(choice(n));
+        await press(choice(n));
+      }
+      assert.ok(!(await raw()).proofs[longTime.id]);
+    } finally {
+      await page.evaluate(()=>window.releaseTimelineTestWrite());
+    }
     await stage('finish');
     assert.deepEqual((await raw()).proofs[longTime.id], ['timeline']);
     assert.ok((await reading('.kn-chain span,.kn-result-event')).includes(longTime.steps[2]));

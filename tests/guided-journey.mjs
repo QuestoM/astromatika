@@ -4,6 +4,7 @@ import { science } from '../science-tracks.js';
 import { scenario } from '../science-engine.js';
 import { scienceFieldNotes } from '../science-field-notes.js';
 import { firstGames } from '../knowledge-first.js';
+import { timelines } from '../knowledge-games.js';
 import { knowledgeKey } from '../knowledge-progress.js';
 
 const sceneId = 'inertia';
@@ -149,6 +150,26 @@ async function solveMission(page, scene, touch, guided) {
   return record;
 }
 
+export async function completeIndependentTimeline(page) {
+  const cardId = await page.locator('.kn-room').getAttribute('data-kn-id');
+  const timeline = timelines.find((item) => item.id === cardId);
+  assert.ok(timeline, 'The time machine opened a known timeline');
+  for (const [index, step] of timeline.steps.entries()) {
+    await knowledgeAction(page, 'answer', false, index);
+    if (index < timeline.steps.length - 1) {
+      const placed = page.locator(
+        '.kn-room [data-kn=answer][data-n="' + index + '"][data-kn-position="' + (index + 1) + '"]',
+      );
+      await placed.waitFor({ state: 'visible' });
+      assert.ok(await placed.isDisabled());
+      assert.equal(await placed.innerText(), step);
+    }
+  }
+  await knowledgeStage(page, 'finish');
+  assert.deepEqual((await knowledge(page)).proofs[cardId], ['timeline']);
+  return cardId;
+}
+
 export async function checkGuidedJourney(desktop, phone, base) {
   const scene = (await science.physics.load()).find((item) => item.id === sceneId);
   const note = scienceFieldNotes[sceneId];
@@ -239,10 +260,7 @@ export async function checkGuidedJourney(desktop, phone, base) {
   assert.deepEqual((await knowledge(desktop)).proofs || {}, {});
   await knowledgeAction(desktop, 'demo-next', false);
   await knowledgeStage(desktop, 'order');
-  const cardId = await desktop.locator('.kn-room').getAttribute('data-kn-id');
-  for (const n of [0, 1, 2]) await knowledgeAction(desktop, 'answer', false, n);
-  await knowledgeStage(desktop, 'finish');
-  assert.deepEqual((await knowledge(desktop)).proofs[cardId], ['timeline']);
+  const cardId = await completeIndependentTimeline(desktop);
   await transfer(desktop, phone);
   await go(phone, base, 'knowledge/resume');
   await knowledgeStage(phone, 'finish');

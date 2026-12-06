@@ -226,6 +226,37 @@ export function mountKnowledge(root, api) {
     progress=result;
     if (result.awarded) feedback=result.awarded===1?'נוסף כוכב ליומן שלך.':'נוספו '+result.awarded+' כוכבים ליומן שלך.';
   }
+  async function placeTimelineEvent(number) {
+    const run=state;
+    if (!Number.isInteger(number) || number<0 || number>=3 || run.picks.includes(number)) return;
+    if (number===run.picks.length) {
+      run.picks.push(number);
+      feedback='התחנה במקומה.';
+    } else {
+      run.misses++;
+      feedback='התחנה הזאת מגיעה בזמן אחר. נסי להשוות מה חייב לקרות קודם.';
+    }
+    const complete=run.picks.length===3;
+    if (complete) {
+      run.stage='finish';
+      pending=true;
+      feedback='';
+    }
+    try {
+      // Capture each prefix as it is played, before the account's Web Lock.
+      // Its FIFO writes keep the snapshot and the final proof in order even
+      // when another tab is saving. Each accepted placement is usable at once.
+      const writing=persist(complete ? {proof:'timeline'} : {});
+      if (!complete) {
+        render();
+        root.querySelector('[data-kn=answer]:not(:disabled)')?.focus({preventScroll:true});
+      }
+      await writing;
+      if (complete && !disposed && state===run) render(true);
+    } finally {
+      if (complete) pending=false;
+    }
+  }
   function advance() {
     const list=deck(state.mode,state.filter,state.seed,progress);
     if (!list.length) {state=null;screen='empty';return;}
@@ -262,26 +293,24 @@ export function mountKnowledge(root, api) {
       const right=number===item.correct;
       state.stage=right?'correct':'learn';return persist({solved:right});
     }
-    if (!['order','investigate','interpret'].includes(state.stage) || state.picks.includes(number)) return;
-    const correct=state.stage==='order'?state.picks.length:state.stage==='investigate'?item.correct:0;
+    if (!['investigate','interpret'].includes(state.stage) || state.picks.includes(number)) return;
+    const correct=state.stage==='investigate'?item.correct:0;
     if (number!==correct) {
       state.misses++;
-      if (state.stage!=='order') state.picks.push(number);
-      feedback=state.stage==='order'?'התחנה הזאת מגיעה בזמן אחר. נסי להשוות מה חייב לקרות קודם.':
-        state.stage==='investigate'?'איזו בדיקה משווה את הדברים שחשובים לשאלה? אפשר לנסות שוב.':'בדקי מה נמדד בפועל. איזו מסקנה נשענת עליו?';
+      state.picks.push(number);
+      feedback=state.stage==='investigate'?'איזו בדיקה משווה את הדברים שחשובים לשאלה? אפשר לנסות שוב.':'בדקי מה נמדד בפועל. איזו מסקנה נשענת עליו?';
       return persist();
     }
-    if (state.stage==='order') {
-      state.picks.push(number);
-      if (state.picks.length<3) {feedback='התחנה במקומה.';return persist();}
-    } else if (state.stage==='investigate') {state.stage='interpret';state.picks=[];return persist();}
-    state.stage='finish';return persist({proof:state.mode==='case'?'case':'timeline'});
+    if (state.stage==='investigate') {state.stage='interpret';state.picks=[];return persist();}
+    state.stage='finish';return persist({proof:'case'});
   }
   async function handle(event) {
     const target=event.target.closest('button[data-kn],select[data-kn-filter]');
     if (!target || pending || disposed || (event.type==='change')!==(target.tagName==='SELECT')) return;
-    pending=true;
     const isFilter=target.tagName==='SELECT', action=target.dataset.kn;
+    if (action==='answer' && state?.stage==='order' && !state.workshop && !state.clue)
+      return placeTimelineEvent(Number(target.dataset.n));
+    pending=true;
     try {
       if (isFilter) {feedback='';start('cards',target.value);await persist();}
       else await act(action,Number(target.dataset.n));
