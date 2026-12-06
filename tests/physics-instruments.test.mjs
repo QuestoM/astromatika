@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { benchModels } from '../physics-bench-models.js';
 import { physicsInstruments } from '../physics-instruments.js';
 import { commitPrediction, finishComparison, sceneRecord, scienceChoiceOrder } from '../science-engine.js';
+import { scienceVoice } from '../science-narration.js';
 
 // The instrument's reported quantity at the end of a run, checked independently from the simulation.
 const reference = {
@@ -104,6 +105,10 @@ test('practical answers occupy different buttons while stored predictions keep t
     assert.deepEqual([...order].sort(), [0,1,2]);
     assert.equal(challenge.answer, 1, 'legacy optimal value was the middle dial setting');
     positions[order.indexOf(challenge.answer)]++;
+    const prompt = scienceVoice({area:'physics', scene, run:{index, phase:'predict'}});
+    const spoken = prompt.text.split('האפשרויות הן: ')[1].split('. או, ').map(Number.parseFloat);
+    assert.deepEqual(spoken, order.map(i => Number.parseFloat(challenge.choices[i])));
+
     const params = { ...challenge.setup, ...challenge.target };
     for (const choice of order) {
       const live = {index, phase:'predict', params};

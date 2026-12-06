@@ -103,6 +103,8 @@ try {
     for (const [path, selector] of routes) {
       await page.goto(base + path);
       await page.locator(selector).first().waitFor({ state: 'attached' });
+      // math.html ships its board in the HTML before account restoration reveals the header.
+      await page.locator('academy-header .ac-brand').waitFor({state:'visible'});
       await settled();
       if (path === 'brand.html#mastery') {
         assert.equal(await page.locator('#book-index').inputValue(), 'mastery');
