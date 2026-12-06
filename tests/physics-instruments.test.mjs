@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { benchModels } from '../physics-bench-models.js';
 import { physicsInstruments } from '../physics-instruments.js';
+import { commitPrediction, finishComparison, sceneRecord, scienceChoiceOrder } from '../science-engine.js';
+import { scienceVoice } from '../science-narration.js';
 
 // The instrument's reported quantity at the end of a run, checked independently from the simulation.
 const reference = {
@@ -78,6 +80,48 @@ for (const scene of physicsInstruments) {
     });
   });
 }
+
+test('the practical question on each bench uses the settings described in its story', () => {
+  // These are the two physical settings named or assumed by the authored task and hint.
+  const sceneSettings = {
+    'spring-scale': [4, 120], 'gear-train': [20, 60], 'friction-brake': [4, 0.6],
+    'pendulum-clock': [1, 9.81], 'pulley-lift': [2, 80], 'echo-ranging': [100, 5000],
+    'refraction-tank': [40, 1.6], 'converging-lens': [30, 15], 'tuning-beats': [2, 1],
+    'mixing-cups': [200, 400], 'gas-piston': [2, 360], 'parallel-branches': [6, 9],
+    'capacitor-charge': [2, 2],
+  };
+  for (const scene of physicsInstruments) {
+    const flight = scene.challenges[4], params = { ...flight.setup, ...flight.target };
+    assert.deepEqual(scene.controls.map(control => params[control.id]), sceneSettings[scene.id], scene.id);
+    assert.ok(flight.predict.endsWith('?') && flight.predict !== scene.challenges[2].predict, scene.id);
+    assert.ok(flight.hint && flight.hint !== scene.challenges[2].hint, scene.id);
+  }
+});
+
+test('practical answers occupy different buttons while stored predictions keep their original value', () => {
+  const positions = [0, 0, 0];
+  for (const scene of physicsInstruments) {
+    const index = 4, challenge = scene.challenges[index], order = scienceChoiceOrder(challenge);
+    assert.deepEqual([...order].sort(), [0,1,2]);
+    assert.equal(challenge.answer, 1, 'legacy optimal value was the middle dial setting');
+    positions[order.indexOf(challenge.answer)]++;
+    const prompt = scienceVoice({area:'physics', scene, run:{index, phase:'predict'}});
+    const spoken = prompt.text.split('האפשרויות הן: ')[1].split('. או, ').map(Number.parseFloat);
+    assert.deepEqual(spoken, order.map(i => Number.parseFloat(challenge.choices[i])));
+
+    const params = { ...challenge.setup, ...challenge.target };
+    for (const choice of order) {
+      const live = {index, phase:'predict', params};
+      assert.ok(commitPrediction(scene, live, choice));
+      assert.equal(live.answer, choice);
+      // A legacy in-progress reveal holds the same numeric choice token.
+      const restored = sceneRecord({run:{id:'prior-flight', index, phase:'reveal', answer:choice, t:scene.duration}});
+      assert.ok(finishComparison(scene, restored));
+      assert.equal(restored.history.at(-1).correct, choice === 1);
+    }
+  }
+  assert.ok(positions.every(count => count >= 4));
+});
 
 test('transients, measurement availability and inverse quantities have physically plausible reference points', () => {
   close(sample('spring-scale', { force: 4, stiffness: 80 }, 1).extension, 2.5);

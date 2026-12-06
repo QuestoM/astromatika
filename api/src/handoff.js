@@ -75,7 +75,7 @@ export async function handoff(request) {
         "'",
     },
     body:
-      '<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><title>מעבר לחשבון האקדמיה</title><p>פותחות את האקדמיה…</p><a hidden href="https://questom.github.io/astromatika/?guest=1">חזרה לאקדמיה</a><script>' +
+      '<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><title>מעבר לחשבון במשחוק</title><p>פותחות את משחוק…</p><a hidden href="https://questom.github.io/astromatika/?guest=1">חזרה למשחוק</a><script>' +
       script +
       '</script></html>',
   };

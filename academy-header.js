@@ -21,8 +21,8 @@
       this.innerHTML =
         '<div class="ac-bar"><a class="ac-brand" href="' +
         local +
-        '#home" aria-label="אסטרו־מתיקה, מפת האקדמיה">' +
-        '<span class="ac-logo"><img src="./assets/brand.svg" width="30" height="30" alt=""></span><span>אסטרו־מתיקה</span></a>' +
+        '#home" aria-label="משחוק, מפת האקדמיה">' +
+        '<span class="ac-logo"><img src="./assets/brand.svg?v=2" width="30" height="30" alt=""></span><span>משחוק</span></a>' +
         '<nav class="ac-nav" aria-label="ניווט באקדמיה"><a href="' +
         local +
         '#home" data-nav="home" aria-label="מפת האקדמיה">' +
@@ -33,7 +33,7 @@
         '#log" data-nav="log" aria-label="יומן הטיסה">' +
         icon('log') +
         '<span class="ac-wide">יומן הטיסה</span><span class="ac-short">יומן</span></a></nav>' +
-        '<academy-voice></academy-voice><button type="button" class="ac-account" aria-label="חשבון האקדמיה"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3.7"/><path d="M4 21c0-5 3.5-8 8-8s8 3 8 8"/></svg><span>חשבון</span></button>' +
+        '<academy-voice></academy-voice><button type="button" class="ac-account" aria-label="החשבון במשחוק"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3.7"/><path d="M4 21c0-5 3.5-8 8-8s8 3 8 8"/></svg><span>חשבון</span></button>' +
         '<div class="ac-tools"><button class="ac-trigger" type="button" aria-expanded="false" aria-controls="ac-tools-panel" aria-label="כלים ופעולות">' +
         '<img src="./assets/pilot.svg" width="27" height="27" alt=""><span class="ac-wide">כלים</span>' +
         icon('down') +
@@ -49,7 +49,7 @@
         account.querySelector('span').textContent = user?.name || 'חשבון';
         account.setAttribute(
           'aria-label',
-          user ? 'החשבון של ' + user.name : 'חשבון האקדמיה, כניסה או הרשמה',
+          user ? 'החשבון של ' + user.name : 'החשבון במשחוק, כניסה או הרשמה',
         );
         account.title = account.getAttribute('aria-label');
       };

@@ -7,7 +7,7 @@ import { mergeKnowledge } from './knowledge-progress.js';
 import { foundIds } from './secret-progress.js';
 import { bestCorrect } from './research-score.js';
 import { foundationPhases } from './morse-intro.js';
-import { lessonPhases } from './science-engine.js?v=3';
+import { lessonPhases } from './science-engine.js?v=4';
 
 const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times'];
 export const PROGRESS_KEYS = Object.freeze(domainNames.map((name) => 'astromatika.' + name + '.v1'));
@@ -390,6 +390,8 @@ function mergeResearch(b, l, r, guest) {
   for (const k of ['draws', 'scenes', 'pairs', 'revisits']) out[k] = counters(b[k], l[k], r[k]);
   out.tick = max(b.tick, l.tick, r.tick);
   out.taught = flags(b.taught, l.taught, r.taught);
+  if (b.clockDial || l.clockDial || r.clockDial)
+    out.clockDial = choose(b.clockDial, l.clockDial ?? b.clockDial, r.clockDial ?? b.clockDial, guest, v => [n(v.at)]);
   if (b.units || l.units || r.units) {
     const checkpoints = maps(b.units?.topics, l.units?.topics, r.units?.topics, (bv, lv, rv) => ({
       ...choose(bv, lv ?? bv, rv ?? bv, guest, checkpoint => [n(checkpoint.revision)]),

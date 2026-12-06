@@ -1,3 +1,4 @@
+import { scienceFieldNotes } from '../science-field-notes.js';
 import { checkTimesRoom } from './times-play.mjs';
 import { newSignedInPage, registerSignedInSite, withSignedInAccounts } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
@@ -392,6 +393,7 @@ async function science(page, base, portrait, landscape, chromiumTouch) {
   await tap(page, '.sc-map-hero a[href="#astronomy/lunar-phases"]');
   await fits(page, 'guided tour introduction');
   await tap(page, '[data-sc=lesson-start]');
+  await tap(page, '[data-sc=lesson-observe]');
   await tap(page, '[data-sc=play]');
   const tourSlider = await findOnPages(page, '.sc-visible [data-param=phase]', '[data-sc=read-next]');
   const box = await tourSlider.boundingBox();
@@ -418,6 +420,9 @@ async function science(page, base, portrait, landscape, chromiumTouch) {
   await page.locator('[data-phase=lesson-change]').waitFor();
   assert.match(await page.locator('.sc-reading').innerText(), /ירח מתמלא.*85%/);
   await tap(page, '[data-sc=lesson-run]');
+  await page.locator('[data-phase=lesson-check]').waitFor();
+  const fieldAnswer = '[data-sc=lesson-answer][data-choice="' + scienceFieldNotes['lunar-phases'].answer + '"]';
+  await (await findOnPages(page, fieldAnswer, '[data-sc=read-next]')).tap();
   await page.locator('[data-phase=lesson-explain]').waitFor();
   assert.match(await page.locator('.sc-reading').innerText(), /ירח מלא.*100%/);
   await tap(page, '[data-sc=lesson-skip]');

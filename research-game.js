@@ -1,3 +1,4 @@
+import { clockFace, mountClockDial } from './clock-dial.js';
 import { secretSlot } from './secrets-catalog.js';
 import { createInquiry } from './research-inquiry.js';
 import { narrateResearch, recordedExplanation, recordedQuestion } from './research-narration.js';
@@ -78,18 +79,6 @@ function fractionStrip(q) {
     '</bdi></figcaption></figure>'
   );
 }
-function clockFace(minutes) {
-  if (!Number.isInteger(minutes)) return '';
-  const hour = Math.floor(minutes / 60) % 12;
-  const minute = minutes % 60;
-  const numbers = Array.from({ length: 12 }, (_, i) =>
-    '<span style="--angle:' + (30 * i) + 'deg">' + (i || 12) + '</span>').join('');
-  const description = 'המחוג הקצר ' + (minute ? 'בין ' + (hour || 12) + ' ל־' + (hour + 1) : 'על ' + (hour || 12)) +
-    ', המחוג הארוך על ' + (minute / 5 || 12);
-  return '<div class="rq-dial" role="img" aria-label="' + description + '">' + numbers +
-    '<i style="--hand:' + (30 * hour + minute / 2) + 'deg"></i><i class="minute" style="--hand:' +
-    (6 * minute) + 'deg"></i></div>';
-}
 function guideClue(q) {
   if (q.domain === 'context' && q.clue) return para(q.clue, q, 'rq-clue') + para(q.hint, q, 'rq-coach');
   return fractionStrip(q) + para(q.hint, q, 'rq-coach');
@@ -131,6 +120,7 @@ const sheet = (blocks) =>
   '</template></div>';
 
 export function mountResearch(root, api, mode, banks) {
+  if (mode === 'class-clock' && api.path?.[0] === 'dial') return mountClockDial(root, api);
   const index = questionIndex(banks),
     meta = research[mode];
   const workshop = banks[mode]?.workshop;
@@ -331,6 +321,9 @@ export function mountResearch(root, api, mode, banks) {
 
   function headerTools() {
     const actions = [];
+    if (mode === 'class-clock') actions.push({
+      label: 'השעון של לומה', run: () => { location.hash = 'class-clock/dial'; }
+    });
     if (workshop && state.units?.open) { api.setHeaderActions?.([]); return; }
     if (workshop && !tool) actions.push({
       label: 'להכיר את יחידות המידה',
@@ -434,6 +427,7 @@ export function mountResearch(root, api, mode, banks) {
         '</h1>' +
         para(meta.intro) + routeSelect() +
         button('start', mode === 'expedition' ? 'למסע · 20 חידות' : 'לסיבוב · 5 חידות', 'rq-primary') +
+        (mode === 'class-clock' ? button('open-dial', state.clockDial ? 'להמשיך עם המחוגים' : 'להזיז מחוגים עם לומה') : '') +
         (workshop ? button('unit-map', 'להכיר את היחידות') : '') +
         '</div><div class="rq-welcome-crew"></div>' + coverClue + '</section>';
     } else if (view === 'result' && last) {
@@ -682,6 +676,7 @@ export function mountResearch(root, api, mode, banks) {
     (event) => {
       const b = event.target.closest('button');
       if (!b || !root.contains(b) || b.disabled) return;
+      if (b.dataset.rq === 'open-dial') { location.hash = 'class-clock/dial'; return; }
       if (b.dataset.choice !== undefined) {
         change((s, r) => {
           if (!r) return;

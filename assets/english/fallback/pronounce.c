@@ -1,4 +1,4 @@
-/* Astromatika's in-memory interface to unmodified Flite 2.2 and its US Kal voice. */
+/* In-memory interface to unmodified Flite 2.2 and its US Kal voice. */
 #include "flite.h"
 
 cst_voice *register_cmu_us_kal(const char *voxdir);

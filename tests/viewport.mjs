@@ -10,6 +10,7 @@ import { checkCrew } from './crew-experience.mjs';
 import { checkScience } from './science-play.mjs';
 import { checkVocabulary } from './vocabulary-play.mjs';
 import { checkResearch } from './research-play.mjs';
+import { checkClockDial } from './clock-dial-play.mjs';
 import { checkUnitWorkshop } from './unit-workshop-play.mjs';
 import { checkFivePuzzles } from './five-puzzles.mjs';
 import { checkFiveTransfer } from './five-transfer-play.mjs';
@@ -102,6 +103,8 @@ try {
     for (const [path, selector] of routes) {
       await page.goto(base + path);
       await page.locator(selector).first().waitFor({ state: 'attached' });
+      // math.html ships its board in the HTML before account restoration reveals the header.
+      await page.locator('academy-header .ac-brand').waitFor({state:'visible'});
       await settled();
       if (path === 'brand.html#mastery') {
         assert.equal(await page.locator('#book-index').inputValue(), 'mastery');
@@ -213,6 +216,7 @@ try {
   await checkFeelings(browser, base);
   await checkMiddot(browser, base);
   await checkUnitWorkshop(browser, base);
+  await checkClockDial(browser, base);
   await checkCrew(browser, base);
   await checkVoice(browser, base);
   console.log('Verified six guides, spaced guest visits, quiet mode, reduced motion and brand chapter');

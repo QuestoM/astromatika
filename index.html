@@ -9,24 +9,35 @@
     <meta name="theme-color" content="#16233e" />
     <meta
       name="description"
-      content="האקדמיה של אסטרו־מתיקה. משחקי חשיבה, מדע ומיומנויות בעברית. נכנסות לחשבון, משחקות וממשיכות עם ההישגים מכל מכשיר."
+      content="משחוק · משחקי חשיבה, מדע ומיומנויות בעברית. משחקות, מנסות וממשיכות מאותו מקום בכל מכשיר."
     />
-    <link rel="icon" href="./assets/orbit.svg" type="image/svg+xml" />
+    <meta name="application-name" content="משחוק" />
+    <meta property="og:site_name" content="משחוק" />
+    <meta property="og:locale" content="he_IL" />
+    <meta property="og:image" content="https://questom.github.io/astromatika/assets/bridge.webp" />
+    <meta property="og:image:alt" content="גשר הפיקוד של משחוק" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="משחוק · משחקי למידה בעברית" />
+    <meta property="og:description" content="משחקות עם אור, תנועה, מילים ומספרים, ומגלות מה משתנה כשמנסות עוד דרך." />
+    <link rel="icon" href="./assets/orbit.svg?v=2" type="image/svg+xml" />
     <link rel="stylesheet" href="./station.css?v=10" />
-    <link rel="stylesheet" href="./academy-header.css?v=7" />
+    <link rel="stylesheet" href="./academy-header.css?v=8" />
     <link rel="stylesheet" href="./academy-secrets.css?v=1" />
     <link rel="stylesheet" href="./secret-placements.css?v=1" />
     <link rel="stylesheet" href="./crew.css?v=3" />
     <script src="./crew.js?v=4"></script>
     <link rel="stylesheet" href="./companion.css?v=1" />
-    <script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><link rel="stylesheet" href="./entry.css?v=1"><script src="./accounts.js?v=10"></script><script defer src="./academy-entry.js?v=1"></script>
-    <script src="./voice-lines.js?v=9"></script><script src="./academy-voice.js?v=3"></script><script src="./academy-header.js?v=13"></script>
+    <script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><link rel="stylesheet" href="./entry.css?v=1"><script src="./accounts.js?v=11"></script><script defer src="./academy-entry.js?v=1"></script>
+    <script src="./voice-lines.js?v=10"></script><script src="./academy-voice.js?v=3"></script><script src="./academy-header.js?v=14"></script>
     <script type="importmap">
       {
         "imports": {
           "./academy-stars.js": "./academy-stars.js?v=2",
+          "./clock-dial.js": "./clock-dial.js?v=1",
+          "./knowledge-first.js": "./knowledge-first.js?v=1",
+          "./science-field-notes.js": "./science-field-notes.js?v=1",
           "./knowledge-track.js": "./knowledge-track.js?v=2",
-          "./knowledge-room.js": "./knowledge-room.js?v=3",
+          "./knowledge-room.js": "./knowledge-room.js?v=4",
           "./feelings-room.js": "./feelings-room.js?v=3",
           "./feelings-cases.js": "./feelings-cases.js?v=2",
           "./feelings-narration.js": "./feelings-narration.js?v=2",
@@ -49,7 +60,7 @@
           "./science-discoveries.js": "./science-discoveries.js?v=2",
           "./science-ideas.js": "./science-ideas.js?v=2",
           "./science-lessons.js": "./science-lessons.js?v=2",
-          "./science-narration.js": "./science-narration.js?v=2",
+          "./science-narration.js": "./science-narration.js?v=3",
           "./passport.js": "./passport.js?v=3",
           "./station-voice-lines.js": "./station-voice-lines.js?v=2",
           "./morse-intro.js": "./morse-intro.js?v=2",
@@ -58,25 +69,27 @@
           "./bank-context.js": "./bank-context.js?v=2",
           "./school-tracks.js": "./school-tracks.js?v=3",
           "./storage.js": "./storage.js?v=2",
-          "./science-engine.js": "./science-engine.js?v=3",
-          "./science-player.js": "./science-player.js?v=9",
+          "./science-engine.js": "./science-engine.js?v=4",
+          "./science-player.js": "./science-player.js?v=10",
           "./astronomy-scenes.js": "./astronomy-scenes.js?v=2",
+          "./physics-instruments.js": "./physics-instruments.js?v=2",
+          "./physics-instrument-data.js": "./physics-instrument-data.js?v=2",
           "./physics-phenomena.js": "./physics-phenomena.js?v=2",
           "./science-tracks.js": "./science-tracks.js?v=4",
-          "./research-engine.js": "./research-engine.js?v=6",
+          "./research-engine.js": "./research-engine.js?v=7",
           "./catalog.js": "./catalog.js?v=13",
           "./views.js": "./views.js?v=14",
-          "./research-tracks.js": "./research-tracks.js?v=6",
-          "./research-game.js": "./research-game.js?v=8",
+          "./research-tracks.js": "./research-tracks.js?v=7",
+          "./research-game.js": "./research-game.js?v=9",
           "./typing.js": "./typing.js?v=12",
           "./morse.js": "./morse.js?v=10"
         }
       }
     </script>
-    <title>אסטרו־מתיקה · האקדמיה</title>
+    <title>משחוק · האקדמיה</title>
   </head>
   <body class="academy-shell">
-    <div class="aa-entry-screen"><img src="./assets/orbit.svg" alt="" width="50" height="50"><p role="status">טוענות את האקדמיה…</p><button type="button" hidden>ניסיון נוסף</button></div>
+    <div class="aa-entry-screen"><img src="./assets/orbit.svg?v=2" alt="" width="50" height="50"><p role="status">פותחות את משחוק…</p><button type="button" hidden>ניסיון נוסף</button></div>
     <a class="skip-link" href="#content">דילוג לתוכן</a>
     <academy-header app-shell context="home"></academy-header>
     <main id="content" class="station-wrap" tabindex="-1"></main>
@@ -87,6 +100,6 @@
     </footer>
     <script type="module" src="./secret-entry.js?v=2"></script>
     <script type="module" src="./companion.js?v=1"></script>
-    <script type="module" src="./app.js?v=20"></script>
+    <script type="module" src="./app.js?v=21"></script>
   </body>
 </html>

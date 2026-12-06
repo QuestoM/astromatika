@@ -6,6 +6,9 @@ import test from 'node:test';
 import { astronomyLessons, scienceLessons } from '../science-lessons.js';
 import { science } from '../science-tracks.js';
 import { scienceVoice } from '../science-narration.js';
+import { scienceFieldNotes, scienceFieldVoiceLines } from '../science-field-notes.js';
+import { knowledgeFirstVoiceLines } from '../knowledge-first.js';
+import { clockDialVoices } from '../clock-dial.js';
 import { stationVoiceLines } from '../station-voice-lines.js';
 import { recordedExplanation, recordedQuestion, researchRecordings } from '../research-narration.js';
 import { research } from '../research-tracks.js';
@@ -115,6 +118,24 @@ test('every station instruction is recorded by its crew member', () => {
   }
 });
 
+test('each field note, guided knowledge experiment and clock action has its own matching cast recording', () => {
+  const cues = [...scienceFieldVoiceLines, ...knowledgeFirstVoiceLines, ...clockDialVoices];
+  for (const row of cues)
+    assertRecording({ id: row.id, speaker: row.speaker || row.character, text: row.text });
+  assert.equal(new Set(cues.map(row => lines[row.id].src)).size, cues.length);
+  for (const scene of Object.keys(scienceFieldNotes))
+    for (const part of ['landmark', 'question', 'clue'])
+      assert.ok(lines['field-' + scene + '-' + part], scene + ' ' + part);
+});
+
+test('the home, book and account guides introduce the current name using versioned speech', () => {
+  for (const [id, speaker] of Object.entries({ home:'kepler', book:'luma', 'account-gate':'roni', 'account-recovery':'roni' })) {
+    assert.equal(lines[id].speaker, speaker);
+    assert.match(lines[id].text, /משחוק/);
+    assert.match(lines[id].src, /\.([a-f0-9]{16})\.mp3$/);
+  }
+});
+
 test('each hidden activity has an optional cast recording for play and another for its earned discovery', () => {
   for (const secret of secrets) {
     for (const discovered of [false, true]) {
@@ -217,8 +238,8 @@ test('each ordered multiplication has a question-only recording and a separate p
 test('the account guide explains sign-in and speaks the gate and recovery options', () => {
   const texts = {
     account: 'כאן רוני. כדי לשחק ולהמשיך מאותו מקום בכל מכשיר, נכנסות עם הכינוי והסיסמה. בפעם הראשונה אפשר ליצור חשבון חדש.',
-    'account-gate': 'ברוכות הבאות לאסטרו־מתיקה! לחצי על הכפתור וניפגש בכניסה לחשבון. המשחק שבחרת יחכה לך שם.',
-    'account-recovery': 'שכחת את שם המשתמש או את הסיסמה? אפשר להתקשר עם הורה לצוות אסטרו־מתיקה. לחיצה על מספר הטלפון תפתח את החייגן.',
+    'account-gate': 'ברוכות הבאות למשחוק! לחצי על הכפתור וניפגש בכניסה לחשבון. המשחק שבחרת יחכה לך שם.',
+    'account-recovery': 'שכחת את שם המשתמש או את הסיסמה? אפשר להתקשר עם הורה לצוות משחוק. לחיצה על מספר הטלפון תפתח את החייגן.',
   };
   for (const [id, text] of Object.entries(texts)) assertRecording({ id, text, speaker: 'roni' });
 });

@@ -523,3 +523,12 @@ test('optional investigations from separate devices both reach the completed fli
   });
   assert.equal(state.runs.logic, undefined);
 });
+
+test('a clock dial bookmark follows the newest movement and survives older research clients', () => {
+  const first = {id:'hour',minute:530,phase:'prompt',at:100};
+  const second = {id:'hour',minute:535,phase:'prompt',at:200};
+  const last = {id:'hour',minute:540,phase:'result',at:300};
+  const base = {version:1,clockDial:first};
+  assert.deepEqual(merge('research',base,{...base,clockDial:last},{...base,clockDial:second}).clockDial,last);
+  assert.deepEqual(merge('research',base,{version:1,answers:1},{...base,clockDial:second}).clockDial,second);
+});

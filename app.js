@@ -57,7 +57,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    const version = {research:6, science:11, knowledge:9, 'five-road':10}[id] || 8;
+    const version = {research:7, science:12, knowledge:10, 'five-road':10}[id] || 8;
     link.href = './' + id + '.css?v=' + version;
     styles.set(id, ready);
     document.head.append(link);
@@ -96,7 +96,7 @@ async function render() {
   main.classList.toggle('sc-main', track?.style === 'science');
   document.body.classList.toggle('playing', !!track);
   const title = track?.title || area?.node.title || (id === 'passport' ? 'דרכון התגליות' : id === 'log' ? 'יומן הטיסה' : id === 'games' ? 'כל המשחקים' : 'מפת האקדמיה');
-  document.title = 'אסטרו־מתיקה · ' + title;
+  document.title = 'משחוק · ' + title;
   const headerContext = area ? hash.split('/')[1] : id;
   const lastTrack = load(lastKey).track;
   const saved = Object.hasOwn(tracks, lastTrack) ? tracks[lastTrack] : null;
@@ -194,8 +194,8 @@ async function render() {
   if (!track) {
     const passportId = main.querySelector('[data-passport-voice]')?.dataset.passportVoice;
     if (passportId) {
-      if (passportId === 'academy-stars') document.title = 'אסטרו־מתיקה · יומן הכוכבים שלי';
-      if (passportId === 'secret-pocket') document.title = 'אסטרו־מתיקה · מגירת המציאות';
+      if (passportId === 'academy-stars') document.title = 'משחוק · יומן הכוכבים שלי';
+      if (passportId === 'secret-pocket') document.title = 'משחוק · מגירת המציאות';
       const [, area, stamp] = hash.split('/');
       openPostcard(area, stamp);
       const speaker = voice.speakerFor(hash.split('/')[1]);

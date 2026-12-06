@@ -93,6 +93,10 @@ export function finishObservation(scene, run) {
     run.phase = 'tune';
   }
 }
+// A saved prediction always identifies a canonical choice. The order printed
+// or spoken may differ, including when an earlier run is resumed.
+export const scienceChoiceOrder = challenge => challenge.choiceOrder ?? challenge.choices.map((_, index) => index);
+
 export function commitPrediction(scene, run, choice) {
   if (
     run.phase !== 'predict' ||
@@ -129,9 +133,9 @@ export function finishComparison(scene, record) {
   return true;
 }
 
-export const lessonPhases = ['intro', 'observe', 'change', 'repeat', 'explain', 'skipped', 'done'];
+export const lessonPhases = ['intro', 'landmark', 'observe', 'change', 'repeat', 'check', 'explain', 'skipped', 'done'];
 export function lessonInProgress(lesson) {
-  return !!lesson && lessonPhases.slice(0, 5).includes(lesson.phase);
+  return !!lesson && lessonPhases.slice(0, -2).includes(lesson.phase);
 }
 export function needsFirstLesson(scene, record) {
   if (record.lesson || record.run || record.reference || record.mastered || record.guidedDone ||
