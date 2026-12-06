@@ -6,6 +6,7 @@ import { load } from './storage.js';
 import { icon } from './icons.js';
 import { secrets, secretSlot } from './secrets-catalog.js';
 import { loadFound } from './secret-progress.js';
+import { homeWorlds, homeFeatureVoiceLines } from './home-worlds.js';
 
 export const lastKey = 'astromatika.station.v1';
 const art = (name) => './assets/' + name;
@@ -91,21 +92,38 @@ const launch = (href, label, id) =>
   icon('launch') +
   label +
   '</a>';
+function lastWorld(lastId) {
+  return areas.find(area => area.id === tracks[lastId]?.area || gamesIn(area).some(game => game.track === lastId));
+}
+
+function homeFeature(area, lastId) {
+  const scene = homeWorlds[area.id];
+  const game = gamesIn(area)[0];
+  const returning = lastWorld(lastId)?.id === area.id;
+  const trackId = returning ? lastId : game.track;
+  const track = tracks[trackId], state = load(track.storage);
+  const saved = (returning || trackId !== 'math') && track.summary(state).resume;
+  if (saved || returning && trackId !== game.track) {
+    const href = saved && (trackId === 'math' ? './math.html?mode=resume' : track.resumeHref?.(state)) || track.href;
+    return { title:track.title, question:'', href, trackId, action:saved ? 'להמשיך במשימה שלי' : 'לחזור למשחק', resume:true };
+  }
+  return { ...scene, href:scene.href || gameHref(game), trackId };
+}
+
+function featureCopy(area, feature) {
+  return '<div class="home-guide-name"><span aria-hidden="true"></span><b>' + AstroCrew.name(area.id) + ' · ' + area.title + '</b></div>' +
+    '<h1 id="home-scene-title">' + feature.title + '</h1>' +
+    '<p' + (feature.question ? '' : ' hidden') + '>' + feature.question + '</p>' +
+    launch(feature.href, feature.action, feature.trackId);
+}
+
 export function home() {
   const {stars} = academyStars(load);
   const starLabel = stars === 1 ? 'כוכב למידה אחד' : stars + ' כוכבי למידה';
   const starLink = '<a class="as-home-total" href="#log/stars" aria-label="יומן הכוכבים שלי, ' + starLabel +
     '"><span aria-hidden="true">✦</span><bdi>' + stars.toLocaleString('he-IL') +
     '</bdi><span class="as-home-label">הכוכבים שלי</span></a>';
-  const lastId = load(lastKey).track;
-  const last = Object.hasOwn(tracks, lastId) && tracks[lastId];
-  const state = last && load(last.storage);
-  const resume = last && last.summary(state).resume;
-  const first = gamesIn(areas.find(a => a.id === 'thinking')).find(game => game.id === 'sequences');
-  const action = last
-    ? launch((resume && last.resumeHref?.(state)) || last.href,
-        (resume ? 'להמשיך · ' : 'לחזור אל ') + last.title, lastId)
-    : launch(gameHref(first), 'ל' + first.title, first.track);
+  const lastId = load(lastKey).track, selected = lastWorld(lastId) || areas[0];
   const more = '<nav class="st-map-links" aria-label="עוד דרכים לשחק">' +
     '<a class="st-knowledge-link" href="#knowledge">' + icon('book') + 'בית הסקרנות</a>' +
     '<button type="button" popovertarget="st-more-routes">עוד באקדמיה <span aria-hidden="true">⋯</span></button>' +
@@ -113,34 +131,85 @@ export function home() {
     '<header><strong>עוד באקדמיה</strong><button type="button" popovertarget="st-more-routes" popovertargetaction="hide" aria-label="סגירה">×</button></header>' +
     '<a href="#games">כל המשחקים</a><a href="#passport">דרכון התגליות</a>' +
     '<a href="./math.html?mode=daily" data-track="math">האתגר היומי במתמטיקה</a></div></nav>';
-  const cards = areas.map((a) => {
-    const n = gamesIn(a).length + Number(a.id === 'thinking');
-    const href = catalogDestination(a) || '#area/' + a.id;
-    return card({
-      title: a.title,
-      cover: a.art,
-      host: a.id,
-      description: a.description,
-      label: a.featureCount || (n ? countGames(n) : 'משחקים בהמשך'),
-      href,
-      track: href === tracks.math.href ? 'math' : null,
-      tint: a.tint,
-      pale: a.pale,
-    });
+  const guides = areas.map(area => {
+    const href = catalogDestination(area) || '#area/' + area.id;
+    return '<a class="st-card home-world" href="' + href + '" data-home-world="' + area.id + '"' +
+      (area.id === selected.id ? ' data-featured aria-current="true"' : ' tabindex="-1"') +
+      ' style="--world-color:' + area.tint + ';--world-paper:' + area.pale + ';--home-landscape:url(' + art(area.art) + ')" aria-label="' + area.title + ' עם ' + AstroCrew.name(area.id) + '">' +
+      '<span class="home-world-medallion"><img class="st-cast-portrait" data-crew-area="' + area.id + '" alt="" src="' + AstroCrew.portrait(area.id) + '"></span>' +
+      '<span class="home-world-title">' + area.title + '</span></a>';
   });
-  return (
-    '<div class="st-overview st-home-view">' +
-    scene({
-      title: last ? 'ממשיכות <em>לשחק?</em>' : 'חידה <em>ראשונה</em>',
-      description: last ? '' : 'בכוכב הסדרות חסר מספר. תוכלי לגלות את החוק?',
-      action,
-      corner: starLink,
-      original: true,
-    }) +
-    deck('עולמות המשחק', cards, '', more) +
-    '</div>'
-  );
+  return '<div class="st-overview st-home-view" data-feature="' + selected.id + '">' +
+    '<nav class="home-gallery" aria-labelledby="home-worlds-title"><div class="home-gallery-head">' +
+    '<h2 id="home-worlds-title">עולמות המשחק</h2>' + starLink + '</div>' +
+    '<div class="st-grid home-worlds" role="toolbar" aria-label="בחירת עולם" aria-describedby="home-world-keys">' + guides.join('') + '</div>' +
+    '<span class="home-status" id="home-world-keys">חצים ימינה ושמאלה מציגים מסע. מקש Enter פותח את העולם, ומקש Tab מעביר לכפתור המשחק.</span></nav>' +
+    '<section class="st-hero home-stage" aria-labelledby="home-scene-title" style="--world-color:' + selected.tint + '">' +
+    '<div class="home-scene-art" aria-hidden="true"><img class="home-backdrop" alt="" src="' + art(selected.art) + '">' +
+    '<img class="home-portrait" alt="" src="' + AstroCrew.portrait(selected.id) + '"></div>' +
+    '<div class="st-hero-copy">' + featureCopy(selected, homeFeature(selected, lastId)) + '</div>' +
+    '<div class="home-feature-controls"><button type="button" data-home-step="-1" aria-label="המסע הקודם">' + icon('right') + '</button>' +
+    '<button type="button" data-home-step="1" aria-label="המסע הבא">' + icon('left') + '</button></div>' +
+    '<span class="home-status" role="status"></span></section>' + more + '</div>';
 }
+
+function mountHome(view) {
+  const links = [...view.querySelectorAll('[data-home-world]')];
+  const stage = view.querySelector('.home-stage'), copy = stage.querySelector('.st-hero-copy');
+  const abort = new AbortController(), options = {signal:abort.signal};
+  let index = areas.findIndex(area => area.id === view.dataset.feature);
+  function select(next, announce = false) {
+    const area = areas[next];
+    if (!area || next === index) return;
+    links[index].removeAttribute('data-featured');
+    links[index].removeAttribute('aria-current');
+    links[index].tabIndex = -1;
+    index = next;
+    links[index].setAttribute('data-featured','');
+    links[index].setAttribute('aria-current','true');
+    links[index].tabIndex = 0;
+    view.dataset.feature = area.id;
+    stage.style.setProperty('--world-color', area.tint);
+    stage.querySelector('.home-backdrop').src = art(area.art);
+    stage.querySelector('.home-portrait').src = AstroCrew.portrait(area.id);
+    const feature = homeFeature(area, load(lastKey).track);
+    copy.querySelector('.home-guide-name b').textContent = AstroCrew.name(area.id) + ' · ' + area.title;
+    copy.querySelector('h1').textContent = feature.title;
+    const question = copy.querySelector('p'), play = copy.querySelector('.st-jump');
+    question.textContent = feature.question;
+    question.hidden = !feature.question;
+    play.setAttribute('href', feature.href);
+    play.dataset.track = feature.trackId;
+    play.lastChild.textContent = feature.action;
+    if (announce) stage.querySelector('.home-status').textContent = area.title + ' · ' + feature.title;
+    const cue = feature.resume ? window.AstroVoiceLines?.['area-' + area.id] :
+      homeFeatureVoiceLines.find(line => line.id === 'home-feature-' + area.id);
+    if (cue) window.AstroVoice?.setNarration({...cue, id:feature.resume ? 'area-' + area.id : cue.id, auto:false});
+  }
+  for (const [i, link] of links.entries()) {
+    link.addEventListener('pointermove', e => {
+      if (e.pointerType === 'mouse' || e.pointerType === 'pen' && !e.buttons) select(i);
+    }, options);
+    link.addEventListener('focus', () => select(i), options);
+    link.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        stage.querySelector('.st-jump').focus({preventScroll:true});
+        return;
+      }
+      const next = {ArrowLeft:(i + 1) % links.length, ArrowRight:(i - 1 + links.length) % links.length, Home:0, End:links.length-1}[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      links[next].focus({preventScroll:true});
+    }, options);
+  }
+  stage.addEventListener('click', e => {
+    const control = e.target.closest('[data-home-step]');
+    if (control) select((index + Number(control.dataset.homeStep) + areas.length) % areas.length, true);
+  }, options);
+  return () => abort.abort();
+}
+
 export function gamePath(id) {
   if (tracks[id]?.style === 'science' || id === 'knowledge' || id === 'five') return '';
   if (tracks[id]?.style === 'research') {
@@ -417,9 +486,10 @@ export function logbook(page, section, item) {
 export function fitDeck(main) {
   const grid = main.querySelector('.st-grid');
   if (!grid?.children.length) return;
+  const homeView = grid.closest('.st-home-view');
+  if (homeView) return mountHome(homeView);
   const items = Array.from(grid.children),
     pager = main.querySelector('.st-pager');
-  const worldMap = !!grid.closest('.st-home-view');
   const areaMap = !!grid.closest('.st-area-view');
   const passportCollection = !!grid.closest('.pp-collection');
   const route = location.hash || '#home';
@@ -445,11 +515,9 @@ export function fitDeck(main) {
     const gap = parseFloat(getComputedStyle(grid).gap) || 0;
     const crewCollection = width >= 1040 && grid.querySelector('.st-cast-portrait');
     const minWidth = crewCollection ? 160 : width < 640 ? 138 : 205;
-    const cols = worldMap
-      ? Math.min(items.length, width >= 980 ? 6 : width >= 500 ? 3 : width >= 240 ? 2 : 1)
-      : Math.max(1, Math.min(crewCollection ? 6 : 4, items.length, Math.floor((width + gap) / (minWidth + gap))));
+    const cols = Math.max(1, Math.min(crewCollection ? 6 : 4, items.length, Math.floor((width + gap) / (minWidth + gap))));
     // An illustrated passport card needs room for both its cover and its action.
-    const minHeight = worldMap ? 44 : areaMap ? 112 : passportCollection ? 255 : width < 640 ? 140 : 165;
+    const minHeight = areaMap ? 112 : passportCollection ? 255 : width < 640 ? 140 : 165;
     const rows = Math.max(
       1,
       Math.min(
@@ -464,8 +532,6 @@ export function fitDeck(main) {
     grid.style.setProperty('--cols', cols);
     grid.style.setProperty('--rows', rows);
     const cardHeight = (height - gap * (rows - 1)) / rows;
-    if (worldMap)
-      grid.dataset.worldLayout = cardHeight < 90 ? 'strip' : cardHeight < 168 ? 'portrait' : 'scene';
     if (areaMap) grid.dataset.compactArea = String(cardHeight < 150);
     items.forEach((item, i) => {
       item.hidden = i < start || i >= start + capacity;

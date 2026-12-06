@@ -83,7 +83,15 @@ function physicsPracticePool(scene, record, candidates, guided, wantsMystery, tr
 }
 
 export function beginMission(scene, record, random = Math.random) {
-  if (record.run && scene.challenges[record.run.index]) return record.run;
+  if (record.run && scene.challenges[record.run.index]) {
+    const run = record.run;
+    // The setup and committed target are fixed in these phases. A saved
+    // prediction may predate a revision to the experiment's dial settings.
+    // A learner who is still tuning keeps her own unfinished adjustments.
+    if (run.phase === 'observe') run.params = settings(scene, scene.challenges[run.index].setup);
+    if (['predict', 'reveal', 'result'].includes(run.phase)) run.params = scenario(scene, run).b;
+    return run;
+  }
   // A completed interactive tour already walked through experiment zero. Treat
   // that as orientation, without adding a discovery, a clean answer or a star.
   const transfer = scene.challenges.findIndex(challenge => challenge.kind === 'transfer');

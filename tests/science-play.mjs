@@ -1,6 +1,7 @@
 import { finishFirstReading, visibleScienceChoice } from './physics-observations-play.mjs';
 import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
+import { checkHeliumPrediction } from './science-prediction-play.mjs';
 import { science } from '../science-tracks.js';
 import { defaults, scenario } from '../science-engine.js';
 import { scienceFieldNotes } from '../science-field-notes.js';
@@ -368,6 +369,7 @@ export async function checkScience(browser, base) {
       Number(await page.locator('.sc-visible [data-param=pulse]').inputValue()),
       held.params.pulse,
     );
+    await checkHeliumPrediction(page, base);
     assert.deepEqual(errors, []);
   } finally {
     await page.close();

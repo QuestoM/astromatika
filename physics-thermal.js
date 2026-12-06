@@ -11,6 +11,7 @@ const trailSeconds = 0.5;
 
 export function heliumGas(temperature) {
   return {
+    atomCount: atoms.length,
     meanKineticEnergy: 1.5 * 1.380649e-23 * temperature,
     rmsSpeed: Math.sqrt(3 * 8.314462618 * temperature / 0.004002602),
   };

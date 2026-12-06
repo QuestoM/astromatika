@@ -46,7 +46,7 @@ const controlsFor = (data) =>
     max: values.at(-1),
     step: Math.min(values[1] - values[0], values[2] - values[1]),
     value: initial ?? values[1],
-    options: values.map((value) => ({ value, label: (fmt(value) + ' ' + unit).trim() })),
+    options: values.map((value, index) => ({ value, label: data.optionLabels?.[id]?.[index] ?? (fmt(value) + ' ' + unit).trim() })),
   }));
 function secondary(id, value) {
   if (id === 'parallel-branches')
@@ -92,7 +92,8 @@ function instrument(id, data) {
     if (i === 4) setup[secondaryDial.id] = secondaryDial.options[2].value;
     const a = measure(setup),
       b = measure({ ...setup, ...target });
-    const numeric = i === 2 || i === 4;
+    const prediction = data.predictions?.[i];
+    const numeric = prediction?.type !== 'comparison' && (i === 2 || i === 4);
     const choices = numeric
       ? primary.options.map((o) => formatted(measure({ ...setup, [primary.id]: o.value })))
       : ['גבוהה יותר', 'נמוכה יותר', 'אותה קריאה'];
@@ -108,21 +109,20 @@ function instrument(id, data) {
       setup,
       target,
       task,
-      predict: i === 4 ? data.transferQuestion : meterQuestion,
+      predict: prediction?.predict ?? (i === 4 ? data.transferQuestion : meterQuestion),
       ...(i === 4 ? {kind: 'transfer', choiceOrder: data.transferOrder} : {}),
-      choices,
-      answer,
-      hint: i === 4 ? data.transferHint : data.idea,
-      why:
-        data.idea +
+      choices: prediction?.choices ?? choices,
+      answer: prediction?.answer ?? answer,
+      hint: prediction?.hint ?? (i === 4 ? data.transferHint : data.idea),
+      why: prediction?.why ?? (data.idea +
         ' בהרצה הראשונה התקבלה הקריאה ' +
         formatted(a) +
         ' ובשנייה ' +
         formatted(b) +
-        '.',
+        '.'),
     };
   });
-  const mysteryHint = 'השווי את המדידה הסופית למדידת הייחוס. ' + data.idea;
+  const mysteryHint = data.mysteryHint ?? 'השווי את המדידה הסופית למדידת הייחוס. ' + data.idea;
   for (const [answer, o] of primary.options.entries()) {
     const target = { [primary.id]: o.value },
       setup = { ...setupDefaults };
@@ -132,7 +132,7 @@ function instrument(id, data) {
       target,
       referenceLabel: primary.label + ' · ' + mid.label,
       task: 'קחי מדידת ייחוס במכשיר. אחריה תגלי איך כיוונו אותו במדידה המסתורית.',
-      predict: 'איזו הגדרה של ״' + primary.label + '״ מתאימה למדידה?',
+      predict: data.mysteryQuestion ?? 'איזו הגדרה של ״' + primary.label + '״ מתאימה למדידה?',
       observation: label + ' ' + formatted(measure({ ...setup, ...target })),
       choices: primary.options.map((item) => item.label),
       answer,

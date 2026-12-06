@@ -32,11 +32,26 @@ export async function checkAnchoredPreview(page, trigger, expectedCopy) {
     const inside = box.top >= viewport.offsetTop - 1 && box.left >= viewport.offsetLeft - 1 &&
       box.bottom <= viewport.offsetTop + viewport.height + 1 &&
       box.right <= viewport.offsetLeft + viewport.width + 1;
-    return {side, gap:gaps[side], overlap, inside};
+    // ::after is a centered diamond. Its cross-axis inset is measured from
+    // the padding edge. This checks the painted arrow after CSS edge clamping.
+    const arrow = getComputedStyle(bubble, '::after');
+    const arrowCoordinate = vertical
+      ? box.left + bubble.clientLeft + Number.parseFloat(arrow.left)
+      : box.top + bubble.clientTop + Number.parseFloat(arrow.top);
+    const arrowMiss = Math.max(
+      (vertical ? anchor.left : anchor.top) - arrowCoordinate,
+      arrowCoordinate - (vertical ? anchor.right : anchor.bottom),
+      0,
+    );
+    const drawn = arrow.content !== 'none' && arrow.content !== 'normal' &&
+      Number.parseFloat(arrow.width) > 0 && arrow.boxShadow !== 'none';
+    return {side, gap:gaps[side], overlap, inside, drawn, arrowMiss};
   }, id);
   assert.ok(geometry.inside, 'the complete anchored preview fits in the viewport');
   assert.ok(geometry.gap >= -1 && geometry.gap <= 22 && geometry.overlap > 0,
     'an edge of the tooltip sits next to its actual word or diagram marker: ' + JSON.stringify(geometry));
+  assert.ok(geometry.drawn && geometry.arrowMiss <= 1,
+    'the visible arrow points into the word or diagram marker: ' + JSON.stringify(geometry));
   return tip;
 }
 

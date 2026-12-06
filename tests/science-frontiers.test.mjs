@@ -197,9 +197,9 @@ test('planetary data, disk scale, distance scale, scan endpoints and drag select
 test('all 20 predictions have distinct reachable setups and the declared answer is borne out at the endpoint', () => {
   const expected = {
     collision: ['ביחד', 'שמאלה', 'תיעצר', 'תקטן'],
-    buoyancy: ['החדשה', 'על הקרקעית', 'תצוף', 'יותר מחצי'],
-    melting: ['0°C', 'פי שניים', 'כל הקרח יימס והמים יתחממו', 'בראשון, עם 50 גרם'],
-    photons: ['כחול', 'אפס', 'מספר האלקטרונים המשתחררים', 'ייפסק'],
+    buoyancy: ['הקובייה הכבדה מההרצה השנייה', 'מונחת על קרקעית המכל', 'תצוף עם חלק מעל פני התמיסה', 'יותר מחצי'],
+    melting: ['יישאר באפס מעלות צלזיוס', 'פי שניים קרח', 'רק מים, חמים מאפס מעלות', 'בראשון, עם 50 גרם'],
+    photons: ['כחול', 'המונה יישאר על אפס', 'מספר האלקטרונים המשתחררים', 'ייפסק'],
     'solar-atlas': ['של צדק', 'הקוטר קטן והמרחק גדל', 'נוגה', 'נפטון'],
   };
   const outcomes = {

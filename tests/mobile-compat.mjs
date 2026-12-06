@@ -1,3 +1,4 @@
+import { checkHomeFeature } from './home-feature-play.mjs';
 import { checkPhoneObservation } from './physics-observations-play.mjs';
 import { checkConceptHelp } from './science-concepts-play.mjs';
 import { checkScienceJourneys } from './science-journey-play.mjs';
@@ -160,6 +161,7 @@ async function inspectHome(page, base) {
   assert.equal(await page.locator('.st-home-view .st-card:visible').count(), 6, 'all worlds visible together');
   if (!await page.evaluate(() => window.AstroAccounts.load('astromatika.station.v1').track))
     assert.equal(await primary.getAttribute('href'), './math.html?world=0');
+  await checkHomeFeature(page, true);
   await tap(page, '.st-map-links > [popovertarget]');
   assert.deepEqual(await page.locator('#st-more-routes a:visible').evaluateAll(links => links.map(link => link.getAttribute('href'))),
     ['#games', '#passport', './math.html?mode=daily']);

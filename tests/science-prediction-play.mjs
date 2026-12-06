@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { science } from '../science-tracks.js';
+import { scenario } from '../science-engine.js';
+import { visibleScienceChoice } from './physics-observations-play.mjs';
+
+const visibleText = value => value.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
+const action = (page, name) => page.locator('[data-sc="' + name + '"]:visible').first();
+
+export async function checkHeliumPrediction(page, base) {
+  if (!await page.evaluate(() => window.__astroLocalAccounts === true)) return;
+  const scene = (await science.physics.load()).find(s => s.id === 'thermal-particles');
+  const index = scene.challenges.findIndex(c => c.setup.temperature === 200 && c.target.temperature === 500);
+  assert.ok(index >= 0);
+  const { a, b, challenge } = scenario(scene, { index });
+  // Restore a real independent round just before changing the temperature.
+  // All actions from the dial through scoring go through the normal player.
+  await page.evaluate(({ id, index, params }) => {
+    const key = 'astromatika.physics.v1', doc = AstroAccounts.load(key);
+    const run = {id:'helium-prediction', index, phase:'tune', t:0, params, guided:false, helped:false, scored:false};
+    AstroAccounts.save(key, {...doc, scenes:{...doc.scenes, [id]:{
+      ...doc.scenes[id], attempts:2, lesson:{phase:'done'}, guidedDone:true, run,
+    }}});
+  }, {id:scene.id, index, params:a});
+  const record = () => page.evaluate(() => AstroAccounts.load('astromatika.physics.v1').scenes['thermal-particles']);
+  await page.goto(new URL('#physics/thermal-particles/mission', base).href);
+  await page.locator('.sc-visible [data-param=temperature]').fill(String(b.temperature));
+  await action(page, 'predict').click();
+
+  const question = page.locator('h2.sc-prediction-prompt');
+  await question.waitFor();
+  assert.equal(await question.evaluate(el => el === document.activeElement && getComputedStyle(el).outlineStyle === 'none'), true,
+    'the spoken question receives focus without being styled as an interactive button');
+  const group = page.locator('.sc-prediction-panel [role=group]');
+  assert.equal(await group.getAttribute('aria-labelledby'), await question.getAttribute('id'));
+  const focusAnswer = group.locator('[data-choice]').first();
+  await focusAnswer.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  assert.ok(await focusAnswer.evaluate(el => el === document.activeElement && getComputedStyle(el).outlineStyle !== 'none'),
+    'a keyboard user can see which answer is focused');
+  assert.equal((await record()).run.helped, false);
+
+  // The same pending answer must remain reachable when a phone rotates.
+  for (const viewport of [{width:320, height:480}, {width:568, height:320}]) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await visibleScienceChoice(page, 'answer', challenge.answer);
+    assert.equal(visibleText(await question.textContent()), challenge.predict);
+    const options = group.locator('[data-sc=answer]:visible');
+    assert.equal(await options.count(), challenge.choices.length);
+    for (const option of await options.all()) {
+      const choice = Number(await option.getAttribute('data-choice'));
+      assert.equal(visibleText(await option.innerText()), challenge.choices[choice]);
+      assert.ok(await option.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return r.left >= -1 && r.top >= -1 && r.right <= innerWidth+1 && r.bottom <= innerHeight+1 &&
+          el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+      }), 'each answer can be selected in ' + viewport.width + '×' + viewport.height);
+    }
+    assert.ok(!(await page.locator('.sc-panel').innerText()).includes(challenge.hint));
+  }
+
+  await action(page, 'prediction-hint').click();
+  assert.ok((await page.locator('.sc-visible').innerText()).includes(challenge.hint));
+  assert.equal((await record()).run.helped, true);
+  await action(page, 'close').click();
+  await (await visibleScienceChoice(page, 'answer', challenge.answer)).click();
+  await page.locator('.sc-app[data-phase=result]').waitFor();
+  const attempt = (await record()).history.at(-1);
+  assert.ok(attempt.correct && attempt.assisted, 'the explicit hint and the correct response both survive');
+}

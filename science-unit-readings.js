@@ -62,8 +62,8 @@ function displayParts(value, bare = false) {
   // it before the tappable % or °C would reverse the pair in an RTL sentence.
   for (let i = 1; i < parts.length; i++) {
     const unit = parts[i], previous = parts[i - 1];
-    if (!unit.id || /[א-ת]/u.test(unit.text) || !previous.text.endsWith('\u2069')) continue;
-    previous.text = previous.text.slice(0, -1);
+    if (!unit.id || /[א-ת]/u.test(unit.text) || !/\u2069\s*$/u.test(previous.text)) continue;
+    previous.text = previous.text.replace(/\u2069(\s*)$/u, '$1');
     if (parts[i + 1]) parts[i + 1].text = '\u2069' + parts[i + 1].text;
     else parts.push({text:'\u2069'});
   }

@@ -43,6 +43,8 @@ import { timesVoices } from '../times-voices.js';
 import { duoVoiceLines } from '../middot-duo-content.js';
 import { middotVoiceLines } from '../middot-cards.js';
 
+import { homeFeatureVoiceLines } from '../home-worlds.js';
+
 const sandbox = {window:{}};
 runInNewContext(await readFile(new URL('../voice-lines.js', import.meta.url), 'utf8'), sandbox);
 const lines = sandbox.window.AstroVoiceLines;
@@ -232,6 +234,18 @@ test('each field note, guided knowledge experiment and clock action has its own 
   for (const scene of Object.keys(scienceFieldNotes))
     for (const part of ['landmark', 'question', 'clue'])
       assert.ok(lines['field-' + scene + '-' + part], scene + ' ' + part);
+});
+
+test('Kepler and the six featured worlds use the scripts shown on the home map', () => {
+  const worlds = { thinking:'kepler', skills:'roni', physics:'nitza', astronomy:'lyra', classroom:'luma', english:'pip' };
+  const expected = new Map([['home', 'kepler'], ...Object.entries(worlds).map(([world, speaker]) => ['home-feature-' + world, speaker])]);
+  assert.equal(homeFeatureVoiceLines.length, expected.size);
+  for (const guide of homeFeatureVoiceLines) {
+    assert.equal(guide.speaker, expected.get(guide.id), guide.id);
+    assertRecording(guide);
+    expected.delete(guide.id);
+  }
+  assert.equal(expected.size, 0);
 });
 
 test('the home, book and account guides introduce the current name using versioned speech', () => {
