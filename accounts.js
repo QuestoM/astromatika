@@ -245,11 +245,13 @@
     if (!onCloud || !user || timer || authBusy || state === 'reauth') return;
     timer = setTimeout(() => {
       timer = 0;
-      finishArrival().catch(() => {});
+      // WebKit can run the timer after a navigation has hidden the document
+      // but before pagehide. Foregrounding the page retries the durable queue.
+      if (!leavingPage && !document.hidden) finishArrival().catch(() => {});
     }, ms);
   }
   const endpoint = '/api/academy/';
-  async function api(action, { method = 'GET', body, expected, versions } = {}) {
+  async function api(action, { method = 'GET', body, expected, versions, signal } = {}) {
     const headers = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (expected) headers['X-Academy-User'] = expected;
@@ -260,12 +262,16 @@
       credentials: 'same-origin',
       cache: 'no-store',
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(18000),
+      signal: signal ?? AbortSignal.timeout(18000),
     });
     let data = {};
     try {
       data = await res.json();
-    } catch {}
+    } catch (error) {
+      // A progress request needs its complete revision/records before it can
+      // acknowledge a save. A navigation or timeout can interrupt the body.
+      if (res.ok && signal) throw error;
+    }
     if (!res.ok) {
       const error = new Error(data.error || 'unavailable');
       error.code = data.error;
@@ -274,6 +280,20 @@
       throw error;
     }
     return data;
+  }
+  let progressRequest;
+  async function progressApi(action, options) {
+    // A sync has only one outstanding GET or PUT. The keepalive writes made
+    // while leaving the page are independent and retain their existing lifetime.
+    const request = new AbortController();
+    progressRequest = request;
+    const timeout = setTimeout(() => request.abort(), 18000);
+    try {
+      return await api(action, { ...options, signal: request.signal });
+    } finally {
+      clearTimeout(timeout);
+      if (progressRequest === request) progressRequest = null;
+    }
   }
   let mergeModule;
   const merger = () =>
@@ -344,7 +364,7 @@
           .map((d) => [d, envelope(id, keyFor(d)).rev])
           .filter(([, rev]) => Number.isInteger(rev)),
       );
-      const data = await api('progress', { expected: id, versions });
+      const data = await progressApi('progress', { expected: id, versions });
       if (!active()) return;
       for (const [d, record] of Object.entries(data.records || {})) {
         if (!active()) return;
@@ -358,7 +378,7 @@
           const sent = envelope(id, k);
           if (!sent.dirty) break;
           try {
-            const ack = await api('progress/' + d, {
+            const ack = await progressApi('progress/' + d, {
               method: 'PUT',
               expected: id,
               body: { base: sent.rev, value: sent.local },
@@ -402,13 +422,12 @@
         }
       }
     } catch (e) {
-      if (active()) {
-        if (e.http === 401 || e.code === 'scope_changed') announce('reauth');
-        else {
-          announce('offline');
-          streak++;
-          schedule(Math.min(60000, 2000 * 2 ** Math.min(streak, 5)));
-        }
+      if (!active()) return;
+      if (e.http === 401 || e.code === 'scope_changed') announce('reauth');
+      else {
+        announce('offline');
+        streak++;
+        schedule(Math.min(60000, 2000 * 2 ** Math.min(streak, 5)));
       }
       throw e;
     } finally {
@@ -763,6 +782,7 @@
     // leave dirty records to the keepalive flush and the next verified page.
     leavingPage = true;
     scopeEpoch++;
+    progressRequest?.abort();
     clearTimeout(timer);
     timer = 0;
     inflight = null;
