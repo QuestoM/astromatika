@@ -484,6 +484,12 @@ async function science(page, base, portrait, landscape, chromiumTouch) {
     await page.setViewportSize(landscape);
     await afterLayout(page);
     await page.setViewportSize(portrait);
+    // Chromium may report the new visual viewport one frame before it lays
+    // out the page at that size. Test hit targets on the rotated document.
+    await page.waitForFunction(({ width, height }) => {
+      const shell = document.body.getBoundingClientRect();
+      return Math.abs(shell.width - width) < 1 && Math.abs(shell.height - height) < 1;
+    }, portrait, { timeout: 2000 });
     await fits(page, 'resumed lunar bench');
   }
   await tap(page, '[data-sc="enlarge"]');
