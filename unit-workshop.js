@@ -82,7 +82,9 @@ export function unitAction(state, action, value) {
   if (!stage) return;
   const { topic, phase, task, sample, lesson } = stage;
   const record = units.topics[topic] ||= { sample: 0, proofs: {} };
-  if (action === 'next') {
+  if (topic === 'kilo' && phase === 'intro' && (action === 'bag' || action === 'empty')) {
+    record.bags = action === 'bag' ? Math.min(4, (record.bags || 0) + 1) : 0;
+  } else if (action === 'next') {
     if (phase === 'intro') record.phase = 'guide';
     else if (phase === 'guide-result') record.phase = record.choice === task.answer ? 'try' : 'guide';
     else if (phase === 'result') {

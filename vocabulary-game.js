@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { vocabularyRecordings } from './vocabulary-narration.js';
 import {
   activeLists, addEntry, advanceRound, answerTurn, beginRound, contextSentence, modes, newList, normalize,
@@ -136,13 +137,27 @@ export function mountVocabulary(root, api, inventory) {
     const w = runWord(), c = run?.current;
     if (view === 'home') {
       const seen = Object.keys(state.words).length;
-      const due = Object.values(state.words).filter(x => x.due <= Date.now()).length;
-      return ['אטלס המילים של פיפ', '<div class="vw-welcome"><div><p>' +
-        (seen ? 'פגשת ' + seen + ' מילים. לחזרה הגיע הזמן של ' + due + ' מהן.' :
-          'בכל מסע נכיר כמה מילים, נהפוך כרטיסיות וננסה להיזכר בהן שוב. פיפ יכול להשמיע כל מילה באנגלית.') +
-        '</p>' + footer(btn(run ? 'resume' : 'travel',run ? 'המשך הסיבוב השמור' : seen ? 'למסע הבא' : 'למסע הראשון',true) +
-        btn('setup','בחירת תרגול') + (Object.keys(state.parked || {}).length ? btn('saved','הסיבובים השמורים') : '') + btn('browse','מילון 5,000 המילים') + btn('lists','הרשימות שלי')) +
-        '</div><img src="./assets/crew-pip.webp" alt="פיפ"></div>'];
+      const due = Object.values(state.words).filter(record => record.due <= Date.now()).length;
+      const hasParked = Object.keys(state.parked || {}).length > 0;
+      const progress = run ? 'כרטיס ' + (run.index + 1) + ' מתוך ' + run.items.length :
+        seen ? (due ? 'לחזרה היום · ' + due + ' מילים' : 'מילים שכבר פגשת · ' + seen) : '';
+      const shelves = [
+        ['setup', 'launch', 'בחירת תרגול', 'בחרי נושא ודרך לשחק'],
+        ['browse', 'book', 'מילון 5,000 המילים', 'חפשי מילה ושמעי אותה'],
+        ['lists', 'save', 'הרשימות שלי', 'שחקי במילים מהכיתה'],
+      ];
+      if (hasParked) shelves.push(['saved', 'orbit', 'סיבובים שמורים', 'חזרי לסיבוב קודם']);
+      const shelf = shelves.map(([action, symbol, title, description]) =>
+        '<button type="button" data-action="' + action + '">' + icon(symbol) + '<span><strong>' +
+        title + '</strong><small>' + description + '</small></span></button>').join('');
+      return ['אטלס המילים של פיפ', '<div class="vw-atlas"><section class="vw-atlas-cover">' +
+        '<div class="vw-atlas-copy">' + (progress ? '<small>' + progress + '</small>' : '') +
+        '<h2>' + (run ? 'הכרטיס שמחכה לך' : seen ? 'ממשיכות במסע המילים' : 'המילים הראשונות שלך') + '</h2>' +
+        '<p>' + (run ? 'הכרטיס נשאר פתוח בדיוק במקום שבו עצרת.' :
+          'שמעי מילה באנגלית, נסי להיזכר בפירוש שלה והפכי את הכרטיס כדי לגלות.') + '</p>' +
+        btn(run ? 'resume' : 'travel', run ? 'להמשיך מהכרטיס שלי' : seen ? 'למסע הבא' : 'למסע הראשון', true) +
+        '</div><img class="vw-atlas-pip" src="./assets/crew-pip.webp" alt="פיפ"></section>' +
+        '<nav class="vw-atlas-shelf" aria-label="דפי האטלס">' + shelf + '</nav></div>'];
     }
     if (view === 'saved') return ['הסיבובים השמורים', pager + footer(btn('home','חזרה לאטלס'))];
     if (view === 'setup') {

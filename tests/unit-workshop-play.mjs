@@ -21,6 +21,23 @@ export async function checkUnitWorkshop(browser, base) {
   }
   try {
     await p.goto(base + '#class-measure');
+    assert.equal(await p.locator('.rq-landing-actions .rq-primary').getAttribute('data-rq'),'unit-open-kilo');
+    await hit('unit-open-kilo');
+    const pan = p.locator('.rq-scale-model output');
+    assert.match(await pan.innerText(),/^0 גרם$/);
+    await hit('unit-bag');
+    await p.reload();
+    await pan.waitFor();
+    assert.match(await pan.innerText(),/^250 גרם$/);
+    // Three quick touches on the same bag dispenser must all reach the scale.
+    await p.locator('[data-rq=unit-bag]').evaluate(button => {button.click(); button.click(); button.click();});
+    await p.locator('[data-rq=unit-empty]').waitFor();
+    assert.match(await pan.innerText(),/4 × 250 = 1,000/);
+    assert.deepEqual((await state()).units.topics.kilo.proofs,{},'weighing bags is free exploration');
+    await hit('unit-empty');
+    assert.match(await pan.innerText(),/^0 גרם$/);
+    await hit('unit-close');
+    await hit('topics');
     await hit('unit-map');
     await hit('unit-open-density');
     await hit('unit-next');
@@ -34,8 +51,9 @@ export async function checkUnitWorkshop(browser, base) {
     await hit('unit-answer-1');
     assert.deepEqual((await state()).units.topics.density.proofs,{0:true});
     await hit('unit-close');
-    await p.locator('[data-route]').selectOption('class-measure/mass');
-    await hit('start');
+    if (!await p.locator('.rq-topic-screen').isVisible()) await hit('topics');
+    await hit('topics-next');
+    await p.locator('[data-route="class-measure/mass"]').click();
     await p.locator('.rq-play').waitFor();
     if (await p.locator('[data-rq=choices]').isVisible()) await hit('choices');
     await p.locator('[data-choice]:visible').first().click();

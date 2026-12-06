@@ -114,8 +114,11 @@ export async function checkResearch(browser, base) {
     // Pick a topic on a phone and reopen its chart and saved feedback in landscape.
     await p.setViewportSize({ width: 320, height: 480 });
     await p.goto(base + '#quant');
-    await p.getByLabel('נושא לסיבוב').selectOption('quant/survey');
-    await act('start').click();
+    await act('topics').click();
+    assert.equal(await p.locator('[data-route]:visible').count(),3);
+    await act('topics-next').click();
+    await act('topics-prev').click();
+    await p.locator('[data-route="quant/survey"]').click();
     await p.locator('.rq-play').waitFor();
     const chart = (await read()).runs.quant.current;
     assert.match(chart.key, /^quant\/quant-survey-/);

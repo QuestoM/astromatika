@@ -1,3 +1,4 @@
+import { checkScienceJourneys } from './science-journey-play.mjs';
 import { scienceFieldNotes } from '../science-field-notes.js';
 import { checkTimesRoom } from './times-play.mjs';
 import { newSignedInPage, registerSignedInSite, withSignedInAccounts } from './signed-in-fixture.mjs';
@@ -30,7 +31,7 @@ const fileTypes = {
 async function serve() {
   const server = createServer(withSignedInAccounts(async (req, res) => {
     const name = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
-    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|crew-gestures|vendor\/fflate)\/)?)?[\w.-]+$/.test(name)) {
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|journeys|crew-gestures|vendor\/fflate)\/)?)?[\w.-]+$/.test(name)) {
       res.writeHead(404).end();
       return;
     }
@@ -150,6 +151,16 @@ async function inspectHome(page, base) {
   await page.goto(base + '#home');
   await page.waitForFunction(() => window.AstroAccounts?.readyToPlay(), undefined, {timeout:30_000});
   await page.locator('.st-grid').waitFor();
+  await afterLayout(page);
+  const primary = page.locator('.st-home-view .st-hero .st-jump');
+  assert.equal(await primary.count(), 1, 'one starting suggestion');
+  assert.equal(await page.locator('.st-home-view .st-card:visible').count(), 6, 'all worlds visible together');
+  if (!await page.evaluate(() => window.AstroAccounts.load('astromatika.station.v1').track))
+    assert.equal(await primary.getAttribute('href'), './math.html?world=0');
+  await tap(page, '.st-map-links > [popovertarget]');
+  assert.deepEqual(await page.locator('#st-more-routes a:visible').evaluateAll(links => links.map(link => link.getAttribute('href'))),
+    ['#games', '#passport', './math.html?mode=daily']);
+  await tap(page, '#st-more-routes [popovertargetaction="hide"]');
   const seen = new Set();
   for (let i = 0; i < 20; i++) {
     await fits(page, 'area map ' + i);
@@ -187,6 +198,8 @@ async function inspectHome(page, base) {
     await page.locator('.st-grid').waitFor();
     await fits(page, area + ' map');
   }
+  await page.goto(base + '#home');
+  await page.locator('.st-home-view .st-hero .st-jump[href="#typing"]').waitFor();
   await page.goto(base + '#log');
   await page.locator('.st-grid').waitFor();
   await fits(page, 'flight journal');
@@ -356,15 +369,16 @@ async function science(page, base, portrait, landscape, chromiumTouch) {
   await page.goto(base + '#physics');
   await page.locator('.sc-map').waitFor();
   await fits(page, 'physics atlas');
-  await page.locator('[data-group]').selectOption('1');
-  await tap(page, '.sc-locked[data-station="free-fall"]');
+  await tap(page, '[data-chapter="2"]');
+  await tap(page, '[data-journey-stations]');
+  await tap(page, '[data-station="free-fall"]');
   await page.locator('.sc-app[data-phase="locked"]').waitFor();
   await fits(page, 'locked physics station');
   await page.setViewportSize(landscape);
   await fits(page, 'locked physics station in landscape');
   await tap(page, '.sc-station-head a');
   await page.setViewportSize(portrait);
-  await tap(page, '.sc-map-hero a[href="#physics/inertia"]');
+  await tap(page, '[data-journey-launch][href="#physics/inertia"]');
   await fits(page, 'guided tour introduction');
   await tap(page, '[data-sc=lesson-skip]');
   await page.locator('canvas.sc-instrument').waitFor();
@@ -390,7 +404,7 @@ async function science(page, base, portrait, landscape, chromiumTouch) {
   await tap(page, '[data-sc="close"]');
   await page.goto(base + '#astronomy');
   await page.locator('.sc-map').waitFor();
-  await tap(page, '.sc-map-hero a[href="#astronomy/lunar-phases"]');
+  await tap(page, '[data-journey-launch][href="#astronomy/lunar-phases"]');
   await fits(page, 'guided tour introduction');
   await tap(page, '[data-sc=lesson-start]');
   await tap(page, '[data-sc=lesson-observe]');
@@ -505,6 +519,7 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
       morse: () => morse(page, base, portrait, landscape, engine === chromium),
       research: () => research(page, base, portrait, landscape),
       vocabulary: () => checkVocabulary(browser, base, descriptor),
+      scienceJourneys: () => checkScienceJourneys(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
       science: () => science(page, base, portrait, landscape, engine === chromium),
       book: () => book(page, base),
     };

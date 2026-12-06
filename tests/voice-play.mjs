@@ -5,7 +5,7 @@ export async function checkVoice(browser, base) {
   const page = await newSignedInPage(browser, base, { viewport: {width: 375, height: 667}, reducedMotion: 'reduce' });
   try {
     const errors = [], requests = [];
-    page.on('request', req => { if (req.url().includes('/assets/voices/')) requests.push(req.url()); });
+    page.on('request', req => { if (/\/assets\/(voices|guides)\//.test(req.url())) requests.push(req.url()); });
     page.on('pageerror', error => errors.push(error.message));
     // Observe real HTMLMediaElement playback even though the player doesn't add it to the DOM.
     await page.addInitScript(() => {
@@ -25,7 +25,9 @@ export async function checkVoice(browser, base) {
       if (speaker === 'kepler') assert.equal(requests.length, 0, 'A first visit is quiet and downloads no recordings');
       await hdr.locator('.av-play').click();
       await page.waitForFunction(() => window.testAcademyAudio?.currentTime > 0 && !window.testAcademyAudio?.paused);
-      assert.match(await page.evaluate(() => window.testAcademyAudio.currentSrc), /\/assets\/voices\//);
+      const recording = route.startsWith('area/') ? route.replace('/', '-') : 'voyage-' + route + '-1';
+      assert.equal(await page.evaluate(() => window.testAcademyAudio.currentSrc),
+        await page.evaluate(id => new URL(window.AstroVoiceLines[id].src, location.href).href, recording));
       await hdr.locator('.av-mute').click();
       assert.equal(await page.evaluate(() => window.testAcademyAudio.paused), true);
       assert.equal(await hdr.locator('.av-mute').getAttribute('aria-pressed'), 'true');

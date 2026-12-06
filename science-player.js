@@ -1,6 +1,8 @@
 import { secretSlot } from './secrets-catalog.js';
 import { scienceVoice } from './science-narration.js';
 import { scienceLessons } from './science-lessons.js';
+import { scienceMapView, paintScienceMap } from './science-voyage-map.js';
+import { scienceVoyages } from './science-voyages.js';
 import { scienceFieldNotes } from './science-field-notes.js';
 import { science } from './science-tracks.js';
 import { physicsAccess, physicsLevelFor, physicsLevels, sealGoal } from './physics-progression.js';
@@ -68,8 +70,9 @@ export function mountScience(root, api, area, scenes) {
   const fieldNote = requestedScene && scienceFieldNotes[requestedScene.id];
   let book = path[0] === 'notebook',
     overlay = '',
-    groupIndex = 0,
     mapPage = 0,
+    mapVoice = null,
+    observedMapList = null,
     bookIndex = 0,
     readPage = 0,
     side = 'b',
@@ -108,22 +111,22 @@ export function mountScience(root, api, area, scenes) {
   root.dataset.science = area;
   const currentRecord = (id) => sceneRecord(store.scenes[id]);
   const allIds = meta.groups.flatMap((g) => g.ids);
-  const levelGroups = isPhysics ? physicsLevels.map((level, index) => ({
-    name: 'שלב ' + (index + 1) + ' · ' + level.title, ids: level.ids.filter(id => byId.has(id)),
-  })) : [];
-  const mapGroups = [...levelGroups, ...meta.groups];
-  const groupFor = (id) =>
-    Math.max(
-      0,
-      mapGroups.findIndex((g) => g.ids.includes(id)),
-    );
-  const previousPath = () =>
-    byId.has(store.last) && allowed(store.last) ? route(store.last, store.lastMode === 'mission') : route(meta.first);
+  const chapterGroups = isPhysics ? physicsLevels : meta.groups;
+  const orderedStations = chapterGroups.flatMap(group => group.ids);
+  const stationChapter = requestedScene ? chapterGroups.findIndex(group => group.ids.includes(requestedScene.id)) : -1;
   if (scene) {
     restoreRecord(store.scenes[scene.id]);
+    if (mission && path[2] === 'next') {
+      if (!teaching() && rec.run?.scored) {
+        rec.run = null;
+        beginMission(scene, rec);
+        t = 0;
+      }
+      history.replaceState(history.state, '', route(scene.id, true));
+    }
     if (!teaching() && !mission && rec.run && ['tune', 'predict'].includes(rec.run.phase)) rec.run.helped = true;
     persist(true);
-  } else groupIndex = isPhysics ? physicsLevels.indexOf(access.current) : groupFor(store.last);
+  }
   function restoreRecord(record) {
     rec = sceneRecord(record);
     // A previous visit may contain a saved experiment without a lesson field.
@@ -528,95 +531,12 @@ export function mountScience(root, api, area, scenes) {
     deferSave();
   }
   function atlas() {
-    const group = mapGroups[groupIndex],
-      last = allowed(store.last) && byId.get(store.last);
-    const groups = (list, offset) => list.map((g, i) =>
-      '<option value="' + (offset + i) + '"' + (groupIndex === offset + i ? ' selected' : '') + '>' + esc(g.name) + '</option>'
-    ).join('');
-    const goal = access.next
-      ? 'לשלב הבא אספי ' + sealGoal(access.next.seals) + '. יש לך ' + access.seals + '.'
-      : 'כל ששת השלבים פתוחים.';
-    const options = isPhysics
-      ? '<optgroup label="שלבי החקר">' + groups(levelGroups, 0) + '</optgroup><optgroup label="נושאי הניסוי">' + groups(meta.groups, levelGroups.length) + '</optgroup>'
-      : groups(meta.groups, 0);
-    return (
-      '<section class="sc-map"><header class="sc-map-hero" style="--sc-art:url(./assets/' +
-      meta.art +
-      ')"><div><h1>' +
-      meta.title +
-      '</h1>' +
-      p(isPhysics ? 'ניצה תלווה אותך בניסוי הראשון. שתי תחזיות שונות שתפענחי בעצמך באותה תחנה יעניקו לך חותם.' : meta.invitation) +
-      link(previousPath(), last ? 'המשיכי ב' + last.title : meta.primary, true) +
-      ' ' +
-      link(route('notebook'), 'יומן התגליות') +
-      '<middot-invitation data-mid-slot="'+area+'" data-mid-context="enter" data-mid-return="#'+area+'"></middot-invitation>' +
-      '</div><div class="sc-crew"></div>' + secretSlot(isPhysics ? 'two-suns' : 'queens-crown') + '</header>' +
-      '<section class="sc-index" aria-label="בחירת מכשיר"><div class="sc-index-head"><h2>' +
-      (area === 'physics' ? 'שולחנות הניסוי' : 'מפת התצפיות') +
-      '</h2>' +
-      '<select data-group aria-label="' + (isPhysics ? 'בחירת שלב או נושא' : 'בחירת נושא') + '">' + options + '</select>' +
-      '<div class="sc-map-pages" hidden>' +
-      btn('map-prev', '→', false, 'aria-label="עמוד קודם"') +
-      '<span></span>' +
-      btn('map-next', '←', false, 'aria-label="עמוד הבא"') +
-      '</div></div>' +
-      (isPhysics ? '<div class="sc-level-goal" data-seals="' + access.seals + '"><strong>' + esc(access.current.title) + '</strong> · ' + esc(goal) + '</div>' : '') +
-      '<div class="sc-cards">' +
-      group.ids
-        .map((id) => {
-          const s = byId.get(id),
-            r = currentRecord(id), locked = !allowed(id), level = physicsLevelFor(id);
-          return (
-            '<a class="sc-card' + (locked ? ' sc-locked' : '') + '" data-station="' + id + '" href="' +
-            route(id, !!r.run && r.run.phase !== 'result') +
-            '"><div class="sc-mini"><canvas data-preview="' +
-            id +
-            '" aria-hidden="true"></canvas>' +
-            (locked ? '<span class="sc-lock-label">נעול · שלב ' + level.number + '</span>' : '') + '</div>' +
-            '<div><strong>' +
-            esc(s.title) +
-            '</strong><small>' +
-            esc(locked ? 'ייפתח כשתאספי ' + sealGoal(level.seals) : r.run && r.run.phase !== 'result' ? 'המשיכי בחקירה שלך' : scienceLessons[id].question) +
-            '</small>' +
-            (r.mastered ? '<b aria-label="חותם חקר">✦</b>' : '') +
-            '</div></a>'
-          );
-        })
-        .join('') +
-      '</div></section></section>'
-    );
+    const view = scienceMapView(area, path, meta, byId, store, access);
+    mapVoice = view.voice;
+    return view.html;
   }
-  function mapLayout() {
-    const grid = $('.sc-cards');
-    if (!grid) return;
-    const nav = $('.sc-map-pages'),
-      cards = [...grid.children];
-    let cols = Math.min(
-      cards.length,
-      4,
-      Math.max(1, Math.floor((grid.clientWidth + 10) / (grid.clientWidth < 620 ? 138 : 180))),
-    );
-    const rows = Math.min(
-      Math.ceil(cards.length / cols),
-      Math.max(1, Math.floor((grid.clientHeight + 8) / (grid.clientWidth < 620 ? 100 : 118))),
-    );
-    if (rows > 1 && cards.length <= cols * rows) cols = Math.ceil(cards.length / rows);
-    const cap = cols * rows;
-    mapPage = Math.max(0, Math.min(mapPage, Math.ceil(cards.length / cap) - 1));
-    grid.style.setProperty('--cols', cols);
-    grid.style.setProperty('--rows', rows);
-    cards.forEach((card, i) => {
-      card.hidden = Math.floor(i / cap) !== mapPage;
-      const c = card.querySelector('canvas');
-      if (!card.hidden) {
-        const s = byId.get(c.dataset.preview);
-        draw(c, s, defaults(s), s.duration * 0.42);
-      }
-    });
-    nav.hidden = cards.length <= cap;
-    nav.querySelector('span').textContent = mapPage + 1 + ' / ' + Math.ceil(cards.length / cap);
-    nav.firstElementChild.disabled = !mapPage;
-    nav.lastElementChild.disabled = (mapPage + 1) * cap >= cards.length;
+  function mapLayout(pageDelta = 0) {
+    mapPage = paintScienceMap(root, mapPage, pageDelta);
   }
   const pages = () =>
     '<div class="sc-paper"><div class="sc-sheet sc-visible"></div><div class="sc-sheet sc-measure" aria-hidden="true" inert></div></div>' +
@@ -669,8 +589,8 @@ export function mountScience(root, api, area, scenes) {
     const tourPart = teaching() && {intro:1, landmark:1, observe:2, change:3, repeat:3, check:4, explain:4}[rec.lesson.phase];
     return (
       '<header class="sc-station-head"><a href="' +
-      route('map') +
-      '" aria-label="חזרה למפת התחנות">⌁ <span>למפה</span></a><h1>' +
+      route(stationChapter < 0 ? 'map' : 'map/' + (stationChapter + 1)) +
+      '" aria-label="חזרה למפת המסע">⌁ <span>למפה</span></a><h1>' +
       esc(name) +
       '</h1>' +
       (teaching() && !overlay ? '<span class="sc-phase sc-tour-part" aria-label="שלב ' + tourPart +
@@ -946,10 +866,9 @@ export function mountScience(root, api, area, scenes) {
     const correct = r.answer === c.answer;
     const invitation = api.postcardForResult?.(scene.id + '-' + r.id);
     const newlyOpened = isPhysics ? physicsLevels.find(level => level.seals === r.openedLevelAt) : undefined;
-    const ordered = isPhysics ? levelGroups.flatMap(g => g.ids) : allIds;
-    const position = ordered.indexOf(scene.id);
+    const position = orderedStations.indexOf(scene.id);
     const nextStation = rec.mastered && (newlyOpened?.ids.find(id => byId.has(id) && !store.scenes[id]?.mastered) ||
-      [...ordered.slice(position + 1), ...ordered.slice(0, position)]
+      [...orderedStations.slice(position + 1), ...orderedStations.slice(0, position)]
         .find((id) => allowed(id) && !store.scenes[id]?.mastered));
     return panel(
       correct ? (c.kind === 'mystery' ? 'פענחת את המדידה!' : 'התחזית התאימה!') : 'מה הראו המדידות?',
@@ -968,7 +887,7 @@ export function mountScience(root, api, area, scenes) {
         (rec.mastered ? '<p class="sc-earned">✦ חותם חקר הושג בתחנה</p>' :
           p(rec.clean.length ? 'תחזית עצמאית אחת נרשמה. עוד פענוח עצמאי אחד לחותם.' :
             rec.guidedDone && !rec.needsCoach ? 'עכשיו נסי חיזוי עצמאי בדרך לחותם.' : 'בחקירה הבאה תקבלי ליווי.')) +
-        (newlyOpened ? '<p class="sc-earned">נפתח שלב חדש · ' + esc(newlyOpened.title) + '</p>' : '') +
+        (newlyOpened ? '<p class="sc-earned">נפתח פרק חדש · ' + esc(scienceVoyages.physics[physicsLevels.indexOf(newlyOpened)].name) + '</p>' : '') +
         (invitation?.outerHTML || '') +
         (nextStation ? link(route(nextStation, true), 'לתחנה הבאה · ' + byId.get(nextStation).title) : ''),
       btn('next', 'חקירה חדשה', true) + btn('fact', 'תגלית מהעולם') +
@@ -1112,6 +1031,10 @@ export function mountScience(root, api, area, scenes) {
     render(true);
   }
   function publishVoice() {
+    if (mapVoice && !scene && !requestedScene && !book && !overlay) {
+      api.setNarration?.({...mapVoice, auto:false});
+      return;
+    }
     api.setNarration?.(scienceVoice({
       area, scene, book, overlay, locked: !!(requestedScene && !scene),
       notebookScene: book || overlay === 'book' ? byId.get(allIds[bookIndex]) : null,
@@ -1134,14 +1057,14 @@ export function mountScience(root, api, area, scenes) {
     else if (scene) body = bench();
     else if (locked) {
       const level = physicsLevelFor(requestedScene.id);
-      const suggested = levelGroups.flatMap(g => g.ids).find(id => allowed(id) && !store.scenes[id]?.mastered) || meta.first;
+      const suggested = orderedStations.find(id => allowed(id) && !store.scenes[id]?.mastered) || meta.first;
       body = stationHead(requestedScene.title) +
-        '<div class="sc-gate">' + panel('שלב ' + level.number + ' · ' + level.title,
+        '<div class="sc-gate">' + panel('פרק ' + level.number + ' · ' + scienceVoyages.physics[level.number - 1].name,
           p('המכשיר ייפתח כשתאספי ' + sealGoal(level.seals) + '. עד עכשיו אספת ' + access.seals + '.') +
           p('כדי לקבל חותם, פענחי בעצמך שתי תחזיות שונות באותה תחנה. אפשר להתחיל עם ניצה.'),
           link(route(suggested, true), 'לניסוי פתוח · ' + byId.get(suggested).title, true)) + '</div>';
     }
-    else if (path[0] && path[0] !== 'map')
+    else if (path[0] && path[0] !== 'map' && path[0] !== 'topics')
       body =
         stationHead(meta.title) +
         panel('המכשיר לא נמצא', p('בחרי תחנה מהמפה.'), link(route('map'), 'למפה', true));
@@ -1156,6 +1079,9 @@ export function mountScience(root, api, area, scenes) {
       '.webp)">' +
       body +
       '</section>';
+    if (observedMapList) observer.unobserve(observedMapList);
+    observedMapList = $('.voy-rows');
+    if (observedMapList) observer.observe(observedMapList);
     const crew = $('.sc-crew');
     if (crew) api.showCrew?.(crew, 'welcome', area + '-entry');
     headerActions();
@@ -1252,12 +1178,9 @@ export function mountScience(root, api, area, scenes) {
           toggleCompare();
           break;
         case 'map-prev':
-          mapPage--;
-          mapLayout();
-          break;
         case 'map-next':
-          mapPage++;
-          mapLayout();
+          mapLayout(b.dataset.sc === 'map-next' ? 1 : -1);
+          if (e.detail === 0) $('.voy-row:not([hidden])')?.focus({preventScroll:true});
           break;
         case 'read-prev':
         case 'read-next':
@@ -1340,12 +1263,7 @@ export function mountScience(root, api, area, scenes) {
   root.addEventListener(
     'change',
     (e) => {
-      if (e.target.hasAttribute('data-group')) {
-        groupIndex = Number(e.target.value);
-        mapPage = 0;
-        render();
-        $('[data-group]')?.focus();
-      } else if (e.target.dataset.param) {
+      if (e.target.dataset.param) {
         updateParams({ [e.target.dataset.param]: e.target.value });
         persist();
       }

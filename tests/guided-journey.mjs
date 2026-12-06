@@ -186,7 +186,7 @@ export async function checkGuidedJourney(desktop, phone, base) {
   await checkIdentity(desktop, { metadata: true });
   await mute(desktop, false);
   await activate(desktop.locator('main a[href="#physics"]:visible').first(), false);
-  await activate(desktop.locator('.sc-map-hero a[href="#physics/inertia"]'), false);
+  await activate(desktop.locator('[data-journey-launch][href="#physics/inertia"]'), false);
   await sciencePhase(desktop, 'lesson-intro');
   await scienceAction(desktop, 'lesson-object', false);
   await sciencePhase(desktop, 'lesson-landmark');

@@ -7,10 +7,11 @@ import { astronomyLessons, scienceLessons } from '../science-lessons.js';
 import { science } from '../science-tracks.js';
 import { scienceVoice } from '../science-narration.js';
 import { scienceFieldNotes, scienceFieldVoiceLines } from '../science-field-notes.js';
+import { scienceVoyages, scienceVoyageVoiceLines } from '../science-voyages.js';
 import { knowledgeFirstVoiceLines } from '../knowledge-first.js';
 import { clockDialVoices } from '../clock-dial.js';
 import { stationVoiceLines } from '../station-voice-lines.js';
-import { recordedExplanation, recordedQuestion, researchRecordings } from '../research-narration.js';
+import { recordedExplanation, recordedQuestion, researchRecordings, researchTopicRecordings, researchWorkshopRecordings } from '../research-narration.js';
 import { research } from '../research-tracks.js';
 import { secrets } from '../secrets-catalog.js';
 import { secretNarration } from '../academy-secrets.js';
@@ -80,7 +81,7 @@ test('every registered recording resolves to a packaged MP3 with the same speake
   assert.deepEqual(library, guideFiles, 'Every library recording has a player');
 });
 
-test('every science tour step and welcome is recorded for the right guide', () => {
+test('every science tour step is recorded for the right guide', () => {
   for (const [scene, lesson] of Object.entries(scienceLessons)) {
     for (const phase of ['intro','look','change','explain']) {
       const clip = lines['tour-' + scene + '-' + phase];
@@ -88,8 +89,11 @@ test('every science tour step and welcome is recorded for the right guide', () =
       assert.equal(clip.speaker, Object.hasOwn(astronomyLessons, scene) ? 'lyra' : 'nitza');
     }
   }
-  for (const welcome of researchRecordings)
-    assert.equal(lines[welcome.id]?.text, welcome.text, welcome.id);
+});
+
+test('research welcomes, route choices and both kilogram scale states use the matching cast recording', () => {
+  for (const guide of [...researchRecordings, ...researchTopicRecordings, ...researchWorkshopRecordings])
+    assertRecording(guide);
 });
 
 test('each playable science challenge, hint and notebook discovery has the matching guide recording', async () => {
@@ -134,6 +138,20 @@ test('the home, book and account guides introduce the current name using version
     assert.match(lines[id].text, /משחוק/);
     assert.match(lines[id].src, /\.([a-f0-9]{16})\.mp3$/);
   }
+});
+
+test('each science chapter, topic index and station list has its own narrated guide', () => {
+  const expected = new Set();
+  for (const [area, chapters] of Object.entries(scienceVoyages)) {
+    const parts = [...chapters.map((_, index) => index + 1), 'topics', 'stations'];
+    for (const part of parts) expected.add('voyage-' + area + '-' + part);
+  }
+  assert.deepEqual(new Set(scienceVoyageVoiceLines.map(guide => guide.id)), expected);
+  for (const guide of scienceVoyageVoiceLines) {
+    assert.equal(guide.speaker, guide.id.startsWith('voyage-physics-') ? 'nitza' : 'lyra');
+    assertRecording(guide);
+  }
+  assert.equal(new Set(scienceVoyageVoiceLines.map(guide => lines[guide.id].src)).size, expected.size);
 });
 
 test('each hidden activity has an optional cast recording for play and another for its earned discovery', () => {

@@ -21,6 +21,7 @@ export async function checkClockDial(browser, base, device={}) {
   }
   try {
     await page.goto(base+'#class-clock');
+    assert.equal(await page.locator('.rq-landing-actions .rq-primary').getAttribute('data-rq'),'open-dial');
     await page.locator('[data-rq=open-dial]').click();
     for (const [i, stop] of clockStops.entries()) {
       assert.equal(await page.locator('.cd-room h2').innerText(),stop.title);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fiveGames } from '../five-curriculum.js';
-import { fiveRoute, fiveTaskHref, highestFiveLevel } from '../five-road.js';
+import { fiveRoute, fiveTaskHref, highestFiveLevel, nextFiveTask } from '../five-road.js';
 import { fiveTrack } from '../five-track.js';
 import { fiveSummary } from '../five-progress.js';
 import { areas, catalogRoute, gameHref, gamesIn, tracks } from '../catalog.js';
@@ -56,8 +56,23 @@ test('all supported checkpoint kinds resolve to the correct game and tier', () =
     const resumed=fiveRoute(['resume'],{...state,last:'scale/'+lv+'/'+mode});
     assert.equal(resumed.game.id,'scale');
     assert.equal(resumed.level,lv);
+    assert.equal(resumed.mode,mode);
     assert.equal(resumed.screen,mode==='transfer'?'transfer':'game');
   }
   assert.equal(fiveRoute(['resume'],fresh).screen,'map');
   assert.equal(fiveRoute(['resume'],{...fresh,last:'missing/0/free'}).screen,'map');
+});
+
+
+test('the map starts a foundation, follows earned chapters, and skips a superseded placement draft', () => {
+  assert.equal(nextFiveTask(fresh).href,'#five/linear/play/1');
+  assert.equal(nextFiveTask(fiveSummary({completed:{graph:[0]}})).href,'#five/graph/play/2');
+  assert.equal(nextFiveTask(fiveSummary({placement:{balance:2}})).href,'#five/balance/play/3');
+  assert.equal(nextFiveTask(fiveSummary({placement:{balance:2},completed:{balance:[2]}})).href,'#five/balance/play/1');
+  const all = Object.fromEntries(fiveGames.map(game => [game.id,[0,1,2]]));
+  assert.equal(nextFiveTask(fiveSummary({completed:all})).href,'#five/linear/play/1');
+  const oldPlacement = 'balance/0/placement', free = 'scale/0/free';
+  const state = {...fresh, placement:{balance:1}, last:oldPlacement, drafts:{[oldPlacement]:{}, [free]:{}}};
+  assert.equal(nextFiveTask(state).href,'#five/scale/free');
+  assert.equal(nextFiveTask({...state,last:free}).href,'#five/resume');
 });

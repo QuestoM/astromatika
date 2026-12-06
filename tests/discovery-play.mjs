@@ -65,6 +65,8 @@ async function courses(page, base, touch, landscape) {
   const card = value => panel.locator('.ap-course-card').filter({ has: page.locator('[data-course][value="' + value + '"]') });
   const radio = value => panel.locator('[data-course][value="' + value + '"]');
   const stages = panel.locator('[data-level]');
+  const chapters = panel.locator('[data-all-stages]');
+  const back = panel.locator('[data-change-route]');
   async function checkBoth() {
     await panel.getByRole('radio').first().waitFor();
     assert.equal(await panel.getByRole('radio').count(), 2);
@@ -76,8 +78,8 @@ async function courses(page, base, touch, landscape) {
   }
   await checkBoth();
   assert.ok(await radio('classic').isChecked());
-  assert.equal(await stages.count(), 3);
-  const classicStages = await stages.allInnerTexts();
+  assert.equal(await panel.locator('[data-level]:visible').count(), 1, 'one ready-to-play chapter follows the route choice');
+  const classicPreview = await panel.locator('[data-recommended]').innerText();
   if (touch) {
     await card('field').tap();
   } else {
@@ -86,7 +88,10 @@ async function courses(page, base, touch, landscape) {
     assert.equal(await radio('field').evaluate(el => el === document.activeElement), true);
   }
   assert.ok(await radio('field').isChecked());
-  assert.notDeepEqual(await stages.allInnerTexts(), classicStages);
+  assert.notEqual(await panel.locator('[data-recommended]').innerText(), classicPreview);
+  await activate(chapters, touch);
+  assert.equal(await panel.locator('[data-level]:visible').count(), 3, 'each chapter remains directly playable');
+  assert.ok(await panel.locator('#course-stages-title').evaluate(el => document.activeElement === el));
   await activate(panel.locator('.ap-example summary'), touch);
   const example = panel.locator('[data-example]');
   assert.ok((await example.innerText()).trim().length > 4);
@@ -97,10 +102,15 @@ async function courses(page, base, touch, landscape) {
   if (landscape) {
     const portrait = page.viewportSize();
     await page.setViewportSize(landscape);
-    await checkBoth();
     await reachable(stages.last(), 'last stage after rotation');
+    await activate(back, touch);
+    await checkBoth();
     await page.setViewportSize(portrait);
+  } else {
+    await activate(back, touch);
   }
+  await checkBoth();
+  assert.ok(await radio('field').evaluate(el => document.activeElement === el), 'return focus to the route that was chosen');
   if (!touch) {
     await page.keyboard.press('Escape');
     await panel.waitFor({ state: 'detached' });
@@ -109,13 +119,15 @@ async function courses(page, base, touch, landscape) {
     await radio('field').focus();
     await page.keyboard.press('Space');
   }
-  await activate(stages.first(), touch);
+  await activate(chapters, touch);
+  await activate(stages.last(), touch);
   const choice = page.locator('.flight-dialog [data-choice="1"]');
   await activate(choice, touch);
   await page.goto(base + 'math.html?world=1');
   await checkBoth();
   assert.ok(await radio('field').isChecked(), 'remember the route with the latest draft');
-  await activate(stages.first(), touch);
+  assert.equal(await panel.locator('[data-recommended]').getAttribute('data-level'), '2', 'continue the chosen advanced stage');
+  await activate(panel.locator('[data-recommended]'), touch);
   assert.equal(await choice.getAttribute('aria-pressed'), 'true', 'resume the right stage and selected answer');
 }
 
@@ -246,6 +258,20 @@ async function libraryHistory(page, base) {
   await page.reload();
   await page.locator('[data-library-area]').waitFor();
   assert.deepEqual(await hrefs(), secondPage, 'reload retains the library page');
+  const portrait = page.viewportSize();
+  const selected = visible.last();
+  const chosen = await selected.getAttribute('href');
+  await selected.tap();
+  await page.waitForURL(url => url.hash !== '#games');
+  await page.setViewportSize({ width: portrait.height, height: portrait.width });
+  await page.goBack();
+  await page.locator('[data-library-area]').waitFor();
+  await page.locator('.st-card[href="' + chosen + '"]:visible').waitFor();
+  await page.setViewportSize(portrait);
+  await page.waitForFunction(expected => {
+    const cards = Array.from(document.querySelectorAll('.st-card:not([hidden])'), card => card.getAttribute('href'));
+    return cards.length === expected.length && cards.every((card, index) => card === expected[index]);
+  }, secondPage);
 }
 
 async function otherHidingPlaces(page, base, touch) {

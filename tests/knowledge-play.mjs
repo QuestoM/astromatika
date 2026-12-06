@@ -34,12 +34,18 @@ async function readable(room, label) {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (!control.contains(hit)) problems.push('blocked ' + describe(control) + ' by ' + describe(hit || root));
     }
-    for (const text of root.querySelectorAll('.kn-hall h1,.kn-gate strong,.kn-gate small,.kn-passage h1,.kn-passage p,.kn-answer,.kn-feedback,.kn-chain span,.kn-result-event,.kn-result-answer')) {
+    for (const text of root.querySelectorAll('.kn-hall h1,.kn-hall h2,.kn-bookmark,.kn-gate strong,.kn-gate small,.kn-passage h1,.kn-passage p,.kn-answer,.kn-feedback,.kn-chain span,.kn-result-event,.kn-result-answer')) {
       if (!text.textContent.trim() || !text.getClientRects().length) continue;
       const range = document.createRange();
       range.selectNodeContents(text);
       for (const rect of range.getClientRects()) {
         if (!rect.height || rect.width < 2) continue;
+        const tile=text.closest('.kn-gate,.kn-cover');
+        if (tile) {
+          const bounds=tile.getBoundingClientRect();
+          if (rect.top < bounds.top-1 || rect.bottom > bounds.bottom+1)
+            problems.push('clipped cover text ' + describe(text));
+        }
         const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
         if (!text.contains(hit)) { problems.push('covered text ' + describe(text) + ' by ' + describe(hit || root)); break; }
       }
@@ -189,7 +195,13 @@ export async function checkKnowledge(browser, base, device = {}) {
     await page.goto(base + '#home');
     await press(page.getByRole('link', { name: 'בית הסקרנות', exact: true }));
     await stage('hub');
-    await artwork('.kn-gate img');
+    await artwork('.kn-gate img,.kn-cover-art');
+    const coverId=await room.locator('.kn-cover').getAttribute('data-cover-id');
+    const coverItem=facts.find(item=>item.id===coverId);
+    assert.equal(await room.locator('#kn-cover-title').innerText(),coverItem.title);
+    assert.equal(await control('cards').getAttribute('data-featured-id'),coverId);
+    assert.equal(await control('resume').count(),0);
+    assert.deepEqual(await room.locator('.kn-wing h2').allTextContents(),['חדר החקירות','חדר הסיפורים']);
     const feelings = room.getByRole('link', { name: /מחליפות עדשה/ });
     assert.equal(await feelings.getAttribute('href'), '#knowledge/feelings');
     await bothSizes('knowledge hall');
@@ -204,11 +216,14 @@ export async function checkKnowledge(browser, base, device = {}) {
     await act(control('cards'));
     await stage('intro');
     const firstId = await id();
+    assert.equal(firstId,coverId,'the cover opens the exact advertised discovery');
     await page.reload();
     await stage('intro');
     assert.equal(await id(), firstId, 'interruption before the first action resumes the same card');
     await page.goBack();
     await stage('hub');
+    assert.equal(await room.locator('.kn-cover').getAttribute('data-cover-id'),firstId);
+    await bothSizes('returning to the bookmarked cover');
     await act(control('resume'));
     await shows({ id: firstId });
     await act(control('next'));
@@ -264,6 +279,12 @@ export async function checkKnowledge(browser, base, device = {}) {
     assert.ok(!(await raw()).proofs[longTime.id]);
     await bothSizes('wrong timeline order ' + longTime.id);
     await act(choice(0));
+    await act(control('hub'));
+    assert.equal(await room.locator('.kn-cover').getAttribute('data-cover-id'),longTime.id);
+    assert.equal(await room.locator('#kn-cover-title').innerText(),longTime.title);
+    await act(control('resume'));
+    await stage('order');
+    assert.ok(await choice(0).isDisabled(),'the bookmark restores the unfinished investigation with its first placement');
     await act(control('clue'));
     await stage('clue');
     await page.reload();
@@ -293,6 +314,7 @@ export async function checkKnowledge(browser, base, device = {}) {
     assert.ok((await reading('.kn-chain span,.kn-result-event')).includes(longTime.steps[2]));
     await bothSizes('finished timeline ' + longTime.id);
     await act(control('hub'));
+    assert.equal(await control('resume').count(),0,'a finished investigation is never presented as unfinished');
 
     await findInDeck('case', longCase, cases.length);
     await matchesSpokenOptions(longCase.id);

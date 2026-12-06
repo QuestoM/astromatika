@@ -20,6 +20,12 @@ const modeNames = { cards:'אולם התגליות', time:'מכונת הזמן',
 const firstStage = { cards:'intro', time:'order', case:'investigate' };
 const validStages = { cards:['intro','read','try','quiz','correct','learn'], time:['order','finish'], case:['investigate','interpret','finish'] };
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+// Give each topic a turn on the cover, using the actual titles of playable cards.
+const coverDeck = [
+  'nat-gecko-feet', 'inv-moon-tracks', 'hum-shadow-theatre', 'nat-ocean-colors',
+  'inv-vanishing-puddle', 'hum-bus-stop-id', 'inv-honeycomb-fit', 'nat-flash-sound',
+  'hum-chronology-scholars',
+].map(id => byId.get(id));
 
 function hash(text) {
   let n = 2166136261;
@@ -60,7 +66,21 @@ function restore(raw) {
     clue:!!gameClues[raw.id] && raw.clue===true, misses:Math.max(0,Number(raw.misses)||0),
     picks:Array.isArray(raw.picks) ? raw.picks.filter(Number.isInteger).slice(0,3) : []};
 }
-const galleryButton = (action,title,detail,topic) => '<button class="kn-gate" type="button" data-kn="'+action+'"><img src="'+topicArt(topic)+'" alt=""><span><strong>'+title+'</strong><small>'+detail+'</small></span><i aria-hidden="true">←</i></button>';
+function bookshelfDoor({action, href, title, task, art}) {
+  const open = href ? '<a class="kn-gate" href="'+escape(href)+'">' :
+    '<button class="kn-gate" type="button" data-kn="'+action+'">';
+  return open+'<img src="'+topicArt(art)+'" alt=""><span><strong>'+escape(title)+'</strong><small>'+
+    escape(task)+'</small></span>'+(href ? '</a>' : '</button>');
+}
+function unfinished(raw) {
+  const saved = restore(raw);
+  return saved && !['finish','correct','learn'].includes(saved.stage) ? saved : null;
+}
+function coverFact(progress, skip) {
+  const unread = item => item.id!==skip && !progress.explored.includes(item.id) && !progress.solved.includes(item.id);
+  return coverDeck.find(unread) || facts.find(item => item.title.endsWith('?') && unread(item)) ||
+    facts.find(unread) || coverDeck.find(item => item.id!==skip);
+}
 function guideById(id) {
   const line=guides.get(id);
   return line ? {id:line.id,speaker:line.character,text:line.text} : undefined;
@@ -93,16 +113,27 @@ export function mountKnowledge(root, api) {
   else if (path==='explore' || path==='time' || path==='case') start(path==='explore'?'cards':path);
   const host = speaker => '<span class="kn-host" data-companion-area="'+homes[speaker]+'" data-companion-topic="knowledge"></span>';
   const source = item => item.source ? '<a class="kn-source" href="'+escape(item.source)+'" target="_blank" rel="noopener noreferrer">למקור התגלית ↗</a>' : '';
-  function hub() {
-    const saved=restore(progress.resume);
-    return '<div class="kn-hall"><div class="kn-hall-paint"><div class="kn-hall-scene"></div><div class="kn-hall-copy"><span>ידע כללי באקדמיה</span><h1 tabindex="-1">בית הסקרנות</h1><p>מה תרצי לגלות היום?</p>'+host('kepler')+'</div></div>'+
-      '<div class="kn-gates">'+galleryButton('cards','אולם התגליות',facts.length+' תגליות בתשעה נושאים','ocean')+
-      galleryButton('time','מכונת הזמן','סדרי שלושה רגעים וגלי את הקשר ביניהם','heritage')+
-      galleryButton('case','בלשיות הראיות','בחרי בדיקה ופענחי מה היא מגלה','invention')+
-      '<a class="kn-gate" href="#knowledge/feelings"><img src="./assets/knowledge/feelings.webp" alt=""><span><strong>מחליפות עדשה</strong><small>רגע מחיי חברות, וכמה דרכים לראות אותו</small></span><i aria-hidden="true">←</i></a>'+
-      '<a class="kn-gate kn-middot-door" href="#knowledge/middot"><img src="./assets/knowledge/middot.webp" alt=""><span><strong>מה קרה אחר כך?</strong><small>שתי דרכים להמשיך את אותו סיפור</small></span><i aria-hidden="true">←</i></a></div>'+
-      '<div class="kn-hall-tools">'+(saved ? button('resume','המשיכי מהמקום שעצרת','kn-primary') : '')+
-      button('favorites','המדף שלי · '+progress.favorites.length,'kn-quiet')+link('#log/stars','יומן הכוכבים')+'</div></div>';
+  function hub(saved) {
+    const featured=saved ? byId.get(saved.id) : coverFact(progress);
+    const coverArt=featured.id==='nat-gecko-feet' ? './assets/knowledge/gecko-cover.webp' : topicArt(featured.topic);
+    const coverTitle=saved?.workshop ? firstGames[saved.mode].steps[saved.workshop].title : featured.title;
+    const coverAction=saved ? button('resume','המשך המשחק ←','kn-cover-open') :
+      button('cards','לפתוח את התגלית ←','kn-cover-open','data-featured-id="'+escape(featured.id)+'"');
+    const otherFacts=saved ? button('cards','לתגלית אחרת','kn-cover-other',
+      'data-featured-id="'+escape(coverFact(progress,saved.id).id)+'"') : '';
+    return '<div class="kn-hall"><header class="kn-house-head"><h1 tabindex="-1">בית הסקרנות</h1>'+
+      button('favorites','♡ המדף שלי · '+progress.favorites.length,'kn-shelf')+'</header>'+
+      '<section class="kn-cover" data-cover-id="'+escape(featured.id)+'" aria-labelledby="kn-cover-title">'+
+      '<img class="kn-cover-art" src="'+coverArt+'" alt="">'+host('kepler')+
+      '<div class="kn-cover-copy"><span class="kn-bookmark">'+escape(saved ? 'הסימנייה שלך · '+modeNames[saved.mode] : 'אולם התגליות · '+topics[featured.topic])+
+      '</span><h2 id="kn-cover-title">'+escape(coverTitle)+'</h2><div class="kn-cover-actions">'+coverAction+otherFacts+'</div></div></section>'+
+      '<div class="kn-wings"><section class="kn-wing kn-lab" aria-labelledby="kn-lab-title"><h2 id="kn-lab-title">חדר החקירות</h2><div class="kn-doors">'+
+      bookshelfDoor({action:'time',title:'מכונת הזמן',task:'סדרי שלושה רגעים בזמן',art:'heritage'})+
+      bookshelfDoor({action:'case',title:'בלשיות הראיות',task:'בחרי בדיקה ופענחי רמז',art:'invention'})+
+      '</div></section><section class="kn-wing kn-stories" aria-labelledby="kn-stories-title"><h2 id="kn-stories-title">חדר הסיפורים</h2><div class="kn-doors">'+
+      bookshelfDoor({href:'#knowledge/feelings',title:'מחליפות עדשה',task:'נסי לראות רגע מעוד זווית',art:'feelings'})+
+      bookshelfDoor({href:'#knowledge/middot',title:'מה קרה אחר כך?',task:'בחרי לאן הסיפור ימשיך',art:'middot'})+
+      '</div></section></div></div>';
   }
   function note() {
     return '<div class="kn-feedback" role="status" aria-live="polite">'+escape(feedback)+'</div>';
@@ -189,7 +220,10 @@ export function mountKnowledge(root, api) {
   function render(focus=false) {
     if (disposed) return;
     let body, reading;
-    if (screen==='hub') {body=hub();reading=guideById('knowledge');}
+    if (screen==='hub') {
+      const saved=unfinished(progress.resume);
+      body=hub(saved);reading=guideById(saved ? 'knowledge-return' : 'knowledge');
+    }
     else if (screen==='empty') {
       body='<section class="kn-empty"><h1 tabindex="-1">המדף שלי</h1><p>לב ליד תגלית שומר אותה כאן. מה תרצי לחקור קודם?</p>'+button('cards','לבחירת תגלית','kn-primary')+button('hub','לבית הסקרנות','kn-quiet')+'</section>';
       reading=guideById('knowledge-shelf');
@@ -263,12 +297,13 @@ export function mountKnowledge(root, api) {
     const i=list.findIndex(item=>item.id===state.id);
     state=makeState(state.mode,state.filter,state.seed,list[(i+1)%list.length].id);
   }
-  async function act(action,number) {
+  async function act(action,number,featuredId) {
     feedback='';
     if (action==='hub') {state=null;screen='hub';go('#knowledge');return;}
     if (action==='resume') {state=restore(progress.resume); if(state){screen='play';go('#knowledge/resume',true);}return;}
     if (['cards','case','time','favorites'].includes(action)) {
-      start(action==='favorites'?'cards':action,action==='favorites'?'favorites':'all');
+      start(action==='favorites'?'cards':action,action==='favorites'?'favorites':'all',
+        action==='cards' && featuredId ? byId.get(featuredId) : null);
       go(screen==='empty'?'#knowledge/favorites':'#knowledge/resume',true);
       return persist();
     }
@@ -313,7 +348,7 @@ export function mountKnowledge(root, api) {
     pending=true;
     try {
       if (isFilter) {feedback='';start('cards',target.value);await persist();}
-      else await act(action,Number(target.dataset.n));
+      else await act(action,Number(target.dataset.n),target.dataset.featuredId);
       if (!disposed) {
         render(!['favorite','answer'].includes(action) || ['learn','correct','finish','interpret'].includes(state?.stage));
         if (action==='favorite') root.querySelector('[data-kn=favorite]')?.focus({preventScroll:true});

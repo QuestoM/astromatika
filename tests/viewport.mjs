@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 import { checkBeginnerEntry } from './morse-entry.mjs';
 import { checkVoice } from './voice-play.mjs';
 import { checkCrew } from './crew-experience.mjs';
+import { checkScienceJourneys } from './science-journey-play.mjs';
 import { checkScience } from './science-play.mjs';
 import { checkVocabulary } from './vocabulary-play.mjs';
 import { checkResearch } from './research-play.mjs';
@@ -35,7 +36,7 @@ const types = {
 const server = createServer(withSignedInAccounts(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
   try {
-    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|crew-gestures|vendor\/fflate)\/)?)?[\w.-]+$/.test(path)) throw Error();
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|journeys|crew-gestures|vendor\/fflate)\/)?)?[\w.-]+$/.test(path)) throw Error();
     const content = await readFile(new URL(path, root));
     res.writeHead(200, { 'Content-Type': types[path.split('.').pop()] || 'text/plain' }).end(content);
   } catch {
@@ -202,6 +203,7 @@ try {
     await page.goto(base + alias);
     await page.waitForURL((url) => url.pathname.endsWith('/math.html'));
   }
+  await checkScienceJourneys(browser, base);
   await checkScience(browser, base);
   await checkResearch(browser, base);
   await checkVocabulary(browser, base);

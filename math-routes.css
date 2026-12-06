@@ -10,150 +10,101 @@
 .world-route-progress > span { white-space: nowrap; }
 .world-route-progress > span + span { padding-inline-start: .55em; border-inline-start: 1px solid #d6d1df; }
 .world-route-progress bdi { color: #343249; font-variant-numeric: tabular-nums; }
-.astro-panel:has(.ap-route-picker) { width: min(560px, calc(100vw - 20px)); }
+/* One route choice, followed by one ready-to-play chapter. */
+.astro-panel:has(.ap-route-picker) { width: min(580px, calc(100vw - 18px)); }
 .astro-panel .ap-world-banner {
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 82px;
-  padding: 12px 24px;
-  padding-inline-end: 70px;
+  min-height: 72px; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 21px; padding-inline-end: 70px;
 }
 .astro-panel .ap-world-banner h2 { order: -1; line-height: 1.12; }
-.astro-panel .ap-world-banner academy-voice { margin: 0; gap: 6px; flex: none; }
+.astro-panel .ap-world-banner academy-voice { margin: 0; flex: none; }
 .astro-panel .ap-world-banner academy-voice button,
 .astro-panel:has(.ap-route-picker) .ap-close { width: 44px; height: 44px; }
-.astro-panel .ap-world-banner .av-play img { width: 38px; height: 38px; }
-.astro-panel:has(.ap-route-picker) .ap-close { top: 19px; left: 15px; }
-.astro-panel .ap-route-body { display: grid; gap: 15px; padding: 17px 21px 20px; }
+.astro-panel:has(.ap-route-picker) .ap-close { top: 14px; left: 12px; }
+.astro-panel .ap-route-body { display: grid; gap: 15px; padding: 19px 22px; background: #fffcf7; }
 .ap-route-picker { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
-.ap-route-picker legend,
-.astro-panel .ap-route-stages h3 { font-size: 18px; font-weight: 750; line-height: 1.25; }
-.ap-route-picker legend { margin: 0 0 8px; padding: 0; }
-.ap-course-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.ap-route-picker legend, .astro-panel .ap-route-stages h3 { margin: 0 0 10px; padding: 0; font-size: 19px; font-weight: 750; }
+.ap-course-options { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
 .ap-course-card {
-  --route-ink: #694597;
-  --route-tint: #f4effb;
-  --route-line: #c3afd9;
-  --route-icon: #e9ddf4;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-rows: auto auto 1fr;
-  align-items: start;
-  gap: 4px 6px;
-  padding: 12px 14px;
-  border: 2px solid var(--route-line);
-  border-radius: 13px;
-  color: #25263f;
-  background: var(--route-tint);
-  cursor: pointer;
+  --route-ink: #66478e; --route-tint: #f4eef8; --route-line: #b6a7c8;
+  position: relative; display: grid; grid-template-rows: auto auto 1fr; gap: 5px;
+  align-content: start; overflow: hidden; min-width: 0; padding: 0 0 12px;
+  border: 2px solid var(--route-line); border-radius: 14px; background: var(--route-tint); color: #252640; cursor: pointer;
 }
-.ap-course-field {
-  --route-ink: #126864;
-  --route-tint: #edf8f5;
-  --route-line: #a4c9c2;
-  --route-icon: #d8eee7;
-}
-.ap-course-card:has(:checked),
+.ap-course-field { --route-ink: #146561; --route-tint: #eaf6f1; --route-line: #97b9ae; }
+.ap-course-card:has(:checked) { border-color: var(--route-ink); box-shadow: 0 0 0 1px var(--route-ink); }
 .ap-course-card:hover { border-color: var(--route-ink); }
-.ap-course-card:has(:focus-visible) { outline: 3px solid #316fcf; outline-offset: 2px; }
-.ap-course-icon {
-  display: grid; place-items: center;
-  width: 31px; height: 31px; border-radius: 9px;
-  background: var(--route-icon); color: var(--route-ink);
+.ap-course-card:has(:focus-visible), .ap-route-body button:focus-visible, .ap-route-body summary:focus-visible {
+  outline: 3px solid #2369b9; outline-offset: 2px;
 }
+.ap-course-art { position: relative; display: block; height: clamp(55px, 12dvh, 102px); background: var(--route-ink); }
+.ap-course-art > img { display: block; height: 100%; width: 100%; object-fit: cover; }
+.ap-course-icon { position: absolute; inset-inline-start: 9px; bottom: 6px; display: grid; place-items: center;
+  width: 29px; height: 29px; border-radius: 9px; background: #fffaf0; color: var(--route-ink); }
 .ap-course-card input {
-  appearance: none; display: grid; place-content: center;
-  width: 19px; height: 19px; margin: 1px 0 0;
-  border: 1.5px solid var(--route-ink); border-radius: 50%; background: white; cursor: pointer;
+  position: absolute; inset-block-start: 8px; inset-inline-end: 8px; display: grid; place-items: center;
+  appearance: none; margin: 0; width: 22px; height: 22px; border-radius: 50%; border: 2px solid white;
+  background: #29223cb0; box-shadow: 0 0 0 1px #352d426b; cursor: pointer;
 }
 .ap-course-card input:checked { background: var(--route-ink); }
-.ap-course-card input:checked::before {
-  content: ''; display: block; width: 8px; height: 4px;
-  border: solid white; border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg);
-}
-.ap-course-card strong, .ap-course-desc { grid-column: 1 / -1; }
-.ap-course-card strong { font-size: 18px; line-height: 1.25; }
-.ap-course-desc { color: #464656; font-size: 14px; line-height: 1.4; }
-.astro-panel .ap-route-stages { position: relative; min-width: 0; border-top: 1px solid #dad6e2; padding-top: 11px; }
-.astro-panel .ap-route-stages h3 {
-  display: flex; align-items: center;
-  min-height: 44px; margin: 0; padding-inline-end: 112px;
-}
+.ap-course-card input:checked::after { content: ''; width: 8px; height: 4px; border: solid white; border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+.ap-course-card strong, .ap-course-desc { padding-inline: 11px; }
+.ap-course-card strong { font-size: 19px; line-height: 1.2; }
+.ap-course-desc { font-size: 14px; color: #454355; line-height: 1.4; }
+.astro-panel .ap-route-stages { position: relative; min-width: 0; }
+.astro-panel .ap-route-stages h3 { min-height: 44px; display: flex; align-items: center; margin: 0; padding-inline-end: 114px; }
 .astro-panel .ap-route-stages .ap-example { margin: 0; background: transparent; border: 0; }
-.astro-panel .ap-route-stages summary {
-  position: absolute; top: 11px; inset-inline-end: 0;
-  min-height: 44px; padding: 4px 6px;
-  gap: 5px; border: 0; border-radius: 8px; color: #58417a;
-}
-.astro-panel .ap-route-stages summary:hover { background: #f0edf7; }
+.astro-panel .ap-route-stages summary { position: absolute; top: 0; inset-inline-end: 0; min-height: 44px; padding: 4px; color: #564174; }
+.astro-panel .ap-route-stages [data-example] { padding: 10px; border-radius: 11px; background: #f1ecf7; }
+.ap-route-stages [data-example] p:first-child { margin-top: 0; }
 .ap-hide-example, .ap-example[open] .ap-show-example { display: none; }
 .ap-example[open] .ap-hide-example { display: inline; }
-.astro-panel .ap-route-stages .ap-example[open] { margin: 0; }
-.astro-panel .ap-route-stages [data-example] { padding: 9px 13px 13px; border-radius: 12px; background: #f0edf8; }
-.ap-route-stages [data-example] p:first-child { margin-top: 0; }
+.ap-route-body .ap-change-step { min-height:44px; padding: 4px 6px; border: 0; background: none; color:#503c72; font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: .18em; }
+.ap-route-body[data-step="routes"] :is(.ap-example, #course-stages-title, [data-change-route], .ap-level:not([data-recommended])),
+.ap-route-body[data-step="chapters"] :is(.ap-route-picker, [data-all-stages], .ap-launch-verb, .ap-play-mark) { display: none; }
+.ap-route-body[data-step="routes"] .ap-route-stages { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px; }
+.ap-route-body[data-step="routes"] .ap-level { border: 1px solid #d58951; background: #ffd198; box-shadow: 0 2px 0 #db955f; }
+.ap-route-body[data-step="routes"] .ap-level:hover { background: #ffdbad; }
+.ap-route-body[data-step="routes"] .ap-step, .ap-route-body[data-step="routes"] .ap-level-tail svg { display: none; }
+.ap-route-body .ap-play-mark { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: #503047; color: white; font: 15px/1 system-ui; }
+.ap-route-body .ap-level { min-height: 52px; }
+.ap-route-body .ap-change-step[data-change-route] { margin-top: 5px; }
 @media (max-width: 540px) {
-  .astro-panel .ap-world-banner { padding-inline-start: 14px; padding-inline-end: 58px; gap: 4px; }
-  .astro-panel .ap-world-banner academy-voice { gap: 3px; }
-  .astro-panel:has(.ap-route-picker) .ap-close { left: 8px; }
-  .astro-panel .ap-route-body { padding-inline: 13px; }
+  .astro-panel .ap-world-banner { padding-inline-start: 12px; padding-inline-end: 55px; gap: 2px; }
+  .astro-panel:has(.ap-route-picker) .ap-close { left: 7px; }
+  .astro-panel .ap-route-body { padding: 12px; gap: 10px; }
   .ap-course-options { gap: 7px; }
-  .ap-course-card { padding: 9px; }
+  .ap-course-card strong,.ap-course-desc { padding-inline: 8px; }
+  .ap-course-card strong { font-size: 17px; }
+  .ap-route-body[data-step="routes"] .ap-route-stages { grid-template-columns: 1fr; gap: 2px; justify-items: stretch; }
+  .ap-route-body[data-step="routes"] .ap-change-step { justify-self: center; }
   .world-route-progress { font-size: 11px; }
 }
-@media (max-height: 650px) {
-  .astro-panel .ap-world-banner { min-height: 56px; padding-block: 6px; }
-  .astro-panel:has(.ap-route-picker) .ap-close { top: 6px; }
-  .astro-panel .ap-route-body { gap: 9px; padding-block: 10px; }
-  .astro-panel .ap-route-stages { padding-top: 4px; }
-  .astro-panel .ap-route-stages summary { top: 4px; }
-  .ap-course-card { gap: 2px 5px; }
+@media (max-height: 560px) {
+  .astro-panel .ap-world-banner { min-height: 52px; padding-block: 4px; }
+  .astro-panel:has(.ap-route-picker) .ap-close { top: 4px; }
+  .astro-panel .ap-route-body { padding-block: 9px; gap: 9px; }
+  .ap-course-art { height: 49px; }
+  .ap-course-card { gap: 2px; padding-bottom: 6px; }
+  .ap-course-desc { font-size: 13px; line-height: 1.3; }
 }
 @media (max-height: 470px) and (min-width: 480px) {
-  .astro-panel:has(.ap-route-picker) { width: min(860px, calc(100vw - 12px)); }
-  .astro-panel .ap-route-body { grid-template-columns: minmax(0, .94fr) minmax(0, 1fr); gap: 12px; }
-  .ap-course-options { gap: 6px; }
-  .ap-course-card { padding: 9px; }
-  .ap-course-card strong { font-size: 16px; }
-  .ap-course-desc { font-size: 13px; }
-  .astro-panel .ap-route-stages { border-top: 0; border-inline-start: 1px solid #dad6e2; padding: 0; padding-inline-start: 12px; }
-  .astro-panel .ap-route-stages summary { top: 0; }
-  .astro-panel .ap-route-stages h3 { font-size: 16px; }
-  .astro-panel .ap-route-stages .ap-level-copy { display: grid; gap: 0; }
-  .astro-panel .ap-route-stages .ap-level { min-height: 44px; gap: 6px; padding: 4px 6px; }
-  .astro-panel .ap-route-stages .ap-level-copy small { font-size: 12px; }
-  .astro-panel .ap-route-stages [data-example] { padding: 7px; }
-  .astro-panel .ap-route-stages [data-example] p { font-size: 13px; line-height: 1.3; }
-  .world-route-progress { font-size: 10px; gap: .3em; }
-  .world-route-progress > span + span { padding-inline-start: .3em; }
+  .astro-panel:has(.ap-route-picker) { width: min(760px, calc(100vw - 12px)); }
+  .astro-panel .ap-route-body[data-step="routes"] { grid-template-columns: minmax(0,1.45fr) minmax(0,1fr); align-items:center; gap: 14px; }
+  .ap-route-body[data-step="routes"] .ap-route-stages { grid-template-columns: 1fr; gap: 4px; }
+  .ap-route-body[data-step="routes"] .ap-level { padding: 7px; gap:6px; }
+  .astro-panel .ap-route-body .ap-level-copy { display:grid; gap: 0; }
+  .ap-route-body[data-step="chapters"] .ap-level { min-height: 42px; padding: 3px 8px; }
+  .ap-route-body[data-step="chapters"] .ap-levels { gap: 3px; }
+  .ap-route-body .ap-change-step[data-change-route] { margin: 0; }
+  .astro-panel .ap-route-stages [data-example] { padding: 5px 9px; }
+  .astro-panel .ap-route-stages [data-example] :is(p,bdi) { font-size: 13px; line-height: 1.3; }
+  .world-route-progress { font-size: 10px; }
 }
 @media (forced-colors: active) {
   .ap-course-card input { appearance: auto; }
-  .ap-course-card input:checked::before { display: none; }
+  .ap-course-card input:checked::after { display: none; }
   .ap-course-card:has(:checked) { border-color: Highlight; }
-}
-@media (max-height: 400px) and (min-width: 480px) {
-  .astro-panel .ap-route-body {
-    grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
-  }
-  .astro-panel .ap-route-stages [data-example] bdi { padding-block: 5px; }
-}
-@media (max-width: 479px) and (max-height: 535px) {
-  .ap-course-icon { display: none; }
-  .ap-course-card strong { grid-column: 1; grid-row: 1; font-size: 16px; }
-  .ap-course-card input { grid-column: 2; grid-row: 1; width: 17px; height: 17px; }
-  .ap-course-card { grid-template-rows: auto 1fr; padding: 7px; }
-  .ap-course-desc { font-size: 13px; }
-  .astro-panel .ap-route-body { padding-block: 7px; }
-  .astro-panel .ap-route-stages [data-example] { padding: 6px 9px; }
-  .astro-panel .ap-route-stages [data-example] p { font-size: 13px; line-height: 1.35; }
-}
-@media (min-width: 480px) and (max-width: 625px) and (max-height: 410px) {
-  .ap-course-options { grid-template-columns: 1fr; }
-  .ap-course-card { grid-template-rows: auto 1fr; padding: 6px 8px; }
-  .ap-course-icon { display: none; }
-  .ap-course-card input { grid-column: 2; grid-row: 1; width: 16px; height: 16px; }
-  .ap-course-card strong { grid-column: 1; grid-row: 1; }
 }
 
 /* A second destination on the original map, before the individual planets. */
