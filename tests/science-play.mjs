@@ -144,9 +144,24 @@ export async function checkScience(browser, base) {
     assert.deepEqual((await record(area, scene.id)).lesson, dialBeforeReview, 'Review preserves the adjusted instrument and lesson');
     await action('lesson-run').click();
     await phase('check').waitFor();
+    const originalViewport = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 480 });
+    async function reviewPair() {
+      const compare = page.locator('.sc-sides [data-sc="compare"]');
+      await compare.click();
+      const timeline = page.locator('[data-compare-time]');
+      assert.ok(await timeline.evaluate(el => el === document.activeElement));
+      assert.equal(await page.locator('[data-duet]').count(), 2);
+      await action('close').click();
+      assert.ok(await compare.evaluate(el => el === document.activeElement));
+    }
+    await reviewPair();
     const observation = scienceFieldNotes[scene.id];
     await page.locator('[data-sc=lesson-answer][data-choice="' + observation.answer + '"]:visible').click();
     await phase('explain').waitFor();
+    await reviewPair();
+    await page.setViewportSize(originalViewport);
+    await fits();
     const explanation = unisolate(await phase('explain').textContent());
     assert.ok(explanation.includes('לפני השינוי · ' + scene.readout(target.a, scene.duration)));
     assert.ok(explanation.includes('אחרי השינוי · ' + scene.readout(target.b, scene.duration)));
@@ -155,7 +170,6 @@ export async function checkScience(browser, base) {
       assert.equal(await action('side-' + side).getAttribute('aria-pressed'), 'true');
       assert.equal(unisolate(await page.locator('.sc-reading').innerText()), scene.readout(target[side], scene.duration));
     }
-    await fits();
     await action('lesson-finish').click();
     await page.waitForURL(url => url.hash === '#' + area + '/' + scene.id + '/mission');
     await action('play').waitFor();

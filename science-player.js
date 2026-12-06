@@ -75,7 +75,7 @@ export function mountScience(root, api, area, scenes) {
     overlay = '',
     mapPage = 0,
     mapVoice = null,
-    observedMapList = null,
+    observedPaper = null,
     bookIndex = 0,
     readPage = 0,
     side = 'b',
@@ -688,7 +688,8 @@ export function mountScience(root, api, area, scenes) {
     compareT = teaching() ? 0 : scene.duration;
     overlay = 'compare';
     readPage = 0;
-    render(true);
+    render();
+    $('[data-compare-time]')?.focus({ preventScroll: true });
   }
   function comparison() {
     const firstOnly = overlay === 'first-reading';
@@ -873,7 +874,8 @@ export function mountScience(root, api, area, scenes) {
       '<div class="sc-sensor"><div class="sc-sensor-body">' + (teaching() && ['check','explain'].includes(rec.lesson.phase)
         ? '<div class="sc-sides" role="group" aria-label="בחרי איזו מדידה להציג במכשיר">' +
           btn('side-a', 'לפני השינוי', false, 'aria-pressed="' + (side === 'a') + '"') +
-          btn('side-b', 'אחרי השינוי', false, 'aria-pressed="' + (side === 'b') + '"') + '</div>'
+          btn('side-b', 'אחרי השינוי', false, 'aria-pressed="' + (side === 'b') + '"') +
+          btn('compare', 'שתיהן יחד', false, 'aria-label="השוואת שתי ההרצות יחד"') + '</div>'
         : '<b>' + sensor + '</b>') + '<output class="sc-reading"></output>' +
       (canReviewFirst() ? btn('review-first', 'עיון במדידה א׳', false, 'class="sc-review-first"') : '') + '</div>' + conceptMarker() + '</div>' +
       (free
@@ -934,8 +936,7 @@ export function mountScience(root, api, area, scenes) {
     if (phase === 'check') {
       const clue = rec.lesson.revisit ? '<p class="sc-field-clue" role="status">' + esc(fieldNote.clue) + '</p>' : '';
       return panel(fieldNote.question,
-        clue + p('השווי במכשיר בין ״לפני השינוי״ ל״אחרי השינוי״. בחרי מה ראית.') +
-          btn('compare', 'שתי ההרצות יחד'),
+        clue + p('השווי במכשיר בין ״לפני השינוי״ ל״אחרי השינוי״. בחרי מה ראית.'),
         fieldNote.choices.map((choice, index) => btn('lesson-answer', choice, false, 'data-choice="' + index + '"')).join(''));
     }
     return panel('מה גילינו?', p(explain) +
@@ -1143,6 +1144,7 @@ export function mountScience(root, api, area, scenes) {
   function openNote(which) {
     stop();
     const returningToFirstReading = overlay === 'first-reading' && !which;
+    const returningToLessonComparison = teaching() && overlay === 'compare' && !which;
     stopCompare();
     if (active() && which && ['tune', 'predict'].includes(rec.run.phase)) rec.run.helped = true;
     if (which === 'book' && scene) bookIndex = allIds.indexOf(scene.id);
@@ -1152,6 +1154,7 @@ export function mountScience(root, api, area, scenes) {
     readPage = 0;
     render(true);
     if (returningToFirstReading) $('[data-sc="review-first"]')?.focus({ preventScroll: true });
+    if (returningToLessonComparison) $('.sc-sides [data-sc="compare"]')?.focus({ preventScroll: true });
   }
   function publishVoice() {
     if (mapVoice && !scene && !requestedScene && !book && !overlay) {
@@ -1208,9 +1211,10 @@ export function mountScience(root, api, area, scenes) {
     const glossaryEntry = stationGlossary();
     const instructions = $('template[data-content]');
     if (glossaryEntry && instructions) markConcepts(instructions.content, glossaryEntry.terms, scienceConcepts);
-    if (observedMapList) observer.unobserve(observedMapList);
-    observedMapList = $('.voy-rows');
-    if (observedMapList) observer.observe(observedMapList);
+    if (observedPaper) observer.unobserve(observedPaper);
+    // A guide portrait or a wrapping title can resize the reading area without resizing the app.
+    observedPaper = $('.voy-rows, .sc-paper');
+    if (observedPaper) observer.observe(observedPaper);
     const crew = $('.sc-crew');
     if (crew) api.showCrew?.(crew, 'welcome', area + '-entry');
     headerActions();
