@@ -38,9 +38,21 @@ export async function checkCompactTransferTargets(browser, base, device) {
     }
     const correct = options.and(page.locator('[data-choice="' + challenge.answer + '"]'));
     const r = await correct.boundingBox();
+    // The account merger reorders object keys even when this run is untouched.
+    // Deliver another station's pinned measurement just before the actual tap.
+    await page.evaluate(async () => {
+      const { mergeProgressKey } = await import('./progress-merge.js?v=9');
+      const key = 'astromatika.physics.v1', base = AstroAccounts.load(key);
+      const otherDevice = structuredClone(base);
+      otherDevice.scenes.inertia.reference = {pulse:1.5};
+      AstroAccounts.save(key, mergeProgressKey(key, base, base, otherDevice));
+    });
     await page.touchscreen.tap(r.x + r.width/2, r.y + r.height/2);
     await page.locator('.sc-app[data-phase=result]').waitFor();
-    assert.ok(await page.evaluate(() => AstroAccounts.load('astromatika.physics.v1').scenes['force-mass'].history.at(-1).correct));
+    const saved = await page.evaluate(() => AstroAccounts.load('astromatika.physics.v1').scenes);
+    assert.deepEqual(saved.inertia.reference, {pulse:1.5});
+    assert.equal(saved['force-mass'].history.length, 1);
+    assert.ok(saved['force-mass'].history[0].correct);
   } finally {
     await page.close();
   }
@@ -104,8 +116,29 @@ export async function checkHeliumPrediction(page, base) {
   assert.ok((await page.locator('.sc-visible').innerText()).includes(challenge.hint));
   assert.equal((await record()).run.helped, true);
   await action(page, 'close').click();
+  const pending = await record();
   await (await visibleScienceChoice(page, 'answer', challenge.answer)).click();
   await page.locator('.sc-app[data-phase=result]').waitFor();
-  const attempt = (await record()).history.at(-1);
+  const completed = await record(), attempt = completed.history.at(-1);
   assert.ok(attempt.correct && attempt.assisted, 'the explicit hint and the correct response both survive');
+
+  // A device still showing the original question receives the finished run
+  // just before the learner presses Enter. Keep the one real score.
+  const saveCheckpoint = checkpoint => page.evaluate(({id, checkpoint}) => {
+    const key = 'astromatika.physics.v1', doc = AstroAccounts.load(key);
+    doc.scenes[id] = checkpoint;
+    AstroAccounts.save(key, doc);
+  }, {id:scene.id, checkpoint});
+  await page.goto(new URL('#physics', base).href);
+  await page.locator('[data-seals]').waitFor();
+  await saveCheckpoint(pending);
+  await page.goto(new URL('#physics/thermal-particles/mission', base).href);
+  const staleAnswer = await visibleScienceChoice(page, 'answer', (challenge.answer + 1) % challenge.choices.length);
+  await saveCheckpoint(completed);
+  await staleAnswer.press('Enter');
+  await page.locator('.sc-app[data-phase=result]').waitFor();
+  const resumed = await record();
+  assert.deepEqual(resumed.history, completed.history);
+  assert.equal(resumed.attempts, completed.attempts);
+  assert.equal(resumed.run.answer, challenge.answer);
 }

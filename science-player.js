@@ -32,6 +32,7 @@ import {
   finishComparison,
   finishObservation,
 } from './science-engine.js';
+import { progressSignature } from './progress-snapshot.js';
 import { paginateBlocks } from './page-fragments.js';
 import { extraDiscoveries } from './science-discoveries.js';
 
@@ -99,7 +100,7 @@ export function mountScience(root, api, area, scenes) {
     side = 'b',
     large = false;
   let rec = sceneRecord(scene && store.scenes[scene.id]);
-  let savedScene = JSON.stringify(scene && store.scenes[scene.id]);
+  let savedScene = progressSignature(scene && store.scenes[scene.id]);
   let disposed = false,
     frame = 0,
     layoutFrame = 0,
@@ -204,19 +205,19 @@ export function mountScience(root, api, area, scenes) {
     const fresh = initialScience(api.load());
     if (isPhysics && !physicsAccess(fresh.scenes).available(scene.id)) return;
     const other = fresh.scenes[scene.id];
-    const snapshot = JSON.stringify(other);
+    const snapshot = progressSignature(other);
     if (snapshot !== savedScene) {
-      // Another tab changed this instrument since our last read.
+      // Adopt a genuinely different checkpoint from the other tab or device.
       store = fresh;
       savedScene = snapshot;
       restoreRecord(other);
       return;
     }
     const mode = mission ? 'mission' : 'free';
-    if (JSON.stringify(rec) !== snapshot) {
+    if (progressSignature(rec) !== snapshot) {
       rec.revision = Math.max(Date.now(), (rec.revision || 0) + 1);
       fresh.scenes[scene.id] = rec;
-      savedScene = JSON.stringify(rec);
+      savedScene = progressSignature(rec);
     } else if (!entering || (fresh.last === scene.id && fresh.lastMode === mode)) {
       return;
     }
@@ -1904,7 +1905,7 @@ export function mountScience(root, api, area, scenes) {
     if (!scene && requestedScene && allowed(requestedScene.id)) {
       scene = requestedScene;
       instrumentView = scene.createView?.(scheduleLayout);
-      savedScene = JSON.stringify(store.scenes[scene.id]);
+      savedScene = progressSignature(store.scenes[scene.id]);
       restoreRecord(store.scenes[scene.id]);
       persist(true);
       render();
@@ -1912,7 +1913,7 @@ export function mountScience(root, api, area, scenes) {
     }
     if (scene) {
       const record = fresh.scenes[scene.id];
-      const snapshot = JSON.stringify(record);
+      const snapshot = progressSignature(record);
       if (snapshot === savedScene) return;
       clearTimeout(saveTimer);
       stop();

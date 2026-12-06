@@ -1,5 +1,6 @@
 // Inputs are decoded JSON snapshots. The base is the last mutually acknowledged
 // snapshot, never just the last local read. This module has no storage or network side effects.
+import { progressObject as obj, progressKeys as keys, copyProgress as copy, progressSignature as signature } from './progress-snapshot.js';
 import { reviewDue, wordCounts } from './vocabulary-engine.js';
 import { mergeTimesProgress } from './times-progress.js';
 import { mergeFive } from './five-progress.js';
@@ -11,25 +12,10 @@ import { lessonPhases } from './science-engine.js?v=5';
 
 const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times'];
 export const PROGRESS_KEYS = Object.freeze(domainNames.map((name) => 'astromatika.' + name + '.v1'));
-const forbidden = new Set(['__proto__', 'constructor', 'prototype']);
-const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const list = (v) => (Array.isArray(v) ? v : []);
 const n = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
 const max = (...values) => Math.max(...values.map(n));
-const keys = (...values) =>
-  [...new Set(values.flatMap((v) => Object.keys(obj(v))))].filter((k) => !forbidden.has(k)).sort();
 const existing = (v) => v != null;
-function copy(v) {
-  if (Array.isArray(v)) return v.map(copy);
-  if (v && typeof v === 'object')
-    return Object.fromEntries(
-      keys(v)
-        .filter((k) => v[k] !== undefined)
-        .map((k) => [k, copy(v[k])]),
-    );
-  return v;
-}
-const signature = (v) => JSON.stringify(copy(v)) ?? '';
 const same = (a, b) => a === b || signature(a) === signature(b);
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 function preferred(a, b, rank) {
