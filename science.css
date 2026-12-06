@@ -1282,6 +1282,8 @@
   line-height: 1.24;
   letter-spacing: -.025em;
 }
+/* WebKit can hit-test the empty absolutely positioned sheet over the answers. */
+.sc-prediction-panel .sc-paper:has(> .sc-visible:empty) { pointer-events: none; }
 .sc-prediction-setting { color: #365256; }
 .sc-setting-value { white-space: nowrap; }
 .sc-prediction-panel .sc-actions { align-content: start; }

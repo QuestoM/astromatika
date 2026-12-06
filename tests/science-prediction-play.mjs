@@ -2,9 +2,49 @@ import assert from 'node:assert/strict';
 import { science } from '../science-tracks.js';
 import { scenario } from '../science-engine.js';
 import { visibleScienceChoice } from './physics-observations-play.mjs';
+import { newSignedInPage } from './signed-in-fixture.mjs';
 
 const visibleText = value => value.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
 const action = (page, name) => page.locator('[data-sc="' + name + '"]:visible').first();
+
+// A transfer has no reference paragraph. An empty evidence pane once covered
+// answer centers in WebKit even though all the buttons looked visible.
+export async function checkCompactTransferTargets(browser, base, device) {
+  const viewport = {width:320, height:480};
+  const page = await newSignedInPage(browser, base, {...device, viewport, screen:viewport, reducedMotion:'reduce'});
+  try {
+    await page.goto(new URL('#physics', base).href);
+    if (!await page.evaluate(() => window.__astroLocalAccounts === true)) return;
+    await page.locator('[data-seals]').waitFor();
+    const scene = (await science.physics.load()).find(s => s.id === 'force-mass');
+    const index = scene.challenges.findIndex(c => c.kind === 'transfer');
+    const {b, challenge} = scenario(scene, {index});
+    await page.evaluate(({index, params, time}) => {
+      const run = {id:'cart-transfer', index, params, phase:'predict', t:time, guided:false, helped:false, scored:false};
+      AstroAccounts.save('astromatika.physics.v1', {version:1, scenes:{
+        inertia:{mastered:true}, 'lever-balance':{mastered:true}, 'wave-rope':{mastered:true},
+        'force-mass':{attempts:2, guidedDone:true, lesson:{phase:'done'}, run},
+      }});
+    }, {index, params:b, time:scene.duration});
+    await page.goto(new URL('#physics/force-mass/mission', base).href);
+    await visibleScienceChoice(page, 'answer', challenge.answer);
+    const options = page.locator('[data-sc=answer]:visible');
+    assert.equal(await options.count(), challenge.choices.length);
+    for (const option of await options.all()) {
+      assert.ok(await option.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.left + r.width/2, r.top + r.height/2));
+      }), 'the center of each answer must receive touch input');
+    }
+    const correct = options.and(page.locator('[data-choice="' + challenge.answer + '"]'));
+    const r = await correct.boundingBox();
+    await page.touchscreen.tap(r.x + r.width/2, r.y + r.height/2);
+    await page.locator('.sc-app[data-phase=result]').waitFor();
+    assert.ok(await page.evaluate(() => AstroAccounts.load('astromatika.physics.v1').scenes['force-mass'].history.at(-1).correct));
+  } finally {
+    await page.close();
+  }
+}
 
 export async function checkHeliumPrediction(page, base) {
   if (!await page.evaluate(() => window.__astroLocalAccounts === true)) return;

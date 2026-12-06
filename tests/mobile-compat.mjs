@@ -1,6 +1,7 @@
 import { checkHomeFeature } from './home-feature-play.mjs';
 import { checkPhoneObservation } from './physics-observations-play.mjs';
 import { checkConceptHelp } from './science-concepts-play.mjs';
+import { checkCompactTransferTargets } from './science-prediction-play.mjs';
 import { checkScienceJourneys } from './science-journey-play.mjs';
 import { checkPassportArt } from './passport-art-play.mjs';
 import { scienceFieldNotes } from '../science-field-notes.js';
@@ -565,6 +566,7 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
       vocabulary: () => checkVocabulary(browser, base, descriptor),
       firstReading: () => checkPhoneObservation(browser, base, descriptor),
       conceptHelp: () => checkConceptHelp(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
+      ...(engine === webkit && !process.env.ACADEMY_URL ? {transferTargets: () => checkCompactTransferTargets(browser, base, descriptor)} : {}),
       scienceJourneys: () => checkScienceJourneys(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
       ...(process.env.ACADEMY_URL ? {} : {passportArt: () => checkPassportArt(browser, base, { ...descriptor, viewport: portrait, screen: portrait })}),
       science: () => science(page, base, portrait, landscape, engine === chromium),
