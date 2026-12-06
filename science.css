@@ -1227,6 +1227,9 @@
 /* Enlarge a short symbol's touch target without changing its line break or
    moving the arrow away from the printed unit. Keep long units at their width. */
 @media (any-pointer: coarse) {
+  .sc-app :where(.sc-reading, .sc-duet-card output, p, [data-drawing-row]):has(.unit-term ~ .unit-term) {
+    line-height: max(24px, 1.35em);
+  }
   .sc-app button.unit-term { position: relative; }
   .sc-app button.unit-term::before {
     content: '';
