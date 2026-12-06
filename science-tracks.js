@@ -1,3 +1,5 @@
+import { physicsAccess } from './physics-progression.js';
+
 export const science = {
   physics: {
     title: 'מעבדת הפיזיקה',
@@ -86,6 +88,8 @@ export const scienceTracks = Object.fromEntries(
   Object.entries(science).map(([id, v]) => {
     const ids = v.groups.flatMap((g) => g.ids),
       total = ids.length;
+    const canResume = state => ids.includes(state.last) &&
+      (id !== 'physics' || physicsAccess(state.scenes).available(state.last));
     return [
       id,
       {
@@ -93,7 +97,7 @@ export const scienceTracks = Object.fromEntries(
         href: '#' + id,
         area: id,
         resumeHref: (state) =>
-          ids.includes(state.last)
+          canResume(state)
             ? '#' + id + '/' + state.last + (state.lastMode === 'mission' ? '/mission' : '')
             : '#' + id,
         style: 'science',
@@ -110,7 +114,7 @@ export const scienceTracks = Object.fromEntries(
           return {
             done,
             label: done + ' מתוך ' + total + ' חותמי חקר',
-            resume: ids.includes(state.last),
+            resume: canResume(state),
             detail: discovered ? 'תגליות שתועדו · ' + discovered : '',
             journal: discovered ? 'השווית מדידות ב־' + discovered + ' תחנות.' : null,
           };

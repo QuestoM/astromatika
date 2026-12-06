@@ -94,9 +94,15 @@ test('gas temperature changes molecular kinetic energy linearly and RMS speed by
       l = particleAt(i, 1.4, 100);
     close(h.x, l.x);
     close(h.y, l.y);
+    close(h.z, l.z);
+    const start = particleAt(i,0,300), elapsed = 0.0001, end = particleAt(i,elapsed,300);
+    // Convert the three normalized axes to common lengths. A front-only
+    // projection would lose the z component and understate these speeds.
+    const travel = Math.hypot(468*(end.x-start.x),211*(end.y-start.y),180*(end.z-start.z));
+    assert.ok(Math.abs(travel/(elapsed*468*0.00018)-start.speed) < 0.001);
     for (const t of [0, 0.12, 1.63, 7, 30]) {
       const p = particleAt(i, t, 600);
-      assert.ok(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1);
+      assert.ok([p.x, p.y, p.z].every(axis => axis >= 0 && axis <= 1));
     }
   }
 });

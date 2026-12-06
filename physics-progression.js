@@ -7,21 +7,18 @@ export const physicsLevels = [
   { title: 'מחברות מערכות', seals: 10, ids: ['pendulum-clock', 'pulley-lift', 'converging-lens', 'parallel-branches', 'gas-piston'] },
   { title: 'מפענחות תופעות', seals: 15, ids: ['collision', 'photons', 'charge-forces', 'tuning-beats', 'capacitor-charge'] },
 ];
-const stations = new Map(physicsLevels.flatMap((level, index) => level.ids.map(id => [id, { ...level, number: index + 1 }])));
-export const physicsLevelFor = id => stations.get(id);
+export function physicsLevelFor(id) {
+  const index = physicsLevels.findIndex(level => level.ids.includes(id));
+  return index < 0 ? undefined : {...physicsLevels[index], number:index + 1};
+}
 export const sealGoal = count => count === 1 ? 'חותם אחד' : count + ' חותמים';
 
-function hasSavedWork(record) {
-  return !!record && !!(record.mastered || record.guidedDone || record.needsCoach || record.run || record.lesson ||
-    record.free || record.reference || record.attempts > 0 || record.discoveries > 0 ||
-    record.clean?.length || record.history?.length);
-}
-
 export function physicsAccess(records = {}) {
-  const seals = [...stations.keys()].filter(id => records[id]?.mastered === true).length;
+  const stations = new Map(physicsLevels.flatMap(level => level.ids.map(id => [id, level])));
+  const seals = [...stations.keys()].filter(id => records?.[id]?.mastered === true).length;
   const available = id => {
     const level = stations.get(id);
-    return !!level && (seals >= level.seals || hasSavedWork(records[id]));
+    return !!level && seals >= level.seals;
   };
   const next = physicsLevels.find(level => level.seals > seals);
   const current = physicsLevels.findLast(level => level.seals <= seals);

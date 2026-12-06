@@ -132,6 +132,44 @@ test('release from rest with quadratic drag, vacuum limit and settled bodies', (
   assert.equal(selected(s, 4), 'גדל, אבל פחות מפי שניים');
 });
 
+test('the drop chamber draws both papers and their equally timed traces on its physical ruler', () => {
+  const chamber = scene('free-fall');
+  function draw(height, air, t) {
+    const bodies = [], dots = [], labels = [];
+    const ctx = new Proxy({
+      createLinearGradient: () => ({ addColorStop() {} }),
+      translate: (x, y) => bodies.push({x, y}),
+      arc: (x, y) => dots.push({x, y}),
+      fillText: (value, x, y) => labels.push({value, y}),
+    }, { get: (target, key) => key in target ? target[key] : () => {} });
+    chamber.draw(ctx, {height, air}, t);
+    const floor = labels.find(label => label.value === '0 מ׳').y;
+    const oneMeter = floor - labels.find(label => label.value === '1 מ׳').y;
+    assert.equal(bodies.length, 2);
+    for (const [lane, body] of bodies.entries()) {
+      const k = air ? [0.0108, 0.0009][lane] : 0;
+      const model = dropSample(height, k, t);
+      close((floor - body.y) / oneMeter, model.height);
+      const trail = dots.filter(point => point.x === body.x);
+      const times = Array.from({ length: Math.floor((t + 1e-8) / 0.2) }, (_, i) => (i + 1) * 0.2)
+        .filter(at => at < model.impactTime);
+      assert.equal(trail.length, times.length);
+      trail.forEach((point, i) => close((floor - point.y) / oneMeter, dropSample(height, k, times[i]).height));
+    }
+    return { floor, oneMeter, labels };
+  }
+  const elapsed = 0.6;
+  const air = draw(3, 1, elapsed);
+  const vacuum = draw(3, 0, elapsed);
+  const landed = draw(1, 1, 3);
+  assert.equal(vacuum.oneMeter, air.oneMeter);
+  assert.equal(landed.oneMeter, air.oneMeter);
+  assert.equal(landed.floor, air.floor);
+  const clocks = sample => sample.labels.filter(label => label.value.startsWith('נחיתה')).map(label => label.value);
+  assert.deepEqual(clocks(air), ['נחיתה  —', 'נחיתה  —']);
+  assert.deepEqual(clocks(landed), [0.0108,0.0009].map(k => 'נחיתה  ' + dropSample(1,k,3).impactTime.toFixed(2) + ' שנ׳'));
+});
+
 test('the ramp conserves mechanical energy continuously and depicts a bottom snapshot', () => {
   for (const h of [0.5, 1, 1.5, 2])
     for (const length of [3, 4, 5, 6]) {

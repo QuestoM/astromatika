@@ -47,10 +47,11 @@ export async function checkScienceJourneys(browser, base, device = {}) {
     });
   }
   async function visibleLaunch() {
-    await launch.waitFor();
+    const primary = atlas.locator('[data-journey-launch], [data-journey-unlock]');
+    await primary.waitFor();
     await afterLayout();
-    assert.equal(await atlas.locator('[data-journey-launch]:visible').count(), 1);
-    const layout = await launch.evaluate((el) => {
+    assert.equal(await primary.count(), 1);
+    const layout = await primary.evaluate((el) => {
       const r = el.getBoundingClientRect(),
         viewport = window.visualViewport;
       const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
@@ -117,18 +118,12 @@ export async function checkScienceJourneys(browser, base, device = {}) {
     await visibleLaunch();
     const selected = atlas.locator('[data-chapter][aria-current=step]');
     assert.equal(await selected.getAttribute('data-chapter'), String(number));
-    const featured = await launch.getAttribute('data-station-id');
     if ((await selected.getAttribute('data-open')) === 'false') {
-      assert.equal(
-        featured,
-        science.physics.first,
-        'The locked preview points back to an open experiment',
-      );
+      assert.equal(await launch.count(), 0, 'A preview never launches a locked experiment');
+      assert.equal(await atlas.locator('[data-journey-unlock]').getAttribute('href'), '#physics/map/1');
     } else {
-      assert.ok(
-        expected.includes(featured),
-        'The suggested experiment belongs to this open chapter',
-      );
+      const featured = await launch.getAttribute('data-station-id');
+      assert.ok(expected.includes(featured), 'The suggested experiment belongs to this open chapter');
     }
     await followLink(
       atlas.locator('[data-journey-stations]'),
@@ -169,8 +164,10 @@ export async function checkScienceJourneys(browser, base, device = {}) {
       await inspectChapter(area, 2, groups[1].ids);
       await page.reload();
       const first = station(groups[1].ids[0]);
-      await follow(first);
       if (area === 'physics') {
+        assert.equal(await first.getAttribute('aria-disabled'), 'true');
+        assert.equal(await first.getAttribute('href'), null);
+        await page.goto(base + '#physics/' + groups[1].ids[0]);
         await page.locator('.sc-app[data-phase=locked]').waitFor();
         assert.equal(
           await page.evaluate(
@@ -179,6 +176,7 @@ export async function checkScienceJourneys(browser, base, device = {}) {
           undefined,
         );
       } else {
+        await follow(first);
         await page.locator('.sc-app[data-phase=lesson-intro]').waitFor();
         await follow(page.locator('[data-sc=lesson-start]:visible'));
         await page.locator('.sc-app[data-phase=lesson-landmark]').waitFor();
@@ -197,6 +195,30 @@ export async function checkScienceJourneys(browser, base, device = {}) {
       await page.goBack();
       await visibleLaunch();
     }
+    // Exercise the same hash router, keyboard/touch controls and map layout a larger release uses.
+    await openMap('physics');
+    await page.evaluate(async () => {
+      const {physicsLevels} = await import('./physics-progression.js');
+      const {science} = await import('./science-tracks.js');
+      const originals = await science.physics.load();
+      const extra = [];
+      for (let n = physicsLevels.length + 1; n <= 37; n++) {
+        const id = 'fixture-' + n;
+        physicsLevels.push({title:'פרק ' + n, seals:25, ids:[id]});
+        extra.push({...originals[0], id});
+      }
+      science.physics.load = async () => [...originals, ...extra];
+      location.hash = '#physics/map/6';
+    });
+    const lastSpread = atlas.locator('.voy-spread-nav a[rel=next]');
+    for (const chapter of [7,13,19,25,31,37]) {
+      await followLink(lastSpread, '#physics/map/' + chapter);
+      await visibleLaunch();
+      assert.ok(await chapters.count() <= 6);
+    }
+    assert.equal(await lastSpread.count(), 0);
+    await followLink(atlas.locator('.voy-spread-nav a[rel=prev]'), '#physics/map/31');
+    await atlas.locator('[data-chapter="31"][aria-current=step]').waitFor();
     assert.deepEqual(errors, []);
   } finally {
     await page.close();

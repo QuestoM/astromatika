@@ -2,11 +2,13 @@ import { timesPeaks } from './times-engine.js';
 // Postcards are a reading reward. Every destination can also be reached freely on the academy map.
 import { areas, gamesIn, tracks } from './catalog.js';
 import { science } from './science-tracks.js';
+import { physicsAccess } from './physics-progression.js';
 import { fiveKey, fiveMasteredCount, fiveTransferCount } from './five-progress.js';
 import { knowledgeKey, knowledgeSummary } from './knowledge-progress.js';
 
 export const collections = {
   thinking: {
+    covers: {resume: 'passport/thinking-resume.webp', explore: 'passport/thinking-explore.webp'},
     guide: 'קפלר',
     goals: ['השלימי משימה במתמטיקה, סיבוב חידות או אתגר בבית הסקרנות.', 'השלימי שלושה אתגרים במתמטיקה, בחידות או בבית הסקרנות.'],
     cards: [
@@ -17,6 +19,7 @@ export const collections = {
     ]
   },
   skills: {
+    covers: {resume: 'passport/skills-resume.webp', explore: 'passport/skills-explore.webp'},
     guide: 'רוני',
     goals: ['סיימי את יסודות המורס, תחנת מורס או תרגול הקלדה.', 'תרגלי בשלוש תחנות שונות במורס ובהקלדה. אימון היסודות נספר גם הוא.'],
     cards: [
@@ -27,6 +30,8 @@ export const collections = {
     ]
   },
   physics: {
+    covers: {resume: 'passport/physics-resume.webp', explore: 'passport/physics-explore.webp'},
+    exploreFocalPoint: '50% 8%',
     guide: 'ניצה',
     goals: ['תעדי תגלית או השלימי ניסוי מודרך בתחנת פיזיקה אחת.', 'תעדי תגלית או השלימי ניסוי מודרך בשלוש תחנות פיזיקה.'],
     cards: [
@@ -37,6 +42,7 @@ export const collections = {
     ]
   },
   astronomy: {
+    covers: {resume: 'passport/astronomy-resume.webp', explore: 'passport/astronomy-explore.webp'},
     guide: 'לירה',
     goals: ['תעדי תגלית או השלימי תצפית מודרכת בתחנה אחת.', 'תעדי תגלית או השלימי תצפית מודרכת בשלוש תחנות במצפה.'],
     cards: [
@@ -47,6 +53,7 @@ export const collections = {
     ]
   },
   classroom: {
+    covers: {resume: 'passport/classroom-resume.webp', explore: 'passport/classroom-explore.webp'},
     guide: 'לומה',
     goals: ['השלימי סיבוב בשעון השיגור או בסדנת המדידות.', 'השלימי שלושה סיבובים במשחקי הכיתה.'],
     cards: [
@@ -57,6 +64,7 @@ export const collections = {
     ]
   },
   english: {
+    covers: {resume: 'passport/english-resume.webp', explore: 'passport/english-explore.webp'},
     guide: 'פיפ',
     goals: ['השלימי סיבוב במילים או בהוראות באנגלית.', 'השלימי שלושה סיבובים במשחקי האנגלית.'],
     cards: [
@@ -118,7 +126,9 @@ export function passportRoute(area, read, last) {
   for (const id of priority) {
     const track = tracks[id], state = read(track.storage);
     if (track.style === 'science') {
-      const coach = science[id].groups.flatMap(group => group.ids).find(key => state.scenes?.[key]?.needsCoach);
+      const access = id === 'physics' ? physicsAccess(state.scenes) : null;
+      const coach = science[id].groups.flatMap(group => group.ids).find(key =>
+        state.scenes?.[key]?.needsCoach && (!access || access.available(key)));
       if (coach) return {href: '#' + id + '/' + coach + '/mission', title: 'עוד ניסוי יחד', label: 'לניסוי המודרך', description: 'חזרי לתחנה שמחכה בה חקירה עם המדריכה.'};
     }
     if (track.summary(state).resume) return {href: track.resumeHref?.(state) || track.href,

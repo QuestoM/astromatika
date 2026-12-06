@@ -7,6 +7,9 @@ import { astronomyLessons, scienceLessons } from '../science-lessons.js';
 import { science } from '../science-tracks.js';
 import { scienceVoice } from '../science-narration.js';
 import { scienceFieldNotes, scienceFieldVoiceLines } from '../science-field-notes.js';
+import { scienceConcepts, scienceConceptVoiceLines } from '../science-glossary.js';
+import { diagramReadingsVoice } from '../science-unit-readings.js';
+import { scienceUnits, scienceUnitVoiceLines } from '../science-units.js';
 import { scienceVoyages, scienceVoyageVoiceLines } from '../science-voyages.js';
 import { knowledgeFirstVoiceLines } from '../knowledge-first.js';
 import { clockDialVoices } from '../clock-dial.js';
@@ -89,6 +92,34 @@ test('every science tour step is recorded for the right guide', () => {
       assert.equal(clip.speaker, Object.hasOwn(astronomyLessons, scene) ? 'lyra' : 'nitza');
     }
   }
+});
+
+test('every physics glossary term and its expanded explanation have their own matching recording', () => {
+  const canonical = new Map(scienceConceptVoiceLines.map(line => [line.id, line]));
+  for (const [term, entry] of Object.entries(scienceConcepts)) {
+    const id = 'concept-' + term;
+    for (const [key, text] of [[id, entry.label + '. ' + entry.brief], [id + '-more', entry.more]]) {
+      const expected = { id: key, speaker: 'nitza', text };
+      assert.deepEqual(canonical.get(key), expected);
+      assertRecording(expected);
+    }
+    assert.notEqual(lines[id].src, lines[id + '-more'].src);
+  }
+});
+
+test('each measurement abbreviation has a short reading and a separate recorded explanation', () => {
+  const canonical = new Map(scienceUnitVoiceLines.map(line => [line.id, line]));
+  for (const [unit, entry] of Object.entries(scienceUnits)) {
+    const id = 'unit-' + unit;
+    for (const [key, text] of [[id, entry.brief], [id + '-more', entry.more]]) {
+      const expected = { id: key, speaker: 'nitza', text };
+      assert.deepEqual(canonical.get(key), expected);
+      assertRecording(expected);
+    }
+    assert.notEqual(lines[id].src, lines[id + '-more'].src);
+  }
+  assert.equal(lines['unit-speed'].text, 'מטרים בשנייה');
+  assertRecording(diagramReadingsVoice);
 });
 
 test('research welcomes, route choices and both kilogram scale states use the matching cast recording', () => {

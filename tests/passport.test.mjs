@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { areas, tracks } from '../catalog.js';
 import { collections, passportProgress, passportRoute } from '../passport.js';
 import { science } from '../science-tracks.js';
@@ -20,6 +22,21 @@ test('every area has two distinct postcards and reachable destinations', () => {
       }
     }
   }
+});
+test('each passport has four different illustrations and its own two role covers', () => {
+  const roleImages = new Set();
+  for (const [id, collection] of Object.entries(collections)) {
+    assert.deepEqual(collection.covers,{resume:'passport/'+id+'-resume.webp',explore:'passport/'+id+'-explore.webp'});
+    const images=[...collection.cards.map(card => card.art),...Object.values(collection.covers)];
+    const digests=images.map(name => {
+      const bytes=readFileSync(new URL('../assets/'+name,import.meta.url));
+      assert.equal(bytes.toString('ascii',8,12),'WEBP');
+      return createHash('sha256').update(bytes).digest('hex');
+    });
+    assert.equal(new Set(digests).size,4);
+    digests.slice(2).forEach(key => roleImages.add(key));
+  }
+  assert.equal(roleImages.size, Object.keys(collections).length*2);
 });
 test('completed rounds count on the result screen and remain counted once after filing', () => {
   const id = 'english-words', key = tracks[id].storage;
@@ -60,6 +77,16 @@ test('interest choices offer coached science, saved work and targeted recovery w
   assert.equal(passportRoute('thinking', docs({[tracks.math.storage]:{lastMission:'1-0-field'}}), 'math').href,'./math.html?mode=resume');
   assert.equal(passportRoute('classroom', docs({[tracks['class-clock'].storage]:{last:{'class-measure':{results:[{correct:false}]}}}})).href, '#class-measure');
   assert.equal(passportRoute('skills', docs({[tracks.typing.storage]:{weak:{'ע':2}}})).href, '#typing');
+});
+
+test('a coaching invitation in the passport respects the current physics chapter gates', () => {
+  const pending = { last:'free-fall', lastMode:'mission', scenes:{'free-fall':{needsCoach:true}} };
+  const state = snapshot => docs({[tracks.physics.storage]:snapshot});
+  assert.equal(passportRoute('physics',state(pending)).href,'#physics');
+  const stillLearning = {...pending, scenes:{...pending.scenes, 'wave-rope':{needsCoach:true}}};
+  assert.equal(passportRoute('physics',state(stillLearning)).href,'#physics/wave-rope/mission');
+  const open = {...pending, scenes:{...pending.scenes, inertia:{mastered:true}}};
+  assert.equal(passportRoute('physics',state(open)).href,'#physics/free-fall/mission');
 });
 
 test('postcard invitations belong to the learner who crossed a milestone and survive reload', async () => {
