@@ -8,10 +8,15 @@ const phase = (page, name) => page.locator('.sc-app[data-phase="lesson-' + name 
 export async function visibleScienceChoice(page, kind, index) {
   const choice = page.locator('[data-sc="' + kind + '"][data-choice="' + index + '"]:visible');
   const open = page.locator('.sc-pages[data-expand] [data-sc=read-next]:visible');
-  await choice.or(open).first().waitFor();
-  if (await open.isVisible()) await open.click();
-  await choice.waitFor();
-  return choice;
+  // A resize can put the choices on their own sheet while Playwright is
+  // checking the button. Follow the pager whenever it appears during that check.
+  await page.addLocatorHandler(open, button => button.click());
+  try {
+    await choice.click({ trial: true });
+    return choice;
+  } finally {
+    await page.removeLocatorHandler(open);
+  }
 }
 
 export async function finishFirstReading(page, sceneId) {

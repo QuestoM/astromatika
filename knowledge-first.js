@@ -1,5 +1,8 @@
 import { topicSpeakers } from './knowledge-narration.js';
 import { cases, timelines } from './knowledge-games.js';
+import { mailTable } from './knowledge-mail.js';
+import { tagTable } from './knowledge-tag-art.js';
+import { evidenceTable } from './knowledge-evidence-art.js';
 
 // Each change on the table has a visible result. These rehearsal choices never
 // enter the evidence used for stars.
@@ -43,7 +46,7 @@ export const gameClues = {
   'time-ear':'עור התוף נמצא בכניסה לאוזן התיכונה. מאחוריו יש עצמות זעירות, ומעבר להן נמצא השבלול ובו נוזל.',
   'time-glass':'שבר קר אינו מקבל צורה של בקבוק בתבנית. באיזו תחנה החומר כבר חם ורך מספיק לעיצוב?',
   'time-music':'בפונוגרף הצליל נחרט בגליל מסתובב. תקליטור מנגנים בעזרת אור, ואפשר היה להאזין לו בבית עוד לפני שהתחברו לאינטרנט.',
-  'time-calendar':'בסוף הסתיו מגיע כסלו. בסוף החורף מגיע אדר, ואחריו ניסן שבאביב. איזה מועד פוגשים בכל חודש?',
+  'time-calendar':'דמייני את לוח הכיתה מספטמבר ועד האביב. תשרי מגיע לפני כסלו, ואדר מגיע אחריהם. איזה חג מתאים לכל חודש?',
   'time-sages':'המשנה חוברה בעת העתיקה. דורות אחר כך חי רש״י בצרפת. כשנולד הרמב״ם בספרד, הפירושים של רש״י כבר היו קיימים.',
   'time-eclipse':'דמייני עיגול שמחליק אל מתחת לשמיכה ויוצא מהצד השני. מתי מכוסה רק קצה, ומתי מכוסה העיגול כולו?',
   'time-bread':'לישה מחברת את חומרי הבצק. בועות הגז מתרחבות בבצק הרך. בתנור הלחם מתייצב והחורים נשארים בפרוסה.',
@@ -88,35 +91,21 @@ export function nextFirstStep(mode, step, action, pick) {
   return step;
 }
 
-function film(label, minutes) {
-  const cells=minutes.map(count=>'<span class="kn-film-cell">'+
-    '<span class="kn-birds" aria-hidden="true">'+'<i></i>'.repeat(count)+'</span><b>'+count+'</b></span>').join('');
-  return '<div class="kn-film-row"><b>'+label+'</b><div class="kn-film-cells">'+cells+'</div></div>';
+// The same drawing is used on arrival, on a deliberate replay, and after restoring a saved workshop.
+export function firstTable(scene, step) {
+  const drawing = scene.startsWith('stamp') ? mailTable(scene, step) :
+    scene === 'tag' ? tagTable(step) : evidenceTable(scene, step);
+  const labels = {
+    'stamp-dry': 'חותמת נקייה בצורת כוכב, כרית דיו סגולה ומעטפה ללא סימן',
+    'stamp-ink': 'כוכב של דיו סגול הוטבע במקום שבו נגעה תחתית החותמת בנייר',
+    tag: 'סרט זהוב עובר דרך הכרטיס הירוק וקצותיו קשורים',
+  };
+  const description = labels[scene] ? ' role="img" aria-label="' + labels[scene] + '"' : '';
+  return '<aside class="kn-first-table" data-first-table="' + scene +
+    '" data-workshop-step="' + step + '"' + description + '>' + drawing + '</aside>';
 }
 
-// The paper marks follow the player's action. Film cells each represent one
-// minute, so agreeing to compare equal windows changes the visible evidence.
-export function firstTable(scene) {
-  let drawing, label;
-  if (scene.startsWith('stamp')) {
-    const ink=scene==='stamp-ink';
-    label=ink?'על פינת המעטפה מודפס כוכב סגול':'מעטפה לבנה, חותמת בצורת כוכב וכרית דיו סגולה';
-    drawing='<div class="kn-mail"><span class="kn-envelope">'+(ink?'<i>★</i>':'')+'</span>'+
-      '<span class="kn-inkpad"></span><span class="kn-stamp">★</span></div>';
-  } else if (scene==='tag') {
-    label='כרטיס ירוק שמושחל בו סרט דרך חור';
-    drawing='<div class="kn-tag"><span></span><i></i></div>';
-  } else if (scene==='gates') {
-    label='בדקה אחת עברו חמישה ילדים בשער העץ ושבעה בשער הכחול';
-    drawing='<div class="kn-gate-records"><div><strong>5</strong>שער העץ</div><div><strong>7</strong>השער הכחול</div></div>';
-  } else if (scene==='films-closed') {
-    label='שני סרטים סגורים, בוקר והפסקה';
-    drawing='<div class="kn-reels"><span>בוקר</span><span>הפסקה</span></div>';
-  } else {
-    const equal=scene==='films-equal';
-    label=equal?'בדקה הראשונה, שלוש ציפורים בבוקר ושתיים בהפסקה':
-      'בבוקר שלוש ציפורים בדקה אחת. בהפסקה, שתיים בדקה הראשונה, אחת בשנייה ושלוש בשלישית';
-    drawing='<div class="kn-records"><small>כל משבצת היא דקה</small>'+film('בוקר',[3])+film('הפסקה',equal?[2]:[2,1,3])+'</div>';
-  }
-  return '<aside class="kn-first-table" role="img" data-first-table="'+scene+'" aria-label="'+label+'">'+drawing+'</aside>';
+export function canReplayWorkshop(mode, step) {
+  if (mode === 'case') return step !== 'show';
+  return ['try', 'miss', 'hit', 'done'].includes(step);
 }
