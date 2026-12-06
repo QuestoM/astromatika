@@ -144,6 +144,10 @@ function thermometer(ctx, temperature) {
   const level=base-(temperature-100)*(base-high)/500;
   line(ctx,x,base,x,level,'#ffb16d',8);
   ctx.beginPath();ctx.arc(x,base+4,12,0,TAU);ctx.fillStyle='#ffb16d';ctx.fill();
+  // Keep Celsius zero in the same physical position as 273.15 on the Kelvin scale.
+  const celsiusZero = base - (273.15 - 100) * (base - high) / 500;
+  line(ctx, 661, celsiusZero, x - 2, celsiusZero, '#acdbed', 3);
+  text(ctx, '0°C', 639, celsiusZero, '#b5e4f1', 17);
   text(ctx,temperature+' K',693,303,'#ffdc9f',27);
   text(ctx,Number((temperature-273.15).toFixed(2))+' °C',693,338,'#cae6de',22);
 }

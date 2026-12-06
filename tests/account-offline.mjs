@@ -89,7 +89,37 @@ try {
   assert.deepEqual((await learning(b)).card.favorites, ['first-fact']);
   assert.equal((await five(b,'read')).drafts['linear/0/practice'].attemptId, sharedFive);
   const t0=Date.UTC(2025,10,1), day=86400000;
+  await a.evaluate(()=>AstroAccounts.sync());
   await tableTurn(a,'7x8',t0,'times-origin');
+  // Leave while the progress read is waiting. The old page must cancel its
+  // request, keep the answer locally, and sync again after a history restore.
+  const navigation = await a.evaluate(async () => {
+    const timesKey = 'astromatika.times.v1';
+    const before = JSON.stringify(AstroAccounts.load(timesKey));
+    const original = window.fetch;
+    let onStart;
+    const started = new Promise(resolve => { onStart = resolve; });
+    window.fetch = (url, options) => {
+      if (url !== '/api/academy/progress' || options?.method !== 'GET') return original(url, options);
+      return new Promise((resolve, reject) => {
+        const cancel = () => reject(new DOMException('Page exit', 'AbortError'));
+        options.signal.addEventListener('abort', cancel, { once: true });
+        onStart({ signal: options.signal, cancel });
+      });
+    };
+    const work = AstroAccounts.sync();
+    const { signal, cancel } = await started;
+    window.fetch = original;
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    const aborted = signal.aborted;
+    if (!aborted) cancel();
+    const settled = await work.then(() => true, () => false);
+    const preserved = before === JSON.stringify(AstroAccounts.load(timesKey));
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    return { aborted, settled, preserved };
+  });
+  assert.deepEqual(navigation, { aborted: true, settled: true, preserved: true });
+  await a.waitForFunction(()=>AstroAccounts.readyToPlay());
   await a.evaluate(()=>AstroAccounts.sync());
   await b.evaluate(()=>AstroAccounts.sync());
   await a.context().setOffline(true);

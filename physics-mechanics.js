@@ -171,7 +171,12 @@ function drawInertia(ctx, p, t) {
   line(ctx, left, y + 29, 741, y + 29, '#426181', 2);
   // Stroboscopic position trace. Successive lights are half a second apart.
   for (let mark = 0; mark <= t + 1e-8; mark += 0.5) {
-    dot(ctx, left + coastSample(p.pulse, mark).distance * scale, y + 29, 4, mint);
+    dot(ctx, left + coastSample(p.pulse, mark).distance * scale, y + 29, 5, mark < p.pulse ? gold : mint);
+  }
+  if (p.pulse > 0 && t >= p.pulse) {
+    const cutoffX = left + coastSample(p.pulse, p.pulse).distance * scale;
+    line(ctx, cutoffX, y + 39, cutoffX, y + 68, gold, 2);
+    text(ctx, 'כאן כבה המנוע', Math.max(105, cutoffX), y + 84, gold, 20);
   }
   if (motion.pushing && t > 0) {
     shape(
@@ -235,6 +240,14 @@ function drawInertia(ctx, p, t) {
     24,
   );
   text(ctx, 'נקודה בכל חצי שנייה', 170, 73, muted, 19);
+  const lastMark = Math.floor(t * 2 + 1e-8) / 2;
+  if (lastMark >= 1.5) {
+    const gaps = [1, 0.5, 0].map(lag => {
+      const end = lastMark - lag;
+      return Math.round(100 * (coastSample(p.pulse, end).distance - coastSample(p.pulse, end - 0.5).distance));
+    });
+    text(ctx, 'רווחים אחרונים בס״מ  ⁦' + gaps.join(' · ') + '⁩', 202, 105, mint, 19);
+  }
 }
 
 function drawSled(ctx, x, y, mass, force, color) {
@@ -258,13 +271,15 @@ function drawForce(ctx, p, t) {
   ];
   for (const row of rows) {
     const d = sledSample(row.force, row.mass, t).distance;
+    const position = left + d * scale;
     text(ctx, row.name, 682, row.y - 64, ink, 23);
     text(ctx, row.mass + ' kg  ·  ' + row.force + ' N', 145, row.y - 65, muted, 18);
     line(ctx, left - 30, row.y + 10, 755, row.y + 10, '#527485', 6);
-    line(ctx, left, row.y + 18, left + d * scale, row.y + 18, row.color, 4);
+    line(ctx, left, row.y + 18, position, row.y + 18, row.color, 4);
     for (let i = 0; i <= 8; i++)
       line(ctx, left + i * scale, row.y + 7, left + i * scale, row.y + 14, '#dce5d7', 2);
-    drawSled(ctx, left + d * scale, row.y, row.mass, row.force, row.color);
+    drawSled(ctx, position, row.y, row.mass, row.force, row.color);
+    shape(ctx, [[position - 7, row.y + 21], [position + 7, row.y + 21], [position, row.y + 31]], row.color);
   }
 }
 const dropFloor = 310, dropMeters = 57.5, traceStep = 0.2;
@@ -418,8 +433,12 @@ function drawRamp(ctx, p, t) {
   ctx.fillRect(from + s.potential * scale, barY + 2, s.kinetic * scale, 13);
   text(ctx, 'אנרגיית גובה  ⁦' + number(s.potential) + ' J⁩', 221, 318, '#d6bfe9', 19);
   text(ctx, 'אנרגיית תנועה  ⁦' + number(s.kinetic) + ' J⁩', 550, 318, '#ffcd95', 19);
-  text(ctx, '0', from, 375, muted, 15);
-  text(ctx, '10 J', from + 10 * scale, 375, muted, 15);
+  for (let joules = 0; joules <= 10; joules++) {
+    const tick = from + joules * scale;
+    line(ctx, tick, barY + 17, tick, barY + (joules % 2 ? 22 : 26), muted, 2);
+    if (joules % 2 === 0) text(ctx, String(joules), tick, 377, ink, 19);
+  }
+  text(ctx, 'ג׳ול', 729, 377, muted, 19);
 }
 function moveRamp(x, y) {
   if (x < 0.02 || x > 0.25) return {};
@@ -434,6 +453,14 @@ function drawLever(ctx, p, t) {
   const radius = p.arm / 100,
     s = leverSample(p.mass, radius, t),
     edge = (beamLength / 2) * leverScale;
+  if (t > 0 && Math.abs(s.angle) > 0.025) {
+    ctx.save();
+    ctx.setLineDash([8, 8]);
+    line(ctx, pivotX - edge, pivotY, pivotX + edge, pivotY, '#a8b9c3', 2);
+    line(ctx, pivotX - 115, 104, pivotX - 83, 104, '#a8b9c3', 2);
+    ctx.restore();
+    text(ctx, 'גובה הקורה בשחרור', pivotX, 104, '#c9d9db', 18);
+  }
   line(ctx, 61, 306, 739, 306, '#6f8790', 4);
   for (const side of [-1, 1]) {
     const x = pivotX + side * edge * Math.cos(stopAngle),

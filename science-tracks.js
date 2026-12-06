@@ -23,14 +23,15 @@ export const science = {
       { name: 'חום ונוזלים', ids: ['thermal-particles', 'melting', 'liquid-pressure', 'buoyancy', 'mixing-cups', 'gas-piston'] },
     ],
     async load() {
-      const [{ mechanicsScenes }, { phenomenaScenes }, { frontierPhysics }, { withMysteries }, { physicsInstruments }] = await Promise.all([
+      const [{ mechanicsScenes }, { phenomenaScenes }, { frontierPhysics }, { withMysteries }, { physicsInstruments }, { withPhysicsTransfer }] = await Promise.all([
         import('./physics-mechanics.js'),
         import('./physics-phenomena.js'),
         import('./science-frontiers.js'),
         import('./science-mysteries.js'),
         import('./physics-instruments.js'),
+        import('./physics-transfer.js'),
       ]);
-      return [...[...mechanicsScenes, ...phenomenaScenes, ...frontierPhysics].map(withMysteries), ...physicsInstruments];
+      return [...[...mechanicsScenes, ...phenomenaScenes, ...frontierPhysics].map(withMysteries).map(withPhysicsTransfer), ...physicsInstruments];
     },
   },
   astronomy: {

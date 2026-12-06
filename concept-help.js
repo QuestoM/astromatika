@@ -26,18 +26,20 @@ export function markConcepts(container, ids, entries) {
         const start = match.index, stop = start + match[0].length;
         const id = aliases.get(match[0]);
         if (used.has(id) || word.test(text[stop] || '')) continue;
-        // An initial Hebrew preposition or definite article can be attached
-        // to a noun. Keep that prefix in the sentence, outside the button.
+        // Attached Hebrew articles and prepositions belong to the same word.
+        // Keep them on the same line as the noun, even on a narrow screen.
         const prefix = text.slice(0, start).match(/[\p{L}\p{N}]+$/u)?.[0];
         if (prefix && !/^[ובכלמשה]{1,2}$/.test(prefix)) continue;
+        const wordStart = start - (prefix?.length || 0);
+        const displayed = text.slice(wordStart, stop);
         const trigger = document.createElement('button');
         trigger.type = 'button';
         trigger.className = 'concept-term';
         trigger.dataset.concept = id;
         trigger.setAttribute('aria-haspopup', 'dialog');
-        trigger.setAttribute('aria-label', match[0] + ' · הסבר');
-        trigger.textContent = match[0];
-        fragment.append(text.slice(end, start), trigger);
+        trigger.setAttribute('aria-label', displayed + ' · הסבר');
+        trigger.textContent = displayed;
+        fragment.append(text.slice(end, wordStart), trigger);
         end = stop;
         used.add(id);
         if (used.size === 3) break;

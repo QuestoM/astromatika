@@ -1,5 +1,6 @@
 import { scienceChoiceOrder } from './science-engine.js';
 import { scienceLessons } from './science-lessons.js';
+import { observationNarration } from './physics-observations.js';
 import { scienceFieldVoiceLines } from './science-field-notes.js';
 import { ideas } from './science-ideas.js';
 import { stationLine } from './station-narration.js';
@@ -43,6 +44,10 @@ export function scienceVoice({ area, scene, book, notebookScene, overlay, lesson
     return authored(stationId + '-hint-' + firstHint, spokenMeasurement(challenge.hint));
   }
   if (lesson) {
+    if (area === 'physics' && (lesson.phase === 'reading' || lesson.phase === 'readback')) {
+      const kind = lesson.phase === 'readback' ? 'explain' : lesson.readingClue ? 'clue' : 'question';
+      return { ...observationNarration(scene.id, kind), auto: true };
+    }
     if (lesson.phase === 'landmark' || lesson.phase === 'check') {
       const part = lesson.phase === 'landmark' ? 'landmark' : lesson.revisit ? 'clue' : 'question';
       const field = fieldLines.get('field-' + scene.id + '-' + part);

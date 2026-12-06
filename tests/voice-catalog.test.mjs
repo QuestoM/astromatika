@@ -6,6 +6,7 @@ import test from 'node:test';
 import { astronomyLessons, scienceLessons } from '../science-lessons.js';
 import { science } from '../science-tracks.js';
 import { scienceVoice } from '../science-narration.js';
+import { observationNarration, physicsObservations } from '../physics-observations.js';
 import { scienceFieldNotes, scienceFieldVoiceLines } from '../science-field-notes.js';
 import { scienceConcepts, scienceConceptVoiceLines } from '../science-glossary.js';
 import { diagramReadingsVoice } from '../science-unit-readings.js';
@@ -125,6 +126,25 @@ test('each measurement abbreviation has a short reading and a separate recorded 
 test('research welcomes, route choices and both kilogram scale states use the matching cast recording', () => {
   for (const guide of [...researchRecordings, ...researchTopicRecordings, ...researchWorkshopRecordings])
     assertRecording(guide);
+});
+
+test('each first physics measurement has its own recording for observation, help and discovery', async () => {
+  const cues = new Set();
+  for (const scene of await science.physics.load()) {
+    const task = physicsObservations[scene.id];
+    const passages = {
+      question: task.prompt + ' ' + task.choices.join('. ') + '.',
+      clue: task.clue,
+      explain: task.explain,
+    };
+    for (const [phase, text] of Object.entries(passages)) {
+      const cue = observationNarration(scene.id, phase);
+      assert.deepEqual(cue, { id: 'physics-observe-' + scene.id + '-' + phase, speaker: 'nitza', text });
+      assertRecording(cue);
+      cues.add(lines[cue.id].src);
+    }
+  }
+  assert.equal(cues.size, Object.keys(physicsObservations).length * 3);
 });
 
 test('each playable science challenge, hint and notebook discovery has the matching guide recording', async () => {

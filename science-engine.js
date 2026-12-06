@@ -47,9 +47,48 @@ export const prepared = (scene, run) => {
   const { b } = scenario(scene, run);
   return scene.controls.every((c) => b[c.id] === run.params[c.id]);
 };
+// Use a new context for the first independent prediction. If that trips the
+// learner up, coach the physical quantity involved and test it on a fresh case.
+function physicsPracticePool(scene, record, candidates, guided, wantsMystery, transfer) {
+  const { challenges } = scene;
+  if (transfer < 0) return candidates; // Other domains use their own progression.
+  if (wantsMystery) {
+    if (record.mastered) return candidates;
+    // A matching reference is useful later, but copying its label alone should
+    // not be the experiment offered for earning a learner's first seal here.
+    const changed = candidates.filter(index => scenario(scene, { index }).changed.length);
+    return changed.length ? changed : candidates;
+  }
+
+  const last = record.history.at(-1);
+  const before = record.history.at(-2);
+  const correction = record.needsCoach ? last :
+    (last?.correct && last.assisted && before && (!before.correct || before.assisted) ? before : null);
+  const missed = challenges[correction?.index];
+  if (missed) {
+    // The original demonstration is also a possible coached comparison. Keep
+    // the independent retest distinct from both the miss and the coaching.
+    const pool = guided ? [0, ...candidates] : candidates;
+    const alternate = pool.filter(i => i !== correction.index && i !== last?.index);
+    const dials = Object.keys(missed.target);
+    const sameDial = alternate.filter(i => dials.some(dial => dial in challenges[i].target));
+    const single = sameDial.filter(i => Object.keys(challenges[i].target).length === 1);
+    if (single.length) return single;
+    if (sameDial.length) return sameDial;
+    if (alternate.length) return alternate;
+  }
+
+  if (!guided && !record.clean.length && candidates.includes(transfer)) return [transfer];
+  return candidates;
+}
+
 export function beginMission(scene, record, random = Math.random) {
   if (record.run && scene.challenges[record.run.index]) return record.run;
-  const guided = !record.guidedDone || record.needsCoach;
+  // A completed interactive tour already walked through experiment zero. Treat
+  // that as orientation, without adding a discovery, a clean answer or a star.
+  const transfer = scene.challenges.findIndex(challenge => challenge.kind === 'transfer');
+  const completedTour = transfer >= 0 && record.lesson?.phase === 'done';
+  const guided = record.needsCoach || (!record.guidedDone && !completedTour);
   // Once a learner can predict a measurement, turn the question around:
   // infer a hidden setting from a real instrument reading. Repeat the forward
   // experiment with guidance after a miss, then try a new observation.
@@ -60,6 +99,7 @@ export function beginMission(scene, record, random = Math.random) {
   const level = candidates.filter((i) => (scene.challenges[i].kind === 'mystery') === wantsMystery);
   if (level.length) candidates = level;
   if (record.attempts) {
+    candidates = physicsPracticePool(scene, record, candidates, guided, wantsMystery, transfer);
     const last = record.history.at(-1)?.index;
     if (candidates.length > 1) candidates = candidates.filter((i) => i !== last);
     const fresh = candidates.filter((i) => !record.clean.includes(i));
@@ -68,7 +108,8 @@ export function beginMission(scene, record, random = Math.random) {
     const min = Math.min(...candidates.map(times));
     candidates = candidates.filter((i) => times(i) === min);
   }
-  const index = record.attempts ? candidates[Math.floor(random() * candidates.length)] : 0;
+  const first = completedTour && !guided ? transfer : 0;
+  const index = record.attempts ? candidates[Math.floor(random() * candidates.length)] : first;
   record.run = {
     id: globalThis.crypto?.randomUUID?.() || Date.now() + '-' + random(),
     index,
@@ -133,7 +174,7 @@ export function finishComparison(scene, record) {
   return true;
 }
 
-export const lessonPhases = ['intro', 'landmark', 'observe', 'change', 'repeat', 'check', 'explain', 'skipped', 'done'];
+export const lessonPhases = ['intro', 'landmark', 'observe', 'reading', 'readback', 'change', 'repeat', 'check', 'explain', 'skipped', 'done'];
 export function lessonInProgress(lesson) {
   return !!lesson && lessonPhases.slice(0, -2).includes(lesson.phase);
 }

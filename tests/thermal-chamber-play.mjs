@@ -1,6 +1,9 @@
+import { finishFirstReading } from './physics-observations-play.mjs';
 import assert from 'node:assert/strict';
 import { newSignedInPage } from './signed-in-fixture.mjs';
 import { particleAt } from '../physics-thermal.js';
+import { science } from '../science-tracks.js';
+import { scenario } from '../science-engine.js';
 
 export async function checkThermalChamber(browser, base, {forceFallback=false, ...device} = {}) {
   const page = await newSignedInPage(browser,base,{
@@ -31,6 +34,7 @@ export async function checkThermalChamber(browser, base, {forceFallback=false, .
       await action('lesson-start').click();
       await action('lesson-observe').click();
       await action('play').click();
+      await finishFirstReading(page, 'thermal-particles');
       await action('lesson-run').click();
       await page.waitForSelector('.sc-app[data-phase=lesson-check]');
       await page.locator('[data-sc=lesson-answer][data-choice="0"]:visible').click();
@@ -41,16 +45,21 @@ export async function checkThermalChamber(browser, base, {forceFallback=false, .
       assert.match(await page.locator('.sc-reading').innerText(),/1579/);
       await action('lesson-finish').click();
       await page.waitForURL(url=>url.hash==='#physics/thermal-particles/mission');
+      await page.locator('.sc-app[data-phase=observe]').waitFor();
+      const scene = (await science.physics.load()).find(s => s.id === 'thermal-particles');
+      const run = await page.evaluate(() => AstroAccounts.load('astromatika.physics.v1').scenes['thermal-particles'].run);
+      const applied = scenario(scene, run);
+      assert.equal(applied.challenge.kind, 'transfer');
+      assert.equal(run.guided, false);
       await action('play').click();
-      if (await page.locator('.sc-app[data-phase=tune]').count()) {
-        await (await temperatureControl()).fill('400');
-        await action('predict').click();
-      }
-      await page.locator('[data-sc=answer][data-choice="1"]:visible').click();
+      await page.waitForSelector('.sc-app[data-phase=tune]');
+      await (await temperatureControl()).fill(String(applied.b.temperature));
+      await action('predict').click();
+      await page.locator('[data-sc=answer][data-choice="' + applied.challenge.answer + '"]:visible').click();
       await page.waitForSelector('.sc-app[data-phase=result]');
       const evidence = await page.evaluate(()=>AstroAccounts.load('astromatika.physics.v1').scenes['thermal-particles']);
-      assert.ok(evidence.guidedDone);
-      assert.deepEqual(evidence.clean,[]);
+      assert.equal(evidence.history.at(-1).assisted, false);
+      assert.deepEqual(evidence.clean, [run.index]);
       assert.equal(evidence.mastered,false);
       await page.goto(base+'#physics/thermal-particles');
     } else {

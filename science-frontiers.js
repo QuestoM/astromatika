@@ -77,6 +77,10 @@ const collide = {
   draw(ctx, p, t) {
     sky(ctx, '#19324b', '#173d43');
     const a = collisionValues(p, t);
+    ctx.save();
+    ctx.setLineDash([7, 6]);
+    line(ctx, contactX, 174, contactX, 238, '#accbd1', 2);
+    ctx.restore();
     for (let j = -4; j <= 5; j++) {
       const x = 380 + j * 62;
       line(ctx, x, 245, x, 255, '#bdd3ce', 1);
@@ -91,6 +95,10 @@ const collide = {
       [a.centerB, a.vb, gold, 119],
     ])
       if (Math.abs(v) > 0.01) arrow(ctx, x, y, x + v * 53, y, col, 4);
+      else orb(ctx, x, y, 4, col);
+    text(ctx, 'עגלת הטורקיז', a.centerA, 114, mint, 20);
+    text(ctx, 'עגלת הזהב', a.centerB, 80, gold, 20);
+    text(ctx, t < contactTime ? 'לפני המפגש' : 'אחרי המפגש', 139, 45, white, 23);
     text(ctx, 'תנע כולל ' + fmt(a.momentum, 2) + ' ק״ג·מ׳/ש׳', 400, 334, white, 21);
     text(ctx, 'אנרגיית תנועה כוללת ' + fmt(a.kinetic, 3) + ' ג׳ול', 400, 364, mint, 18);
     text(ctx, 'מטרים על המסילה', 400, 302, '#a9c5bd', 16);
@@ -210,12 +218,32 @@ const buoyancy = {
     ctx.fillRect(193, surface, 414, 350 - surface);
     for (let j = 0; j < 5; j++) line(ctx, 204, 185 + j * 34, 605, 185 + j * 34, '#8bcccb36', 1);
     roundBox(ctx, 400 - h / 2, b - h, h, h, 3, '#d69a53', '#ffe5a1');
-    line(ctx, 400 - h / 2 + 7, b - h + 8, 400 + h / 2 - 7, b - 8, '#af743a', 3);
+    for (let stripe = 1; stripe < 5; stripe++) {
+      const mark = b - h * stripe / 5;
+      line(ctx, 402 - h / 2, mark, 398 + h / 2, mark, '#775231', 2);
+    }
     line(ctx, 194, surface, 607, surface, '#a1eee0', 3);
     if (f.sub > 0) arrow(ctx, 454, b - h / 2, 454, b - h / 2 - 1.55 * f.buoyant, mint, 4);
     arrow(ctx, 343, b - h / 2, 343, b - h / 2 + 1.55 * f.weight, gold, 4);
     text(ctx, 'משקל', 139, b - h / 2 + 15, gold, 18);
-    text(ctx, 'כוח ציפה', 670, Math.max(54, b - h / 2 - 16), mint, 18);
+    text(ctx, 'כוח ציפה', 528, Math.max(54, b - h / 2 - 16), mint, 18);
+    // A magnified face is easier to read than subpixel stripes on a phone.
+    // Only the submerged part is tinted, using the same displacement as the tank.
+    roundBox(ctx, 627, 81, 149, 184, 12, '#203e46', '#80a8a8');
+    text(ctx, 'בהגדלה', 702, 105, white, 19);
+    roundBox(ctx, 649, 128, 104, 104, 4, '#e1a968', '#ffe9b2');
+    if (f.sub > 0) {
+      ctx.fillStyle = '#6c9c9c';
+      ctx.fillRect(651, 230 - 100 * f.sub, 100, 100 * f.sub);
+    }
+    for (let stripe = 1; stripe < 5; stripe++) {
+      const mark = 230 - 20 * stripe;
+      line(ctx, 651, mark, 751, mark, '#433f36', 2);
+    }
+    if (f.sub > 0 && f.sub < 1) {
+      const water = 230 - f.sub * 100;
+      line(ctx, 636, water, 767, water, '#b0ffef', 4);
+    }
     if (f.bottom) {
       arrow(ctx, 406, b, 406, b - 1.55 * f.normal, white, 4);
       text(ctx, 'גם הקרקעית תומכת', 408, 378, white, 17);
@@ -355,6 +383,16 @@ const melt = {
       line(ctx, left, base - s.waterLevel * scale, right, base - s.waterLevel * scale, '#a8e8fa', 2);
     }
     roundBox(ctx, 244, 310, 232, 23, 8, '#ac754b', gold);
+    // Keep track of the original sample even when its changing shape is subtle.
+    const bar = 134, barHeight = 14, row = 207;
+    text(ctx, 'מתוך ' + p.mass + ' גרם', 132, 143, white, 21);
+    text(ctx, 'קרח · ' + fmt(s.iceMass * 1000) + ' גרם', 132, 182, '#dcfffa', 20);
+    ctx.fillStyle = '#344e5e';
+    ctx.fillRect(65, row, bar, barHeight);
+    const asIce = bar * (1 - s.fraction);
+    ctx.fillStyle = '#b7ebe4'; ctx.fillRect(65, row, asIce, barHeight);
+    ctx.fillStyle = '#50a9d3'; ctx.fillRect(65 + asIce, row, bar - asIce, barHeight);
+    text(ctx, 'מים · ' + fmt(s.liquidMass * 1000) + ' גרם', 132, 245, '#8ddcfa', 20);
     for (let j = 0; j < 5; j++) {
       const x = 266 + j * 47;
       const level = (t * 1.5 + j * 0.3) % 1;
@@ -471,6 +509,10 @@ const photons = {
     const v = photoValues(p, t);
     roundBox(ctx, 75, 164, 97, 83, 14, '#325563', mint);
     orb(ctx, 167, 205, 16, colors[p.color]);
+    for (let lane = 0; lane < 4; lane++) {
+      const y = 160 + lane * 24;
+      line(ctx, 166, y, sourceX, y, colors[p.color], 3);
+    }
     roundBox(ctx, 410, 84, 26, 244, 7, '#c4b8a4', '#ece5d4');
     for (let j = 0; j <= Math.floor(t * p.rate); j++) {
       const particle = particleAt(p, j, t);
@@ -486,7 +528,12 @@ const photons = {
     }
     text(ctx, 'מקור אור', 120, 290, white, 20);
     text(ctx, 'לוח מתכת', 422, 355, white, 20);
-    text(ctx, v.count + ' אלקטרונים', 628, 72, mint, 23);
+    roundBox(ctx, 499, 76, 255, 163, 15, '#172b39', '#78949d');
+    line(ctx, 516, 157, 737, 157, '#526771', 2);
+    text(ctx, 'פגיעות בלוח', 628, 99, white, 22);
+    text(ctx, String(v.arrivals), 628, 135, colors[p.color], 34);
+    text(ctx, 'אלקטרונים שיצאו', 628, 181, white, 22);
+    text(ctx, String(v.count), 628, 216, mint, 34);
   },
   fact: {
     text: 'באפקט הפוטואלקטרי, צבע האור קובע את האנרגיה של כל פוטון. באותו צבע ובאותו שטח הארה, עוצמה גבוהה יותר פירושה יותר פוטונים בשנייה.',

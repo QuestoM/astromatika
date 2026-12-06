@@ -1,4 +1,5 @@
 import { line, orb, text, roundBox, arrow } from './space-art.js';
+import { benchModels } from './physics-bench-models.js';
 
 const mint = '#72e1cd',
   gold = '#ffd287',
@@ -88,26 +89,36 @@ export const benchDrawings = {
     coil.push([x, end]);
     path(ctx, coil, mint, 4);
     roundBox(ctx, x - 32, end, 64, 23, 5, gold);
-    dashed(ctx, 426, empty, 535, empty, pale);
-    text(ctx, 'קצה ללא עומס', 585, empty, pale, 17);
+    dashed(ctx, 426, empty, 547, empty, pale);
+    text(ctx, 'קצה ללא עומס', 624, empty, pale, 22);
     line(ctx, 450, empty, 450, empty + 90, steel);
-    for (const n of [0, 5, 10, 15]) {
+    for (let n = 0; n <= 15; n++) {
       const y = empty + 6 * n;
-      line(ctx, 444, y, 457, y, pale);
-      text(ctx, String(n), 469, y, pale, 13);
+      line(ctx, n % 5 ? 448 : 440, y, 458, y, pale, n % 5 ? 1 : 2.5);
+      if (n % 5 === 0) text(ctx, String(n), 483, y, pale, 20);
     }
-    text(ctx, 'ס״מ', 451, 254, blue, 15);
+    text(ctx, 'ס״מ', 456, 259, blue, 20);
     dashed(ctx, x + 36, end, 443, end, gold);
+    path(ctx, [[426, end - 6], [441, end], [426, end + 6]], gold, 1, gold);
   },
   'gear-train'(ctx, p, t, v) {
     const x = 325,
-      y = 155,
+      y = 128,
       driveRadius = 58,
       drivenRadius = p.teeth * 2.9;
     gear(ctx, x, y, 20, v.inputAngle, mint);
     gear(ctx, x + driveRadius + drivenRadius, y, p.teeth, v.outputAngle + Math.PI / p.teeth, gold);
-    text(ctx, 'גלגל ההנעה · 20 שיניים', 225, 286, mint, 17);
-    text(ctx, 'הגלגל המונע · ' + p.teeth + ' שיניים', 553, 286, gold, 17);
+    const driverTurns = Math.floor(Math.abs(v.inputAngle) / (2 * Math.PI) + 1e-9);
+    const followerTurns = Math.floor(Math.abs(v.outputAngle) / (2 * Math.PI) + 1e-9);
+    // Keep an odometer for each gear: a still frame alone loses whole turns.
+    for (const [x, name, count, color] of [
+      [223, 'גלגל ההנעה · 20 שיניים', driverTurns, mint],
+      [585, 'הגלגל המונע · ' + p.teeth + ' שיניים', followerTurns, gold],
+    ]) {
+      roundBox(ctx, x - 139, 246, 278, 61, 10, '#152e40', color);
+      text(ctx, name, x, 262, color, 19);
+      text(ctx, 'סיבובים שלמים  ' + count, x, 288, pale, 23);
+    }
   },
   'friction-brake'(ctx, p, t, v) {
     const x = 100 + v.distance * 60,
@@ -135,8 +146,14 @@ export const benchDrawings = {
     );
     roundBox(ctx, x - 18, y - 23, 36, 19, 5, mint);
     dashed(ctx, x, y + 23, x, 232, gold);
+    // Fixed time intervals expose the changing speed even after the sled stops.
+    for (let sample = 0; sample <= Math.min(t, v.stopTime); sample += 0.25) {
+      const displacement = benchModels['friction-brake'](p, sample).distance;
+      orb(ctx, 100 + displacement * 60, y + 29, 3.2, mint);
+    }
     if (v.speed > 0.12) arrow(ctx, x, 138, x + 12 * v.speed, 138, mint, 4);
     text(ctx, v.speed > 0.01 ? 'המזחלת גולשת' : 'המזחלת נעצרה', 400, 71, pale, 20);
+    text(ctx, 'סימן בכל רבע שנייה', 409, 103, mint, 18);
   },
   'pendulum-clock'(ctx, p, t, v) {
     const x = 336,
@@ -145,14 +162,32 @@ export const benchDrawings = {
       bx = x + len * Math.sin(v.angle),
       by = y + len * Math.cos(v.angle);
     dashed(ctx, x, y, x, y + len + 17, steel);
+    const halfSwing = Math.PI / 20;
+    ctx.beginPath();
+    ctx.arc(x, y, len, Math.PI / 2 - halfSwing, Math.PI / 2 + halfSwing);
+    ctx.strokeStyle = gold;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    for (const tip of [-halfSwing, halfSwing]) {
+      const tx = x + len * Math.sin(tip), ty = y + len * Math.cos(tip);
+      line(ctx, tx, ty + 17, tx, ty + 25, gold, 2);
+    }
     roundBox(ctx, x - 45, y - 11, 90, 12, 4, steel);
     line(ctx, x, y, bx, by, pale, 4);
     orb(ctx, bx, by, 13, mint);
     orb(ctx, 540, 154, 55, steel);
     orb(ctx, 540, 154, 51, '#213a4b');
+    for (let k = 0; k < 12; k++) {
+      const a = k * Math.PI / 6;
+      line(ctx, 540 + 45 * Math.sin(a), 154 - 45 * Math.cos(a),
+        540 + 49 * Math.sin(a), 154 - 49 * Math.cos(a), pale, k % 3 === 0 ? 3 : 1.5);
+    }
     const a = (t * 2 * Math.PI) / v.period - Math.PI / 2;
     arrow(ctx, 540, 154, 540 + 39 * Math.cos(a), 154 + 39 * Math.sin(a), gold, 4);
-    text(ctx, 'סיבוב מחוג אחד לכל נדנוד שלם', 540, 233, pale, 16);
+    roundBox(ctx, 445, 214, 190, 60, 9, '#183542', '#7fbdb4');
+    text(ctx, 'זמן מחזור', 540, 231, pale, 18);
+    text(ctx, fmt(v.period) + ' שנ׳', 540, 257, mint, 25);
+    text(ctx, 'סיבוב מחוג אחד לכל נדנוד שלם', 540, 289, pale, 18);
   },
   'pulley-lift'(ctx, p, t, v) {
     const r = 19,
@@ -193,8 +228,13 @@ export const benchDrawings = {
     }
     line(ctx, right, top, right, freeEnd, gold, 4);
     roundBox(ctx, right - 6, freeEnd, 12, 8, 3, gold);
-    text(ctx, 'גובה המטען ' + fmt(v.height) + ' מטר', 599, 164, mint, 18);
-    text(ctx, 'חבל שנמשך ' + fmt(v.rope) + ' מטר', 599, 204, gold, 18);
+    const bottomAtStart = p.strands === 1 ? 237 : 262;
+    const bottomNow = bottomAtStart - v.height * scale;
+    dashed(ctx, 147, bottomAtStart, start - 28, bottomAtStart, pale);
+    if (v.height > 0) arrow(ctx, 169, bottomAtStart, 169, bottomNow, mint, 3);
+    text(ctx, 'גובה הזינוק', 155, bottomAtStart + 22, pale, 18);
+    text(ctx, 'גובה המטען ' + fmt(v.height) + ' מטר', 615, 164, mint, 23);
+    text(ctx, 'חבל שנמשך ' + fmt(v.rope) + ' מטר', 615, 204, gold, 23);
   },
   'echo-ranging'(ctx, p, t, v) {
     const origin = 106,
@@ -204,6 +244,12 @@ export const benchDrawings = {
     line(ctx, wall, 85, wall, 228, steel, 8);
     for (let j = 0; j < 8; j++) line(ctx, wall + 2, 90 + 17 * j, wall + 15, 77 + 17 * j, steel, 2);
     ruler(ctx, origin, 241, 3.65 * 150, 150, 25, 'מטרים');
+    const reflected = v.elapsed >= v.delay / 2;
+    // Leave the path the pulse has already travelled in view after reception.
+    const outbound = reflected ? wall : x;
+    if (outbound > origin + 1) arrow(ctx, origin, 153, outbound, 153, mint, 4);
+    if (reflected && x < wall - 1) arrow(ctx, wall, 201, x, 201, gold, 4);
+    text(ctx, 'קיר', wall + 38, 157, pale, 20);
     if (!v.returned) {
       const dir = v.elapsed <= v.delay / 2 ? 1 : -1;
       for (let i = 0; i < 3; i++) {
@@ -254,7 +300,27 @@ export const benchDrawings = {
     }
     text(ctx, 'אוויר', 618, 115, pale, 20);
     text(ctx, 'חומר שקוף', 618, 218, pale, 20);
-    text(ctx, 'אנך', 389, 23, pale, 14);
+    text(ctx, 'אנך', 390, 23, pale, 20);
+    if (t >= 1.5) {
+      ctx.beginPath();
+      ctx.arc(390, 153, 42, -Math.PI / 2 - v.incident, -Math.PI / 2);
+      ctx.strokeStyle = gold;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      const middle = v.incident / 2;
+      line(ctx, 390 - 42 * Math.sin(middle), 153 - 42 * Math.cos(middle), 306, 103, gold, 1.5);
+      text(ctx, p.angle + '°', 279, 102, gold, 23);
+    }
+    if (t >= 3) {
+      ctx.beginPath();
+      ctx.arc(390, 153, 48, Math.PI / 2 - v.refracted, Math.PI / 2);
+      ctx.strokeStyle = mint;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      const middle = v.refracted / 2;
+      line(ctx, 390 + 48 * Math.sin(middle), 153 + 48 * Math.cos(middle), 474, 221, mint, 1.5);
+      text(ctx, fmt(v.degrees) + '°', 516, 222, mint, 23);
+    }
     orb(ctx, x, y, 6, gold);
   },
   'converging-lens'(ctx, p, t, v) {
@@ -286,8 +352,13 @@ export const benchDrawings = {
       line(ctx, obj, y - h, img, y + hi, '#abbefa', 2);
     }
     if (t >= 1) {
+      // The vertical screen marks the plane of focus, behind the image arrow.
+      roundBox(ctx, img - 5, 76, 10, 181, 4, '#385367', '#c0ccd0');
       arrow(ctx, img, y, img, y + hi, gold, 5);
-      text(ctx, 'דמות', img, y + hi + 24, gold, 15);
+      text(ctx, 'מסך', img, 54, pale, 19);
+      text(ctx, 'דמות', img + 33, y + hi + 14, gold, 19);
+      line(ctx, x, 281, img, 281, gold, 2);
+      for (const end of [x, img]) line(ctx, end, 274, end, 287, gold, 3);
     }
     text(ctx, 'חפץ', obj, y - 65, mint, 17);
     text(ctx, 'עדשה', x, 43, pale, 18);
@@ -297,16 +368,24 @@ export const benchDrawings = {
       y = 224,
       width = 590,
       height = 75;
+    ctx.fillStyle = '#204251';
+    ctx.fillRect(x, 52, width / 2, y - 52);
+    dashed(ctx, x + width / 2, 52, x + width / 2, y, pale);
     ruler(ctx, x, y, width, 2, 0.5, 'שניות');
     line(ctx, x, 55, x, y, steel, 2);
     const trace = [];
     for (let j = 0; j <= 300; j++)
       trace.push([x + (width * j) / 300, y - v.envelope((2 * j) / 300) * height]);
     path(ctx, trace, blue, 3);
+    for (let peak = 1; peak <= v.rate; peak++) {
+      const time = peak / v.rate;
+      orb(ctx, x + (width * time) / 2, y - height * v.envelope(time), 6, mint);
+    }
     const cursor = t % 2;
     line(ctx, x + (width * cursor) / 2, 60, x + (width * cursor) / 2, y, '#bdd7be', 1);
     orb(ctx, x + (width * cursor) / 2, y - height * v.now, 6, gold);
-    text(ctx, 'מעטפת התנודה', 399, 42, pale, 18);
+    text(ctx, 'השנייה הראשונה', x + width / 4, 31, mint, 21);
+    text(ctx, 'מעטפת התנודה', x + (3 * width) / 4, 31, pale, 18);
     for (const [cx, freq, color] of [
       [48, 440, mint],
       [749, 440 + p.difference, gold],
@@ -340,16 +419,21 @@ export const benchDrawings = {
       164,
       v.mixed,
       800,
-      'hsl(' + Math.round(205 - (v.temperature - 20) * 3) + ',55%,63%)',
+      '#6fadc5',
     );
     cup(ctx, 598, 95, 94, 135, v.coldLeft, 400, coldColor);
     if (t > 0 && t < 3) {
       arrow(ctx, 226, 141, 312, 160, hotColor, 3);
       arrow(ctx, 580, 141, 489, 160, coldColor, 3);
     }
-    if (v.mixed > 0) text(ctx, fmt(v.temperature) + '°C', 403, 192, '#ffffff', 19);
-    text(ctx, '80°C', 162, 71, gold, 19);
-    text(ctx, '20°C', 645, 71, blue, 19);
+    if (v.mixed > 0) {
+      roundBox(ctx, 355, 167, 97, 43, 8, '#263d4a', '#a7c4c7');
+      text(ctx, fmt(v.temperature) + '°C', 403, 189, '#ffffff', 24);
+    }
+    text(ctx, 'בהתחלה', 162, 41, pale, 16);
+    text(ctx, 'בהתחלה', 645, 41, pale, 16);
+    text(ctx, p.hot + ' g · 80°C', 162, 70, gold, 20);
+    text(ctx, p.cold + ' g · 20°C', 645, 70, blue, 20);
     text(ctx, 'תערובת', 402, 44, pale, 18);
   },
   'gas-piston'(ctx, p, t, v) {
@@ -365,12 +449,22 @@ export const benchDrawings = {
     for (let i = 0; i < 28; i++) {
       const rate = Math.sqrt(p.temp / 300);
       const xx = x + 10 + wave(i * 1.63 + t * rate * (0.32 + (i % 4) * 0.06)) * (width - 20);
-      const yy = top + 9 + wave(i * 0.77 + t * rate * (0.35 + (i % 3) * 0.08)) * (h - 18);
+      const phase = i * 0.77 + v.verticalClock * rate * (0.35 + (i % 3) * 0.08);
+      const yy = top + h * (0.09 + 0.82 * wave(phase));
       orb(ctx, xx, yy, 3, i % 2 ? mint : gold);
     }
     line(ctx, x + 4, top, x + width - 4, top, pale, 8);
     line(ctx, x + width / 2, top - 34, x + width / 2, top, steel, 6);
-    text(ctx, 'נפח ' + fmt(v.current) + ' ליטר', 609, 169, pale, 18);
+    text(ctx, 'ליטרים', 208, 54, blue, 19);
+    for (let liter = 0; liter <= 4; liter++) {
+      const tick = bottom - liter * 46;
+      line(ctx, x - 16, tick, x - 2, tick, pale, 2);
+      text(ctx, String(liter), x - 37, tick, pale, 21);
+    }
+    line(ctx, x - 18, top, x + 5, top, gold, 4);
+    roundBox(ctx, 529, 117, 206, 78, 12, '#223847', steel);
+    text(ctx, 'טמפרטורת הגז', 632, 140, pale, 17);
+    text(ctx, p.temp + ' K', 632, 173, gold, 25);
   },
   'parallel-branches'(ctx, p, t, v) {
     const x1 = 225,
@@ -385,16 +479,21 @@ export const benchDrawings = {
       dots(ctx, x1, x2, y, rate, t);
       roundBox(ctx, 374, y - 10, 57, 20, 4, '#a8835d', gold);
       text(ctx, r + ' Ω', 402, y - 28, pale, 17);
+      arrow(ctx, 461, y, 488, y, gold, 2.5);
     }
+    for (const x of [x1, x2]) orb(ctx, x, 165, 7, gold);
     line(ctx, x1, 248, 390, 248, mint, 3);
     line(ctx, 410, 248, x2, 248, mint, 3);
     line(ctx, 390, 226, 390, 270, gold, 4);
     line(ctx, 410, 237, 410, 259, pale, 4);
     text(ctx, '+', 373, 230, gold, 18);
     text(ctx, p.voltage + ' V', 402, 289, pale, 18);
-    text(ctx, 'ענף עליון · ' + fmt(v.upper) + ' A', 655, 94, pale, 17);
-    text(ctx, 'ענף תחתון · ' + fmt(v.lower) + ' A', 655, 165, pale, 17);
-    text(ctx, 'זרם הסוללה · ' + fmt(v.total) + ' A', 589, 270, gold, 17);
+    for (const [y, label, reading] of [[94,'ענף עליון',v.upper], [165,'ענף תחתון',v.lower]]) {
+      roundBox(ctx, 605, y - 32, 149, 61, 9, '#1d3946', steel);
+      text(ctx, label, 680, y - 15, pale, 17);
+      text(ctx, fmt(reading) + ' A', 680, y + 11, mint, 24);
+    }
+    text(ctx, 'זרם הסוללה · ' + fmt(v.total) + ' A', 619, 270, gold, 20);
   },
   'capacitor-charge'(ctx, p, t, v) {
     const x = 130,
@@ -405,16 +504,18 @@ export const benchDrawings = {
     line(ctx, x, 70, x, y, pale, 2);
     for (const volts of [0, 3, 6]) {
       const yy = y - (h * volts) / 6;
-      text(ctx, volts + ' V', 96, yy, pale, 15);
-      dashed(ctx, x, yy, x + w, yy, steel);
+      text(ctx, volts + ' V', 91, yy, pale, 21);
+      dashed(ctx, x, yy, x + w, yy, volts === 6 ? blue : steel);
     }
     const trace = [];
     for (let j = 0; j <= 120; j++) {
       const tx = (t * j) / 120;
       trace.push([x + (w * tx) / 4, y - h * (1 - Math.exp(-tx / v.tau))]);
     }
+    const px = x + (w * t) / 4, py = y - (h * v.voltage) / 6;
+    if (t > 0) dashed(ctx, x, py, px, py, gold);
     path(ctx, trace, mint, 4);
-    orb(ctx, x + (w * t) / 4, y - (h * v.voltage) / 6, 6, gold);
-    text(ctx, 'מתח הסוללה', 589, 70, blue, 15);
+    orb(ctx, px, py, 8, gold);
+    text(ctx, 'מתח הסוללה', 589, 63, blue, 19);
   },
 };
