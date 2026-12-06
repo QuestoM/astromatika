@@ -24,8 +24,16 @@ export async function checkScienceJourneys(browser, base, device = {}) {
   async function followLink(control, hash) {
     await control.waitFor();
     assert.equal(await control.getAttribute('href'), hash);
-    await follow(control);
-    await page.waitForURL((url) => url.hash === hash);
+    const previousMap = await atlas.elementHandle();
+    try {
+      await follow(control);
+      await page.waitForURL((url) => url.hash === hash);
+      // The first chapter and its parent can show the same selected pin.
+      // Read the new map only after the outgoing screen has been replaced.
+      await page.waitForFunction((map) => !map.isConnected, previousMap);
+    } finally {
+      await previousMap.dispose();
+    }
   }
   async function openMap(area) {
     await page.goto(base + '#' + area + '/map');
