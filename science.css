@@ -895,8 +895,7 @@
   text-underline-offset: .21em;
   cursor: help;
 }
-.sc-app button.concept-term:hover,
-.sc-app button.concept-term:focus-visible {
+.sc-app button.concept-term:is(:hover, :focus-visible, [aria-describedby], [aria-expanded='true']) {
   background: #dcf0e6;
   color: #124d46;
 }
@@ -1027,82 +1026,169 @@
   font: bold 18px/1 Georgia, serif;
 }
 .concept-preview, .concept-card {
+  --help-paper: #fffcf4;
+  --help-ink: #163e3c;
+  --help-edge: #75978b;
+  --help-detail: #46635b;
   box-sizing: border-box;
   position: fixed;
   inset: auto;
+  z-index: 110;
   margin: 0;
+  direction: rtl;
   text-align: start;
   font: inherit;
-  color: #193d3c;
-  border: 1px solid #8fb3a8;
+  font-size: 1rem;
+  line-height: 1.48;
+  overflow-wrap: break-word;
+  max-height: min(calc(100dvh - 12px), var(--concept-max-height, 100dvh));
+  color: var(--help-ink);
+  border: 1px solid var(--help-edge);
   border-radius: 13px;
-  background: #fffcf3;
-  box-shadow: 0 6px 24px #162f3a26;
+  background: var(--help-paper);
+  box-shadow: 0 3px 5px #102e351a, 0 9px 27px #102e3538;
 }
 .concept-preview {
-  z-index: 110;
   width: max-content;
-  max-width: min(30ch, calc(100vw - 16px));
-  padding: .6em .85em;
-  font-size: .94rem;
-  line-height: 1.42;
+  max-width: min(37ch, calc(100vw - 16px), var(--concept-max-width, 100vw));
+  padding: .65em .9em;
+}
+.concept-preview-copy { font-weight: 600; }
+.concept-preview .concept-hint {
+  display: block;
+  margin-block-start: .4em;
+  font-size: .82em;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--help-detail);
+}
+:is(.concept-preview, .concept-card) .concept-reading {
+  display: block;
+  margin: .45em 0 0;
+  padding-inline-start: .6em;
+  border-inline-start: 3px solid #c99a52;
+  font-variant-numeric: tabular-nums;
+  color: #604716;
 }
 .concept-card {
-  width: min(24em, calc(100vw - 18px));
-  max-width: unset;
-  max-height: calc(100dvh - 12px);
-  padding: 16px 20px 9px;
-  line-height: 1.4;
+  z-index: 111;
+  width: min(22rem, calc(100vw - 16px), var(--concept-max-width, 100vw));
+  max-width: none;
+  overflow: visible;
+  padding: .8em 1em;
 }
-.concept-card::backdrop { background: #0d27354d; }
+:is(.concept-preview, .concept-card)[data-scroll] { overflow: auto; overscroll-behavior: contain; }
+
+:is(.concept-preview, .concept-card)[data-side]:not([data-scroll])::after {
+  content: '';
+  position: absolute;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  /* Project the diamond outside the edge as ink, without adding scrollable
+     height or width to an otherwise fully visible explanation. */
+  box-shadow: var(--arrow-face) var(--help-paper), var(--arrow-edge) var(--help-edge);
+  pointer-events: none;
+}
+:is(.concept-preview, .concept-card)[data-side='above']::after,
+:is(.concept-preview, .concept-card)[data-side='below']::after {
+  left: clamp(12px, var(--concept-arrow-x, 50%), calc(100% - 12px));
+  transform: translateX(-50%) rotate(45deg);
+}
+:is(.concept-preview, .concept-card)[data-side='above']:not([data-scroll])::after {
+  bottom: 5px;
+  --arrow-face: 7px 7px;
+  --arrow-edge: 8px 8px;
+}
+:is(.concept-preview, .concept-card)[data-side='below']:not([data-scroll])::after {
+  top: 5px;
+  --arrow-face: -7px -7px;
+  --arrow-edge: -8px -8px;
+}
+:is(.concept-preview, .concept-card)[data-side='left']::after,
+:is(.concept-preview, .concept-card)[data-side='right']::after {
+  top: clamp(12px, var(--concept-arrow-y, 50%), calc(100% - 12px));
+  transform: translateY(-50%) rotate(45deg);
+}
+:is(.concept-preview, .concept-card)[data-side='left']:not([data-scroll])::after {
+  right: 5px;
+  --arrow-face: 7px -7px;
+  --arrow-edge: 8px -8px;
+}
+:is(.concept-preview, .concept-card)[data-side='right']:not([data-scroll])::after {
+  left: 5px;
+  --arrow-face: -7px 7px;
+  --arrow-edge: -8px 8px;
+}
 .concept-card button {
-  border: 1px solid #a6bdb2;
-  border-radius: 8px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: .3em .65em;
+  border: 1px solid #93ada2;
+  border-radius: 9px;
   background: transparent;
-  color: #1d5149;
+  color: var(--help-ink);
   font: inherit;
-  font-weight: 630;
+  font-size: .94em;
+  font-weight: 650;
   line-height: 1.2;
-  min-height: 37px;
-  padding: 4px 10px;
   cursor: pointer;
 }
-.concept-card button:disabled { opacity: .55; cursor: default; }
-.concept-card :focus-visible { outline: 2px solid #137061; outline-offset: 1px; }
-.concept-card :is(.concept-top,.concept-actions,.concept-nav) {
+.concept-card button:hover:enabled { background: #e5f1e9; }
+.concept-card button:disabled { color: #58706b; border-color: #c1d0c7; background: #edf0e9; cursor: default; }
+.concept-card button:focus-visible { outline: 2px solid #157467; outline-offset: 2px; }
+.concept-card :is(.concept-top, .concept-actions, .concept-nav) {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
+.concept-card .concept-actions { flex-wrap: wrap; margin-block-start: .65em; }
 .concept-card .concept-top { justify-content: space-between; }
 .concept-card .concept-top h2 {
-  font: inherit;
-  font-size: 1.35em;
-  font-weight: 760;
-  line-height: 1.15;
   margin: 0;
+  font: inherit;
+  font-size: 1.26em;
+  font-weight: 760;
+  line-height: 1.22;
 }
+/* Focus moves to this static heading so a screen reader announces the card.
+   The interactive word already stays highlighted; controls keep their own ring. */
+.concept-card .concept-top h2:focus { outline: none; }
 .concept-card [data-concept-close] {
-  min-width: 38px;
+  flex: none;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
   border-color: transparent;
-  font-size: 1.35rem;
-  font-weight: 500;
+  border-radius: 50%;
+  color: #46635b;
+  font-size: 1.3em;
+  font-weight: 450;
 }
-.concept-card .concept-copy { margin: .55em 0 .85em; }
-.concept-card [data-concept-listen] { background: #e6f2ea; }
+.concept-card .concept-copy { margin: .25em 0 0; }
+.concept-card .concept-notation { margin: .4em 0 0; color: var(--help-detail); font-size: .88em; }
+.concept-card .concept-notation bdi { font-weight: 650; color: var(--help-ink); }
+.concept-card [data-concept-listen]:enabled {
+  border-color: #18554e;
+  background: #195d53;
+  color: #fffef6;
+}
+.concept-card [data-concept-listen]:hover:enabled,
+.concept-card [data-concept-listen][aria-pressed='true']:enabled { background: #124a44; }
 .concept-card .concept-nav {
   justify-content: space-between;
-  margin-top: .8em;
-  padding-top: 5px;
-  border-top: 1px solid #d5e0d7;
-  font-size: .88em;
+  margin-block-start: .6em;
+  padding-block-start: .4em;
+  border-block-start: 1px solid #d7e0d6;
+  color: var(--help-detail);
+  font-size: .86em;
 }
-.concept-card .concept-nav button { min-width: 38px; border-color: transparent; }
-.concept-card [hidden], .concept-preview[hidden] { display: none; }
+.concept-card .concept-nav button { border-color: transparent; }
+.concept-card [hidden], .concept-preview[hidden], .concept-preview [hidden] { display: none; }
 @media (max-height: 380px), (max-width: 360px) {
-  .concept-card { padding: 9px 14px 5px; font-size: 15px; line-height: 1.32; }
-  .concept-card .concept-copy { margin: .3em 0 .55em; }
-  .concept-card .concept-nav { margin-top: .5em; }
+  .concept-card { padding: .45em .75em; }
+  .concept-preview, .concept-card { font-size: 15px; line-height: 1.32; }
+  .concept-card .concept-actions, .concept-card .concept-nav { margin-block-start: .4em; }
 }
 
 .sc-view > .sc-rotate {
@@ -1138,10 +1224,45 @@
   text-underline-offset: .2em;
   cursor: help;
 }
-.sc-app button.unit-term:is(:hover, :focus-visible) {
+/* Enlarge a short symbol's touch target without changing its line break or
+   moving the arrow away from the printed unit. Keep long units at their width. */
+@media (any-pointer: coarse) {
+  .sc-app button.unit-term { position: relative; }
+  .sc-app button.unit-term::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 24px);
+    height: max(100%, 24px);
+    transform: translate(-50%, -50%);
+  }
+}
+/* A measurement remains one readable phrase when its sign opens a definition. */
+.sc-app button.unit-term:is(:hover, :focus-visible, [aria-describedby], [aria-expanded='true']) {
   background: #1a655e;
   color: white;
 }
 .sc-duet-card button.unit-term { font-size: inherit; }
 
-.concept-card .concept-notation { margin: -.2em 0 .6em; color: #365c52; font-size: .9em; }
+/* Ink on paper and light on the instrument glass need distinct focus cues. */
+.sc-app :is(.sc-sensor, .sc-duet-card) button.unit-term {
+  color: #c9f5e5;
+  text-decoration-color: #9cceb9;
+}
+.sc-app :is(.sc-sensor, .sc-duet-card) button.unit-term:is(:hover, :focus-visible, [aria-describedby], [aria-expanded='true']) {
+  background: #d4f3e5;
+  color: #163f39;
+}
+.sc-app :is(.unit-term, .concept-term):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.concept-point:is(:focus-visible, [aria-describedby], [aria-expanded='true']) span {
+  color: #173d43;
+  background: #ffdf9d;
+}
+@media (forced-colors: active) {
+  :is(.concept-preview, .concept-card) { --help-edge: CanvasText; --help-paper: Canvas; }
+  .sc-app :is(.unit-term, .concept-term):is(:focus-visible, [aria-describedby]) { outline: 2px solid Highlight; }
+}

@@ -1,3 +1,5 @@
+import { scienceTipPreview, scienceTipReading } from './science-tip-previews.js';
+
 // A term stays in its sentence. Hover/focus gives a short gloss; a deliberate
 // tap opens a card for listening, exploring related terms, or reading further.
 let instance = 0;
@@ -64,55 +66,192 @@ export function mountConceptHelp(root, {entries, topics, narration, onOpen, fall
   preview.dir = 'rtl';
   preview.setAttribute('role', 'tooltip');
   preview.hidden = true;
+  preview.innerHTML = '<span class="concept-preview-copy"></span><span class="concept-reading" hidden></span><small class="concept-hint"></small>';
   const card = document.createElement('dialog');
+  card.id = uid + '-card';
   card.className = 'concept-card';
   card.dir = 'rtl';
   card.setAttribute('aria-labelledby', uid + '-title');
   card.innerHTML =
     '<div class="concept-top"><h2 id="' + uid + '-title" tabindex="-1"></h2>' +
       '<button type="button" data-concept-close aria-label="סגירת ההסבר">×</button></div>' +
-    '<p class="concept-copy" aria-live="polite"></p>' +
+    '<p id="' + uid + '-copy" class="concept-copy" aria-live="polite"></p>' +
+    '<p class="concept-reading" hidden></p>' +
     '<p class="concept-notation" hidden>סימון בין־לאומי · <bdi dir="ltr"></bdi></p>' +
     '<div class="concept-actions"><button type="button" data-concept-listen></button>' +
       '<button type="button" data-concept-depth></button></div>' +
     '<nav class="concept-nav" aria-label="עוד מושגים בניסוי">' +
       '<button type="button" data-concept-prev aria-label="המושג הקודם">→</button>' +
-      '<span></span>' +
-      '<button type="button" data-concept-next aria-label="המושג הבא">←</button></nav>';
+      '<span></span><button type="button" data-concept-next aria-label="המושג הבא">←</button></nav>';
   document.body.append(preview, card);
-  const title = card.querySelector('h2'), copy = card.querySelector('p');
+  const title = card.querySelector('h2'), copy = card.querySelector('.concept-copy');
+  const previewCopy = preview.querySelector('.concept-preview-copy'), hint = preview.querySelector('.concept-hint');
   const listen = card.querySelector('[data-concept-listen]'), depth = card.querySelector('[data-concept-depth]');
   const nav = card.querySelector('nav'), prev = nav.firstElementChild, next = nav.lastElementChild;
-  let anchor, previewAnchor, suppressPreview, term, expanded, hideTimer;
+  let anchor, lastRect, term, expanded, closing, pointerInPreview, hideTimer, frame;
   const voice = () => window.AstroVoice;
-  function place(box, trigger) {
-    if (box.hidden || (box === card && !card.open)) return;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const triggerOf = element => element?.closest?.('[data-concept]');
+  const shortText = id => scienceTipPreview(id) || entries[id].brief;
+  const boundsOf = () => {
     const viewport = window.visualViewport;
-    const x = viewport?.offsetLeft || 0, y = viewport?.offsetTop || 0;
-    const w = viewport?.width || innerWidth, h = viewport?.height || innerHeight;
-    const bounds = box.getBoundingClientRect();
-    const target = trigger?.isConnected ? trigger.getBoundingClientRect() : null;
-    const mobileCard = box === card && (w < 610 || h < 450);
-    const left = mobileCard || !target ? x + (w - bounds.width) / 2 : target.right - bounds.width;
-    const top = mobileCard || !target ? y + (h - bounds.height) / 2 :
-      target.bottom + bounds.height + 12 <= y + h ? target.bottom + 6 : target.top - bounds.height - 6;
-    box.style.left = Math.max(x + 6, Math.min(left, x + w - bounds.width - 6)) + 'px';
-    box.style.top = Math.max(y + 6, Math.min(top, y + h - bounds.height - 6)) + 'px';
+    const left = viewport?.offsetLeft ?? 0, top = viewport?.offsetTop ?? 0;
+    const width = viewport?.width ?? innerWidth, height = viewport?.height ?? innerHeight;
+    return {left, top, right:left + width, bottom:top + height, width, height};
+  };
+
+  function describe(trigger, id) {
+    if (!trigger) return;
+    const ids = (trigger.getAttribute('aria-describedby') || '').split(/\s+/)
+      .filter(token => token && token !== preview.id && token !== copy.id);
+    if (id) ids.push(id);
+    if (ids.length) trigger.setAttribute('aria-describedby', ids.join(' '));
+    else trigger.removeAttribute('aria-describedby');
   }
-  function hidePreview() {
+
+  // The pagination engine clones paragraphs during resize. Resolve the same
+  // occurrence, even when both measurements contain the same unit.
+  function visibleAnchor() {
+    if (anchor.isConnected && anchor.getClientRects().length) return anchor;
+    const candidates = [...root.querySelectorAll('[data-concept]')].filter(node =>
+      node.dataset.concept === anchor.dataset.concept && node.className === anchor.className &&
+      !node.closest('[aria-hidden="true"],[hidden],[inert]') && node.getClientRects().length &&
+      getComputedStyle(node).visibility === 'visible');
+    const distance = node => {
+      const r = node.getBoundingClientRect();
+      return lastRect ? Math.hypot(r.left - lastRect.left, r.top - lastRect.top) : 0;
+    };
+    return candidates.sort((a, b) => distance(a) - distance(b))[0];
+  }
+
+  function currentReading(box) {
+    const line = box.querySelector('.concept-reading');
+    const value = term === anchor.dataset.concept && allowDepth(term) && !(box === card && expanded)
+      ? scienceTipReading(term, anchor.dataset.value) : '';
+    if (line.textContent !== value) line.textContent = value;
+    line.hidden = !value;
+  }
+
+  function position() {
+    if (!anchor) return;
+    const box = card.open ? card : preview;
+    const target = visibleAnchor();
+    if (!target) return close(false);
+    if (anchor !== target) {
+      releaseAnchor();
+      bindAnchor(target, card.open);
+    }
+    const rect = target.getBoundingClientRect(), view = boundsOf();
+    if (rect.bottom <= view.top || rect.top >= view.bottom || rect.right <= view.left || rect.left >= view.right)
+      return close(false);
+    lastRect = rect;
+    currentReading(box);
+    const margin = 8, gap = 9;
+    const room = {
+      below:view.bottom - margin - rect.bottom - gap, above:rect.top - view.top - margin - gap,
+      left:rect.left - view.left - margin - gap, right:view.right - margin - rect.right - gap,
+    };
+    const maxWidth = view.width - 2 * margin, maxHeight = view.height - 2 * margin;
+    box.style.setProperty('--concept-max-width', maxWidth + 'px');
+    box.style.setProperty('--concept-max-height', maxHeight + 'px');
+    box.removeAttribute('data-scroll');
+    // The small arrow extends beyond the border. Measure the content alone so
+    // an arrow along the bottom edge doesn't falsely enable scrolling.
+    box.removeAttribute('data-side');
+    const natural = box.getBoundingClientRect();
+    const desiredHeight = Math.max(natural.height, box.scrollHeight + 2);
+    let side = room.below >= desiredHeight ? 'below' : room.above >= desiredHeight ? 'above' :
+      room.above > room.below ? 'above' : 'below';
+    if (room[side] < desiredHeight) {
+      const horizontal = room.left >= room.right ? 'left' : 'right';
+      if (room[horizontal] >= Math.min(natural.width, 250)) side = horizontal;
+    }
+    const vertical = side === 'above' || side === 'below';
+    const height = vertical ? Math.max(1, room[side]) : maxHeight;
+    if (!vertical) box.style.setProperty('--concept-max-width', room[side] + 'px');
+    box.style.setProperty('--concept-max-height', height + 'px');
+    box.toggleAttribute('data-scroll', box.scrollHeight > box.clientHeight + 1);
+    const {width: w, height: h} = box.getBoundingClientRect();
+    const midX = rect.left + rect.width / 2, midY = rect.top + rect.height / 2;
+    const corner = 12;
+    function aligned(mid, size, start, end) {
+      const normal = clamp(mid - size / 2, start + margin, end - margin - size);
+      // A single degree sign can sit closer to the screen edge than the
+      // rounded corner. Slide the bubble just far enough to aim at the glyph.
+      const nearest = clamp(mid, normal + corner, normal + size - corner);
+      return clamp(normal + mid - nearest, start + 2, end - size - 2);
+    }
+    const left = vertical ? aligned(midX, w, view.left, view.right) :
+      clamp(side === 'left' ? rect.left - gap - w : rect.right + gap, view.left + margin, view.right - margin - w);
+    const top = vertical ? clamp(side === 'above' ? rect.top - gap - h : rect.bottom + gap, view.top + margin, view.bottom - margin - h) :
+      aligned(midY, h, view.top, view.bottom);
+    box.dataset.side = side;
+    box.style.left = left + 'px';
+    box.style.top = top + 'px';
+    box.style.setProperty('--concept-arrow-x', clamp(midX - left, corner, w - corner) + 'px');
+    box.style.setProperty('--concept-arrow-y', clamp(midY - top, corner, h - corner) + 'px');
+  }
+  function schedulePosition() {
+    if (anchor && !frame) frame = requestAnimationFrame(() => { frame = 0; position(); });
+  }
+  const observer = new MutationObserver(records => {
+    if (anchor && (!anchor.isConnected || records.some(record => record.target === anchor || record.target.contains(anchor))))
+      schedulePosition();
+  });
+  const sizeObserver = new ResizeObserver(schedulePosition);
+  function bindAnchor(target, pinned) {
+    anchor = target;
+    // An empty title also suppresses native titles inherited from a container.
+    if (target.title || target.parentElement?.closest('[title]')) target.setAttribute('title', '');
+    describe(target, pinned ? copy.id : preview.id);
+    target.setAttribute('aria-expanded', String(pinned));
+    target.setAttribute('aria-controls', card.id);
+    observer.observe(root, {childList:true, subtree:true, attributes:true, attributeFilter:['class','style','hidden','data-value']});
+    sizeObserver.observe(target);
+    sizeObserver.observe(pinned ? card : preview);
+  }
+  function releaseAnchor() {
+    observer.disconnect();
+    sizeObserver.disconnect();
+    describe(anchor);
+    anchor?.setAttribute('aria-expanded', 'false');
+    anchor = null;
+  }
+  function close(restoreFocus = true) {
     clearTimeout(hideTimer);
+    cancelAnimationFrame(frame);
+    frame = 0;
+    if (!anchor) return;
+    const pinned = card.open;
+    const current = visibleAnchor();
+    const back = restoreFocus && pinned && (current || fallbackFocus?.());
+    closing = true;
+    if (current && current !== anchor) {
+      describe(current);
+      current.setAttribute('aria-expanded', 'false');
+    }
+    releaseAnchor();
     preview.hidden = true;
-    previewAnchor?.removeAttribute('aria-describedby');
-    previewAnchor = null;
+    pointerInPreview = false;
+    if (pinned) {
+      card.close();
+      voice()?.clearLayer(owner, {allowAutoplay:false});
+      if (back && root.isConnected) back.focus({preventScroll:true});
+    }
+    closing = false;
   }
-  function showPreview(trigger) {
-    if (!trigger || card.open || trigger === suppressPreview || !entries[trigger.dataset.concept]) return;
-    hidePreview();
-    previewAnchor = trigger;
-    preview.textContent = entries[trigger.dataset.concept].brief;
+  function showPreview(trigger, keyboard = false) {
+    if (closing || card.open || !trigger || !entries[trigger.dataset.concept]) return;
+    clearTimeout(hideTimer);
+    if (anchor !== trigger) {
+      releaseAnchor();
+      bindAnchor(trigger, false);
+    }
+    term = trigger.dataset.concept;
+    previewCopy.textContent = shortText(term);
+    hint.textContent = keyboard ? 'Enter להרחבה ולהקראה' : 'לחצי להרחבה ולהקראה';
     preview.hidden = false;
-    trigger.setAttribute('aria-describedby', preview.id);
-    place(preview, trigger);
+    position();
   }
   function updateListen() {
     if (!card.open) return;
@@ -122,11 +261,12 @@ export function mountConceptHelp(root, {entries, topics, narration, onOpen, fall
     listen.setAttribute('aria-pressed', String(active));
     listen.textContent = !player ? 'ההקראה אינה זמינה' : player.muted ? 'הקול מושתק' :
       active ? '■  עצירת ההקראה' : player.notice ? 'ההקראה לא זמינה · נסי שוב' : '▷  שמיעת ההסבר';
+    schedulePosition();
   }
   function present() {
     const entry = entries[term];
-    title.textContent = entry.label;
-    copy.textContent = expanded ? entry.more : entry.brief;
+    title.textContent = term.startsWith('unit-') ? entry.brief : entry.label;
+    copy.textContent = expanded ? entry.more : shortText(term);
     const notation = card.querySelector('.concept-notation');
     notation.hidden = !expanded || !entry.notation;
     notation.querySelector('bdi').textContent = entry.example || entry.notation || '';
@@ -135,78 +275,60 @@ export function mountConceptHelp(root, {entries, topics, narration, onOpen, fall
     depth.textContent = expanded ? 'להסבר הקצר' : 'לגלות עוד';
     const ids = topics(term);
     const index = ids.indexOf(term);
-    nav.hidden = index < 0 || ids.length <= 1;
+    nav.hidden = index < 0 || ids.length <= 1 || !allowDepth(term);
     prev.disabled = index === 0;
     next.disabled = index === ids.length - 1;
     nav.querySelector('span').textContent = 'מושג ' + (index + 1) + ' מתוך ' + ids.length;
     voice()?.setNarration({...narration(term, expanded), auto:false, exactOnly:true}, owner);
     updateListen();
-    place(card, anchor);
+    position();
   }
-  function restore() {
-    if (!anchor) return;
-    const original = anchor;
-    anchor = null;
-    voice()?.clearLayer(owner, {allowAutoplay:false});
-    if (!root.isConnected) return;
-    // Pagination may replace an otherwise unchanged paragraph during resize.
-    const replacement = [...root.querySelectorAll('[data-concept]')].find(
-      node => node.dataset.concept === original.dataset.concept && node.getClientRects().length);
-    const back = original.isConnected ? original : replacement || fallbackFocus?.();
-    suppressPreview = back;
-    back?.focus({preventScroll:true});
-  }
-  function close(restoreFocus = true) {
-    hidePreview();
-    if (!card.open) return;
-    suppressPreview = anchor;
-    card.close();
-    if (restoreFocus) restore();
-    else {
-      anchor = null;
-      voice()?.clearLayer(owner, {allowAutoplay:false});
-    }
-  }
-  root.addEventListener('click', event => {
-    const trigger = event.target.closest('[data-concept]');
+
+  function pin(trigger) {
     if (!trigger || !entries[trigger.dataset.concept]) return;
-    hidePreview();
-    anchor = trigger;
+    if (card.open && anchor === trigger) return close();
+    close(false);
+    onOpen?.();
+    bindAnchor(trigger, true);
     term = trigger.dataset.concept;
     expanded = false;
-    onOpen?.();
-    card.showModal();
+    card.show();
     present();
-    title.focus({preventScroll:true});
-  }, opt);
+    if (card.open) title.focus({preventScroll:true});
+  }
+  root.addEventListener('click', event => pin(triggerOf(event.target)), opt);
+  preview.addEventListener('click', () => pin(anchor), opt);
   root.addEventListener('pointerover', event => {
     if (event.pointerType !== 'mouse') return;
-    const trigger = event.target.closest('[data-concept]');
+    const trigger = triggerOf(event.target);
     if (trigger && !trigger.contains(event.relatedTarget)) showPreview(trigger);
   }, opt);
   root.addEventListener('focusin', event => {
-    const trigger = event.target.closest('[data-concept]');
-    if (trigger?.matches(':focus-visible')) showPreview(trigger);
+    const trigger = triggerOf(event.target);
+    if (trigger?.matches(':focus-visible')) showPreview(trigger, true);
   }, opt);
+  function deferHide() {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      if (!card.open && !pointerInPreview && document.activeElement !== anchor) close(false);
+    }, 220);
+  }
   root.addEventListener('pointerout', event => {
-    const trigger = event.target.closest('[data-concept]');
-    if (!trigger || trigger.contains(event.relatedTarget)) return;
-    if (trigger === suppressPreview) suppressPreview = null;
-    hideTimer = setTimeout(hidePreview, 180);
+    if (event.pointerType === 'mouse' && anchor?.contains(event.target) && !anchor.contains(event.relatedTarget)) deferHide();
   }, opt);
   root.addEventListener('focusout', event => {
-    if (event.target === suppressPreview) suppressPreview = null;
-    if (event.target === previewAnchor) hidePreview();
+    if (!card.open && event.target === anchor && !pointerInPreview) close(false);
   }, opt);
-  preview.addEventListener('pointerenter', () => clearTimeout(hideTimer), opt);
-  preview.addEventListener('pointerleave', hidePreview, opt);
-  card.addEventListener('cancel', event => { event.preventDefault(); close(); }, opt);
+  preview.addEventListener('pointerenter', () => { pointerInPreview = true; clearTimeout(hideTimer); }, opt);
+  preview.addEventListener('pointerleave', () => { pointerInPreview = false; deferHide(); }, opt);
+  function dismissOutside(event) {
+    if (!anchor || closing || anchor.contains(event.target) || preview.contains(event.target) || card.contains(event.target)) return;
+    close(false);
+  }
+  document.addEventListener('pointerdown', dismissOutside, {capture:true, signal:abort.signal});
+  document.addEventListener('click', dismissOutside, {capture:true, signal:abort.signal});
+  document.addEventListener('focusin', dismissOutside, {capture:true, signal:abort.signal});
   card.addEventListener('click', event => {
-    if (event.target === card) {
-      const rect = card.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close();
-      return;
-    }
     const button = event.target.closest('button');
     if (!button) return;
     if (button.hasAttribute('data-concept-close')) return close();
@@ -226,20 +348,16 @@ export function mountConceptHelp(root, {entries, topics, narration, onOpen, fall
     if (button !== depth) title.focus({preventScroll:true});
   }, opt);
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || (!card.open && preview.hidden)) return;
+    if (event.key !== 'Escape' || !anchor) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (card.open) close();
-    else { suppressPreview = previewAnchor; hidePreview(); }
+    close();
   }, {capture:true, signal:abort.signal});
-  function reposition() {
-    if (card.open) place(card, anchor);
-    else if (previewAnchor?.isConnected) place(preview, previewAnchor);
-    else hidePreview();
-  }
   window.addEventListener('academy-voice-change', updateListen, opt);
-  window.addEventListener('resize', reposition, opt);
-  window.visualViewport?.addEventListener('resize', reposition, opt);
+  window.addEventListener('resize', schedulePosition, opt);
+  window.addEventListener('scroll', schedulePosition, {capture:true, signal:abort.signal});
+  window.visualViewport?.addEventListener('resize', schedulePosition, opt);
+  window.visualViewport?.addEventListener('scroll', schedulePosition, opt);
   return {
     close,
     dispose() {

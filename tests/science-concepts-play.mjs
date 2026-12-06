@@ -2,19 +2,22 @@ import assert from 'node:assert/strict';
 import { checkUnitReadings } from './science-unit-play.mjs';
 import { newSignedInPage } from './signed-in-fixture.mjs';
 import { scienceConcepts } from '../science-glossary.js';
+import { scienceTipPreview } from '../science-tip-previews.js';
+import { checkKeyboardAndPointer } from './science-tooltip-play.mjs';
 
 // The same exercise runs with a mouse/keyboard and in a touch viewport.
 export async function checkConceptHelp(browser, base, device = {}) {
   const page = await newSignedInPage(browser, base, {locale:'he-IL', reducedMotion:'reduce', ...device});
   try {
-    await exerciseConceptHelp(page, base);
-    await checkUnitReadings(page, base);
+    const touch = Boolean(device.hasTouch);
+    await exerciseConceptHelp(page, base, touch);
+    await checkUnitReadings(page, base, touch);
   } finally {
     await page.close();
   }
 }
 
-async function exerciseConceptHelp(page, base) {
+async function exerciseConceptHelp(page, base, touch) {
   await page.goto(new URL('#physics/thermal-particles', base).href);
   const app = page.locator('.sc-app');
   const card = page.locator('dialog.concept-card[open]');
@@ -28,23 +31,20 @@ async function exerciseConceptHelp(page, base) {
     return {lesson: record?.lesson, run: record?.run, mastered: record?.mastered};
   });
   const before = await state();
-  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
   if (touch) await marker.tap();
   else {
-    await marker.hover();
-    const tip = page.locator('[role=tooltip].concept-preview');
-    assert.equal(await tip.textContent(), scienceConcepts.thermometer.brief);
-    await page.keyboard.press('Escape');
-    assert.ok(await tip.isHidden());
-    await marker.focus();
+    await checkKeyboardAndPointer(page, marker, scienceTipPreview('thermometer'));
     await marker.press('Enter');
   }
   await card.waitFor();
+  assert.equal(await marker.getAttribute('aria-expanded'), 'true');
+  assert.equal(await marker.getAttribute('aria-controls'), await card.getAttribute('id'));
+  assert.equal(await card.evaluate(el => el.matches(':modal')), false, 'help stays beside the experiment');
   assert.equal(await card.locator('h2').textContent(), scienceConcepts.thermometer.label);
-  assert.equal(await card.locator('.concept-copy').textContent(), scienceConcepts.thermometer.brief);
+  assert.equal(await card.locator('.concept-copy').textContent(), scienceTipPreview('thermometer'));
   assert.ok(await card.locator('[data-concept-listen]').isDisabled());
   await card.locator('[data-concept-prev]').click();
-  assert.equal(await card.locator('.concept-copy').textContent(), scienceConcepts.kelvin.brief);
+  assert.equal(await card.locator('.concept-copy').textContent(), scienceTipPreview('kelvin'));
   await card.locator('[data-concept-depth]').click();
   assert.equal(await card.locator('.concept-copy').textContent(), scienceConcepts.kelvin.more);
   const fits = await card.evaluate(node => {
@@ -62,7 +62,7 @@ async function exerciseConceptHelp(page, base) {
   await marker.click();
   await card.locator('[data-concept-prev]').click();
   const listen = card.locator('[data-concept-listen]');
-  for (const cue of ['concept-kelvin', 'concept-kelvin-more']) {
+  for (const cue of ['tip-unit-kelvin', 'concept-kelvin-more']) {
     if (cue.endsWith('-more')) await card.locator('[data-concept-depth]').click();
     const src = await page.evaluate(id => new URL(AstroVoiceLines[id].src, location.href).href, cue);
     const [request] = await Promise.all([page.waitForRequest(src), listen.click()]);

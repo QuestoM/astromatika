@@ -8,9 +8,12 @@ import { science } from '../science-tracks.js';
 import { scienceVoice } from '../science-narration.js';
 import { observationNarration, physicsObservations } from '../physics-observations.js';
 import { scienceFieldNotes, scienceFieldVoiceLines } from '../science-field-notes.js';
-import { scienceConcepts, scienceConceptVoiceLines } from '../science-glossary.js';
+import { scienceConcepts, scienceConceptVoiceLines, stationConcepts } from '../science-glossary.js';
 import { diagramReadingsVoice } from '../science-unit-readings.js';
 import { scienceUnits, scienceUnitVoiceLines } from '../science-units.js';
+import { scienceTipPreview } from '../science-tip-previews.js';
+import { scienceTipNarration, observatoryTipVoiceLines } from '../science-tip-narration.js';
+import { unitReadingParts } from '../science-unit-readings.js';
 import { scienceVoyages, scienceVoyageVoiceLines } from '../science-voyages.js';
 import { knowledgeFirstVoiceLines } from '../knowledge-first.js';
 import { clockDialVoices } from '../clock-dial.js';
@@ -121,6 +124,54 @@ test('each measurement abbreviation has a short reading and a separate recorded 
   }
   assert.equal(lines['unit-speed'].text, 'מטרים בשנייה');
   assertRecording(diagramReadingsVoice);
+});
+
+test('a single tap reads the displayed meaning, and opening the longer passage reads that text', () => {
+  for (const [term, entry] of [
+    ...Object.entries(scienceConcepts),
+    ...Object.entries(scienceUnits).map(([id, value]) => ['unit-' + id, value]),
+  ]) {
+    const short = scienceTipNarration(term, false, 'physics');
+    assert.equal(short.text, scienceTipPreview(term), term);
+    assert.equal(short.speaker, 'nitza');
+    assertRecording(short);
+    const deep = scienceTipNarration(term, true, 'physics');
+    const temperature = term === 'unit-kelvin' || term === 'unit-celsius';
+    assert.equal(deep.text, temperature ? scienceConcepts[term.slice(5)].more : entry.more);
+    assert.equal(deep.speaker, 'nitza');
+    assertRecording(deep);
+    assert.notEqual(lines[short.id].src, lines[deep.id].src, term);
+  }
+});
+
+test('Lyra reads the observatory’s instrument units and topics at both depths', async () => {
+  const terms = new Set(['kelvin', 'celsius', 'unit-celsius']);
+  for (const scene of await science.astronomy.load()) {
+    for (const term of stationConcepts[scene.id]?.terms ?? []) terms.add(term);
+    const defaults = Object.fromEntries(scene.controls.map(control => [control.id, control.value]));
+    const samples = [JSON.stringify(scene), JSON.stringify(scienceLessons[scene.id])];
+    for (const control of scene.controls) {
+      if (control.unit) samples.push('2 ' + control.unit);
+      if (control.format) samples.push(control.format(control.value));
+    }
+    for (const t of [0, scene.duration]) samples.push(scene.readout(defaults, t));
+    for (const sample of samples) {
+      for (const {id} of unitReadingParts(sample)) if (id) terms.add('unit-' + id);
+    }
+  }
+  const reachable = new Set();
+  for (const term of terms) {
+    for (const expanded of [false, true]) {
+      const cue = scienceTipNarration(term, expanded, 'astronomy');
+      const reference = scienceTipNarration(term, expanded, 'physics');
+      assert.equal(cue.speaker, 'lyra', term);
+      assert.equal(cue.text, reference.text);
+      assertRecording(cue);
+      assert.notEqual(lines[cue.id].src, lines[reference.id].src);
+      reachable.add(cue.id);
+    }
+  }
+  assert.deepEqual(reachable, new Set(observatoryTipVoiceLines.map(line => line.id)));
 });
 
 test('research welcomes, route choices and both kilogram scale states use the matching cast recording', () => {

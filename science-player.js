@@ -2,9 +2,10 @@ import { secretSlot } from './secrets-catalog.js';
 import { scienceVoice } from './science-narration.js';
 import { diagramLabels } from './space-art.js';
 import { writeUnitReading, markUnitText, unitReadingParts, diagramReadingsVoice } from './science-unit-readings.js';
-import { scienceUnits, scienceUnitVoiceLines } from './science-units.js';
+import { scienceUnits } from './science-units.js';
+import { scienceTipNarration } from './science-tip-narration.js';
 import { markConcepts, mountConceptHelp } from './concept-help.js';
-import { scienceConcepts, stationConcepts, scienceConceptVoiceLines } from './science-glossary.js';
+import { scienceConcepts, stationConcepts } from './science-glossary.js';
 import { scienceLessons } from './science-lessons.js';
 import { physicsObservations, observationWindow } from './physics-observations.js';
 import { scienceMapView, paintScienceMap } from './science-voyage-map.js';
@@ -37,8 +38,9 @@ import { extraDiscoveries } from './science-discoveries.js';
 const glossaryEntries = {
   ...scienceConcepts,
   ...Object.fromEntries(Object.entries(scienceUnits).map(([id, entry]) => ['unit-' + id, entry])),
+  'unit-kelvin': { ...scienceUnits.kelvin, more: scienceConcepts.kelvin.more },
+  'unit-celsius': { ...scienceUnits.celsius, more: scienceConcepts.celsius.more },
 };
-const explanatoryVoice = new Map([...scienceConceptVoiceLines, ...scienceUnitVoiceLines].map(line => [line.id, line]));
 const esc = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -140,8 +142,7 @@ export function mountScience(root, api, area, scenes) {
     fallbackFocus: () => $('.sc-panel h2'),
     topics: id => id.startsWith('unit-') ? [] : stationGlossary()?.terms || [],
     allowDepth: () => !neutralHelpOnly(),
-    narration: (id, expanded) => explanatoryVoice.get(
-      (id.startsWith('unit-') ? id : 'concept-' + id) + (expanded ? '-more' : '')),
+    narration: (id, expanded) => scienceTipNarration(id, expanded, area),
     onOpen() {
       stopSample();
       if (comparePlaying) {
