@@ -128,6 +128,7 @@ const energySource =
 const torqueSource =
   'https://openstax.org/books/college-physics-2e/pages/9-2-the-second-condition-for-equilibrium';
 const number = (x) => String(Number(x.toFixed(2)));
+const heightLabel = (meters) => ({0.5:'חצי מטר', 1:'מטר אחד', 1.5:'מטר וחצי', 2:'שני מטרים', 3:'שלושה מטרים'})[meters];
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 function shape(ctx, vertices, fill, outline) {
   ctx.beginPath();
@@ -575,7 +576,7 @@ export const mechanicsScenes = [
         { pulse: 1 },
         { pulse: 2 },
         'האריכי את הדחיפה משנייה אחת לשתי שניות.',
-        'איך תשתנה המהירות אחרי הכיבוי?',
+        'אחרי דחיפה של שתי שניות המנוע נכבה. לעומת דחיפה של שנייה אחת, איך תשתנה המהירות שבה המעבורת ממשיכה?',
         ['תקטן לחצי', 'תגדל פי שניים', 'תישאר זהה'],
         1,
         'אותה תאוצה פעלה זמן כפול. המהירות בסוף הדחיפה עלתה מ־0.8 ל־1.6 מ׳ לשנייה.',
@@ -697,7 +698,7 @@ export const mechanicsScenes = [
     concept: 'כבידה וגרר',
     intro: 'שחררי יחד דף שטוח ודף מקומט שמסתם שווה. השווי את שני שעוני הנחיתה.',
     controls: [
-      { id: 'height', label: 'גובה השחרור', min: 1, max: 3, step: 1, value: 2, unit: 'מטרים' },
+      { id: 'height', label: 'גובה השחרור', min: 1, max: 3, step: 1, value: 2, unit: 'מטרים', format: heightLabel },
       {
         id: 'air',
         label: 'בתוך התא',
@@ -786,7 +787,7 @@ export const mechanicsScenes = [
     concept: 'מגובה לתנועה',
     intro: 'הרימי את ראש המסילה ושחררי את המחליק. עקבי אחר שני הצבעים במד האנרגיה.',
     controls: [
-      { id: 'height', label: 'גובה ההתחלה', min: 0.5, max: 2, step: 0.5, value: 1, unit: 'מטרים' },
+      { id: 'height', label: 'גובה ההתחלה', min: 0.5, max: 2, step: 0.5, value: 1, unit: 'מטרים', format: heightLabel },
       { id: 'length', label: 'אורך המסילה', min: 3, max: 6, step: 1, value: 4, unit: 'מטרים' },
     ],
     duration: 4,
@@ -810,7 +811,7 @@ export const mechanicsScenes = [
       prompt(
         { height: 0.5, length: 4 },
         { height: 1, length: 4 },
-        'הרימי את הראש מחצי מטר למטר.',
+        'הגביהי את קצה המסילה שממנו המחליק יוצא, מחצי מטר למטר.',
         'איך תשתנה אנרגיית התנועה בתחתית המסילה?',
         ['תקטן לחצי', 'תגדל פי שניים', 'תישאר זהה'],
         1,
@@ -883,8 +884,9 @@ export const mechanicsScenes = [
       if (t <= 0)
         return `הקורה מוחזקת אופקית. משמאל 2 ק״ג ב־30 ס״מ, מימין ${p.mass} ק״ג ב־${p.arm} ס״מ.`;
       const s = leverSample(p.mass, p.arm / 100, t);
+      const tilt = s.balanced ? 'הקורה מאוזנת' : s.angle > 0 ? 'הצד הימני נמוך יותר' : 'הצד השמאלי נמוך יותר';
       return (
-        (s.balanced ? 'הקורה מאוזנת. ' : s.stopped ? 'הקורה נוגעת במעצור. ' : 'הקורה משוחררת. ') +
+        tilt + (s.stopped ? '. הקורה נוגעת במעצור. ' : '. ') +
         `מומנט המשקולת משמאל ${number(s.leftTorque)} ניוטון־מטר ומימין ${number(s.rightTorque)} ניוטון־מטר.`
       );
     },

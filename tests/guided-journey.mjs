@@ -186,7 +186,15 @@ export async function checkGuidedJourney(desktop, phone, base) {
   await go(desktop, base, 'home');
   await checkIdentity(desktop, { metadata: true });
   await mute(desktop, false);
-  await activate(desktop.locator('main a[href="#physics"]:visible').first(), false);
+  const worlds = desktop.locator('.home-worlds [data-home-world]');
+  const physicsWorld = desktop.locator('[data-home-world="physics"][href="#physics"]');
+  await desktop.locator('.home-worlds [data-home-world][aria-current="true"]').focus();
+  for (let i = 0, count = await worlds.count(); i < count; i++) {
+    if (await physicsWorld.evaluate(el => el === document.activeElement)) break;
+    await desktop.keyboard.press('ArrowLeft');
+  }
+  assert.ok(await physicsWorld.evaluate(el => el === document.activeElement), 'The physics world is reachable by arrow keys');
+  await activate(physicsWorld, false);
   await activate(desktop.locator('[data-journey-launch][href="#physics/inertia"]'), false);
   await sciencePhase(desktop, 'lesson-intro');
   await scienceAction(desktop, 'lesson-object', false);

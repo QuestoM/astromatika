@@ -53,6 +53,7 @@
 .ap-course-desc { font-size: 14px; color: #454355; line-height: 1.4; }
 .astro-panel .ap-route-stages { position: relative; min-width: 0; }
 .astro-panel .ap-route-stages h3 { min-height: 44px; display: flex; align-items: center; margin: 0; padding-inline-end: 114px; }
+.ap-route-stages h3[tabindex="-1"]:focus { outline: none; }
 .astro-panel .ap-route-stages .ap-example { margin: 0; background: transparent; border: 0; }
 .astro-panel .ap-route-stages summary { position: absolute; top: 0; inset-inline-end: 0; min-height: 44px; padding: 4px; color: #564174; }
 .astro-panel .ap-route-stages [data-example] { padding: 10px; border-radius: 11px; background: #f1ecf7; }

@@ -1,0 +1,42 @@
+// Each featured scene opens the same playable route described on the home map.
+export const homeWorlds = {
+  thinking: {
+    title: 'כוכב הסדרות', question: 'מספר נעלם משורת הכוכבים. איזה חוק מחבר בין המספרים שנשארו?',
+    action: 'לפתור את החידה', speech: 'נעלם לי מספר! בואי לכוכב הסדרות. נגלה אילו מספרים מסתתרים בין הכוכבים.',
+    speaker: 'kepler',
+  },
+  skills: {
+    title: 'תחנת הקשר', question: 'התחנה קולטת צליל קצר וצליל ארוך. איזו אות רוני מנסה לשדר?',
+    action: 'לפענח שידור', speech: 'כאן רוני מתחנת הקשר. נקודה וקו יכולים להפוך לאות. בואי נשדר ונקשיב יחד.',
+    speaker: 'roni',
+  },
+  physics: {
+    title: 'דחיפה אחת בחלל', question: 'המנוע של המעבורת כבה. מה יקרה לה עכשיו?',
+    href: '#physics/inertia', action: 'להפעיל את הניסוי',
+    speech: 'כאן ניצה, והמעבורת מוכנה. ניתן לה דחיפה אחת ונעקוב אחריה גם אחרי שהמנוע יכבה.',
+    speaker: 'nitza',
+  },
+  astronomy: {
+    title: 'שני מבטים על הירח', question: 'מלמעלה רואים כדור. מה יראו דרך הטלסקופ שעל כדור הארץ?',
+    href: '#astronomy/lunar-phases', action: 'להציץ בטלסקופ',
+    speech: 'כאן לירה במצפה. בואי נעקוב אחרי הירח מלמעלה ונציץ בטלסקופ. מעניין מה נראה מכל כיוון.',
+    speaker: 'lyra',
+  },
+  classroom: {
+    title: 'שעון השיגור', question: 'המחוג הקטן כבר עבר את השעה. איפה צריך לעמוד המחוג הגדול?',
+    action: 'לכוון את השעון', speech: 'כאן לומה. לשעון השיגור יש שני מחוגים, וכל אחד מספר משהו אחר על הזמן. בואי נכוון אותו.',
+    speaker: 'luma',
+  },
+  english: {
+    title: 'אטלס המילים של פיפ', question: 'איך נשמעת מילה חדשה באנגלית? בחרי אוסף, הקשיבי ונסי לזהות אותה.',
+    action: 'לגלות מילים', speech: 'כאן פיפ. באטלס שלי שומעים מילים באנגלית ומשחקים איתן. איזה אוסף מילים נפתח?',
+    speaker: 'pip',
+  },
+};
+
+export const homeFeatureVoiceLines = [
+  { id:'home', speaker:'kepler', text:'ברוכה הבאה למשחוק! אני פרופסור קפלר. לאן נצא היום? החצים מחליפים מסע, הכפתור הצהוב מתחיל לשחק, ולחיצה על תמונה פותחת את העולם של אותה דמות.' },
+  ...Object.entries(homeWorlds).map(([world, scene]) => ({
+    id:'home-feature-' + world, speaker:scene.speaker, text:scene.speech,
+  })),
+];

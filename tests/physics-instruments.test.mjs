@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { instrumentData } from '../physics-instrument-data.js';
 import { benchModels } from '../physics-bench-models.js';
 import { physicsInstruments } from '../physics-instruments.js';
 import { commitPrediction, finishComparison, sceneRecord, scienceChoiceOrder } from '../science-engine.js';
@@ -89,7 +90,7 @@ for (const scene of physicsInstruments) {
           c.choices[c.answer],
           primary.options.find((o) => o.value === c.target[primary.id]).label,
         );
-      } else if (i === 2 || i === 4)
+      } else if ((i === 2 || i === 4) && instrumentData[scene.id].predictions?.[i]?.type !== 'comparison')
         assert.equal(Number.parseFloat(c.choices[c.answer]), rounded(after));
       else assert.equal(c.answer, after > before ? 0 : after < before ? 1 : 2);
     });
@@ -121,8 +122,13 @@ test('practical answers occupy different buttons while stored predictions keep t
     assert.equal(challenge.answer, 1, 'legacy optimal value was the middle dial setting');
     positions[order.indexOf(challenge.answer)]++;
     const prompt = scienceVoice({area:'physics', scene, run:{index, phase:'predict'}});
-    const spoken = prompt.text.split('האפשרויות הן: ')[1].split('. או, ').map(Number.parseFloat);
-    assert.deepEqual(spoken, order.map(i => Number.parseFloat(challenge.choices[i])));
+    const options = order.map(i => challenge.choices[i]);
+    const spoken = prompt.text.split('האפשרויות הן: ')[1].replace(/\.$/, '').split('. או, ');
+    if (instrumentData[scene.id].predictions?.[index]?.type === 'comparison') {
+      assert.deepEqual(spoken, options);
+    } else {
+      assert.deepEqual(spoken.map(Number.parseFloat), options.map(Number.parseFloat));
+    }
 
     const params = { ...challenge.setup, ...challenge.target };
     for (const choice of order) {
@@ -136,6 +142,22 @@ test('practical answers occupy different buttons while stored predictions keep t
     }
   }
   assert.ok(positions.every(count => count >= 4));
+});
+
+test('capacitor predictions compare voltmeters at four seconds and preserve the actual readings', () => {
+  const scene = physicsInstruments.find(scene => scene.id === 'capacitor-charge');
+  const cases = [
+    { index: 2, volts: [3.79, 5.89], answer: 0 },
+    { index: 4, volts: [5.19, 3.79], answer: 1 },
+  ];
+  for (const { index, volts, answer } of cases) {
+    const question = scene.challenges[index];
+    const readings = [question.setup, { ...question.setup, ...question.target }].map(params =>
+      Number(benchModels[scene.id](params, 4).voltage.toFixed(2)));
+    assert.deepEqual(readings, volts);
+    assert.equal(question.answer, answer);
+    assert.match(question.choices[answer], volts[1] > volts[0] ? /גבוה/ : /נמוך/);
+  }
 });
 
 test('transients, measurement availability and inverse quantities have physically plausible reference points', () => {

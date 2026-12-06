@@ -1,3 +1,4 @@
+import { checkHomeFeature } from './home-feature-play.mjs';
 import { checkConceptHelp } from './science-concepts-play.mjs';
 import { checkTimesRoom } from './times-play.mjs';
 import { newSignedInPage, registerSignedInSite, withSignedInAccounts } from './signed-in-fixture.mjs';
@@ -187,6 +188,7 @@ try {
         width + 'x' + height + ' ' + path + ' ' + JSON.stringify(result),
       );
       if (path === '#home') {
+        if (width === viewports[0][0]) await checkHomeFeature(page, false);
         const shown = new Set();
         for (let i = 0; i < 12; i++) {
           for (const href of await page

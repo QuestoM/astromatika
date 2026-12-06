@@ -2,9 +2,10 @@ import { secretSlot } from './secrets-catalog.js';
 import { scienceVoice } from './science-narration.js';
 import { diagramLabels } from './space-art.js';
 import { writeUnitReading, markUnitText, unitReadingParts, diagramReadingsVoice } from './science-unit-readings.js';
-import { scienceUnits, scienceUnitVoiceLines } from './science-units.js';
+import { scienceUnits } from './science-units.js';
+import { scienceTipNarration } from './science-tip-narration.js';
 import { markConcepts, mountConceptHelp } from './concept-help.js';
-import { scienceConcepts, stationConcepts, scienceConceptVoiceLines } from './science-glossary.js';
+import { scienceConcepts, stationConcepts } from './science-glossary.js';
 import { scienceLessons } from './science-lessons.js';
 import { physicsObservations, observationWindow } from './physics-observations.js';
 import { scienceMapView, paintScienceMap } from './science-voyage-map.js';
@@ -37,8 +38,9 @@ import { extraDiscoveries } from './science-discoveries.js';
 const glossaryEntries = {
   ...scienceConcepts,
   ...Object.fromEntries(Object.entries(scienceUnits).map(([id, entry]) => ['unit-' + id, entry])),
+  'unit-kelvin': { ...scienceUnits.kelvin, more: scienceConcepts.kelvin.more },
+  'unit-celsius': { ...scienceUnits.celsius, more: scienceConcepts.celsius.more },
 };
-const explanatoryVoice = new Map([...scienceConceptVoiceLines, ...scienceUnitVoiceLines].map(line => [line.id, line]));
 const esc = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -140,8 +142,7 @@ export function mountScience(root, api, area, scenes) {
     fallbackFocus: () => $('.sc-panel h2'),
     topics: id => id.startsWith('unit-') ? [] : stationGlossary()?.terms || [],
     allowDepth: () => !neutralHelpOnly(),
-    narration: (id, expanded) => explanatoryVoice.get(
-      (id.startsWith('unit-') ? id : 'concept-' + id) + (expanded ? '-more' : '')),
+    narration: (id, expanded) => scienceTipNarration(id, expanded, area),
     onOpen() {
       stopSample();
       if (comparePlaying) {
@@ -382,6 +383,12 @@ export function mountScience(root, api, area, scenes) {
     }
     ctx.restore();
   }
+  function instrumentReading(params, at) {
+    const run = active();
+    const reading = run && (run.phase === 'result' || run.phase === 'reveal')
+      ? scene.challenges[run.index].resultReading : null;
+    return (reading ?? scene.readout)(params, at);
+  }
   function paint(force = false) {
     const c = $('.sc-instrument');
     if (!scene || !c) return;
@@ -398,7 +405,7 @@ export function mountScience(root, api, area, scenes) {
           if (slot.hidden !== hidden) slot.hidden = hidden;
         }
       }
-      const reading = measured(scene.readout(vals, at));
+      const reading = measured(instrumentReading(vals, at));
       const out = $('.sc-reading');
       writeUnitReading(out, reading);
       let looking = '';
@@ -672,9 +679,12 @@ export function mountScience(root, api, area, scenes) {
     const bench = m.closest('.sc-bench');
     const compact = bench && !large && root.clientWidth <= 560 && root.clientHeight <= 560 &&
       root.clientWidth <= 1.29 * root.clientHeight;
-    if (!compact) taskReading = false;
     const panel = v.closest('.sc-panel');
+    if (panel.classList.contains('sc-prediction-panel')) panel.style.removeProperty('--sc-evidence-height');
     const choices = panel.querySelector('.sc-actions [data-choice]');
+    const shortLandscapeQuiz = bench && !large && choices && root.clientWidth <= 760 && root.clientHeight <= 380 &&
+      root.clientWidth >= 1.3 * root.clientHeight;
+    if (!compact && !shortLandscapeQuiz) taskReading = false;
     bench?.classList.remove('sc-quiz-preview', 'sc-quiz-sheet');
     bench?.classList.toggle('sc-task-reading', taskReading);
     if (!taskReading) bench?.classList.remove('sc-task-only');
@@ -685,7 +695,7 @@ export function mountScience(root, api, area, scenes) {
     status.hidden = false;
     next.textContent = 'הבא ←';
     n.hidden = !taskReading;
-    if (compact && choices) {
+    if ((compact || shortLandscapeQuiz) && choices) {
       // The drawing keeps its native shape. If there is not enough room for
       // the complete question and its choices, give answering a separate sheet.
       if (taskReading) bench.classList.add('sc-task-only', 'sc-quiz-sheet');
@@ -696,7 +706,8 @@ export function mountScience(root, api, area, scenes) {
       });
       m.replaceChildren(...blocks);
       const actions = choices.parentElement;
-      const fits = actions.getBoundingClientRect().bottom <= panel.getBoundingClientRect().bottom - 1 &&
+      const actionLimit = panel.getBoundingClientRect().bottom - 1;
+      const fits = [...actions.children].every(button => button.getBoundingClientRect().bottom <= actionLimit) &&
         m.scrollHeight <= m.clientHeight + 1;
       if (!taskReading && !fits) {
         bench.classList.add('sc-quiz-preview');
@@ -756,7 +767,8 @@ export function mountScience(root, api, area, scenes) {
       n.dataset.expand = '';
       previous.hidden = true;
       status.hidden = true;
-      next.textContent = tpl.content.querySelector('[data-param]') ? 'להנחיות ולכיוון ←' : 'לכל ההנחיות ←';
+      next.textContent = tpl.content.querySelector('.sc-result-pair') ? 'להשוואת שתי המדידות ←' :
+        tpl.content.querySelector('[data-param]') ? 'להנחיות ולכיוון ←' : 'לכל ההנחיות ←';
     } else if (activeControl || move === 'expand') {
       const anchor = activeControl || tpl.content.querySelector('[data-param]')?.dataset.param;
       const samePage = anchor && list.findIndex(page => page.some(block => block.querySelector('[data-param]')?.dataset.param === anchor));
@@ -765,12 +777,18 @@ export function mountScience(root, api, area, scenes) {
     readPage = clampPage(readPage, list.length);
     const shown = list[readPage] || [];
     if (condensed && oversized && shown.some(block => block.hasAttribute('data-keep-together'))) {
-      v.textContent = shown.find(block => block.hasAttribute('data-keep-together')).querySelector('label')?.textContent || '';
+      const group = shown.find(block => block.hasAttribute('data-keep-together'));
+      v.textContent = group.getAttribute('aria-label') || group.querySelector('label')?.textContent || group.textContent;
     } else {
       showBlocks(v, shown);
     }
     if (move) {
       v.dataset.selectedControl = move === 'summary' ? '' : v.querySelector('[data-param]')?.dataset.param || '';
+    }
+    if (panel.classList.contains('sc-prediction-panel') && n.hidden && root.clientWidth > 700) {
+      const last = v.lastElementChild;
+      const used = last ? last.getBoundingClientRect().bottom - v.getBoundingClientRect().top + 5 : 0;
+      panel.style.setProperty('--sc-evidence-height', Math.ceil(used) + 'px');
     }
     previous.textContent = taskReading && !readPage ? '↩ לתקציר' : '→ הקודם';
     status.textContent = readPage + 1 + ' / ' + list.length;
@@ -784,9 +802,11 @@ export function mountScience(root, api, area, scenes) {
   function clampPage(i, len) {
     return Math.max(0, Math.min(i, len - 1));
   }
-  function panel(title, content, action = '') {
+  function panel(title, content, action = '', prediction = false) {
     return (
-      '<section class="sc-panel"><h2 tabindex="-1">' +
+      (prediction
+        ? '<section class="sc-panel sc-prediction-panel"><h2 class="sc-prediction-prompt" id="sc-prediction-prompt" tabindex="-1">'
+        : '<section class="sc-panel"><h2 tabindex="-1">') +
       (teaching() && !overlay
         ? '<img class="sc-guide-face" data-voice-speaker="' + (area === 'physics' ? 'nitza' : 'lyra') + '" alt="" src="./assets/crew-' + (area === 'physics' ? 'nitza' : 'lyra') + '.webp">'
         : '') + esc(title) +
@@ -794,7 +814,8 @@ export function mountScience(root, api, area, scenes) {
       pages() +
       '<template data-content>' +
       content +
-      '</template><div class="sc-actions">' +
+      '</template><div class="sc-actions"' +
+      (prediction ? ' role="group" aria-labelledby="sc-prediction-prompt"' : '') + '>' +
       action +
       '</div></section>'
     );
@@ -911,7 +932,7 @@ export function mountScience(root, api, area, scenes) {
     const canvases = [...root.querySelectorAll('[data-duet]')];
     for (const c of canvases) {
       const i = Number(c.dataset.duet),
-        reading = measured(scene.readout(comparePair[i], compareT));
+        reading = measured(instrumentReading(comparePair[i], compareT));
       c.setAttribute('aria-label', reading);
       writeUnitReading($('[data-duet-value="' + i + '"]'), reading);
     }
@@ -1024,7 +1045,7 @@ export function mountScience(root, api, area, scenes) {
           : 'מדידה ב׳'
         : r.phase === 'reveal'
           ? 'מדידה ב׳'
-          : 'מדידה א׳'
+          : r.phase === 'predict' ? 'מדידה א׳ · לפני השינוי' : 'מדידה א׳'
       : 'קריאה מהמכשיר';
     return (
       '<div class="sc-display"><div class="sc-view"><canvas class="sc-instrument" role="img" aria-label="' +
@@ -1155,14 +1176,22 @@ export function mountScience(root, api, area, scenes) {
         btn('predict', predictionLabel(r), true),
       );
     if (r.phase === 'predict') {
-      const clue = c.kind === 'mystery'
+      const settingValue = (control, value) => {
+        const label = labelValue(control, value);
+        const dir = /[א-ת]/u.test(label) ? 'rtl' : 'ltr';
+        return '<bdi class="sc-setting-value" dir="' + dir + '">' + esc(measured(label)) + '</bdi>';
+      };
+      // Keep the question and all of its answers together. The reference is
+      // evidence; the learner can request coaching separately if she wants it.
+      const context = c.kind === 'mystery'
         ? p('המדידה המסתורית · ' + measured(c.observation)) + p('במדידה א׳ · ' + measured(c.referenceLabel))
-        : '';
-      return panel(
-        c.kind === 'mystery' ? 'מה היה הכיוון המוסתר?' : 'מה התחזית שלך?',
-        p(c.predict) + (clue || (r.guided ? p(c.hint) : '')),
-        scienceChoiceOrder(c).map(i => btn('answer', measured(c.choices[i]), false, 'data-choice="' + i + '"')).join(''),
-      );
+        : c.kind === 'transfer' ? '' : changed.map(control =>
+            '<p class="sc-prediction-setting"><strong>' + esc(control.label) + '</strong> · ' +
+            'א׳ ' + settingValue(control, a[control.id]) + ' · ב׳ ' + settingValue(control, b[control.id]) + '</p>').join('');
+      const answers = scienceChoiceOrder(c).map(i =>
+        btn('answer', measured(c.choices[i]), false, 'data-choice="' + i + '"')).join('');
+      return panel(c.predict, context, answers +
+        btn('prediction-hint', 'רמז מ' + meta.host, false, 'class="sc-question-hint"'), true);
     }
     if (r.phase === 'reveal')
       return panel(
@@ -1185,16 +1214,17 @@ export function mountScience(root, api, area, scenes) {
         .find((id) => allowed(id) && !store.scenes[id]?.mastered));
     return panel(
       correct ? (c.kind === 'mystery' ? 'פענחת את המדידה!' : 'התחזית התאימה!') : 'מה הראו המדידות?',
+      '<div class="sc-result-pair" role="group" aria-label="מדידה א׳ לפני השינוי ומדידה ב׳ אחריו" data-keep-together>' +
       '<div class="sc-compare">' +
         btn('side-a', 'א׳', false, 'aria-label="להציג מדידה א" aria-pressed="' + (side === 'a') + '"') +
         '<span>' +
-        esc(measured(scene.readout(a, scene.duration))) +
+        esc(measured(instrumentReading(a, scene.duration))) +
         '</span></div>' +
         '<div class="sc-compare">' +
         btn('side-b', 'ב׳', false, 'aria-label="להציג מדידה ב" aria-pressed="' + (side === 'b') + '"') +
         '<span>' +
-        esc(measured(scene.readout(b, scene.duration))) +
-        '</span></div>' +
+        esc(measured(instrumentReading(b, scene.duration))) +
+        '</span></div></div>' +
         btn('compare', 'השוואה בתנועה') +
         p(c.why) +
         (rec.mastered ? '<p class="sc-earned">✦ חותם חקר הושג בתחנה</p>' :
@@ -1234,7 +1264,7 @@ export function mountScience(root, api, area, scenes) {
     const at = paired ? compareT : frameTime();
     const setups = paired ? comparePair : [valuesForFrame()];
     drawingRows = setups.map((params, i) => {
-      const reading = scene.readout(params, at);
+      const reading = instrumentReading(params, at);
       const labels = diagramLabels(ctx => scene.draw(ctx, params, at, instrumentView))
         .filter(text => unitReadingParts(text, true).some(part => part.id));
       return (paired ? '<h3>' + (i ? 'מדידה ב׳' : 'מדידה א׳') + '</h3>' : '') +
@@ -1370,6 +1400,7 @@ export function mountScience(root, api, area, scenes) {
       return;
     }
     const returningToFirstReading = overlay === 'first-reading' && !which;
+    const returningToPrediction = overlay === 'hint' && !which && active()?.phase === 'predict';
     const returningToLessonComparison = teaching() && overlay === 'compare' && !which;
     stopCompare();
     if (active() && which && ['tune', 'predict'].includes(rec.run.phase)) rec.run.helped = true;
@@ -1379,6 +1410,7 @@ export function mountScience(root, api, area, scenes) {
     large = false;
     readPage = 0;
     render(true);
+    if (returningToPrediction) $('[data-sc="prediction-hint"]')?.focus({ preventScroll: true });
     if (returningToFirstReading) $('[data-sc="review-first"]')?.focus({ preventScroll: true });
     if (returningToLessonComparison) $('.sc-sides [data-sc="compare"]')?.focus({ preventScroll: true });
   }
@@ -1443,6 +1475,8 @@ export function mountScience(root, api, area, scenes) {
     const glossaryEntry = stationGlossary();
     const instructions = $('template[data-content]');
     if (instructions) markUnitText(instructions.content);
+    const question = $('.sc-prediction-prompt');
+    if (question) markUnitText(question);
     for (const caption of root.querySelectorAll('.sc-duet-card figcaption')) markUnitText(caption);
     if (glossaryEntry && instructions) markConcepts(instructions.content, glossaryEntry.terms, scienceConcepts);
     if (observedPaper) observer.unobserve(observedPaper);
@@ -1511,6 +1545,9 @@ export function mountScience(root, api, area, scenes) {
           b.setAttribute('aria-label', magnifiedReading ? 'חזרה לאיור השלם' : 'הגדלת אזור המדידה');
           b.textContent = magnifiedReading ? '↙' : '⌕';
           paint(true);
+          break;
+        case 'prediction-hint':
+          if (active()?.phase === 'predict') openNote('hint');
           break;
         case 'reading-clue':
         case 'reading-answer': {

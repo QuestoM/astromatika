@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { scienceUnits } from '../science-units.js';
+import { scienceTipPreview } from '../science-tip-previews.js';
+import { checkAnchoredPreview } from './science-tooltip-play.mjs';
 
-export async function checkUnitReadings(page, base) {
+export async function checkUnitReadings(page, base, touch) {
   await page.goto(new URL('#physics/thermal-particles', base).href);
   const app = page.locator('.sc-app');
   const card = page.locator('dialog.concept-card[open]');
@@ -9,15 +11,44 @@ export async function checkUnitReadings(page, base) {
   const close = card.locator('[data-concept-close]');
   const action = name => app.locator('[data-sc="' + name + '"]:visible').first();
   await trigger.waitFor();
-  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
   const open = async button => {
     if (touch) await button.tap();
     else await button.press('Enter');
-    assert.equal(await card.locator('.concept-copy').textContent(), 'מטרים בשנייה');
+    assert.equal(await card.locator('h2').innerText(), 'מטרים בשנייה');
+    assert.equal(await card.locator('.concept-copy').textContent(), scienceTipPreview('unit-speed'));
   };
+  const kelvin = app.locator('.sc-reading [data-unit=kelvin]');
+  const meaning = scienceTipPreview('unit-kelvin');
+  assert.ok(meaning.includes('טמפרטורה') || meaning.includes('חום'), 'Kelvin is explained beyond its name');
+  assert.ok(scienceTipPreview('unit-speed').length > 'מטרים בשנייה'.length, 'speed needs an explanation beyond expanding its abbreviation');
+  const conversion = /200\s*K\s*=\s*[−-]73\.15\s*°C/;
+  const normalized = value => value.replace(/[\u2066-\u2069]/g, '');
+  if (!touch) {
+    await kelvin.hover();
+    const tip = await checkAnchoredPreview(page, kelvin, meaning);
+    assert.match(normalized(await tip.locator('.concept-reading').innerText()), conversion);
+    // The readout sits at the bottom edge of the desktop instrument.
+    const bottomMargin = await kelvin.evaluate(n => innerHeight - n.getBoundingClientRect().bottom);
+    if ((await tip.boundingBox()).height > bottomMargin) assert.notEqual(await tip.getAttribute('data-side'), 'below');
+    await trigger.hover();
+    await checkAnchoredPreview(page, trigger, scienceTipPreview('unit-speed'));
+    const speedExample = normalized(await tip.locator('.concept-reading').innerText()).replace(/[,٬]/g, '');
+    assert.match(speedExample, /1116/);
+    await page.keyboard.press('Escape');
+  }
+  if (touch) await kelvin.tap();
+  else await kelvin.press('Enter');
+  await card.waitFor();
+  assert.equal(await card.locator('.concept-copy').innerText(), meaning);
+  assert.match(normalized(await card.locator('.concept-reading').innerText()), conversion);
+  assert.equal(await card.locator('[data-concept-listen]').getAttribute('aria-pressed'), 'false');
+  await card.locator('[data-concept-depth]').click();
+  assert.match(await card.locator('.concept-copy').innerText(), /273[.]15/);
+  if (touch) await close.tap();
+  else await close.click();
   await open(trigger);
   const listen = card.locator('[data-concept-listen]');
-  const src = await page.evaluate(() => new URL(AstroVoiceLines['unit-speed'].src, location.href).href);
+  const src = await page.evaluate(() => new URL(AstroVoiceLines['tip-unit-speed'].src, location.href).href);
   await Promise.all([page.waitForRequest(src), listen.click()]);
   await card.locator('[data-concept-depth]').click();
   assert.equal(await card.locator('.concept-copy').textContent(), scienceUnits.speed.more);
@@ -39,6 +70,13 @@ export async function checkUnitReadings(page, base) {
   await trigger.focus();
   await page.waitForFunction(node => node.isConnected && node === document.activeElement &&
     Number(document.querySelector('[data-scrub]')?.value) > 1, sameNode);
+  if (!touch) {
+    await trigger.hover();
+    await checkAnchoredPreview(page, trigger, scienceTipPreview('unit-speed'));
+    const elapsed = Number(await app.locator('[data-scrub]').inputValue());
+    await page.waitForFunction(value => Number(document.querySelector('[data-scrub]').value) > value, elapsed);
+    assert.equal(await page.evaluate(() => AstroVoice.active), false, 'passive hover plays no narration');
+  }
   await open(trigger);
   const t = await app.locator('[data-scrub]').inputValue();
   // Wait longer than the time it would take the scrubber to advance.
@@ -73,6 +111,7 @@ export async function checkUnitReadings(page, base) {
   await open(trigger);
   assert.ok(await card.locator('[data-concept-depth]').isHidden());
   assert.ok(await card.locator('nav').isHidden());
+  assert.ok(await card.locator('.concept-reading').isHidden(), 'independent predictions explain units without converting the answer');
   await close.click();
   const run = await page.evaluate(() => AstroAccounts.load('astromatika.physics.v1').scenes['thermal-particles'].run);
   assert.equal(run.guided, false);

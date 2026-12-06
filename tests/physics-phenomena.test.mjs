@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { beginMission, commitPrediction, finishComparison, prepared, sceneRecord } from '../science-engine.js';
 import {
   phenomenaScenes,
   ropeWave,
@@ -103,6 +104,57 @@ test('gas temperature changes molecular kinetic energy linearly and RMS speed by
     for (const t of [0, 0.12, 1.63, 7, 30]) {
       const p = particleAt(i, t, 600);
       assert.ok([p.x, p.y, p.z].every(axis => axis >= 0 && axis <= 1));
+    }
+  }
+});
+
+test('sealed helium population evidence counts the points sent to the renderer before and after heating', () => {
+  const scene = phenomenaScenes.find(scene => scene.id === 'thermal-particles');
+  const population = scene.challenges[3];
+  assert.deepEqual([population.setup.temperature, population.target.temperature], [200, 500]);
+  assert.ok(population.choices.every(choice => choice.includes('אטומים')));
+  const gradient = { addColorStop() {} };
+  const ctx = new Proxy({ createLinearGradient: () => gradient, createRadialGradient: () => gradient },
+    { get(obj, key) { return key in obj ? obj[key] : () => {}; } });
+  for (const settings of [population.setup, population.target]) {
+    let points;
+    scene.draw(ctx, settings, scene.duration, { gpu: { draw(positions) { points = positions; return {}; } } });
+    assert.equal(points.length, 36);
+    assert.match(population.resultReading(settings), new RegExp(settings.temperature + ' קלווין.*' + points.length + ' אטומי הליום'));
+    assert.doesNotMatch(scene.readout(settings, scene.duration), /אטומי הליום/);
+  }
+  const energy = scene.challenges[2];
+  assert.match(energy.resultReading(energy.setup), /פי 1$/);
+  assert.match(energy.resultReading(energy.target), /פי 2$/);
+});
+
+test('an older helium run resumes the current experiment without resetting a choice, credit, or unfinished adjustment', () => {
+  const scene = phenomenaScenes.find(scene => scene.id === 'thermal-particles');
+  for (const [phase, prior, resumed] of [
+    ['observe', 500, 200], ['tune', 300, 300], ['predict', 250, 500],
+    ['reveal', 250, 500], ['result', 250, 500],
+  ]) {
+    const record = sceneRecord({ discoveries: 1, clean: [0], attempts: 1,
+      run: { id: 'earlier-comparison', index: 3, phase, params: { temperature: prior },
+        answer: ['reveal', 'result'].includes(phase) ? 1 : null, t: scene.duration, scored: phase === 'result' } });
+    const run = beginMission(scene, record);
+    assert.equal(run.id, 'earlier-comparison');
+    assert.equal(run.phase, phase);
+    assert.equal(run.params.temperature, resumed);
+    assert.equal(record.discoveries, 1);
+    if (phase === 'tune') {
+      run.params.temperature = 500;
+      assert.ok(prepared(scene, run));
+    }
+    if (phase === 'predict') assert.ok(commitPrediction(scene, run, 1));
+    if (phase === 'reveal') {
+      assert.ok(finishComparison(scene, record));
+      assert.equal(record.history.at(-1).correct, true);
+      assert.equal(record.discoveries, 2);
+    }
+    if (phase === 'result') {
+      assert.equal(finishComparison(scene, record), false);
+      assert.equal(record.discoveries, 1);
     }
   }
 });

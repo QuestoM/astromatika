@@ -1,4 +1,5 @@
 import { scienceUnits } from './science-units.js';
+import { scienceQuantity } from './science-tip-previews.js';
 
 export const diagramReadingsVoice = {
   id: 'diagram-readings',
@@ -42,7 +43,7 @@ function unitButton(id, spelling) {
   button.dataset.unit = id;
   button.dir = /\p{Script=Hebrew}/u.test(spelling) ? 'rtl' : 'ltr';
   button.setAttribute('aria-haspopup', 'dialog');
-  button.setAttribute('aria-label', spelling + ' · ' + scienceUnits[id].brief);
+  button.setAttribute('aria-label', scienceUnits[id].brief + ' · הסבר על יחידת המידה');
   button.textContent = spelling;
   return button;
 }
@@ -53,17 +54,38 @@ function isolateNumbers(text) {
 
 function displayParts(value, bare = false) {
   const parts = unitReadingParts(value, bare);
+  for (let i = 1; i < parts.length; i++) {
+    if (parts[i].id) parts[i].value = adjoiningValue(parts[i - 1].text);
+  }
   for (const part of parts) if (!part.id) part.text = isolateNumbers(part.text);
   // Adjacent international symbols belong in the number's LTR run. Closing
   // it before the tappable % or °C would reverse the pair in an RTL sentence.
   for (let i = 1; i < parts.length; i++) {
     const unit = parts[i], previous = parts[i - 1];
-    if (!unit.id || /[א-ת]/u.test(unit.text) || !previous.text.endsWith('\u2069')) continue;
-    previous.text = previous.text.slice(0, -1);
+    if (!unit.id || /[א-ת]/u.test(unit.text) || !/\u2069\s*$/u.test(previous.text)) continue;
+    previous.text = previous.text.replace(/\u2069(\s*)$/u, '$1');
     if (parts[i + 1]) parts[i + 1].text = '\u2069' + parts[i + 1].text;
     else parts.push({text:'\u2069'});
   }
   return parts;
+}
+
+function adjoiningValue(text) {
+  const match = /([+−-]?\s*[\d.,]+)\s*$/u.exec(text);
+  if (!match) return null;
+  const prefix = text.slice(0, match.index).trimEnd();
+  const token = match[1].replace(/\s/gu, '');
+  if (/[/:×–—…±]$/u.test(prefix) || /\d\s*(?:[-−eE]|עד)$/u.test(prefix) ||
+      (/^[-+−]/u.test(token) && /\d$/u.test(prefix))) return null;
+  const quantity = scienceQuantity(token);
+  if (quantity === null) return null;
+  return /מינוס$/u.test(prefix) ? -Math.abs(quantity) : quantity;
+}
+
+function setQuantity(button, value) {
+  if (value == null) delete button.dataset.value;
+  else if (button.dataset.value !== String(value)) button.dataset.value = value;
+  return button;
 }
 
 // Preserve the actual button nodes when the digits around them change. A tap,
@@ -84,6 +106,7 @@ export function writeUnitReading(container, value) {
     let node;
     if (part.id) {
       node = keep.get(part.id + ':' + part.text)?.shift() || unitButton(part.id, part.text);
+      setQuantity(node, part.value);
     } else {
       node = current?.nodeType === Node.TEXT_NODE ? current : document.createTextNode('');
       if (node.data !== part.text) node.data = part.text;
@@ -107,7 +130,9 @@ export function markUnitText(container) {
     const parts = displayParts(text.data, !!text.parentElement?.closest('[data-drawing-row]'));
     if (!parts.some(part => part.id)) continue;
     const fragment = document.createDocumentFragment();
-    for (const part of parts) fragment.append(part.id ? unitButton(part.id, part.text) : part.text);
+    for (const part of parts) {
+      fragment.append(part.id ? setQuantity(unitButton(part.id, part.text), part.value) : part.text);
+    }
     text.replaceWith(fragment);
   }
 }
