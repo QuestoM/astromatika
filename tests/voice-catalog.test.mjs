@@ -7,6 +7,7 @@ import { astronomyLessons, scienceLessons } from '../science-lessons.js';
 import { science } from '../science-tracks.js';
 import { scienceVoice } from '../science-narration.js';
 import { scienceFieldNotes, scienceFieldVoiceLines } from '../science-field-notes.js';
+import { scienceConcepts, scienceConceptVoiceLines } from '../science-glossary.js';
 import { scienceVoyages, scienceVoyageVoiceLines } from '../science-voyages.js';
 import { knowledgeFirstVoiceLines } from '../knowledge-first.js';
 import { clockDialVoices } from '../clock-dial.js';
@@ -88,6 +89,19 @@ test('every science tour step is recorded for the right guide', () => {
       assert.equal(clip?.text, lesson[phase], scene + ' ' + phase);
       assert.equal(clip.speaker, Object.hasOwn(astronomyLessons, scene) ? 'lyra' : 'nitza');
     }
+  }
+});
+
+test('every physics glossary term and its expanded explanation have their own matching recording', () => {
+  const canonical = new Map(scienceConceptVoiceLines.map(line => [line.id, line]));
+  for (const [term, entry] of Object.entries(scienceConcepts)) {
+    const id = 'concept-' + term;
+    for (const [key, text] of [[id, entry.label + '. ' + entry.brief], [id + '-more', entry.more]]) {
+      const expected = { id: key, speaker: 'nitza', text };
+      assert.deepEqual(canonical.get(key), expected);
+      assertRecording(expected);
+    }
+    assert.notEqual(lines[id].src, lines[id + '-more'].src);
   }
 });
 

@@ -267,64 +267,92 @@ function drawForce(ctx, p, t) {
     drawSled(ctx, left + d * scale, row.y, row.mass, row.force, row.color);
   }
 }
-function drawDrop(ctx, p, t) {
-  sky(ctx, '#272e4c', '#233c4b');
-  const floor = 300,
-    scale = 69;
-  const lanes = [
-    { x: 257, name: 'דף שטוח', k: drag.flat },
-    { x: 526, name: 'דף מקומט', k: drag.compact },
-  ];
-  for (const [i, lane] of lanes.entries()) {
-    const sample = dropSample(p.height, p.air ? lane.k : 0, t),
-      x = lane.x,
-      y = floor - sample.height * scale;
-    roundBox(ctx, x - 89, 75, 178, 235, 15, '#314a5f', '#7596a4');
-    line(ctx, x - 62, 86, x - 62, 288, '#56738a', 3);
-    for (let j = 0; j <= 3; j++) {
-      const mark = floor - j * scale;
-      line(ctx, x + 62, mark, x + 71, mark, '#c3d2dc', 2);
-      text(ctx, String(j), x + 52, mark - 1, '#c6d4de', 14);
-    }
-    line(ctx, x - 72, floor, x + 72, floor, '#e3bc89', 4);
-    const release = floor - p.height * scale;
-    ctx.save();
-    ctx.setLineDash([6, 7]);
-    line(ctx, x - 58, release, x + 28, release, '#a3c6d3', 1);
-    ctx.restore();
-    if (i === 0) {
-      shape(
-        ctx,
-        [
-          [x - 39, y - 8],
-          [x + 18, y - 13],
-          [x + 39, y - 6],
-          [x - 20, y - 1],
-        ],
-        '#f5dca2',
-        '#9d7654',
-      );
-      line(ctx, x - 22, y - 7, x + 16, y - 10, '#cdab72', 1);
-    } else {
-      shape(
-        ctx,
-        [
-          [x - 10, y - 9],
-          [x - 6, y - 18],
-          [x + 3, y - 19],
-          [x + 11, y - 11],
-          [x + 6, y - 2],
-          [x - 3, y - 1],
-        ],
-        '#f5dca2',
-        '#9d7654',
-      );
-      line(ctx, x - 6, y - 14, x + 4, y - 9, '#bb9361', 2);
-    }
-    text(ctx, lane.name, x, 50, ink, 24);
-    text(ctx, number(Math.min(t, sample.impactTime)) + ' s', x, 347, sample.landed ? gold : ink, 22);
+const dropFloor = 310, dropMeters = 57.5, traceStep = 0.2;
+const dropY = height => dropFloor - height * dropMeters;
+const paperLanes = [
+  { x: 253, flat: true, label: 'דף שטוח', k: drag.flat },
+  { x: 538, flat: false, label: 'דף מקומט', k: drag.compact },
+];
+
+function drawFallingPaper(ctx, lane, y) {
+  ctx.save();
+  ctx.translate(lane.x, y);
+  // The lowest point of each silhouette is exactly (x, 0) or on its baseline.
+  // The same ink diamond, ruling and warm paper appear on both forms.
+  if (lane.flat) {
+    shape(ctx, [[-66,-19], [32,-30], [68,-13], [-34,0]], '#fff1bb', '#886941');
+    shape(ctx, [[-34,0], [68,-13], [32,-30], [43,-16]], '#ecd298');
+    for (let row = 0; row < 3; row++)
+      line(ctx, -48+row*8, -18+row*4, 24+row*8, -26+row*4, '#87b9bd', 1.5);
+    line(ctx, -32,-22, -5,-5, '#d7886e', 2);
+    shape(ctx, [[-3,-21], [5,-25], [14,-22], [6,-17]], '#167e83');
+  } else {
+    shape(ctx, [[-30,-15], [-27,-29], [-11,-41], [3,-42], [19,-37],
+      [31,-20], [26,-9], [10,-2], [-7,0], [-21,-6]], '#ffedb3', '#886941');
+    shape(ctx, [[-27,-29], [-11,-41], [-6,-24], [-19,-18]], '#fff9d9');
+    shape(ctx, [[-19,-18], [-6,-24], [3,-14], [-7,0]], '#d6b677');
+    shape(ctx, [[-6,-24], [3,-42], [18,-33], [10,-22]], '#ead19a');
+    shape(ctx, [[3,-14], [19,-29], [31,-20], [26,-9], [10,-2]], '#ddbf84');
+    line(ctx, -20,-28,-11,-31, '#82b4b7', 2);
+    line(ctx, 14,-15,24,-18, '#82b4b7', 2);
+    line(ctx, -17,-13,-9,-7, '#ce866c', 2);
+    shape(ctx, [[-6,-25], [0,-30], [8,-26], [2,-19]], '#167e83');
   }
-  text(ctx, p.air ? 'יש אוויר' : 'ריק', 678, 116, p.air ? mint : muted, 23);
+  ctx.restore();
+}
+
+function drawDrop(ctx, p, t) {
+  sky(ctx, '#172e45', '#142637');
+  const glass = ctx.createLinearGradient(0, 65, 0, dropFloor);
+  glass.addColorStop(0, '#28485c');
+  glass.addColorStop(0.55, '#1c3b50');
+  glass.addColorStop(1, '#183347');
+  roundBox(ctx, 12, 6, 776, 387, 22, '#244355', '#71949a');
+  roundBox(ctx, 21, 57, 758, 272, 14, glass, '#92b8bb');
+  for (const x of [28, 772])
+    for (const y of [20, 378]) {
+      dot(ctx, x, y, 4, '#90a8a8');
+      line(ctx, x-2, y+1, x+2, y-1, '#385862', 1.5);
+    }
+  const airLabel = p.air ? 'בתא יש אוויר' : 'תא ריק מאוויר';
+  roundBox(ctx, 486, 13, 264, 37, 14, p.air ? '#345d60' : '#35465e');
+  text(ctx, airLabel, 617, 32, '#f2fae8', 30);
+  text(ctx, 'מאז השחרור  ' + t.toFixed(2) + ' שנ׳', 266, 32, '#fff4ce', 31);
+
+  line(ctx, 395, 63, 395, dropFloor, '#51707b', 2);
+  for (let half = 0; half <= 6; half++) {
+    const y = dropY(half / 2);
+    line(ctx, 83, y, half % 2 ? 98 : 757, y, half % 2 ? '#88a4a7' : '#486978', half % 2 ? 2 : 1.5);
+    if (half % 2 === 0) text(ctx, (half / 2) + ' מ׳', 55, y, '#eef7ee', 31);
+  }
+  const release = dropY(p.height);
+  ctx.save();
+  ctx.setLineDash([9, 8]);
+  line(ctx, 98, release, 675, release, '#efba75', 2);
+  ctx.restore();
+  text(ctx, 'שחרור', 718, release, '#ffce88', 26);
+  line(ctx, 90, dropFloor+4, 759, dropFloor+4, '#111f2e', 9);
+  line(ctx, 90, dropFloor, 759, dropFloor, '#edc583', 4);
+  text(ctx, 'רצפה', 718, dropFloor-15, '#ffda9a', 26);
+
+  for (const lane of paperLanes) {
+    const k = p.air ? lane.k : 0;
+    const sample = dropSample(p.height, k, t);
+    text(ctx, lane.label + ' · 5 גרם', lane.x, 81, ink, 31);
+    // A strobe records the same instants in both lanes. After impact the
+    // timer stops and no further dots accumulate at the floor.
+    for (let i = 1; i * traceStep <= t + 1e-8 && i * traceStep < sample.impactTime; i++) {
+      const mark = dropSample(p.height, k, i * traceStep);
+      dot(ctx, lane.x, dropY(mark.height), 5, '#c0e6db');
+    }
+    const shadow = lane.flat ? 55 : 24;
+    const closeness = 1 - sample.height / 3;
+    line(ctx, lane.x-shadow*closeness, dropFloor+2, lane.x+shadow*closeness, dropFloor+2, '#ab8d63', 4);
+    drawFallingPaper(ctx, lane, dropY(sample.height));
+    roundBox(ctx, lane.x-118, 337, 236, 46, 12, '#162c3c', sample.landed ? '#a7d7b4' : '#567384');
+    const timer = sample.landed ? sample.impactTime.toFixed(2) + ' שנ׳' : '—';
+    text(ctx, 'נחיתה  ' + timer, lane.x, 361, sample.landed ? '#c1efd0' : '#cad6d6', 31);
+  }
 }
 
 const rampX = 85,

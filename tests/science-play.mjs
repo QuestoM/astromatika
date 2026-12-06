@@ -139,6 +139,9 @@ export async function checkScience(browser, base) {
       assert.equal(await action('lesson-run').innerText(), 'נבדוק מה השתנה');
       assert.equal(unisolate(await page.locator('.sc-reading').innerText()), scene.readout(target.b, scene.duration));
     }
+    const dialBeforeReview = (await record(area, scene.id)).lesson;
+    await reviewObservation(scene, target.a);
+    assert.deepEqual((await record(area, scene.id)).lesson, dialBeforeReview, 'Review preserves the adjusted instrument and lesson');
     await action('lesson-run').click();
     await phase('check').waitFor();
     const observation = scienceFieldNotes[scene.id];
@@ -166,6 +169,18 @@ export async function checkScience(browser, base) {
     await action('play').waitFor();
     const resumed = (await record(area, scene.id)).run;
     assert.deepEqual(resumed, { ...mission, helped: true }, 'Requested coaching preserves the mission checkpoint');
+  }
+  async function reviewObservation(scene, baseline) {
+    await action('review-first').click();
+    const scrub = page.locator('[data-compare-time]');
+    assert.ok(await scrub.evaluate(el => document.activeElement === el));
+    assert.equal(await page.locator('[data-duet]').count(), 1, 'Only the measurement already made is visible');
+    await page.keyboard.press('Home');
+    await action('compare-play').click();
+    assert.equal(unisolate(await page.locator('[data-duet-value="0"]').innerText()), scene.readout(baseline, scene.duration / 4));
+    await fits();
+    await page.keyboard.press('Escape');
+    assert.ok(await action('review-first').evaluate(el => document.activeElement === el));
   }
   async function compareAt(scene, a, b) {
     await page.locator('[data-duet="0"]').waitFor();
@@ -227,6 +242,10 @@ export async function checkScience(browser, base) {
         await page.reload();
         await action('answer').waitFor();
         assert.equal((await record('astronomy', moon.id)).run.index, entry.run.index);
+      }
+      if (step === 'clean' && !entry.run.helped) {
+        await reviewObservation(moon, model.a);
+        assert.deepEqual((await record('astronomy', moon.id)).run, entry.run, 'Looking back at evidence keeps independent credit');
       }
       if (step === 'hint') {
         await openTool('רמז למשימה');

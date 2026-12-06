@@ -80,7 +80,7 @@
     // can use the device's Hebrew reader. Never read values from inputs or player profiles.
     const voice = hebrewVoice();
     const text = context.text || exact?.text;
-    const playable = guide ? fallback || exact : exact?.src ? exact : (!voice || !text ? fallback : null);
+    const playable = guide ? fallback || exact : exact?.src ? exact : (!context.exactOnly && (!voice || !text) ? fallback : null);
     function speak() {
       if (epoch !== token || muted || utterance) return;
       if (!voice || !text || !window.SpeechSynthesisUtterance) {
@@ -225,13 +225,13 @@
     if (muted) mute(false);
     play();
   }
-  function refresh() {
+  function refresh(allowAutoplay = true) {
     const next = [...layers.values()].at(-1) || page;
-    if (['id','text','speaker','guideId','recordingId','silent','auto'].every(k => next[k] === current[k])) return;
+    if (['id','text','speaker','guideId','recordingId','silent','auto','exactOnly'].every(k => next[k] === current[k])) return;
     stop();
     current = next;
     changed();
-    if (follow && !muted && !current.silent && current.auto !== false && !document.hidden)
+    if (allowAutoplay && follow && !muted && !current.silent && current.auto !== false && !document.hidden)
       timer = setTimeout(play, 350);
   }
   function setNarration(context, owner) {
@@ -240,9 +240,9 @@
     else page = next;
     refresh();
   }
-  function clearLayer(owner) {
+  function clearLayer(owner, {allowAutoplay = true} = {}) {
     layers.delete(owner);
-    refresh();
+    refresh(allowAutoplay);
   }
   function setFollow(value) {
     follow = Boolean(value);
@@ -323,6 +323,7 @@
   window.AstroVoice = Object.freeze({
     setNarration, clearLayer, stop, play, tryAside, playEnglish, setFollow, speakerFor: area => areas[area] || 'kepler',
     get muted() { return muted; }, get follow() { return follow; },
+    get active() { return active; }, get notice() { return notice; },
   });
   window.addEventListener('storage', (e) => {
     if (e.key === muteKey || e.key === null) mute(stored(muteKey), false);

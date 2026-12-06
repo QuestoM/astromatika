@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { physicsAccess, physicsLevelFor, physicsLevels } from '../physics-progression.js';
 import { sceneRecord } from '../science-engine.js';
-import { science } from '../science-tracks.js';
+import { science, scienceTracks } from '../science-tracks.js';
 import { mergeProgressKey } from '../progress-merge.js';
 
 test('five starter experiments span the topics and every later threshold can be earned before it', () => {
@@ -30,10 +30,13 @@ test('five starter experiments span the topics and every later threshold can be 
   assert.ok(ids.every(physicsAccess(records).available));
 });
 
-test('old work can resume at its own station while empty or unrelated records confer no seals', () => {
+test('only earned seals grant access while old checkpoints survive until their chapter opens', () => {
   for (const progress of [{lesson:{phase:'change'}}, {free:{params:{},t:0}}, {run:{phase:'predict'}}, {mastered:true}, {discoveries:2}, {clean:[1]}, {reference:{}}]) {
     const access = physicsAccess({photons: progress, collision: sceneRecord(), unknown:{mastered:true}});
-    assert.ok(access.available('photons'));
+    assert.equal(access.available('photons'), false);
+    const profile = {last:'photons', lastMode:'mission', scenes:{photons:progress}};
+    assert.equal(scienceTracks.physics.resumeHref(profile), '#physics');
+    assert.equal(scienceTracks.physics.summary(profile).resume, false);
     assert.equal(access.seals, Number(!!progress.mastered));
     assert.equal(access.available('collision'), false);
   }
@@ -43,6 +46,7 @@ test('old work can resume at its own station while empty or unrelated records co
   const access = physicsAccess(merged.scenes);
   assert.equal(access.seals,3);
   assert.ok(access.available('mixing-cups'));
-  assert.ok(access.available('photons'));
+  assert.equal(access.available('photons'), false);
+  assert.equal(merged.scenes.photons.lesson.phase, 'change');
   assert.equal(access.available('collision'),false);
 });

@@ -19,7 +19,10 @@ export async function checkPhysicsUnlock(a, b, base) {
   await a.goBack();
   await a.locator('[data-chapter="2"]').click();
   await a.locator('[data-journey-stations][href="#physics/map/2/stations"]').click();
-  await a.locator('[data-station=free-fall].sc-locked').click();
+  const locked = a.locator('[data-station=free-fall][aria-disabled=true]');
+  await locked.waitFor();
+  assert.equal(await locked.getAttribute('href'), null);
+  await a.goto(base + '/#physics/free-fall');
   await phase(a, 'locked').waitFor();
   await b.goto(direct);
   await phase(b, 'locked').waitFor();
@@ -45,6 +48,13 @@ export async function checkPhysicsUnlock(a, b, base) {
     if (i < 2) await action(a, 'next').click();
   }
   assert.equal((await record(a,'inertia')).run.openedLevelAt,1);
+  const receipt = a.locator('.sc-unlock-receipt');
+  assert.equal(await receipt.getAttribute('href'), '#physics/map/2');
+  assert.equal(await receipt.getAttribute('data-new-unlock'), '');
+  assert.equal(await receipt.locator('span').evaluate(el => getComputedStyle(el).animationName), 'none');
+  await a.reload();
+  await receipt.waitFor();
+  assert.equal(await receipt.getAttribute('data-new-unlock'), null);
   await a.evaluate(() => AstroAccounts.sync());
   await b.evaluate(() => AstroAccounts.sync());
   await phase(b, 'lesson-intro').waitFor();
@@ -59,18 +69,20 @@ export async function checkPhysicsUnlock(a, b, base) {
   await b.goto(base + '/#physics/collision');
   await phase(b, 'locked').waitFor();
   assert.equal(await record(b,'collision'),undefined);
-  // A pre-levels profile may have been adjusting a later instrument. Its own
-  // checkpoint can resume while its neighbours still need the usual seals.
+  // Visiting, reloading or adding a route suffix cannot turn an old checkpoint into an unlock.
   const oldScene = (await science.physics.load()).find(s => s.id === 'collision');
   const params = scenario(oldScene, {index:0}).a;
   await b.evaluate(([key, params]) => {
     const doc = AstroAccounts.load(key);
     AstroAccounts.save(key, { ...doc, scenes:{...doc.scenes, collision:{free:{params,t:1}}} });
   }, [key,params]);
-  await b.reload();
-  await phase(b, 'free').waitFor();
-  await b.locator('.sc-instrument').waitFor();
-  assert.equal((await record(b,'collision')).free.t, 1);
+  for (const suffix of ['', '/mission', '/mission/next']) {
+    await b.goto(base + '/#physics/collision' + suffix);
+    await b.reload();
+    await phase(b, 'locked').waitFor();
+    assert.equal(await b.locator('.sc-instrument').count(), 0);
+    assert.equal((await record(b,'collision')).free.t, 1);
+  }
   await b.goto(base + '/#physics/photons');
   await phase(b, 'locked').waitFor();
 

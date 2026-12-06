@@ -1,3 +1,4 @@
+import { checkConceptHelp } from './science-concepts-play.mjs';
 import { checkScienceJourneys } from './science-journey-play.mjs';
 import { scienceFieldNotes } from '../science-field-notes.js';
 import { checkTimesRoom } from './times-play.mjs';
@@ -31,7 +32,7 @@ const fileTypes = {
 async function serve() {
   const server = createServer(withSignedInAccounts(async (req, res) => {
     const name = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
-    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|journeys|crew-gestures|vendor\/fflate)\/)?)?[\w.-]+$/.test(name)) {
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|journeys|crew-gestures|vendor\/(?:fflate|ogl))\/)?)?[\w.-]+$/.test(name)) {
       res.writeHead(404).end();
       return;
     }
@@ -371,13 +372,17 @@ async function science(page, base, portrait, landscape, chromiumTouch) {
   await fits(page, 'physics atlas');
   await tap(page, '[data-chapter="2"]');
   await tap(page, '[data-journey-stations][href="#physics/map/2/stations"]');
-  await tap(page, '[data-station="free-fall"]');
+  const lockedStation = page.locator('[data-station="free-fall"][aria-disabled="true"]');
+  await lockedStation.waitFor();
+  assert.equal(await lockedStation.getAttribute('href'), null);
+  await page.goto(base + '#physics/free-fall');
   await page.locator('.sc-app[data-phase="locked"]').waitFor();
   await fits(page, 'locked physics station');
   await page.setViewportSize(landscape);
   await fits(page, 'locked physics station in landscape');
   await tap(page, '.sc-station-head a');
   await page.setViewportSize(portrait);
+  await tap(page, '[data-journey-unlock][href="#physics/map/1"]');
   await tap(page, '[data-journey-launch][href="#physics/inertia"]');
   await fits(page, 'guided tour introduction');
   await tap(page, '[data-sc=lesson-skip]');
@@ -519,6 +524,7 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
       morse: () => morse(page, base, portrait, landscape, engine === chromium),
       research: () => research(page, base, portrait, landscape),
       vocabulary: () => checkVocabulary(browser, base, descriptor),
+      conceptHelp: () => checkConceptHelp(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
       scienceJourneys: () => checkScienceJourneys(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
       science: () => science(page, base, portrait, landscape, engine === chromium),
       book: () => book(page, base),

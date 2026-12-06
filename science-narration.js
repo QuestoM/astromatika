@@ -35,6 +35,7 @@ export function scienceVoice({ area, scene, book, notebookScene, overlay, lesson
   const stationId = area + '-' + scene.id;
   if (overlay === 'model') return authored(stationId + '-model', spokenMeasurement(ideas[scene.id] + ' ' + scene.modelNote));
   if (overlay === 'fact') return authored(stationId + '-fact', scene.fact.text);
+  if (overlay === 'first-reading') return line('measurement-review', false);
   if (overlay === 'compare') return line('compare');
   const challenge = run && scene.challenges[run.index];
   if (overlay === 'hint' && challenge) {

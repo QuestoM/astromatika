@@ -1,3 +1,5 @@
+import { createThermalView, drawGas, heliumGas } from './physics-thermal.js';
+export { heliumGas, particleAt } from './physics-thermal.js';
 import { sky, orb, arrow, text, line, roundBox } from './space-art.js';
 
 // Models use SI units. Canvas coordinates and illustrative particle speeds are kept separate.
@@ -5,9 +7,6 @@ const TAU = 2 * Math.PI;
 const DEG = Math.PI / 180;
 const WATER_DENSITY = 1000;
 const GRAVITY = 9.81;
-const BOLTZMANN = 1.380649e-23;
-const GAS_CONSTANT = 8.314462618;
-const HELIUM_MOLAR_MASS = 0.004002602;
 const COULOMB = 8.9875517923e9;
 
 export function ropeWave(frequency, x, t, speed = 2.4) {
@@ -64,13 +63,6 @@ export function compassField(current, distance = 0.02) {
     north,
     magnitude: Math.hypot(east, north),
     bearing: Math.atan2(east, north) / DEG,
-  };
-}
-
-export function heliumGas(temperature) {
-  return {
-    meanKineticEnergy: 1.5 * BOLTZMANN * temperature,
-    rmsSpeed: Math.sqrt((3 * GAS_CONSTANT * temperature) / HELIUM_MOLAR_MASS),
   };
 }
 
@@ -386,69 +378,6 @@ function drawCompass(ctx, p) {
   arrow(ctx, 112, 187, 112, 104, peach, 4);
   text(ctx, 'צפון', 112, 78, chalk, 24);
   text(ctx, p.current === 0 ? 'אין זרם' : p.current > 0 ? 'זרם אלייך' : 'זרם פנימה', wx, 365, peach, 22);
-}
-function reflectPosition(n) {
-  const r = ((n % 2) + 2) % 2;
-  return r <= 1 ? r : 2 - r;
-}
-function noise(i, k) {
-  const a = Math.sin((i + 1) * 12.9898 + k * 31.317) * 43758.5453;
-  return a - Math.floor(a);
-}
-// Sample the three Cartesian velocity components of an ideal gas. Remove bulk
-// drift and normalize this finite ensemble so its RMS speed equals the readout.
-const thermalCloud = Array.from({ length: 36 }, (_, i) =>
-  [0, 1, 2].map(
-    (axis) =>
-      Math.sqrt(-2 * Math.log(Math.max(Number.EPSILON, noise(i, 6 + 2 * axis)))) *
-      Math.cos(TAU * noise(i, 7 + 2 * axis)),
-  ),
-);
-for (let axis = 0; axis < 3; axis++) {
-  const drift = thermalCloud.reduce((sum, v) => sum + v[axis], 0) / thermalCloud.length;
-  for (const v of thermalCloud) v[axis] -= drift;
-}
-const ensembleRms = Math.sqrt(
-  thermalCloud.reduce((sum, v) => sum + v.reduce((n, c) => n + c * c, 0), 0) / thermalCloud.length,
-);
-export function particleAt(i, t, temperature) {
-  const v = thermalCloud[i],
-    scale = heliumGas(temperature).rmsSpeed / ensembleRms;
-  const xRate = v[0] * scale * 0.00018,
-    yRate = v[1] * scale * 0.00018 * (468 / 211);
-  return {
-    x: reflectPosition(noise(i, 3) + t * xRate),
-    y: reflectPosition(noise(i, 4) + t * yRate),
-    speed: Math.hypot(...v) * scale,
-  };
-}
-function drawGas(ctx, p, t) {
-  sky(ctx, '#1b2e43', '#303d55');
-  const x = 119,
-    y = 62,
-    w = 498,
-    h = 241;
-  roundBox(ctx, x, y, w, h, 20, '#253b51', '#a1bfd0');
-  roundBox(ctx, x + 7, y + 7, w - 14, h - 14, 15, '#142e40', '#708b9a');
-  for (let i = 0; i < 36; i++) {
-    const b = particleAt(i, t, p.temperature),
-      xx = x + 15 + b.x * (w - 30),
-      yy = y + 15 + b.y * (h - 30);
-    if (i === 0) {
-      const prev = particleAt(i, Math.max(0, t - 0.1), p.temperature);
-      line(ctx, x + 15 + prev.x * (w - 30), y + 15 + prev.y * (h - 30), xx, yy, '#ffb88175', 5);
-    }
-    circle(ctx, xx, yy, i === 0 ? 7 : 4.4, i === 0 ? peach : mint);
-  }
-  const tx = 680,
-    base = y + h - 18,
-    high = y + 24,
-    f = (p.temperature - 100) / 500;
-  roundBox(ctx, tx - 10, high - 8, 20, base - high + 12, 8, '#1b2736', '#b4c5ce');
-  line(ctx, tx, base, tx, base - f * (base - high), peach, 7);
-  circle(ctx, tx, base + 8, 15, peach, '#e7d6c6', 2);
-  text(ctx, p.temperature + ' K', tx, 350, chalk, 23);
-  text(ctx, 'הליום בכלי סגור', 361, 351, dim, 23);
 }
 const liquidNames = ['מים', 'שמן'];
 function drawPressure(ctx, p) {
@@ -976,22 +905,24 @@ export const phenomenaScenes = [
     id: 'thermal-particles',
     title: 'תא החלקיקים',
     concept: 'טמפרטורה ותנועה',
-    intro: 'שני את טמפרטורת ההליום ועקבי אחרי תנועת האטומים באותו כלי.',
+    intro: 'געי באטום כדי לעקוב אחריו. שני את הטמפרטורה והשווי את אורך השובל הכתום באותו פרק זמן.',
     controls: [
       { id: 'temperature', label: 'טמפרטורה', min: 100, max: 600, step: 50, value: 300, unit: 'K' },
     ],
     duration: 7,
     draw: drawGas,
+    createView: createThermalView,
     gesture(x, y) {
-      const base = 285,
-        high = 86;
+      if (x < 638 / 800 || x > 725 / 800) return {};
+      const base = 264,
+        high = 67;
       return { temperature: snap(100 + (500 * (base - y * 400)) / (base - high), 100, 600, 50) };
     },
     readout(p) {
       return (
         'טמפרטורה ' +
         p.temperature +
-        ' קלווין · מהירות אופיינית ' +
+        ' קלווין (' + Number((p.temperature - 273.15).toFixed(2)) + ' °C) · מהירות אופיינית ' +
         Math.round(heliumGas(p.temperature).rmsSpeed) +
         ' מ׳/שנ׳'
       );
@@ -1001,7 +932,7 @@ export const phenomenaScenes = [
       '13-4-kinetic-theory-atomic-and-molecular-explanation-of-pressure-and-temperature',
     ),
     modelNote:
-      'אותו מספר אטומי הליום בנפח קבוע. מהירות אופיינית היא שורש ממוצע ריבועי המהירויות. ההמחשה דו־ממדית ומואטת, עם החזרות אלסטיות בקירות.',
+      'בכלי סגור נעים 36 אטומי הליום בשלושה ממדים. האטומים מוגדלים והתנועה מואטת. השובל הכתום מראה את חצי השנייה האחרונה בשעון ההדמיה. בדגם האטומים מוחזרים מדופנות הכלי. המהירות האופיינית מחושבת לכל הקבוצה משורש ממוצע ריבועי המהירויות.',
     challenges: [
       challenge(
         { temperature: 200 },
