@@ -947,7 +947,7 @@
 @container science (max-width:760px) and (max-aspect-ratio:1.29) {
   .sc-bench:not(.sc-theater) { grid-template-rows: auto minmax(0, 1fr); }
   .sc-bench:not(.sc-theater) > .sc-display .sc-view { flex: none; width: 100%; aspect-ratio: 2; }
-  .sc-bench:not(.sc-theater) .sc-display:has(.sc-capture) {
+  .sc-bench:not(.sc-theater, .sc-task-only) .sc-display:has(.sc-capture) {
     display: grid;
     grid-template: 'glass glass' auto 'caption caption' auto 'scrub camera' auto / minmax(0,1fr) auto;
   }

@@ -491,6 +491,26 @@ async function science(page, base, portrait, landscape, chromiumTouch) {
   await tap(page, '[data-sc="enlarge"]');
   await tap(page, '[data-sc="lesson-replay"]');
   await page.locator('[data-phase="lesson-intro"]').waitFor();
+
+  // Two full control groups plus a long sensor caption exceed the shortest
+  // portrait. Both knobs must still receive an actual tap in the adjustment view.
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.goto(base + '#astronomy/transit');
+  await tap(page, '[data-sc=lesson-skip]');
+  await page.locator('[data-phase=free]').waitFor();
+  for (const id of ['radius', 'impact']) {
+    const knob = await findOnPages(page, '.sc-visible [data-param="' + id + '"]', '[data-sc=read-next]');
+    await afterLayout(page);
+    const reachable = await knob.evaluate(input => {
+      const { x, y, width, height } = input.getBoundingClientRect();
+      return input === document.elementFromPoint(x + width / 2, y + height / 2);
+    });
+    assert.ok(reachable, 'free transit knob is covered: ' + id);
+    const initial = await knob.inputValue();
+    await knob.tap();
+    assert.notEqual(await knob.inputValue(), initial, 'touch did not adjust ' + id);
+  }
+  await page.setViewportSize(portrait);
 }
 async function book(page, base) {
   await page.goto(base + 'brand.html#science');
