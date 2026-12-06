@@ -188,7 +188,7 @@ export async function checkGuidedJourney(desktop, phone, base) {
   await mute(desktop, false);
   const worlds = desktop.locator('.home-worlds [data-home-world]');
   const physicsWorld = desktop.locator('[data-home-world="physics"][href="#physics"]');
-  await desktop.locator('.home-worlds [tabindex="0"]').focus();
+  await desktop.locator('.home-worlds [data-home-world][aria-current="true"]').focus();
   for (let i = 0, count = await worlds.count(); i < count; i++) {
     if (await physicsWorld.evaluate(el => el === document.activeElement)) break;
     await desktop.keyboard.press('ArrowLeft');
