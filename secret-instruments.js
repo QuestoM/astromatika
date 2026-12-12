@@ -1,4 +1,4 @@
-// Each instrument owns only its transient play state. Discovery persistence lives in the academy.
+// A hidden instrument keeps its state only while its experiment is open.
 function el(tag, cls, text) {
   const item = document.createElement(tag);
   if (cls) item.className = cls;
@@ -12,6 +12,33 @@ function key(text, cls, action) {
   return button;
 }
 function pressed(button, value) { button.setAttribute('aria-pressed', String(value)); }
+
+// Animate the piece between the two real controls. The end state is applied
+// immediately, so input, keyboard focus and the quiet version never wait.
+function movePiece(origin, target, text, style) {
+  if (!origin || !target || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const board = target.closest('.ss-board');
+  if (!board || !board.animate) return;
+  const start = origin.getBoundingClientRect();
+  const end = target.getBoundingClientRect();
+  const bounds = board.getBoundingClientRect();
+  if (!start.width || !end.width) return;
+  const x = start.x + start.width / 2 - bounds.x;
+  const y = start.y + start.height / 2 - bounds.y;
+  const dx = end.x + end.width / 2 - bounds.x - x;
+  const dy = end.y + end.height / 2 - bounds.y - y;
+  const piece = el('i', 'ss-travelling ss-travelling-'+style, text);
+  piece.setAttribute('aria-hidden','true');
+  piece.style.left = x+'px';
+  piece.style.top = y+'px';
+  board.append(piece);
+  const travel = piece.animate([
+    { transform:'translate(-50%, -50%) scale(.7)', opacity:0.8 },
+    { transform:'translate(calc(-50% + '+dx*.5+'px),calc(-50% + '+(dy*.5-10)+'px))',opacity:1 },
+    { transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.82)',opacity:0 },
+  ],{duration:360,easing:'ease-out'});
+  travel.onfinish = travel.oncancel = () => piece.remove();
+}
 
 function mirror(secret, board, controls, say, finish) {
   const grid = el('div', 'ss-seal');
@@ -34,6 +61,10 @@ function mirror(secret, board, controls, say, finish) {
           const on = cell.dataset.on === 'false';
           cell.dataset.on = String(on);
           pressed(cell, on);
+          if (on) {
+            const source = grid.children[row * 4 + 3 - col];
+            if (source.dataset.on === 'true') movePiece(source,cell,'','ink');
+          }
           say('');
         };
         choices.push(cell);
@@ -142,6 +173,7 @@ function echo(secret, board, controls, say, finish) {
     pad.onclick = () => {
       clear(); window.AstroVoice?.stop(); tone(n);
       if (secret.sequence[step] !== n) { say('בסימן ' + (step + 1) + ' חפשי את הצליל ה' + sounds[secret.sequence[step]].name + '.'); return; }
+      movePiece(pad,notes[step],sounds[n].glyph,'note');
       notes[step++].classList.add('ss-entered');
       if (step === notes.length) { ended = true; finish(); }
       else say('נקלטו ' + step + ' מתוך ' + notes.length + ' סימנים.');
@@ -206,9 +238,7 @@ function stars(secret, board, controls, say, finish) {
   path.setAttribute('viewBox', '0 0 100 100');
   path.setAttribute('preserveAspectRatio', 'none');
   path.setAttribute('aria-hidden', 'true');
-  const line = document.createElementNS(path.namespaceURI, 'polyline');
-  line.setAttribute('vector-effect', 'non-scaling-stroke');
-  path.append(line); sky.append(path);
+  sky.append(path);
   let count = 0;
   points.forEach(([x,y], i) => {
     const star = key(String(i + 1), 'ss-star');
@@ -220,7 +250,13 @@ function stars(secret, board, controls, say, finish) {
       count++;
       star.classList.add('ss-charted');
       star.setAttribute('aria-label','כוכב ' + count + ', חובר');
-      line.setAttribute('points',points.slice(0,count).map(p => p.join(',')).join(' '));
+      if (i > 0) {
+        const segment = document.createElementNS(path.namespaceURI,'polyline');
+        segment.setAttribute('points',points.slice(i-1,i+1).map(point => point.join(',')).join(' '));
+        segment.setAttribute('vector-effect','non-scaling-stroke');
+        segment.setAttribute('pathLength','1');
+        path.append(segment);
+      }
       if (count === points.length) return finish();
       say('כוכב ' + count + ' חובר. הבא בתור הוא ' + (count + 1) + '.');
     };
@@ -248,6 +284,7 @@ function weigh(secret, board, controls, say, finish) {
     b.onclick = () => {
       if (sum + n > secret.mass + 12) { say('הכף כבר כבדה. אפשר להסיר את המשקולת האחרונה.'); return; }
       stack.push(n); sum += n; update();
+      movePiece(b,weight,String(n),'mass');
       if (sum === secret.mass) finish();
       else say(status.textContent);
     };
@@ -293,6 +330,7 @@ function words(secret, board, controls, say, finish) {
         say(step ? 'החלק הראשון כבר במקום. נסי סיום אחר.' : 'נסי לפתוח בחלק אחר.');
         return;
       }
+      movePiece(button,halves[step],part,'word');
       halves[step++].textContent = part;
       button.setAttribute('aria-pressed','true');
       if (step === 2) {

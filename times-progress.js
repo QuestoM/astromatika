@@ -16,18 +16,25 @@ const score = n => Number.isInteger(n) && n >= 0 && n <= roundLength;
 const canonical = x => JSON.stringify(x);
 const validAllowance = n => Number.isInteger(n) && n >= 0 && n <= 3000;
 
+const validAnswer = a => isFact(a?.id) && typeof a.correct === 'boolean' && typeof a.fast === 'boolean' && typeof a.assisted === 'boolean';
+const cleanAnswers = answers => answers.map(({id, correct, fast, assisted}) => ({id, correct, fast, assisted}));
+
 function checkpoint(s) {
   if (!modeRow(s) || !isFact(s.current) || !isPrompt(s.promptId) || !isTime(s.startedAt) ||
       !['question','feedback'].includes(s.phase) || !Array.isArray(s.answers) || s.answers.length > roundLength ||
-      s.answers.some(a => !isFact(a?.id) || typeof a.correct !== 'boolean' || typeof a.fast !== 'boolean' || typeof a.assisted !== 'boolean')) return null;
+      !s.answers.every(validAnswer)) return null;
   return {mode:s.mode, row:s.row, current:s.current, promptId:s.promptId, phase:s.phase,
-    answers:s.answers.map(a => ({id:a.id, correct:a.correct, fast:a.fast, assisted:a.assisted})),
+    answers:cleanAnswers(s.answers),
     helped:s.helped === true, startedAt:s.startedAt};
 }
 
 function report(s) {
   if (!modeRow(s) || s.total !== roundLength || !score(s.correct) || !score(s.fast) || s.fast > s.correct || !isTime(s.at)) return null;
-  return {mode:s.mode, row:s.row, correct:s.correct, fast:s.fast, total:s.total, at:s.at};
+  const result = {mode:s.mode, row:s.row, correct:s.correct, fast:s.fast, total:s.total, at:s.at};
+  if (Array.isArray(s.answers) && s.answers.length === roundLength && s.answers.every(validAnswer) &&
+      s.answers.filter(a=>a.correct).length === s.correct && s.answers.filter(a=>a.fast).length === s.fast)
+    result.answers = cleanAnswers(s.answers);
+  return result;
 }
 
 function session(s) {
@@ -49,7 +56,7 @@ function latest(a, b, rank) {
 }
 function runRank(s) {
   // After a feedback screen, the next unanswered prompt has the same count.
-  return [Number(!!s.closed), s.draft?.answers.length || 0, Number(s.draft?.phase === 'question'), Number(!!s.draft?.helped), s.at];
+  return [Number(!!s.closed), s.draft?.answers.length || 0, Number(s.draft?.phase === 'question'), Number(!!s.draft?.helped), s.at, Number(!!s.result?.answers)];
 }
 
 function preference(docs, field, valid) {
@@ -152,7 +159,7 @@ export function recordTimesAnswer(runId, observation, nextDraft) {
     const snapshot = {...doc,...evidence};
     if (verified.answers.length === roundLength) {
       const result = {mode:clean.mode,row:clean.row,correct:verified.answers.filter(a=>a.correct).length,
-        fast:verified.answers.filter(a=>a.fast).length,total:roundLength,at};
+        fast:verified.answers.filter(a=>a.fast).length,total:roundLength,at,answers:verified.answers};
       return changedRun(snapshot,runId,{at,closed:true,result});
     }
     return changedRun(snapshot,runId,{at,draft:verified});

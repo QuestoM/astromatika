@@ -133,9 +133,21 @@ test('published atlas supplies whole-word bilingual contexts in every band and a
     assert.match(w.exampleHe,/[א-ת]/u);
     assert.deepEqual(examples[w.en.toLowerCase()],[w.example,w.exampleHe]);
   }
-  for (const id of ['welcome','flash','revealed','meaning','word','listen','personal','type','context','correct','again','results']) {
+  for (const id of ['welcome','flash','revealed','meaning','word','listen','personal','type','context-clue','correct','again','results']) {
     const script=vocabularyRecordings['vocabulary-pip-'+id];
     assert.equal(script.speaker,'pip');
     assert.match(script.text,/[א-ת]/u);
+  }
+});
+
+test('every authored scene offers its own alternatives in context mode', async () => {
+  const [{wordScenes}, {vocabulary}] = await Promise.all([import('../vocabulary-scenes.js'), import('../vocabulary-data.js')]);
+  for (const [name, scene] of Object.entries(wordScenes)) {
+    const word = vocabulary.find(w => w.en.toLowerCase() === name);
+    assert.equal(word.example, scene.sentence);
+    const run = beginRound(vocabularyState(), [word], {mode:'context'}, start, seed);
+    assert.equal(run.current.mode, 'context');
+    assert.equal(run.current.options[run.current.correctIndex], word.en);
+    assert.deepEqual(new Set(run.current.options), new Set([word.en, ...scene.foils]));
   }
 });

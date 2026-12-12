@@ -406,6 +406,7 @@ export function mountScience(root, api, area, scenes) {
           if (slot.hidden !== hidden) slot.hidden = hidden;
         }
       }
+      syncTrialNote();
       const reading = measured(instrumentReading(vals, at));
       const out = $('.sc-reading');
       writeUnitReading(out, reading);
@@ -511,6 +512,7 @@ export function mountScience(root, api, area, scenes) {
   }
   function freePlayLabel() {
     if (playing) return 'השהיה';
+    if (scene.freeTrial && t === 0) return scene.freeTrial.release;
     if (reduced.matches) return t >= scene.duration ? 'לתמונת ההתחלה' : 'לתמונת הסיום';
     return t >= scene.duration ? 'שוב מההתחלה' : 'הפעילי את המכשיר';
   }
@@ -613,11 +615,11 @@ export function mountScience(root, api, area, scenes) {
     stopSample();
     const r = active();
     if (r && r.phase !== 'tune' || teaching() && rec.lesson.phase !== 'change') return;
-    if (!r && !teaching() && scene.originControl && scene.originControl in patch) {
+    if (!r && !teaching() && (scene.freeTrial || scene.originControl && scene.originControl in patch)) {
       stop();
       t = 0;
       const b = $('[data-sc="play"]');
-      if (b) b.textContent = 'הפעילי את המכשיר';
+      if (b) b.textContent = freePlayLabel();
     }
     const allowed = teaching() ? demonstration.changed : r ? scenario(scene, r).changed : scene.controls;
     const values = teaching() ? rec.lesson.params : r ? r.params : freeParams;
@@ -1059,7 +1061,7 @@ export function mountScience(root, api, area, scenes) {
         ? '<span class="sc-etching" data-etching="' + scene.curiosity.id + '">' +
           '<span class="ss-etch" aria-hidden="true"></span>' + secretSlot(scene.curiosity.id, true) + '</span>'
         : '') +
-      (free && instrumentView?.rotate ? '<button type="button" class="sc-rotate" data-sc="rotate-view" title="סיבוב התא" aria-label="סיבוב תא החלקיקים לזווית אחרת"><span aria-hidden="true">↻</span><span class="sc-rotate-label">סיבוב התא</span></button>' : '') +
+      (free && instrumentView?.rotate ? '<button type="button" class="sc-rotate" data-sc="rotate-view" aria-label="' + esc(instrumentView.cameraLabel || 'סיבוב תא החלקיקים לזווית אחרת') + '"><span aria-hidden="true">↻</span><span class="sc-rotate-label">' + esc(instrumentView.cameraLabel || 'סיבוב התא') + '</span></button>' : '') +
       (free && scene.holdControl
         ? '<button type="button" class="sc-thrust" data-hand aria-label="החזיקי לדחיפה בעכבר או במקש הרווח, ושחררי לגלישה" aria-pressed="false">החזיקי לדחיפה</button>'
         : '') +
@@ -1237,12 +1239,36 @@ export function mountScience(root, api, area, scenes) {
         (correct ? '<middot-invitation data-mid-slot="' + area + '" data-mid-context="' + (r.guided ? 'after-help' : 'after-round') + '" data-mid-return="#' + area + '/notebook"></middot-invitation>' : ''),
     );
   }
+  function trialCue() {
+    return scene.freeTrial.feedback(freeParams, t >= .3);
+  }
+  function trialNote() {
+    const cue = trialCue();
+    return '<p aria-live="polite" data-free-trial="' + esc(cue.id) + '">' + esc(cue.text) + '</p>';
+  }
+  function syncTrialNote() {
+    if (!scene.freeTrial || teaching() || mission || overlay) return;
+    const template = $('template[data-content]');
+    const source = template?.content.querySelector('[data-free-trial]');
+    const cue = trialCue();
+    if (!source || source.dataset.freeTrial === cue.id) return;
+    source.dataset.freeTrial = cue.id;
+    source.textContent = cue.text;
+    const entry = stationGlossary();
+    if (entry) markConcepts(template.content, entry.terms, scienceConcepts);
+    for (const note of root.querySelectorAll('[data-free-trial]')) {
+      note.dataset.freeTrial = cue.id;
+      note.replaceChildren(...Array.from(source.childNodes, node => node.cloneNode(true)));
+    }
+    publishVoice();
+    scheduleLayout();
+  }
   function bench() {
     const body = teaching() ? lessonPanel() : mission
       ? missionPanel()
       : panel(
-          'נסי בעצמך',
-          p(scene.intro) + scene.controls.map((c) => controlMarkup(c, freeParams[c.id])).join(''),
+          scene.freeTrial?.title || 'נסי בעצמך',
+          (scene.freeTrial ? trialNote() : p(scene.intro)) + scene.controls.map((c) => controlMarkup(c, freeParams[c.id])).join(''),
           btn('play', freePlayLabel(), !scene.holdControl) +
             link(route(scene.id, true), rec.run ? 'להמשך החקירה' : 'למשימת חקר'),
         );
@@ -1424,6 +1450,10 @@ export function mountScience(root, api, area, scenes) {
       api.setNarration?.({...mapVoice, auto:false});
       return;
     }
+    if (scene?.freeTrial && !teaching() && !mission && !overlay && !book) {
+      api.setNarration?.(trialCue());
+      return;
+    }
     api.setNarration?.(scienceVoice({
       area, scene, book, overlay, locked: !!(requestedScene && !scene),
       notebookScene: book || overlay === 'book' ? byId.get(allIds[bookIndex]) : null,
@@ -1572,6 +1602,11 @@ export function mountScience(root, api, area, scenes) {
           break;
         case 'rotate-view':
           instrumentView?.rotate();
+          if (instrumentView?.cameraLabel) {
+            const rotate = $('[data-sc="rotate-view"]');
+            rotate.setAttribute('aria-label', instrumentView.cameraLabel);
+            rotate.querySelector('.sc-rotate-label').textContent = instrumentView.cameraLabel;
+          }
           paint(true);
           break;
         case 'lesson-replay':
@@ -1753,7 +1788,7 @@ export function mountScience(root, api, area, scenes) {
       paint(true);
       return;
     }
-    const patch = scene.gesture(x, y, values) || {};
+    const patch = scene.gesture(x, y, values, instrumentView, frameTime()) || {};
     if (Object.keys(patch).length) updateParams(patch);
   }
   root.addEventListener(

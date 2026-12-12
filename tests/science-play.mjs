@@ -89,8 +89,8 @@ export async function checkScience(browser, base) {
     assert.ok((await phase('landmark').textContent()).includes(scienceFieldNotes[scene.id].object));
     await action('lesson-observe').click();
     await phase('observe').waitFor();
-    assert.ok((await page.locator('.sc-instrument').getAttribute('aria-label')).includes(
-      (await page.locator('.sc-panel template').evaluate(el=>el.content.querySelector('p').textContent))));
+    const firstLook = await page.locator('.sc-panel template').evaluate(el => el.content.querySelector('p').textContent);
+    assert.ok(unisolate(await page.locator('.sc-instrument').getAttribute('aria-label')).includes(unisolate(firstLook)));
     await action('play').click();
     if (area === 'physics') await finishFirstReading(page, scene.id);
     await phase('change').waitFor();
@@ -249,6 +249,33 @@ export async function checkScience(browser, base) {
     await openTool('תגלית ומקור מדעי');
     assert.equal(await (await panelControl('.sc-source')).getAttribute('href'), inertia.fact.url);
     await page.keyboard.press('Escape');
+
+    // The two camera angles and the sliders control the same machine. The
+    // reading, optional guide and saved trial must agree after moving a load.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const lever = physics.find(s => s.id === 'lever-balance');
+    await page.goto(base + '#physics/' + lever.id);
+    await firstLesson('physics', lever);
+    await page.goto(base + '#physics/' + lever.id);
+    const response = () => page.locator('.sc-visible [data-free-trial]').getAttribute('data-free-trial');
+    assert.equal(await response(), 'lever-yard-ready');
+    await action('play').click();
+    assert.equal(await response(), 'lever-yard-left');
+    const setup = (await record('physics', lever.id)).free.params;
+    await action('rotate-view').click();
+    assert.equal(await action('rotate-view').getAttribute('aria-label'), 'מבט מלפנים');
+    await setControl(lever.controls[1], 30);
+    assert.equal(await response(), 'lever-yard-ready');
+    await action('play').click();
+    assert.equal(await response(), 'lever-yard-level');
+    assert.equal((await record('physics', lever.id)).free.params.mass, setup.mass);
+    await setControl(lever.controls[0], 3);
+    await action('play').click();
+    assert.equal(await response(), 'lever-yard-right');
+    await page.reload();
+    await page.locator('.sc-app[data-phase="free"]').waitFor();
+    assert.equal(await response(), 'lever-yard-right');
+    assert.equal((await record('physics', lever.id)).mastered, false);
 
     const astro = await science.astronomy.load();
     const moon = astro.find((s) => s.id === science.astronomy.first);

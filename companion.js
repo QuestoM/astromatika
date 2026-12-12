@@ -1,14 +1,15 @@
+import { encounters, mountEncounter } from './companion-encounters.js';
 import { companionLines } from './companion-lines.js';
 import { passportProgress } from './passport.js';
 import { load } from './storage.js';
 
 const cast = {
-  kepler: { area: 'thinking', name: 'פרופסור קפלר', object: 'העיפרון של קפלר', glyph: '✎' },
-  roni: { area: 'skills', name: 'רוני', object: 'הרדיו של רוני', glyph: ')))' },
-  nitza: { area: 'physics', name: 'ניצה', object: 'הסרגל של ניצה', glyph: '▥' },
-  lyra: { area: 'astronomy', name: 'לירה', object: 'הטלסקופ של לירה', glyph: '✦' },
-  luma: { area: 'classroom', name: 'לומה', object: 'העלה של לומה', glyph: '❧' },
-  pip: { area: 'english', name: 'פיפ', object: 'הכיס של פיפ', glyph: 'Aa' },
+  kepler: { area: 'thinking', name: 'פרופסור קפלר', story: 'סיפור מהמחברת', glyph: '✎' },
+  roni: { area: 'skills', name: 'רוני', story: 'סיפור מהשידור', glyph: ')))' },
+  nitza: { area: 'physics', name: 'ניצה', story: 'סיפור מהמעבדה', glyph: '▥' },
+  lyra: { area: 'astronomy', name: 'לירה', story: 'סיפור מהמצפה', glyph: '✦' },
+  luma: { area: 'classroom', name: 'לומה', story: 'סיפור מהחממה', glyph: '❧' },
+  pip: { area: 'english', name: 'פיפ', story: 'סיפור מהדרך', glyph: 'Aa' },
 };
 const speakerByArea = Object.fromEntries(Object.entries(cast).map(([id, member]) => [member.area, id]));
 const routeTopics = {
@@ -70,7 +71,7 @@ function keepsakeDeck(character, completedHere = false) {
 }
 let conversation;
 function closeConversation() { conversation?.close(); }
-function start(trigger, character) {
+function start(trigger, character, atInstrument = false) {
   if (conversation || !cast[character] || window.AstroCrew?.quietMode()) return;
   const member = cast[character];
   const topics = topicsFor(trigger, character);
@@ -107,12 +108,56 @@ function start(trigger, character) {
   object.dataset.palKind = 'pocket';
   const icon = element('i', '', member.glyph);
   icon.setAttribute('aria-hidden', 'true');
-  object.append(icon, document.createTextNode(member.object));
+  object.append(icon, document.createTextNode(member.story));
   const keepsake = button('pal-keepsake', 'מה נשאר מהמסע?');
   keepsake.dataset.palKind = 'keepsake';
   keepsake.hidden = !keepsakes.length;
-  actions.append(idea, object, keepsake);
-  dlg.append(header, stage, actions);
+  const experiment = encounters[character];
+  const instrument = button('pal-bench-open', experiment.tool);
+  instrument.dataset.palEncounter = character;
+  actions.append(instrument, idea, object, keepsake);
+  const bench = element('section','pal-bench');
+  bench.hidden = true;
+  const surface = element('div','pal-surface');
+  const directions = element('p','pal-directions');
+  directions.id = 'pal-directions';
+  const footer = element('footer','pal-bench-foot');
+  const chat = button('pal-chat', 'לשיחה עם '+member.name);
+  footer.append(chat);
+  bench.append(surface, directions, footer);
+  dlg.append(header, stage, actions, bench);
+  let dismissBench;
+  function openBench() {
+    if (!bench.hidden) return;
+    stage.hidden = actions.hidden = true;
+    bench.hidden = false;
+    dlg.classList.add('pal-at-bench');
+    title.textContent = experiment.title + ' · '+ member.name;
+    dlg.setAttribute('aria-describedby',directions.id);
+    function respond(kind,play) {
+      const id = 'encounter-'+character+'-'+kind;
+      if (dlg.dataset.palLine === id) return;
+      directions.textContent = experiment[kind];
+      dlg.dataset.palLine = id;
+      dlg.dataset.palKind = 'encounter';
+      window.AstroVoice?.setNarration({id,speaker:character,text:experiment[kind],auto:false},dlg);
+      if (play) window.AstroVoice?.play();
+    }
+    dismissBench = mountEncounter(surface,character,respond);
+    respond('invite',Boolean(window.AstroVoice?.follow));
+    if (dlg.open) title.focus({preventScroll:true});
+  }
+  instrument.onclick = openBench;
+  chat.onclick = () => {
+    dismissBench?.();dismissBench = undefined;
+    bench.hidden = true;
+    stage.hidden = actions.hidden = false;
+    dlg.classList.remove('pal-at-bench');
+    title.textContent = member.name;
+    dlg.setAttribute('aria-describedby',bubble.id);
+    show('idea');
+    instrument.focus({preventScroll:true});
+  };
   function show(kind, selected) {
     const deck = kind === 'idea' ? ideas : kind === 'pocket' ? stories : keepsakes;
     const record = selected || nextLine(deck, [character, kind, kind === 'idea' ? deck[0].topic : 'all'].join('.'));
@@ -128,6 +173,7 @@ function start(trigger, character) {
   function cleanup() {
     if (closed) return;
     closed = true;
+    dismissBench?.();
     window.AstroVoice?.clearLayer(dlg);
     if (dlg.open) dlg.close();
     dlg.remove();
@@ -146,7 +192,8 @@ function start(trigger, character) {
   conversation = { close: cleanup };
   document.body.append(dlg);
   const teaser = lines.find(line => line.id === trigger.closest('.crew-appearance')?.dataset.palTeaser);
-  show(teaser?.kind || (finished ? 'keepsake' : 'idea'), teaser);
+  if (atInstrument) openBench();
+  else show(teaser?.kind || (finished ? 'keepsake' : 'idea'), teaser);
   dlg.showModal();
   title.focus({ preventScroll: true });
 
@@ -192,6 +239,17 @@ function mount(root) {
   if (!root.querySelectorAll) return;
   const all = selector => [...(root.matches?.(selector) ? [root] : []), ...root.querySelectorAll(selector)];
   for (const appearance of all('.crew-appearance[data-crew-turn]')) offerRestNote(appearance);
+  for (const img of all('.crew-face,.crew-home-face')) {
+    const appearance = img.closest('.crew-appearance');
+    if (!appearance || !appearance.querySelector('.pal-name')) continue;
+    const id = img.classList.contains('crew-home-face') ? speakerByArea[appearance.dataset.area] : appearance.dataset.speaker;
+    if (!encounters[id]) continue;
+    img.dataset.palOpen = id;
+    img.tabIndex = 0;
+    img.setAttribute('role','button');
+    img.setAttribute('aria-label',encounters[id].tool);
+    img.setAttribute('aria-haspopup','dialog');
+  }
   for (const slot of all('[data-companion-area]')) {
     const id = speakerByArea[slot.dataset.companionArea];
     if (!id || slot.querySelector('[data-pal-open]')?.dataset.palOpen === id) continue;
@@ -212,21 +270,19 @@ function quietChanged() {
   if (quiet) closeConversation();
 }
 document.addEventListener('click', event => {
-  let control = event.target.closest?.('[data-pal-open]');
-  if (!control && event.target.matches?.('.crew-face,.crew-home-face')) {
-    const wrapper = event.target.closest('.crew-appearance');
-    control = wrapper?.querySelector('.pal-name');
-    if (control && event.target.classList.contains('crew-home-face')) {
-      event.preventDefault();
-      start(control, speakerByArea[wrapper.dataset.area]);
-      return;
-    }
-  }
+  const control = event.target.closest?.('[data-pal-open]');
   if (!control || !cast[control.dataset.palOpen] || window.AstroCrew?.quietMode()) return;
   event.preventDefault();
   event.stopPropagation();
-  start(control, control.dataset.palOpen);
+  start(control, control.dataset.palOpen, event.target.matches?.('.crew-face,.crew-home-face'));
 }, true);
+// The illustration itself is the entrance; Enter and Space also work without
+// adding another visible button beside the character's speech.
+document.addEventListener('keydown', event => {
+  if (event.repeat || !['Enter',' '].includes(event.key) || !event.target.matches?.('img[data-pal-open]')) return;
+  event.preventDefault();
+  event.target.click();
+});
 const observer = new MutationObserver(records => {
   for (const record of records) {
     if (record.type === 'attributes') mount(record.target);

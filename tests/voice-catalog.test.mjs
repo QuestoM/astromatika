@@ -27,6 +27,9 @@ import { inventionFacts } from '../knowledge-inventions.js';
 import { peopleFacts } from '../knowledge-people.js';
 import { knowledgeNarration, topicSpeakers } from '../knowledge-narration.js';
 import { knowledgeGuideLines } from '../knowledge-games.js';
+import { encounterVoiceLines } from '../companion-encounters.js';
+import { algebraHint } from '../five-story-hints.js';
+import { leverVoice } from '../physics-lever-yard.js';
 import { companionLines } from '../companion-lines.js';
 import { everyday } from '../knowledge-everyday.js';
 import { fiveVoices } from '../five-voices.js';
@@ -238,7 +241,7 @@ test('each field note, guided knowledge experiment and clock action has its own 
 
 test('Kepler and the six featured worlds use the scripts shown on the home map', () => {
   const worlds = { thinking:'kepler', skills:'roni', physics:'nitza', astronomy:'lyra', classroom:'luma', english:'pip' };
-  const expected = new Map([['home', 'kepler'], ...Object.entries(worlds).map(([world, speaker]) => ['home-feature-' + world, speaker])]);
+  const expected = new Map([['home', 'kepler'], ['workbench-home', 'kepler'], ['workbench-games', 'kepler'], ...Object.entries(worlds).map(([world, speaker]) => ['home-feature-' + world, speaker])]);
   assert.equal(homeFeatureVoiceLines.length, expected.size);
   for (const guide of homeFeatureVoiceLines) {
     assert.equal(guide.speaker, expected.get(guide.id), guide.id);
@@ -306,6 +309,16 @@ test('every companion line and game mission has the matching character and packa
   for (const { id, character: speaker, text } of guides)
     assertRecording({ id, speaker, text });
   assert.equal(lines['academy-stars']?.speaker, 'lyra');
+});
+
+test('each optional encounter, algebra move and lever outcome speaks its visible hint', () => {
+  for (const guide of encounterVoiceLines) assertRecording(guide);
+  for (const problem of transferProblems) {
+    assertRecording({id:problem.id+'-move', speaker:'kepler', text:algebraHint(problem)[0]});
+  }
+  for (const [outcome,text] of Object.entries(leverVoice)) {
+    assertRecording({id:'lever-yard-'+outcome, speaker:'nitza', text});
+  }
 });
 
 test('each worked math example, balance operation and independent solving step has its own Kepler recording', () => {

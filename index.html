@@ -21,23 +21,34 @@
     <meta property="og:description" content="משחקות עם אור, תנועה, מילים ומספרים, ומגלות מה משתנה כשמנסות עוד דרך." />
     <link rel="icon" href="./assets/orbit.svg?v=2" type="image/svg+xml" />
     <link rel="stylesheet" href="./station.css?v=12" />
+    <link rel="stylesheet" href="./learning-desk.css?v=1" />
+    <link rel="stylesheet" href="./learning-journal.css?v=1" />
     <link rel="stylesheet" href="./academy-header.css?v=8" />
-    <link rel="stylesheet" href="./academy-secrets.css?v=1" />
+    <link rel="stylesheet" href="./academy-secrets.css?v=2" />
     <link rel="stylesheet" href="./secret-placements.css?v=1" />
     <link rel="stylesheet" href="./crew.css?v=3" />
     <script src="./crew.js?v=4"></script>
-    <link rel="stylesheet" href="./companion.css?v=1" />
+    <link rel="stylesheet" href="./companion.css?v=2" />
     <script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><link rel="stylesheet" href="./entry.css?v=1"><script src="./accounts.js?v=13"></script><script defer src="./academy-entry.js?v=1"></script>
-    <script src="./voice-lines.js?v=15"></script><script src="./academy-voice.js?v=4"></script><script src="./academy-header.js?v=14"></script>
+    <script src="./voice-lines.js?v=16"></script><script src="./academy-voice.js?v=5"></script><script src="./academy-header.js?v=14"></script>
     <script type="importmap">
       {
         "imports": {
+          "./vocabulary-narration.js": "./vocabulary-narration.js?v=2",
+          "./vocabulary-examples.js": "./vocabulary-examples.js?v=2",
+          "./vocabulary-engine.js": "./vocabulary-engine.js?v=2",
+          "./times-progress.js": "./times-progress.js?v=2",
+          "./times-engine.js": "./times-engine.js?v=2",
+          "./physics-observations-motion.js": "./physics-observations-motion.js?v=2",
+          "./five-progress.js": "./five-progress.js?v=2",
+          "./secret-instruments.js": "./secret-instruments.js?v=2",
+          "./academy-secrets.js": "./academy-secrets.js?v=2",
           "./page-fragments.js": "./page-fragments.js?v=2",
           "./space-art.js": "./space-art.js?v=1",
           "./science-units.js": "./science-units.js?v=1",
           "./science-unit-readings.js": "./science-unit-readings.js?v=2",
           "./physics-thermal-gl.js": "./physics-thermal-gl.js?v=1",
-          "./home-worlds.js": "./home-worlds.js?v=1",
+          "./home-worlds.js": "./home-worlds.js?v=2",
           "./physics-transfer.js": "./physics-transfer.js?v=1",
           "./science-mysteries.js": "./science-mysteries.js?v=1",
           "./physics-thermal.js": "./physics-thermal.js?v=3",
@@ -47,9 +58,9 @@
           "./concept-help.js": "./concept-help.js?v=3",
           "./physics-instrument-tours.js": "./physics-instrument-tours.js?v=1",
           "./science-tour-physics.js": "./science-tour-physics.js?v=1",
-          "./physics-mechanics.js": "./physics-mechanics.js?v=3",
+          "./physics-mechanics.js": "./physics-mechanics.js?v=4",
           "./physics-progression.js": "./physics-progression.js?v=1",
-          "./academy-stars.js": "./academy-stars.js?v=2",
+          "./academy-stars.js": "./academy-stars.js?v=3",
           "./clock-dial.js": "./clock-dial.js?v=1",
           "./knowledge-games.js": "./knowledge-games.js?v=3",
           "./knowledge-mail.js": "./knowledge-mail.js?v=1",
@@ -70,17 +81,17 @@
           "./middot-context.js": "./middot-context.js?v=2",
           "./middot-duo-content.js": "./middot-duo-content.js?v=2",
           "./middot-duo.js": "./middot-duo.js?v=2",
-          "./five-road.js": "./five-road.js?v=4",
+          "./five-road.js": "./five-road.js?v=5",
           "./five-player.js": "./five-player.js?v=4",
           "./five-model.js": "./five-model.js?v=2",
           "./five-art.js": "./five-art.js?v=3",
           "./five-balance.js": "./five-balance.js?v=2",
           "./five-algebra.js": "./five-algebra.js?v=2",
           "./five-voices.js": "./five-voices.js?v=2",
-          "./five-transfer.js": "./five-transfer.js?v=3",
+          "./five-transfer.js": "./five-transfer.js?v=4",
           "./math-transfer-lines.js": "./math-transfer-lines.js?v=2",
-          "./times-room.js": "./times-room.js?v=2",
-          "./vocabulary-game.js": "./vocabulary-game.js?v=3",
+          "./times-room.js": "./times-room.js?v=3",
+          "./vocabulary-game.js": "./vocabulary-game.js?v=4",
           "./science-discoveries.js": "./science-discoveries.js?v=2",
           "./science-ideas.js": "./science-ideas.js?v=2",
           "./science-lessons.js": "./science-lessons.js?v=2",
@@ -94,7 +105,7 @@
           "./school-tracks.js": "./school-tracks.js?v=3",
           "./storage.js": "./storage.js?v=2",
           "./science-engine.js": "./science-engine.js?v=6",
-          "./science-player.js": "./science-player.js?v=16",
+          "./science-player.js": "./science-player.js?v=17",
           "./astronomy-scenes.js": "./astronomy-scenes.js?v=3",
           "./physics-bench-models.js": "./physics-bench-models.js?v=2",
           "./physics-bench-drawings.js": "./physics-bench-drawings.js?v=2",
@@ -105,7 +116,7 @@
           "./science-tracks.js": "./science-tracks.js?v=6",
           "./research-engine.js": "./research-engine.js?v=7",
           "./catalog.js": "./catalog.js?v=13",
-          "./views.js": "./views.js?v=17",
+          "./views.js": "./views.js?v=18",
           "./research-tracks.js": "./research-tracks.js?v=7",
           "./unit-workshop.js": "./unit-workshop.js?v=2",
           "./research-narration.js": "./research-narration.js?v=2",
@@ -127,8 +138,8 @@
       <a href="./brand.html" class="st-brand-guide">ספר המותג</a
       ><span id="save-note" role="status"></span>
     </footer>
-    <script type="module" src="./secret-entry.js?v=2"></script>
-    <script type="module" src="./companion.js?v=1"></script>
-    <script type="module" src="./app.js?v=26"></script>
+    <script type="module" src="./secret-entry.js?v=3"></script>
+    <script type="module" src="./companion.js?v=2"></script>
+    <script type="module" src="./app.js?v=27"></script>
   </body>
 </html>

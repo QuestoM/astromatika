@@ -36,7 +36,7 @@ const fileTypes = {
 async function serve() {
   const server = createServer(withSignedInAccounts(async (req, res) => {
     const name = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
-    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|journeys|passport|crew-gestures|vendor\/(?:fflate|ogl))\/)?)?[\w.-]+$/.test(name)) {
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|passport|crew-gestures|vendor\/(?:fflate|ogl))\/)?)?[\w.-]+$/.test(name)) {
       res.writeHead(404).end();
       return;
     }

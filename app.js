@@ -57,7 +57,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    const version = {research:8, science:17, vocabulary:9, knowledge:12, 'five-road':11}[id] || 8;
+    const version = {research:8, science:18, times:9, vocabulary:10, knowledge:12, 'five-road':11}[id] || 8;
     link.href = './' + id + '.css?v=' + version;
     styles.set(id, ready);
     document.head.append(link);
@@ -113,7 +113,7 @@ async function render() {
     : null;
   document.querySelector('academy-header').setContext(headerContext, resume);
   const areaId = area?.area.id || track?.area || (['morse','typing'].includes(id) ? 'skills' : null);
-  const guideId = areaId ? 'area-' + areaId : ({ map: 'home', content: 'home' }[id] || id);
+  const guideId = areaId ? 'area-' + areaId : ({ home:'workbench-home', map:'workbench-home', content:'workbench-home', games:'workbench-games' }[id] || id);
   const voice = window.AstroVoice;
   const guide = window.AstroVoiceLines?.[guideId];
   voice.setNarration({
@@ -185,7 +185,7 @@ async function render() {
     main.removeAttribute('aria-busy');
   } else if (id === 'log') main.innerHTML = logbook(...hash.split('/').slice(1));
   else if (id === 'passport') main.innerHTML = passportView(hash.split('/').slice(1));
-  else if (id === 'games') main.innerHTML = library(hash.split('/')[1]);
+  else if (id === 'games') main.innerHTML = library(...hash.split('/').slice(1,3));
   else if (area) main.innerHTML = areaView(area);
   else if (['home', 'map', 'content'].includes(id)) main.innerHTML = home();
   else
@@ -225,7 +225,7 @@ document.addEventListener('click', (e) => {
 main.addEventListener('change', (event) => {
   if (event.target.matches('[data-star-destination]')) location.hash = event.target.value;
   if (event.target.matches('[data-library-area]'))
-    location.hash = 'games' + (event.target.value ? '/' + event.target.value : '');
+    location.hash = event.target.selectedOptions[0].dataset.href;
 });
 window.addEventListener('academy-access-changed', render);
 window.addEventListener('hashchange', render);

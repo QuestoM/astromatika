@@ -56,6 +56,18 @@ export async function checkVoice(browser, base) {
       await find.locator('[data-ss-action="close"]').click();
       await hdr.locator('.av-mute[aria-pressed=true]').waitFor();
     }
+    // Optional physical feedback shares the narration player's mute and interruption rules.
+    await page.evaluate(() => window.AstroVoice.setNarration({id:'encounter-kepler-notice',speaker:'kepler',auto:false}));
+    assert.equal(await page.evaluate(() => window.AstroVoice.effect('encounter-kepler')), false);
+    await page.evaluate(() => window.AstroVoice.setFollow(true));
+    assert.equal(await page.evaluate(() => window.AstroVoice.effect('encounter-kepler')), false, 'Voice gets priority');
+    await page.evaluate(() => window.AstroVoice.stop());
+    assert.equal(await page.evaluate(() => window.AstroVoice.effect('encounter-kepler')), true);
+    await page.waitForFunction(() => window.testAcademyAudio.currentSrc.includes('/assets/sounds/encounter-kepler.')
+      && window.testAcademyAudio.currentTime > 0);
+    await hdr.locator('.av-mute').click();
+    assert.equal(await page.evaluate(() => window.testAcademyAudio.paused), true);
+    await page.evaluate(() => window.AstroVoice.setFollow(false));
     await page.reload();
     await page.locator('.sc-map').waitFor();
     await hdr.locator('img[data-speaker="lyra"]').waitFor();

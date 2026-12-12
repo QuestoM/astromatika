@@ -30,7 +30,7 @@ function node(tag, cls, text) {
   return item;
 }
 
-export function createSecretStudio({ catalog, isFound, onFind }) {
+export function createSecretStudio({ catalog, isFound }) {
   const byId = new Map(catalog.map(secret => [secret.id, secret]));
   let panel = null;
   function markButton(button, secret) {
@@ -117,15 +117,11 @@ export function createSecretStudio({ catalog, isFound, onFind }) {
     feedback.setAttribute('aria-atomic', 'true');
     const controls = node('div', 'ss-controls');
     const nav = node('footer', 'ss-foot');
-    const shelf = node('a', 'ss-shelf', 'למגירת המציאות');
-    shelf.dataset.ssAction = 'shelf';
-    shelf.href = location.pathname.endsWith('/math.html') ? './index.html#passport/pocket' : '#passport/pocket';
-    shelf.hidden = true;
     const again = node('button', 'ss-replay', 'לשחק שוב');
     again.type = 'button';
     again.dataset.ssAction = 'replay';
     again.hidden = true;
-    nav.append(again, shelf);
+    nav.append(again);
     body.append(directions, board, controls, feedback);
     dialog.append(header, body, nav);
     let toy, cleaned = false;
@@ -158,13 +154,9 @@ export function createSecretStudio({ catalog, isFound, onFind }) {
       dialog.remove();
       if (restoreFocus && trigger?.isConnected) trigger.focus({ preventScroll: true });
     }
-    panel = { secret, dialog, shelf, cleanup };
+    panel = { secret, dialog, cleanup };
     dialog.addEventListener('close', () => cleanup(true), { once: true });
     exit.onclick = close;
-    shelf.onclick = event => {
-      if (shelf.href === location.href) event.preventDefault();
-      close();
-    };
     again.onclick = () => { start(); title.focus({ preventScroll: true }); };
     dialog.addEventListener('click', e => {
       if (e.target !== dialog || !e.detail) return;
@@ -175,17 +167,8 @@ export function createSecretStudio({ catalog, isFound, onFind }) {
     start();
     dialog.showModal();
     title.focus({ preventScroll: true });
-    if (isFound(id)) shelf.hidden = false;
-    else {
-      async function remember() {
-        try { await onFind(id); refresh(); }
-        catch { /* A storage failure still allows playing the toy. */ }
-      }
-      remember();
-    }
   }
   function refresh() {
-    if (panel) panel.shelf.hidden = !isFound(panel.secret.id);
     document.querySelectorAll('button.ss-clue[data-secret-clue]').forEach(button => {
       const secret = byId.get(button.dataset.secretClue);
       if (secret) markButton(button, secret);

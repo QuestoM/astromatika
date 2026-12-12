@@ -124,13 +124,24 @@ export async function checkTimesRoom(browser, base, device = {}, landscape) {
         await keypad(answer);
       }
       await attr('feedback').waitFor();
-      assert.equal((await attr('feedback').innerText()) === 'נכון!', turn !== 5);
+      assert.equal((await attr('feedback').innerText()) === 'האות נקלט!', turn !== 5);
       const doc = await snapshot(), cell = doc.cells[problem.id];
       outcomes.push(cell.lastOutcome);
       if (turn <= 2) assert.equal(cell.lastOutcome, 'untimed', 'interruption/resume never earns speed');
       if (turn === 3) assert.equal(cell.lastOutcome, 'slow', 'active but slow answers remain valid');
       if (turn === 4) assert.ok(['fast','rehearsal'].includes(cell.lastOutcome), 'fresh quick typed answer registers');
-      if (turn === 5) assert.equal(cell.lastOutcome, 'miss');
+      if (turn === 5) {
+        assert.equal(cell.lastOutcome, 'miss');
+        const memoryCue = page.locator('.mt-repair-help summary');
+        await activate(memoryCue);
+        await fits(attr('repair')); await fits(attr('next'));
+        await activate(attr('repair'));
+        assert.deepEqual(await pair(), problem, 'covering the answer hides the product');
+        await keypad(problem.product);
+        await attr('feedback').waitFor();
+        assert.equal(await attr('feedback').innerText(), 'זכרת עכשיו.');
+        assert.equal((await snapshot()).recent[0].correct, 5, 'immediate rehearsal does not inflate the result');
+      }
       await activate(attr('next'));
     }
     await screen('result').waitFor();
@@ -138,6 +149,19 @@ export async function checkTimesRoom(browser, base, device = {}, landscape) {
     const final = await snapshot();
     assert.equal(final.draft, null);
     assert.equal(final.recent[0].correct, 5);
+    assert.equal(await page.locator('.mt-receipt li').count(), 6);
+    const decodedLink = page.locator('.mt-radio-open');
+    await fits(decodedLink); await activate(decodedLink);
+    await screen('signal').waitFor();
+    assert.match(await screen('signal').innerText(), /עונה!/);
+    const decoded = await page.locator('.mt-decoded-image').evaluate(async image => {
+      const url = getComputedStyle(image).backgroundImage.slice(5,-2);
+      const art = new Image(); art.src = url; await art.decode();
+      return art.naturalWidth;
+    });
+    assert.ok(decoded >= 320, 'the incoming picture resolves to a readable illustrated transmission');
+    await activate(screen('signal').locator('a[href*="times/result/"]'));
+    await screen('result').waitFor();
     assert.equal(final.mastered, 0, 'one session cannot establish spaced mastery');
     await page.reload();
     await screen('result').waitFor();

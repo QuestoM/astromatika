@@ -1,8 +1,10 @@
 import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
+import { checkInstruments } from './companion-instruments.mjs';
 import { companionLines } from '../companion-lines.js';
 
 export async function checkCrew(browser, base) {
+  await checkInstruments(browser,base);
   const page = await newSignedInPage(browser, base, {
     viewport: { width: 1280, height: 720 },
     reducedMotion: 'reduce',

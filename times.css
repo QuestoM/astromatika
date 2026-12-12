@@ -163,3 +163,168 @@
 .mt-dot-array { --step:clamp(6px,min(1.25vw,1.6dvh),13px); flex:none; width:calc(var(--cols) * var(--step)); height:calc(var(--rows) * var(--step));
   background-image:radial-gradient(circle,#387b6c 38%,transparent 42%); background-size:var(--step) var(--step); }
 @media (max-width:380px) { .mt-fact-math h1 { font-size:24px; } }
+
+/* The radio room has one working surface. The same six dishes remain in view
+   during the briefing, the transmission and its log. */
+.mt-relay-hub,.mt-relay-play,.mt-relay-result {
+  --mt-night:#162a3f; --mt-gold:#ffda90; --mt-cream:#fffaf1;
+  --mt-console-line:#cbbfb0; min-height:0;
+}
+.mt-relay-hub { display:grid; grid-template-rows:minmax(0,1fr) auto; gap:12px; }
+.mt-relay-brief,.mt-relay-play,.mt-relay-result {
+  display:grid; grid-template-columns:minmax(0,.82fr) minmax(0,1.23fr);
+  gap:0; border:1px solid #364552; border-radius:22px; overflow:hidden;
+  background:var(--mt-night); color:#fff4e3;
+}
+.mt-mission-title,.mt-console,.mt-result-paper { min-width:0; min-height:0; }
+.mt-mission-title,.mt-result-paper {
+  display:grid; align-content:center; justify-items:start; gap:clamp(12px,2.3vh,24px);
+  padding:clamp(18px,3.9vw,68px); background:linear-gradient(145deg,#233e4b,#182939 76%);
+}
+.mt-mission-title .mt-task-label,.mt-result-paper .mt-task-label { color:#f0c982; }
+.mt-mission-title h1,.mt-result-paper h1 { font-size:clamp(37px,5.2vw,83px); line-height:1.03; letter-spacing:-.04em; }
+.mt-mission-title p,.mt-result-paper p { font-size:clamp(16px,1.6vw,23px); line-height:1.45; max-width:33ch; }
+.mt-relay-hub .mt-primary,.mt-relay-play .mt-primary,.mt-relay-result .mt-primary {
+  background:var(--mt-gold); color:#332913; border:1px solid #ffdf9a;
+  box-shadow:0 3px 0 #a6753d; font-weight:760; min-height:46px; padding-inline:19px;
+}
+.mt-landscape { margin:0; position:relative; min-height:0; min-width:0; overflow:hidden; isolation:isolate; }
+.mt-landscape times-relay {
+  display:block; position:absolute; inset:0; background:#4b4b66 url('./assets/times-relay.webp') center 60%/cover no-repeat;
+}
+.mt-landscape canvas { width:100%;height:100%;display:block; }
+.mt-landscape figcaption {
+  position:absolute; inset-block-start:clamp(8px,1.6vw,22px); inset-inline:clamp(8px,1.6vw,22px);
+  display:flex; align-items:center; gap:7px; width:fit-content; border-radius:999px;
+  border:1px solid #e6e5d477; background:#192e3ce8; color:#f9efdb; padding:5px 12px;
+  font-weight:620; font-size:clamp(12px,1.1vw,16px); font-variant-numeric:tabular-nums;
+}
+.mt-transceiver { color:#ffdb96; }
+.mt-station-count { padding-inline-start:8px; border-inline-start:1px solid #b8d2c777; }
+.mt-flight-desk {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px;
+  padding:clamp(9px,1.8vw,24px); background:var(--mt-cream); border:1px solid var(--mt-console-line); border-radius:16px;
+}
+.mt-flight-desk .mt-tally { max-width:151px; width:auto; grid-template-columns:auto 1fr; align-items:center; gap:3px 8px; }
+.mt-flight-desk .mt-tally strong { color:#264e50; font-size:clamp(23px,2.5vw,39px); }
+.mt-flight-desk progress { accent-color:#32736a; }
+.mt-desk-route { display:flex; align-items:center; gap:clamp(5px,1vw,16px); }
+.mt-desk-route select { border-radius:7px; padding:7px; min-height:40px; font:inherit; }
+.mt-settings,.mt-exit { color:#335c5a; font-size:14px; text-decoration:underline solid !important; text-underline-offset:3px; background:none; border:0; }
+.mt-play.mt-relay-play,.mt-result.mt-relay-result { padding:0; align-content:stretch; align-items:stretch; justify-items:stretch; }
+.mt-console {
+  display:grid; align-content:center; grid-template-rows:auto auto auto; gap:clamp(8px,1.8vh,19px);
+  padding:clamp(16px,3vw,54px); background:var(--mt-cream); color:var(--mt-ink);
+}
+.mt-console-head { display:flex; align-items:center; justify-content:space-between; color:#52676c; font-size:14px; font-weight:650; }
+.mt-console .mt-exit { padding:4px 0; }
+.mt-relay-play .mt-focus-card,.mt-relay-play .mt-key-panel {
+  display:grid; grid-template-columns:1fr; gap:7px; border:0; border-radius:0; padding:0; color:#233a44; background:none;
+}
+.mt-relay-play .mt-focus-card .mt-task-label { color:#476561; }
+.mt-relay-play .mt-focus-card h1 {
+  font-size:clamp(42px,min(6.2vw,8.5vh),97px); line-height:1.12; letter-spacing:-.035em; font-variant-numeric:tabular-nums;
+}
+.mt-relay-play .mt-focus-card .mt-feedback-line { color:#2a5c55; font-size:clamp(18px,2vw,27px); }
+.mt-console .mt-response { min-width:0; justify-content:space-between; width:min(100%,360px); }
+.mt-console .mt-response input { width:5ch; }
+.mt-console .mt-keys { width:min(100%,360px); gap:5px; }
+.mt-console .mt-keys button { padding:2px; font-size:clamp(18px,2vw,26px); color:#304954; background:#ecece4; border-color:#c4ccc7; }
+.mt-console .mt-keys .mt-enter { color:#302b16; background:#ffda90; border-color:#bd965b; font-size:clamp(14px,1.4vw,20px); font-weight:700; }
+.mt-console .mt-next-wrap,.mt-repair-help { justify-items:start; }
+.mt-repair-help { display:grid; gap:8px; }
+.mt-repair-help details>summary { cursor:pointer; font-weight:650; color:#315954; }
+.mt-repair-help details p { margin-block-start:5px; color:#273d47; line-height:1.3; }
+.mt-result-paper { gap:clamp(10px,1.7vh,22px); }
+.mt-result-paper h1 { font-size:clamp(28px,3.8vw,60px); }
+.mt-receipt { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; width:100%; margin:0; padding:0; list-style:none; }
+.mt-receipt li { display:grid; justify-items:center; padding:6px; border:1px solid #8cb4ae66; border-radius:8px; background:#263f49; }
+.mt-receipt bdi { font-weight:700; }
+.mt-receipt li span { color:#aad8c5; font-size:13px; }
+.mt-receipt li[data-ok="false"] span { color:#ffdb96; }
+@media (max-width:700px) and (min-height:421px) {
+  .mt-relay-brief,.mt-play.mt-relay-play,.mt-result.mt-relay-result { grid-template-columns:1fr; grid-template-rows:minmax(76px,.65fr) auto; }
+  .mt-relay-hub,.mt-relay-play,.mt-relay-result { border-radius:12px; }
+  .mt-relay-hub { gap:6px; }
+  .mt-landscape { grid-row:1; }
+  .mt-mission-title,.mt-result-paper { padding:clamp(10px,3vw,20px); gap:7px; }
+  .mt-mission-title h1 { font-size:clamp(28px,7vw,40px); }
+  .mt-mission-title p,.mt-result-paper p { font-size:14px; max-width:none; }
+  .mt-flight-desk { gap:3px 10px; padding:6px 9px; }
+  .mt-desk-route { order:3; width:100%; justify-content:space-between; gap:4px; }
+  .mt-desk-route :is(select,.mt-link,.mt-row-launch) { min-height:36px; padding:3px 5px; font-size:13px; }
+  .mt-desk-route .mt-row-select { font-size:0; }
+  .mt-flight-desk .mt-tally { display:grid; grid-template-columns:auto auto; }
+  .mt-flight-desk .mt-tally progress { display:none; }
+  .mt-flight-desk .mt-tally span { max-width:none; }
+  .mt-console { gap:5px; padding:7px 12px; }
+  .mt-relay-play .mt-focus-card { grid-template-columns:1fr auto; align-items:center; gap:3px; }
+  .mt-relay-play .mt-focus-card .mt-task-label { grid-column:1/-1; font-size:13px; }
+  .mt-relay-play .mt-focus-card h1 { font-size:clamp(27px,6.5vw,42px); }
+  .mt-console .mt-response { width:auto; flex-direction:column; gap:0; }
+  .mt-console .mt-response label { font-size:11px; }
+  .mt-console .mt-response input { min-height:32px; font-size:21px; }
+  .mt-console .mt-keys { width:100%; gap:3px; }
+  .mt-console .mt-keys button { min-height:clamp(37px,6.2vh,48px); }
+  .mt-console .mt-focus-card:has(.mt-feedback-line) { grid-template-columns:1fr; }
+  .mt-result-paper h1 { font-size:27px; }
+  .mt-receipt { gap:3px; }
+  .mt-receipt li { padding:3px; }
+}
+@media (max-height:420px) {
+  .mt-relay-hub { gap:5px; }
+  .mt-mission-title,.mt-result-paper { padding:8px 12px; gap:4px; }
+  .mt-mission-title h1,.mt-result-paper h1 { font-size:25px; }
+  .mt-mission-title p,.mt-result-paper p { font-size:13px; line-height:1.24; }
+  .mt-flight-desk { padding:3px 7px; gap:4px 7px; }
+  .mt-desk-route { gap:4px; }
+  .mt-desk-route :is(select,.mt-link,.mt-row-launch) { padding:3px 6px; font-size:12px; min-height:36px; }
+  .mt-flight-desk .mt-tally { gap:2px; }
+  .mt-flight-desk progress { display:none; }
+  .mt-relay-play .mt-landscape { display:none; }
+  .mt-play.mt-relay-play { grid-template-columns:1fr; }
+  .mt-console { grid-template-columns:minmax(0,.93fr) minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); align-content:stretch; padding:5px 12px; gap:2px 12px; }
+  .mt-console-head { grid-column:1/-1; font-size:12px; }
+  .mt-console .mt-focus-card,.mt-console .mt-key-panel { align-content:center; }
+  .mt-console .mt-keys { gap:3px; }
+  .mt-console .mt-keys button { min-height:36px; }
+  .mt-console .mt-focus-card h1 { font-size:37px; }
+  .mt-console .mt-response { gap:4px; }
+  .mt-receipt { gap:2px; }
+  .mt-receipt li { padding:2px; }
+  .mt-result-paper .mt-actions { gap:3px; }
+  .mt-result-paper .mt-actions a { min-height:32px; font-size:13px; }
+}
+.mt-native-open .mt-relay-play .mt-landscape { display:none; }
+.mt-native-open .mt-play.mt-relay-play { grid-template-rows:auto; grid-template-columns:1fr; }
+.mt-receiver {
+  position:absolute; top:clamp(18px,3.5vh,40px); left:clamp(12px,1.7vw,28px); width:clamp(70px,12vw,170px); aspect-ratio:1;
+  border:3px solid #bbac91; border-radius:10px; overflow:hidden; box-shadow:0 3px 6px #17293688;
+  background:repeating-linear-gradient(0deg,#394448 0 2px,#233741 2px 4px);
+}
+.mt-radio-image { position:absolute; inset:0; background-size:cover; clip-path:inset(0 0 calc(100% - var(--received)) 0); }
+.mt-radio-saturn { background-image:url('./assets/times-saturn.webp'); }
+.mt-radio-moon { background-image:url('./assets/times-moon.webp'); }
+.mt-radio-mars { background-image:url('./assets/times-mars.webp'); }
+.mt-result-signal { position:relative; min-height:0; }
+.mt-result-signal .mt-landscape { height:100%; }
+.mt-radio-open { position:absolute; inset-block-end:12px; inset-inline-end:12px; max-width:calc(100% - 24px); min-height:40px; display:inline-flex; align-items:center; padding:4px 12px; color:#fff8e5; background:#223d4b; border:1px solid #ffe2a180; border-radius:7px; }
+.mt-decoded-image { min-height:0; background-color:#1a2536; background-size:contain; background-position:center; background-repeat:no-repeat; }
+@media (max-width:700px) and (min-height:421px) {
+   .mt-result-signal,.mt-decoded-image { grid-row:1; }
+   .mt-receiver { width:clamp(33px,7.5vh,70px); top:8px; left:8px; border-width:2px; }
+   .mt-radio-open { min-height:32px; font-size:13px; inset-block-end:4px; inset-inline-end:6px; }
+}
+.mt-receiver small { position:absolute; inset-inline:0; bottom:0; text-align:center; padding:3px; color:#fff6dc; background:#203643da; font-weight:bold; font-size:clamp(10px,1vw,14px); }
+@media (max-width:700px) and (min-height:421px) { .mt-receiver small { display:none; } }
+@media (max-width:700px),(max-height:420px) {
+  .mt-flight-desk .mt-tally { display:grid; grid-template-columns:auto auto 34px; }
+  .mt-flight-desk .mt-tally progress { display:block; grid-column:auto; width:34px; height:6px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .mt-radio-image[data-receiving="true"] { animation:mt-image-received 1.1s ease-out both; }
+}
+@keyframes mt-image-received {
+  from { clip-path:inset(0 0 calc(100% - var(--previous)) 0); }
+  to { clip-path:inset(0 0 calc(100% - var(--received)) 0); }
+}

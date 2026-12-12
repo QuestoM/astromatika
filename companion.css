@@ -115,3 +115,62 @@ dialog.pal-dialog {
   .pal-portrait .pal-avatar { height:85px; }
   .pal-dialog .pal-actions { padding:5px 10px; }
 }
+.pal-dialog .pal-actions .pal-bench-open {
+  background:var(--pal-sky);border-color:var(--pal-sky);color:white;
+}
+dialog.pal-at-bench {inline-size:min(690px,calc(100vw - 16px));}
+.pal-instrument {
+  background-color:#29444d;position:relative;aspect-ratio:640 / 235;
+  background-image:linear-gradient(90deg,#26333918,#142f3dc2 47%,#192e43b8),var(--scene);
+  background-position:center;background-size:cover;overflow:hidden;isolation:isolate;
+}
+.pal-instrument::before {
+  content:'';position:absolute;inset:64% 0 0;
+  background:linear-gradient(0deg,#20383ccf,transparent);pointer-events:none;
+}
+.pal-instrument[data-character=kepler] {--scene:url('./assets/area-thinking.webp');}
+.pal-instrument[data-character=roni] {--scene:url('./assets/radio.webp');}
+.pal-instrument[data-character=nitza] {--scene:url('./assets/physics-lab.webp');}
+.pal-instrument[data-character=lyra] {--scene:url('./assets/astronomy-dome.webp');}
+.pal-instrument[data-character=luma] {--scene:url('./assets/area-classroom.webp');}
+.pal-instrument[data-character=pip] {--scene:url('./assets/area-english.webp');}
+.pal-drawing {position:absolute;inset:0;width:100%;height:100%;cursor:pointer;}
+.pal-instrument[data-character=pip] .pal-drawing {cursor:default;}
+.pal-actor {position:absolute;left:var(--actor-left,1%);bottom:3%;width:25%;height:82%;pointer-events:none;}
+.pal-traveler,.pal-actor-face {width:100%;height:100%;}
+.pal-actor-face {object-fit:contain;object-position:center bottom;filter:drop-shadow(0 4px 3px #111e29a1);}
+@media (prefers-reduced-motion:no-preference) {
+  .pal-actor {transition:left .5s cubic-bezier(.2,.78,.27,1);}
+  .pal-actor[data-reached=true] .pal-traveler {animation:var(--pal-gesture) .6s ease-out 1;transform-origin:50% 100%;}
+}
+.pal-instrument-controls {
+  background:#233844;color:#f5efe2;display:flex;align-items:center;flex-wrap:wrap;gap:8px 15px;padding:10px 16px;
+}
+.pal-range-label {display:flex;align-items:center;flex-wrap:wrap;gap:0 10px;flex:1 1 290px;font-weight:650;font-size:.93rem;}
+.pal-range {flex:1 1 80px;min-width:60px;min-height:42px;accent-color:#a2e4ce;cursor:pointer;}
+.pal-observation {font-size:.88rem;color:#fbe0a8;}
+.pal-words {display:flex;gap:5px;}
+.pal-words button,.pal-send,.pal-chat {border:1px solid #937e5a;color:#243746;background:#fff1d8;min-height:42px;padding:5px 12px;border-radius:8px;font:650 .94rem/1.2 Rubik,Arial,sans-serif;cursor:pointer;}
+.pal-words button[aria-pressed=true] {background:#a3dec9;border-color:#67b4a2;}
+.pal-bench .pal-directions {padding:12px 16px 0;font-size:1.03rem;line-height:1.44;}
+.pal-bench-foot {padding:6px 12px;display:flex;justify-content:end;}
+.pal-chat {border-color:transparent;background:transparent;text-decoration:underline;text-underline-offset:3px;}
+@media (max-width:460px) {
+  .pal-instrument-controls {gap:0 8px;padding:5px 9px;}
+  .pal-range-label {font-size:.84rem;}
+  .pal-bench .pal-directions {padding:8px 10px 0;font-size:.95rem;}
+  .pal-words button {padding:4px 9px;}
+}
+@media (max-height:400px) and (min-width:470px) {
+  dialog.pal-at-bench {inline-size:min(625px,calc(100vw - 16px));}
+  .pal-at-bench .pal-bench {display:grid;grid-template-columns:minmax(0,2.2fr) minmax(122px,1fr);grid-template-rows:1fr auto;direction:ltr;}
+  .pal-at-bench .pal-surface {grid-row:span 2;}
+  .pal-surface,.pal-directions,.pal-bench-foot {direction:rtl;}
+}
+.crew-appearance img[role=button]:focus-visible {
+  outline:3px solid #ffd287;outline-offset:1px;border-radius:30%;
+}
+@media (prefers-reduced-motion:no-preference) and (min-width:700px) {
+  :is(.st-hero-crew,.voy-guide) .crew-appearance[data-moment=welcome] {--arrival-x:-24px;}
+  :is(.st-hero-crew,.voy-guide) .crew-appearance[data-visit=guest] {--arrival-x:-42px;}
+}

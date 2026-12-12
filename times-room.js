@@ -1,3 +1,4 @@
+import { relayView, signalDestination } from './times-relay.js';
 import { timesFacts, pickTimesFact, timesOutcome, timesCalibration } from './times-engine.js';
 import * as storage from './times-progress.js';
 
@@ -46,23 +47,34 @@ function mapPanel(summary, row, wide) {
     '<p class="mt-caption">בחרי תרגיל כדי לראות מה כבר זכרת.</p></section>';
 }
 
-function mapView(summary, row, wide, draft) {
-  return '<div class="mt-room mt-map" data-mt-screen="map"><header class="mt-cover"><div><h1 tabindex="-1">מעבדת לוח הכפל</h1>' +
-    '<p>שש שאלות קצרות בכל סבב. המפה זוכרת מה כבר בא בקלות ומה כדאי לפגוש שוב.</p></div>' +
-    '<a class="mt-tally" href="#times/stages" aria-label="' + summary.percent + ' אחוזים. איך המפה מתקדמת?"><strong><bdi>' + summary.percent + '%</bdi></strong><span>ההתקדמות שלי ←</span><progress value="' + summary.percent +
-    '" max="100" aria-label="התקדמות לשליטה בלוח"></progress></a><div class="mt-launches">' +
-    (draft?.mode === 'daily' ? link('#times/resume','המשך האימון היומי','mt-primary') : link('#times/play/daily','לאימון היומי','mt-primary')) +
-    (draft?.mode === 'row' ? link('#times/resume','המשך שורה ' + draft.row,'mt-cover-link') : '') +
-    link('#times/calibrate','התאמת הקלדה','mt-cover-link') + '</div></header>' + mapPanel(summary,row,wide) + '</div>';
+function masteryMeter(summary) {
+  return '<a class="mt-tally" href="#times/stages" aria-label="התקדמות לשליטה בלוח, '+summary.percent+' אחוזים. איך מתקדמים?">'+
+    '<strong><bdi dir="ltr">'+summary.percent+'%</bdi></strong><span>שליטה בלוח</span>'+
+    '<progress value="'+summary.percent+'" max="100" aria-label="התקדמות לשליטה בלוח"></progress></a>';
 }
 
+function mapView(summary, row, wide, draft, board) {
+  const href = draft ? '#times/resume' : '#times/play/daily';
+  const label = draft ? 'להמשיך מתחנה '+Math.min(6,draft.answers.length+1) : 'להתחיל שידור';
+  if (board) return '<section class="mt-room mt-map" data-mt-screen="map"><header class="mt-cover"><div>'+
+    '<h1 tabindex="-1">לוח השליפה שלי</h1><p>בחרי כפולה לתרגול או לחצי על משבצת כדי לגלות מה היא זוכרת.</p></div>'+
+    masteryMeter(summary)+'<div class="mt-launches">'+link(href,label,'mt-primary')+link('#times/calibrate','התאמת הקלדה','mt-cover-link')+
+    link('#times','לתחנת הממסר','mt-cover-link')+'</div></header>'+mapPanel(summary,row,wide)+'</section>';
+  return '<section class="mt-room mt-relay-hub" data-mt-screen="map"><div class="mt-relay-brief"><div class="mt-mission-title">'+
+    '<div class="mt-task-label">לוח הכפל בשליפה</div><h1 tabindex="-1">תחנת הממסר</h1>'+
+    '<p>שש אנטנות קולטות תמונה מהחלל, רצועה אחרי רצועה. בכל תחנה הקלידי את תוצאת הכפל ולחצי על ״שידור״.</p>'+
+    link(href,label+' ←','mt-primary')+'</div>'+relayView(draft?.answers,false,draft ? signalDestination(draft.runId) : '')+'</div>'+
+    '<div class="mt-flight-desk">'+masteryMeter(summary)+'<div class="mt-desk-route">'+
+    link(rowHref(row),'ללוח השליפה')+rowSelect(row)+link(rowPlayHref(row),'לתרגול השורה','mt-row-launch')+
+    '</div>'+link('#times/calibrate','התאמת הקלדה','mt-settings')+'</div></section>';
+}
 function stagesView(summary) {
   const mastered = summary.mastered === 100;
   const today = new Date().toLocaleDateString('en-CA');
   const recent = summary.recent.find(run => new Date(run.at).toLocaleDateString('en-CA') === today);
   return '<section class="mt-room mt-setup" data-mt-screen="stages"><div class="mt-focus-card"><div class="mt-task-label">ההתקדמות שלי</div>' +
     '<h1 tabindex="-1">' + (mastered ? 'כל מאה התרגילים נקלטו!' : 'איך המפה מתקדמת?') + '</h1>' +
-    '<p>תשובה נכונה ועצמאית מסמנת את התרגיל. שליפה שוטפת בסבב אחר מחזקת אותו. המפה בודקת מה זכרת שוב אחרי יממה, ואז אחרי שלושה ימים נוספים.</p>' +
+    '<p>כשמכפלה עולה מהזיכרון, קל יותר להתרכז בשברים, בחילוק ובמשוואות. תשובה נכונה ועצמאית מסמנת את התרגיל. תשובה שעולה מיד מהזיכרון מסמנת גם שליפה שוטפת. המפה בודקת מה זכרת שוב אחרי יממה, ואז אחרי שלושה ימים נוספים.</p>' +
     '<strong>' + summary.known + ' נפתרו לבד · ' + summary.mastered + ' נקלטו לאורך זמן</strong>' +
     '<p>בכל תרגיל מרוויחים כוכב על פתרון עצמאי ראשון, כוכב על שליפה שוטפת ראשונה ועוד שניים כשזוכרים לאורך זמן.</p>' +
     '<div class="mt-actions">' + link('#times','למפת הלוח','mt-primary') +
@@ -89,11 +101,11 @@ function factView(fact, cell) {
     link(rowHref(fact.a),'חזרה למפה') + '</div></div></section>';
 }
 
-function keypad() {
+function keypad(submitLabel = 'בדיקה') {
   return '<div class="mt-keys" dir="ltr" role="group" aria-label="לוח ספרות">' +
     ['1','2','3','4','5','6','7','8','9'].map(n => '<button type="button" data-mt-digit="' + n + '">' + n + '</button>').join('') +
     '<button type="button" class="mt-erase" data-mt-delete aria-label="מחיקת הספרה האחרונה">⌫</button>' +
-    '<button type="button" data-mt-digit="0">0</button><button type="submit" class="mt-enter" data-mt-submit>בדיקה</button></div>';
+    '<button type="button" data-mt-digit="0">0</button><button type="submit" class="mt-enter" data-mt-submit>'+submitLabel+'</button></div>';
 }
 
 function answerInput() {
@@ -101,46 +113,57 @@ function answerInput() {
     '<input id="mt-answer" name="answer" dir="ltr" type="text" inputmode="numeric" maxlength="3" autocomplete="off" data-mt-answer></div>';
 }
 
-function drillView(run, fact) {
-  const checking = run.phase === 'feedback';
+function drillView(run, fact, {repair=false, repaired=false, transmit=false, destination}={}) {
+  const checking = run.phase === 'feedback' && !repair;
   const last = run.answers.at(-1);
-  const number = checking ? run.answers.length : run.answers.length + 1;
-  const status = (run.mode === 'daily' ? 'האימון היומי' : 'אימון שורה ' + run.row) + ' · שאלה ' + number + ' מתוך ' + drillLength;
-  return '<form class="mt-room mt-play" data-mt-screen="play"><section class="mt-focus-card">' +
-    '<div class="mt-task-label">' + status + '</div><h1 data-mt-pair aria-label="' + fact.a + ' כפול ' + fact.b + '">' +
-    pair(fact, checking) + '</h1>' + (checking ? '<strong class="mt-feedback-line" data-mt-feedback role="status" tabindex="-1">' +
-      (last.correct ? 'נכון!' : 'נפגוש את התרגיל שוב.') + '</strong>' : answerInput()) +
-    '</section><div class="mt-key-panel' + (checking ? ' mt-next-wrap' : '') + '">' +
-    (checking ? '<div><h2>' + (last.correct ? 'התשובה נשמרה' : 'כך אפשר לחשוב על זה') + '</h2><p>' +
-      (last.correct ? 'אפשר להמשיך כשתרצי.' : multiplicationHint(fact)) + '</p></div>' +
-      '<button type="button" data-mt-next class="mt-primary">לשאלה הבאה ←</button>' : keypad()) +
-    (!checking ? '<button type="submit" class="mt-native-submit mt-primary">בדיקת התשובה</button>' : '') +
-    link(rowHref(run.row || 1),'שמירה וחזרה למפה') + '</div></form>';
+  const number = Math.min(drillLength, run.answers.length + (run.phase === 'question' ? 1 : 0));
+  const mode = run.mode === 'daily' ? 'שידור מעורב' : 'שידור כפולות של ' + run.row;
+  const feedback = repaired ? 'זכרת עכשיו.' : last?.correct ? 'האות נקלט!' : 'זה האות שצריך לזכור.';
+  const help = '<div class="mt-repair-help"><details><summary>דרך לזכור</summary><p>'+multiplicationHint(fact)+'</p></details>'+
+    '<button type="button" data-mt-repair class="mt-link">לכסות ולנסות מהזיכרון</button></div>';
+  return '<form class="mt-room mt-play mt-relay-play" data-mt-screen="play">'+
+    '<div class="mt-console"><div class="mt-console-head">'+link(rowHref(run.row || 1),'למפה','mt-exit')+'<span>'+mode+'</span></div>'+
+    '<section class="mt-focus-card"><div class="mt-task-label">'+(repair?'חזרה מהזיכרון':'תחנה '+number+' מתוך '+drillLength)+'</div>'+
+    '<h1 data-mt-pair aria-label="'+fact.a+' כפול '+fact.b+'">'+pair(fact, checking)+'</h1>'+
+    (checking ? '<strong class="mt-feedback-line" data-mt-feedback role="status" tabindex="-1">'+feedback+'</strong>' : answerInput())+
+    '</section><div class="mt-key-panel'+(checking?' mt-next-wrap':'')+'">'+(checking ?
+      ((!last.correct&&!repaired)?help:'')+'<button type="button" data-mt-next class="mt-primary">'+
+      (number === drillLength ? 'ליומן השידור' : 'לתחנה הבאה')+' ←</button>' :
+      keypad(repair?'בדיקה':'שידור')+'<button type="submit" class="mt-native-submit mt-primary">'+(repair?'בדיקה':'שידור')+'</button>'+
+      (repair?'<button type="button" data-mt-reveal class="mt-settings">לראות שוב</button>':''))+
+    '</div></div>'+relayView(run.answers,transmit,destination)+'</form>';
 }
 
-// Relate a missed product to groups already visible in the written equation.
 function multiplicationHint({a,b,answer}) {
-  if (a === 1 || b === 1) return 'קבוצה אחת של ' + answer + ' מכילה ' + answer + ' פריטים.';
+  if (a === 1 || b === 1) return 'כשכופלים באחת, המספר נשאר כפי שהוא.';
   if (a === 10 || b === 10) return answer / 10 + ' עשרות הן ' + answer + '.';
   if (a === 2 || b === 2) {
     const n = answer / 2;
-    return 'אפשר לחבר פעמיים את אותו מספר: <bdi dir="ltr">' + n + ' + ' + n + ' = ' + answer + '</bdi>.';
+    return 'אפשר לחבר פעמיים את אותו מספר. <bdi dir="ltr">' + n + ' + ' + n + ' = ' + answer + '</bdi>';
   }
-  const groups = a > 5 ? 5 : a - 1;
-  return '<bdi dir="ltr">' + groups + ' × ' + b + ' = ' + groups*b + '</bdi>. נוסיף ' +
-    (a-groups === 1 ? 'עוד קבוצה אחת' : 'עוד ' + (a-groups) + ' קבוצות') + ' של ' + b + ' ונגיע ל־' + answer + '.';
+  const base = Math.abs(10-a)<Math.abs(5-a) ? 10 : 5;
+  const diff = (a-base)*b;
+  if (!diff) return b+' פעמים חמש. אפשר לספור בחמישיות עד '+answer+'.';
+  return 'מתחילים ב־<bdi dir="ltr">'+base+' × '+b+' = '+(base*b)+'</bdi>. '+
+    (diff>0?'מוסיפים':'מורידים')+' '+Math.abs(diff)+' ומקבלים '+answer+'.';
 }
 
 function resultView(result, summary) {
-  const correct = result?.correct || 0, total = result?.total || drillLength;
-  return '<section class="mt-room mt-result" data-mt-screen="result"><div class="mt-focus-card"><div class="mt-task-label">הסבב הושלם</div>' +
-    '<h1 tabindex="-1">' + correct + ' מתוך ' + total + ' תשובות נכונות</h1><p>' +
-    (correct === total ? 'כל התשובות שלך נכנסו למפת הלמידה. נבדוק בהמשך מה נשאר בזיכרון.' :
-      'התרגילים שהיו קשים יחזרו בסבבים הבאים. כל תשובה עוזרת לבחור את השאלה הבאה.') +
-    '</p><strong>' + summary.mastered + ' מתוך 100 תרגילים נקלטו לאורך זמן</strong><div class="mt-actions">' +
-    link(rowHref(result?.row || 1),'למפת הלוח','mt-primary') +
-    link(result?.mode === 'row' ? rowPlayHref(result.row) : '#times/play/daily','עוד סבב') +
-    '<middot-invitation data-mid-slot="thinking" data-mid-context="after-round" data-mid-return="#times/result"></middot-invitation></div></div></section>';
+  const total = result?.total || drillLength, correct = result?.correct || 0, answers = result?.answers;
+  const retry = answers?.find(a=>!a.correct || a.assisted), target=retry && byId.get(retry.id);
+  const signal = signalDestination(result?.runId);
+  const recommendation = target ? 'לשידור חיזוק' : 'למפת הלוח';
+  return '<section class="mt-room mt-result mt-relay-result" data-mt-screen="result"><div class="mt-result-paper"><div class="mt-task-label">יומן השידור</div>'+
+    '<h1 tabindex="-1">'+correct+' מתוך '+total+' תשובות נכונות</h1>'+
+    (answers ? '<ol class="mt-receipt" aria-label="התרגילים בסבב">'+answers.map(a=>{
+      const f=byId.get(a.id), word = !a.correct ? 'לחזרה' : a.assisted ? 'בתרגול' : a.fast ? 'נשלף בשטף' : 'נקלט';
+      return '<li data-ok="'+a.correct+'"><bdi dir="ltr">'+f.a+' × '+f.b+'</bdi><span>'+word+'</span></li>';
+    }).join('')+'</ol>' : '')+
+    '<p>'+(target ? 'נחזור לכפולות של '+target.a+' ונערבב ביניהן כדי לבדוק מה נשאר בזיכרון.' : 'בסבב ביום אחר נוכל לבדוק מה נשאר בזיכרון.')+'</p>'+
+    '<div class="mt-actions">'+link(target?rowPlayHref(target.a):rowHref(result?.row||1),recommendation,'mt-primary')+
+    (target?link(rowHref(result?.row||1),'למפת הלוח'):link(result?.mode==='row'?rowPlayHref(result.row):'#times/play/daily','לעוד שידור'))+
+    '<middot-invitation data-mid-slot="thinking" data-mid-context="after-round" data-mid-return="#times/result"></middot-invitation></div></div>'+
+    (answers ? '<div class="mt-result-signal">'+relayView(answers,false,signal)+link('#times/signal/'+result.runId,'לפתיחת השידור שנקלט ←','mt-radio-open')+'</div>' : masteryMeter(summary))+'</section>';
 }
 
 function calibrationIntro(summary) {
@@ -158,6 +181,11 @@ function calibrationView(step) {
     '</section><div class="mt-key-panel">' + keypad() + '<button type="submit" class="mt-native-submit mt-primary">אישור</button>' +
     '<p data-mt-note role="status"></p>' + link('#times','חזרה למפה') + '</div></form>';
 }
+const signalMessages = {
+  saturn:'שבתאי עונה! מה שנראה כמו טבעת חלקה הוא המון גושי קרח ואבנים קטנות, שכל אחד מהם מקיף את שבתאי בעצמו.',
+  moon:'הירח עונה! מהחלון בכדור הארץ רואים כמעט תמיד את אותו הצד של הירח. הירח מסתובב סביב עצמו פעם אחת בדיוק בזמן שהוא מקיף אותנו.',
+  mars:'מאדים עונה! השקיעה שם יכולה להיראות כחולה ליד השמש. האבק באוויר מפזר את האור אחרת מהאוויר בכדור הארץ.',
+};
 const calibrationDigits = [3,8,5];
 const accountScope = () => globalThis.AstroAccounts?.scope() || 'guest';
 
@@ -184,6 +212,7 @@ export function mountTimesRoom(root, api) {
   const owner = accountScope();
   const wide = window.matchMedia('(min-width:850px) and (min-height:620px), (min-width:700px) and (min-height:840px)');
   let summary = storage.readTimes(), disposed = false, busy = false, run = null, runId = '';
+  let repair = false, repaired = false;
   let screen = '', calibrationStep = -1, samples = [], typed = '';
   let interrupted = false, ready = false, activeSince = null, elapsed = 0, frame = 0;
   const pageAlive = () => !disposed && owner === accountScope();
@@ -201,8 +230,8 @@ export function mountTimesRoom(root, api) {
   }
   function map() {
     const row = rowOf(path[0] === 'row' ? path[1] : 1);
-    show(mapView(summary,row,wide.matches,summary.draft), 'map');
-    narrate(path[0] === 'row' ? 'times-row' : 'times-map');
+    show(mapView(summary,row,wide.matches,summary.draft,path[0] === 'row'), 'map');
+    narrate(path[0] === 'row' ? 'times-row' : 'times-relay-map');
   }
   function stopClock() {
     if (activeSince !== null) { elapsed += performance.now() - activeSince; activeSince = null; }
@@ -234,29 +263,36 @@ export function mountTimesRoom(root, api) {
   }
   function stopTiming() { ready=false;stopClock();cancelAnimationFrame(frame);frame=0; }
   function startQuestion(answers, mode, row) {
-    const fact = pickTimesFact(summary,{row, recent:answers.map(a => a.id), turn:answers.length});
+    // Return to the missed fact in the suggested row after other signals have
+    // intervened. An intervening later encounter supersedes the old report.
+    const lastReport = summary.recent[0];
+    const missed = row && lastReport?.answers?.find(a =>
+      (!a.correct || a.assisted) && byId.get(a.id).a === row && summary.cells[a.id].lastAt <= lastReport.at);
+    const fact = pickTimesFact(summary,{row, recent:answers.map(a => a.id), responses:answers,
+      reinforceId:missed?.id, turn:answers.length});
     return {mode, row, answers, current:fact.id, promptId:crypto.randomUUID(), phase:'question',
-      helped:recentlyStudied(fact.id), startedAt:Date.now()};
+      helped:recentlyStudied(fact.id) || (summary.cells[fact.id].lastOutcome === 'miss' &&
+        Date.now()-summary.cells[fact.id].lastAt < 600_000), startedAt:Date.now()};
   }
-  function displayQuestion(resuming = false) {
+  function displayQuestion(resuming = false, transmit = false) {
     if (!pageAlive()) return;
     const fact = byId.get(run.current);
-    const feedback = run.phase === 'feedback';
-    show(drillView(run,fact), 'play');
+    const feedback = run.phase === 'feedback' && !repair;
+    show(drillView(run,fact,{repair,repaired,transmit,destination:signalDestination(runId)}), 'play');
     typed = '';
     narrate((feedback ? 'times-a-' : 'times-q-') + fact.id,
       feedback ? fact.a + ' כפול ' + fact.b + ' שווה ' + fact.answer : 'כמה הם ' + fact.a + ' כפול ' + fact.b + '?');
     if (feedback) {
       stopTiming();
-      root.querySelector('[data-mt-feedback]')?.focus({preventScroll:true});
+      root.querySelector('[data-mt-next]')?.focus({preventScroll:true});
     } else {
       const input = root.querySelector('[data-mt-answer]');
       if (matchMedia('(pointer:fine)').matches) input?.focus({preventScroll:true});
-      startClock(resuming);
+      if (!repair) startClock(resuming);
     }
   }
   function resultOf(draft) {
-    return {mode:draft.mode, row:draft.row, at:Date.now(), total:draft.answers.length,
+    return {mode:draft.mode, row:draft.row, at:Date.now(), total:draft.answers.length, answers:draft.answers,
       correct:draft.answers.filter(item => item.correct).length, fast:draft.answers.filter(item => item.fast).length};
   }
   async function finish() {
@@ -307,6 +343,11 @@ export function mountTimesRoom(root, api) {
       } finally {busy=false;}
       return;
     }
+    if (screen === 'play' && repair) {
+      repaired = Number(typed) === byId.get(run.current).answer;
+      repair = false; displayQuestion(true);
+      return;
+    }
     if (screen !== 'play' || run.phase !== 'question') return;
     busy = true; stopTiming();
     const answer = Number(typed);
@@ -324,8 +365,9 @@ export function mountTimesRoom(root, api) {
         summary = await storage.finishTimes(runId,resultOf(run));
       }
       if (pageAlive()) {
-        displayQuestion(run.promptId !== response.attemptId);
-        if (run.answers.length === drillLength) root.querySelector('[data-mt-next]').textContent = 'לתוצאות הסבב ←';
+        if (!outcome.correct) markStudied(response.id);
+        displayQuestion(run.promptId !== response.attemptId,true);
+        if (run.answers.length === drillLength) root.querySelector('[data-mt-next]').textContent = 'ליומן השידור ←';
       }
     } finally {busy=false;}
   }
@@ -334,6 +376,7 @@ export function mountTimesRoom(root, api) {
     if (run.answers.length >= drillLength) { location.hash = 'times/result/' + runId; return; }
     busy = true;
     try {
+      repair = false; repaired = false;
       const next = startQuestion(run.answers, run.mode,run.row);
       summary = await storage.saveTimesDraft(runId,next);
       run = summary.drafts.find(draft => draft.runId === runId) || next; displayQuestion(run.promptId !== next.promptId);
@@ -347,9 +390,15 @@ export function mountTimesRoom(root, api) {
     startClock();
   }
   function action(event) {
+    const hint = event.target.closest('.mt-repair-help summary');
+    if (hint && !hint.parentElement.open) narrate('times-relay-repair');
     const b = event.target.closest('button');
     if (!b || busy) return;
     if (b.dataset.mtFactor) { location.hash='times/fact/' + b.dataset.mtFirst + '/' + b.dataset.mtFactor; return; }
+    if (b.hasAttribute('data-mt-repair') && run?.phase === 'feedback') {
+      repair = true; repaired = false; displayQuestion(true); return;
+    }
+    if (b.hasAttribute('data-mt-reveal')) { repair = false; displayQuestion(true); return; }
     if (b.hasAttribute('data-mt-calibrate')) { calibrationStep=0;samples=[];calibration();return; }
     if (b.hasAttribute('data-mt-next')) { advance(); return; }
     if (b.hasAttribute('data-mt-digit')) updateInput(typed + b.dataset.mtDigit);
@@ -371,6 +420,9 @@ export function mountTimesRoom(root, api) {
       const target = root.querySelector('[data-mt-first="' + row + '"][data-mt-factor="' + column + '"]');
       if (target) { cell.tabIndex = -1; target.tabIndex = 0; target.focus(); }
       return;
+    }
+    if (run?.phase === 'feedback' && !repair && event.key==='Enter' && event.target.matches('[data-mt-feedback]')) {
+      event.preventDefault(); advance(); return;
     }
     if (busy || event.isComposing || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey ||
       root.ownerDocument.querySelector('dialog[open]') || !root.contains(document.activeElement) ||
@@ -398,9 +450,20 @@ export function mountTimesRoom(root, api) {
     }
     if (path[0] === 'stages') {show(stagesView(summary),'stages');narrate(summary.mastered === 100 ? 'times-mastery' : 'times-stages');return;}
     if (path[0] === 'calibrate') { show(calibrationIntro(summary),'calibrate');narrate('times-calibration');return; }
+    if (path[0] === 'signal') {
+      const result = summary.recent.find(item => item.runId === path[1]);
+      if (!result?.answers) { map(); return; }
+      const dest = signalDestination(result.runId), id = 'times-relay-'+dest;
+      const line = globalThis.AstroVoiceLines?.[id]?.text || signalMessages[dest];
+      const [title, ...rest] = line.split('!');
+      show('<section class="mt-room mt-result mt-relay-result mt-decoded" data-mt-screen="signal"><div class="mt-result-paper"><span class="mt-task-label">השידור שנקלט</span>'+
+        '<h1 tabindex="-1">'+title+'!</h1><p>'+rest.join('!').trim()+'</p>'+link('#times/result/'+result.runId,'חזרה ליומן השידור','mt-primary')+
+        '</div><div class="mt-decoded-image mt-radio-'+dest+'" aria-hidden="true"></div></section>','signal');
+      narrate(id,line);return;
+    }
     if (path[0] === 'result' && summary.recent?.[0]) {
       const result = summary.recent.find(item => item.runId === path[1]) || summary.recent[0];
-      show(resultView(result,summary),'result');narrate('times-result');return;
+      show(resultView(result,summary),'result');narrate(result.answers?.some(a=>!a.correct||a.assisted)?'times-relay-reinforce':'times-relay-result');return;
     }
     map();
   }

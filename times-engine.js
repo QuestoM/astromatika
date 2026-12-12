@@ -208,18 +208,33 @@ function weightedPick(pool, weight, random) {
   }
   return pool.at(-1);
 }
-export function pickTimesFact(doc, {row=0, recent=[], turn=0, now=Date.now(), random=Math.random} = {}) {
+export function pickTimesFact(doc, {row=0, recent=[], responses=[], reinforceId, turn=0, now=Date.now(), random=Math.random} = {}) {
   if (!Number.isInteger(row) || row < 0 || row > 10) throw new RangeError('Invalid multiplication row');
   const grid = timesSummary(doc,now);
   const supplied = recent.map(id => byId.get(id)).filter(Boolean).map(pairKey);
   const previous = Object.values(grid.cells).filter(c => c.lastAt).sort((a,b) => b.lastAt-a.lastAt).map(pairKey);
   const blocked = new Set([...new Set([...supplied.reverse(), ...previous])].slice(0,3));
   const candidates = timesFacts.filter(f => (!row || f.a === row) && !blocked.has(pairKey(f)));
+  // A missed transmission comes back once, after three intervening products.
+  // The regular scheduler then takes over so a sticky fact cannot monopolize a round.
+  for (let i=0; i+3 < responses.length; i++) {
+    const earlier = responses[i];
+    if (earlier.correct || responses.slice(i+1).some(a => a.id === earlier.id)) continue;
+    const retry = candidates.find(f=>f.id===earlier.id);
+    if (retry) return retry;
+  }
+  if (reinforceId && responses.length >= 3 && !responses.some(a=>a.id===reinforceId)) {
+    const target = candidates.find(f=>f.id===reinforceId);
+    if (target) return target;
+  }
+  const answered = new Set(responses.map(a => byId.get(a.id)).filter(Boolean).map(pairKey));
+  const otherProducts = candidates.filter(f => !answered.has(pairKey(f)));
+  const available = otherProducts.length ? otherProducts : candidates;
   const c = f => grid.cells[f.id];
   const pools = {
-    review:candidates.filter(f => c(f).due && c(f).stage >= 2),
-    new:candidates.filter(f => !c(f).lastAt),
-    repair:candidates.filter(f => c(f).lastAt && (c(f).reinforce || c(f).stage < 2)),
+    review:available.filter(f => c(f).due && c(f).stage >= 2),
+    new:available.filter(f => !c(f).lastAt),
+    repair:available.filter(f => c(f).lastAt && (c(f).reinforce || c(f).stage < 2)),
   };
   const plan = [['review','new','repair'], ['new','repair','review'], ['repair','review','new']];
   for (const lane of plan[Math.abs(Math.trunc(turn) || 0) % plan.length]) {
@@ -229,11 +244,19 @@ export function pickTimesFact(doc, {row=0, recent=[], turn=0, now=Date.now(), ra
     // Early invitations include familiar 1, 2, 5 and 10 families; as the map
     // fills, the weighting disappears. Every unseen factor stays eligible.
     const familiar = n => [1,2,5,10].includes(n);
+    if (!row && responses.length && grid.known < 15) {
+      // Early mixed rounds sample the full table, including middle and upper
+      // factors, so a fluent new pupil need not wade through six easy facts.
+      const band = f => familiar(f.a) || familiar(f.b) ? 1 : Math.min(f.a,f.b) <= 4 ? 2 : 3;
+      const targetBand = [1,2,3,1,2,3][turn % 6];
+      const sample = pools.new.filter(f => band(f) === targetBand);
+      if (sample.length) return weightedPick(sample, () => 1, random);
+    }
     return weightedPick(pools.new, f => grid.known < 15 && (familiar(f.a) || familiar(f.b)) ? 3 : 1, random);
   }
   // When a selected row has no due checks, rehearse the least advanced facts
   // first. Rotate equal candidates by their oldest encounter.
-  const sorted = [...candidates].sort((a,b) => c(a).stage - c(b).stage || c(a).lastAt - c(b).lastAt);
+  const sorted = [...available].sort((a,b) => c(a).stage - c(b).stage || c(a).lastAt - c(b).lastAt);
   const lowest = sorted.filter(f => c(f).stage === c(sorted[0]).stage).slice(0,3);
   return weightedPick(lowest, () => 1, random);
 }

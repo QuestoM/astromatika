@@ -68,3 +68,16 @@ test('the beat plot marks maxima after zero through exactly one second', () => {
     }
   }
 });
+
+
+test('sled elapsed time follows the run and each ramp clock freezes when that sled reaches the foot', () => {
+  for (const t of [0, 0.75, 2]) {
+    assert.ok(drawing('force-mass', t).labels.includes('זמן מהזינוק · ' + t + ' שנ׳'));
+  }
+  const short = drawing('ramp-energy', 4, {height:1, length:3});
+  const long = drawing('ramp-energy', 4, {height:1, length:6});
+  assert.ok(short.labels.includes('זמן הגלישה · 1.36 שנ׳'));
+  assert.ok(short.reading.includes('זמן הגלישה 1.36 שנ׳'));
+  assert.ok(long.labels.includes('זמן הגלישה · 2.71 שנ׳'));
+  assert.ok(long.reading.includes('זמן הגלישה 2.71 שנ׳'));
+});
