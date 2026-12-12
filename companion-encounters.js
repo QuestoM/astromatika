@@ -202,10 +202,11 @@ export function mountEncounter(host, speaker, onLine) {
   function explain(kind = round.result) {
     next.hidden = false;
     lab.hidden = index !== rounds.length - 1;
-    onLine(kind, Boolean(window.AstroVoice?.follow) && !signaled);
+    onLine(kind, false);
     if (signaled) return;
     signaled = true;
-    window.AstroVoice?.effect?.('encounter-' + speaker);
+    const voice = window.AstroVoice;
+    if (!voice?.effect?.('encounter-' + speaker, true) && voice?.follow && !voice.active) voice.play();
   }
   function shift(value) {
     if (value === current) return;

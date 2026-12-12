@@ -15,6 +15,9 @@ export async function checkVoice(browser, base) {
           super(...args);
           window.testAcademyAudio = this;
           const captureMirror = event => {
+            if (event.type === 'playing' && this.currentSrc.includes('/encounter-kepler-notice')) {
+              window.testMirrorSpoke = true;
+            }
             if (!this.currentSrc.includes('/assets/sounds/encounter-kepler.')) return;
             window.testMirrorSound = {event:event.type, src:this.currentSrc, error:this.error?.message};
             window.testMirrorPlayer = this;
@@ -111,6 +114,8 @@ export async function checkVoice(browser, base) {
     assert.equal(started.event, 'playing', started.error || started.src);
     await mirror.locator('.av-mute').click();
     assert.equal(await page.evaluate(() => window.testMirrorPlayer.paused), true);
+    assert.equal(await page.evaluate(() => window.testMirrorPlayer.onended), null, 'Mute clears queued speech');
+    assert.equal(await page.evaluate(() => !!window.testMirrorSpoke), false);
     assert.equal(await page.evaluate(() => window.AstroVoice.effect('encounter-kepler')), false, 'Global mute');
     assert.equal(await page.evaluate(() => {
       window.AstroVoice.setFollow(true);
