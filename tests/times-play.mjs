@@ -98,9 +98,9 @@ export async function checkTimesRoom(browser, base, device = {}, landscape) {
         });
       }
       if (turn === 3) {
-        // Keep the page active beyond the learner's calibrated quick-recall allowance.
-        await page.clock.install();
-        await page.clock.fastForward(12_000);
+        // Let the active question exceed the recall allowance. Later reloads
+        // also exercise WebKit's real suspension of animation frames.
+        await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 12_000)));
       }
       if (turn >= 4) {
         // A deliberate typed response exceeds the model's 200ms lower validity bound.

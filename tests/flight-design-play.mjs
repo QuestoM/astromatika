@@ -69,6 +69,7 @@ export async function checkFlightDesign(browser, base) {
     await phone.goto(base+'#games');
     const shelf = phone.locator('.flight-library');
     await shelf.locator('.browse-modes a[href="#games/all/practice"]').tap();
+    await shelf.locator('.browse-modes a[href="#games/all/practice"][aria-current="page"]').waitFor();
     await shelf.locator('[data-library-area]').selectOption('english');
     await phone.waitForURL('**/#games/english/practice');
     const tile = shelf.locator('.flight-tile[href="#english-vocabulary"]');
