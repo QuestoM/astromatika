@@ -44,18 +44,24 @@ export async function checkLearningDesk(browser, base) {
     }
     await page.locator('.learning-desk a[href="#games"]').click();
     await page.locator('.browse-modes a[href="#games/all/practice"]').click();
-    assert.ok((await page.locator('.st-grid a[data-track="times"]').count()) === 1);
+    await page.locator('.browse-modes a[href="#games/all/practice"][aria-current="page"]').waitFor();
+    assert.equal(await page.locator('.st-grid a[data-track="times"]').count(),1);
     assert.equal(await page.locator('.st-grid a[data-track="physics"]').count(),0);
     await page.locator('[data-library-area]').selectOption('english');
     await page.waitForURL('**/#games/english/practice');
+    await page.locator('.st-grid a[data-track="times"]').waitFor({state:'detached'});
     const subjects = page.locator('.st-grid a');
     assert.ok(await subjects.count() >= 2);
     assert.ok(await subjects.evaluateAll(links => links.every(a => a.dataset.track.startsWith('english-'))));
     await page.goBack();
     await page.waitForURL('**/#games/all/practice');
     await page.locator('.browse-modes a[href="#games/all/explore"]').click();
+    await page.locator('.browse-modes a[href="#games/all/explore"][aria-current="page"]').waitFor();
     await page.locator('[data-library-area]').selectOption('knowledge');
     await page.waitForURL('**/#games/knowledge/explore');
-    assert.ok(await page.locator('.st-grid a[href="#knowledge"]').isVisible());
+    const museum = page.locator('.st-grid a[href="#knowledge"]');
+    await museum.waitFor();
+    await page.locator('.st-grid a[data-track="physics"]').waitFor({state:'detached'});
+    assert.equal(await page.locator('.st-grid a').count(),1);
   } finally { await page.close(); }
 }
