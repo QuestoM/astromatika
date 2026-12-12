@@ -18,7 +18,7 @@ export const areas = [
         id: 'math',
         title: 'מתמטיקה',
         description: 'כוכבי החידות, לוח הכפל והדרך ל־5 יחידות.',
-        art: 'supply-depot.webp',
+        art: 'field-atlas/growth-mosaic.webp',
         topics: [
           {
             id: 'reasoning',
@@ -29,7 +29,7 @@ export const areas = [
               {
                 id: 'sequences',
                 title: 'כוכב הסדרות',
-                art: 'world-violet.webp',
+                art: 'field-atlas/sequences.webp',
                 description: 'לגלות את החוק ולחזות את המספר הבא.',
                 track: 'math',
                 world: 0,
@@ -37,7 +37,7 @@ export const areas = [
               {
                 id: 'operators',
                 title: 'כוכב הפעולות',
-                art: 'world-mint.webp',
+                art: 'field-atlas/operators.webp',
                 description: 'לפענח את הכללים של סימנים חדשים.',
                 track: 'math',
                 world: 1,
@@ -45,7 +45,7 @@ export const areas = [
               {
                 id: 'machines',
                 title: 'כוכב המכונות',
-                art: 'world-amber.webp',
+                art: 'field-atlas/machines.webp',
                 description: 'לגלות מה המכונה עושה לכל מספר שנכנס.',
                 track: 'math',
                 world: 2,
@@ -53,7 +53,7 @@ export const areas = [
               {
                 id: 'routes',
                 title: 'כוכב המסלולים',
-                art: 'world-blue.webp',
+                art: 'field-atlas/routes.webp',
                 description: 'לעקוב אחרי חצים ולמצוא את המספר החסר.',
                 track: 'math',
                 world: 3,

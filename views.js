@@ -1,3 +1,4 @@
+import { flightLibrary, flightColumns, flightGameCover, mountFlightPreview } from './flight-library.js';
 import { learningDesk, playModes, playMode, browseHref } from './learning-desk.js';
 import { academyStars } from './academy-stars.js';
 import { starJournalLabel, starsView } from './stars-view.js';
@@ -103,18 +104,22 @@ function homeFeature(area, lastId) {
   const returning = lastWorld(lastId)?.id === area.id;
   const trackId = returning ? lastId : game.track;
   const track = tracks[trackId], state = load(track.storage);
-  const saved = (returning || trackId !== 'math') && track.summary(state).resume;
+  const summary = track.summary(state);
+  const saved = (returning || trackId !== 'math') && summary.resume;
   if (saved || returning && trackId !== game.track) {
     const href = saved && (trackId === 'math' ? './math.html?mode=resume' : track.resumeHref?.(state)) || track.href;
-    return { title:track.title, question:'', href, trackId, action:saved ? 'להמשיך במשימה שלי' : 'לחזור למשחק', resume:true };
+    const cover = flightGameCover(trackId, track.art || area.art);
+    return { title:track.title, question:saved ? summary.journal || '' : '',
+      cover, href, trackId, action:saved ? 'להמשיך במשימה שלי' : 'לחזור למשחק', returning:true };
   }
   return { ...scene, href:scene.href || gameHref(game), trackId };
 }
 
 function featureCopy(area, feature) {
+  const question = feature.question.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   return '<div class="home-guide-name"><span aria-hidden="true"></span><b>' + AstroCrew.name(area.id) + ' · ' + area.title + '</b></div>' +
     '<h1 id="home-scene-title">' + feature.title + '</h1>' +
-    '<p' + (feature.question ? '' : ' hidden') + '>' + feature.question + '</p>' +
+    '<p' + (feature.question ? '' : ' hidden') + '>' + question + '</p>' +
     launch(feature.href, feature.action, feature.trackId);
 }
 
@@ -132,6 +137,7 @@ export function home() {
     '<header><strong>עוד באקדמיה</strong><button type="button" popovertarget="st-more-routes" popovertargetaction="hide" aria-label="סגירה">×</button></header>' +
     '<a href="#games">כל המשחקים</a><a href="#passport">דרכון התגליות</a>' +
     '<a href="./math.html?mode=daily" data-track="math">האתגר היומי במתמטיקה</a></div></nav>';
+  const featured = homeFeature(selected, lastId);
   const guides = areas.map(area => {
     const href = catalogDestination(area) || '#area/' + area.id;
     return '<a class="st-card home-world" href="' + href + '" data-home-world="' + area.id + '"' +
@@ -144,13 +150,13 @@ export function home() {
     '<nav class="home-gallery" aria-labelledby="home-worlds-title"><div class="home-gallery-head">' +
     '<h2 id="home-worlds-title">עולמות המשחק</h2>' + starLink + '</div>' +
     '<div class="st-grid home-worlds" role="toolbar" aria-label="בחירת עולם" aria-describedby="home-world-keys">' + guides.join('') + '</div>' +
-    '<span class="home-status" id="home-world-keys">חצים ימינה ושמאלה מציגים מסע. מקש Enter פותח את העולם, ומקש Tab מעביר לכפתור המשחק.</span></nav>' +
+    '<span class="home-status" id="home-world-keys">מקשי החצים מציגים מסע. מקש Enter פותח את העולם, ומקש Tab מעביר לכפתור המשחק.</span></nav>' +
     '<section class="st-hero home-stage" aria-labelledby="home-scene-title" style="--world-color:' + selected.tint + '">' +
-    '<div class="home-scene-art" aria-hidden="true"><img class="home-backdrop" alt="" src="' + art(selected.art) + '">' +
+    '<div class="home-scene-art" aria-hidden="true"><img class="home-backdrop" alt="" src="' + art(featured.cover || selected.art) + '">' +
     '<img class="home-portrait" alt="" src="' + AstroCrew.portrait(selected.id) + '"></div>' +
-    '<div class="st-hero-copy">' + featureCopy(selected, homeFeature(selected, lastId)) + '</div>' +
+    '<div class="st-hero-copy">' + featureCopy(selected, featured) + '</div>' +
     '<div class="home-feature-controls"><button type="button" data-home-step="-1" aria-label="המסע הקודם">' + icon('right') + '</button>' +
-    '<button type="button" data-home-step="1" aria-label="המסע הבא">' + icon('left') + '</button></div>' +
+    '<bdi class="home-feature-page" dir="ltr" aria-hidden="true">' + (areas.indexOf(selected) + 1) + ' / ' + areas.length + '</bdi><button type="button" data-home-step="1" aria-label="המסע הבא">' + icon('left') + '</button></div>' +
     '<span class="home-status" role="status"></span></section>' + learningDesk(id => {
       const t = tracks[id], state = load(t.storage);
       return t.summary(state).resume && t.resumeHref?.(state);
@@ -174,9 +180,10 @@ function mountHome(view) {
     links[index].tabIndex = 0;
     view.dataset.feature = area.id;
     stage.style.setProperty('--world-color', area.tint);
-    stage.querySelector('.home-backdrop').src = art(area.art);
-    stage.querySelector('.home-portrait').src = AstroCrew.portrait(area.id);
     const feature = homeFeature(area, load(lastKey).track);
+    stage.querySelector('.home-backdrop').src = art(feature.cover || area.art);
+    stage.querySelector('.home-portrait').src = AstroCrew.portrait(area.id);
+    stage.querySelector('.home-feature-page').textContent = (index + 1) + ' / ' + areas.length;
     copy.querySelector('.home-guide-name b').textContent = AstroCrew.name(area.id) + ' · ' + area.title;
     copy.querySelector('h1').textContent = feature.title;
     const question = copy.querySelector('p'), play = copy.querySelector('.st-jump');
@@ -186,9 +193,9 @@ function mountHome(view) {
     play.dataset.track = feature.trackId;
     play.lastChild.textContent = feature.action;
     if (announce) stage.querySelector('.home-status').textContent = area.title + ' · ' + feature.title;
-    const cue = feature.resume ? window.AstroVoiceLines?.['area-' + area.id] :
+    const cue = feature.returning ? window.AstroVoiceLines?.['area-' + area.id] :
       homeFeatureVoiceLines.find(line => line.id === 'home-feature-' + area.id);
-    if (cue) window.AstroVoice?.setNarration({...cue, id:feature.resume ? 'area-' + area.id : cue.id, auto:false});
+    if (cue) window.AstroVoice?.setNarration({...cue, id:feature.returning ? 'area-' + area.id : cue.id, auto:false});
   }
   for (const [i, link] of links.entries()) {
     link.addEventListener('pointermove', e => {
@@ -196,12 +203,8 @@ function mountHome(view) {
     }, options);
     link.addEventListener('focus', () => select(i), options);
     link.addEventListener('keydown', e => {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        stage.querySelector('.st-jump').focus({preventScroll:true});
-        return;
-      }
-      const next = {ArrowLeft:(i + 1) % links.length, ArrowRight:(i - 1 + links.length) % links.length, Home:0, End:links.length-1}[e.key];
+      const forward = (i + 1) % links.length, back = (i - 1 + links.length) % links.length;
+      const next = { ArrowDown:forward, ArrowLeft:forward, ArrowUp:back, ArrowRight:back, Home:0, End:links.length-1 }[e.key];
       if (next === undefined) return;
       e.preventDefault();
       links[next].focus({preventScroll:true});
@@ -248,7 +251,7 @@ function gameEntry(game, area, topic, subject) {
     summary = t.summary(load(t.storage));
   return card({
     title: topic.games.length === 1 ? topic.title : game.title,
-    cover: game.art,
+    cover: flightGameCover(game.track, game.art),
     description: game.description,
     subject: subject?.title === topic.title ? '' : subject?.title,
     label: summary.done || summary.resume ? summary.label : 'למשחק',
@@ -308,12 +311,12 @@ export function areaView({ area, subject, topic, node }) {
         topic ||
         (s.topics.length === 1 && (subject || area.subjects.length === 1))
       )
-        cards.push(...t.games.map((g) => gameEntry(g, area, t, s)));
+        cards.push(...t.games.map((g) => gameEntry(g, area, t, !subject && area.subjects.length > 1 ? s : null)));
       else
         cards.push(
           card({
             title: t.title,
-            subject: s.title,
+            subject: !subject && area.subjects.length > 1 ? s.title : '',
             description: t.description,
             cover: t.games[0]?.art || area.art,
             label: countGames(t.games.length),
@@ -325,13 +328,13 @@ export function areaView({ area, subject, topic, node }) {
     }
   }
   return (
-    '<div class="st-overview st-area-view">' +
+    '<div class="st-overview st-area-view" data-area="'+area.id+'">' +
     scene({
       title: node.title,
       host: area.id,
       clue: !subject && !topic && mapClues[area.id],
       description: node.description,
-      cover: area.art,
+      cover: node.art || area.art,
       action: next && (resume || !cards.some(html => html.includes('href="' + nextHref + '"'))) ? launch(nextHref, resume ? 'להמשיך · ' + track.title : 'לשחק · ' + next.title, next.track) : '',
     }) +
     deck(area.id === 'thinking' && !subject ? 'בחירת מקצוע' : 'בחירת משחק', cards,
@@ -351,42 +354,60 @@ export function library(areaId, requestedMode) {
   const all = [];
   if (!selected) {
     const t = tracks.knowledge;
-    all.push({title:t.title, cover:t.art, subject:'ידע כללי', description:'לחקור תגליות, לסדר אירועים ולפענח ראיות.',
-      href:t.href, track:'knowledge', label:'לבית הסקרנות', tint:'#38685d', pale:'#dfede6'});
+    const state = load(t.storage);
+    const summary = t.summary(state);
+    all.push({title:t.title, cover:t.art, subject:'ידע כללי', description:'מה קורה בכפות הרגליים של שממית כשהיא רצה על התקרה? פתחי תגלית, פענחי ראיה או סדרי רגעים בזמן.',
+      href:t.href, track:'knowledge', resumeHref:summary.resume ? t.resumeHref(state) : '', note:summary.done ? summary.label : ''});
   }
   for (const area of knowledgeOnly ? [] : selected ? [selected] : areas) {
     for (const game of gamesIn(area)) {
       const t = tracks[game.track], state = load(t.storage), summary = t.summary(state);
-      let label = summary.done || summary.resume ? summary.label : 'למשחק';
+      let note = summary.done || summary.resume ? summary.label : '';
+      let resumeHref = summary.resume ? t.resumeHref?.(state) || t.href : '';
       if (Number.isInteger(game.world)) {
         const total = suffix => [0, 1, 2].filter(level => state.completed?.[game.world + '-' + level + suffix] === true).length;
         const classic = total(''), field = total('-field');
-        if (classic || field) label = 'חידות <bdi>' + classic + '/3</bdi> · שטח <bdi>' + field + '/3</bdi>';
+        note = classic || field ? 'חידות ' + classic + '/3 · שטח ' + field + '/3' : '';
+        if (!String(state.lastMission || '').startsWith(game.world + '-')) resumeHref = '';
       }
       all.push({title:game.title, cover:game.art, description:game.description,
-        subject:area.title, label, href:gameHref(game), track:game.track, tint:area.tint, pale:area.pale});
+        subject:area.title, note, resumeHref, href:gameHref(game), track:game.track});
     }
     if (area.id === 'thinking') {
       const t = tracks.expedition;
       all.push({title:t.title, cover:t.art, subject:area.title, description:'מסע של 20 חידות מילים ומספרים.',
-        label:'לצאת למסע', track:'expedition', href:t.href, tint:area.tint, pale:area.pale});
+        track:'expedition', href:t.href, resumeHref:t.summary(load(t.storage)).resume ? t.href : ''});
     }
   }
   const available = playModes.filter(item => all.some(game => playMode(game.track) === item.id));
   const current = available.some(item => item.id === mode) ? mode : '';
-  const filter = '<label class="st-filter">תחום <select data-library-area>' +
-    '<option value="" data-href="' + browseHref('', current) + '">כל התחומים</option>' + subjects.map(a => {
-      const kinds = a.id === 'knowledge' ? ['explore'] : gamesIn(a).map(game => playMode(game.track));
-      const target = browseHref(a.id, kinds.includes(current) ? current : '');
-      return '<option value="' + a.id + '" data-href="' + target + '"' +
-        (a.id === areaKey ? ' selected' : '') + '>' + a.title + '</option>';
-    }).join('') + '</select></label>';
+  const filters = [{id:'', title:'כל התחומים', href:browseHref('',current), active:!areaKey}, ...subjects.map(area => {
+    const kinds = area.id === 'knowledge' ? ['explore'] : gamesIn(area).map(game => playMode(game.track));
+    if (area.id === 'thinking') kinds.push(playMode('expedition'));
+    const matching = kinds.filter(kind => !current || kind === current);
+    const count = matching.length || kinds.length;
+    const countLabel = count === 1 ? 'משחק אחד' : count + ' משחקים';
+    const otherMode = playModes.find(mode => mode.id === kinds[0]);
+    const note = matching.length ? countLabel : kinds.every(kind => kind === kinds[0]) ? otherMode.title : 'כל דרכי המשחק';
+    return {id:area.id, title:area.title, note, href:browseHref(area.id, matching.length ? current : ''), active:area.id === areaKey};
+  })];
   const choices = [{id:'', title:'הכול'}, ...available];
   const modes = '<nav class="browse-modes" aria-label="בחירה לפי דרך המשחק">' + choices.map(item =>
     '<a href="' + browseHref(areaKey,item.id) + '"' + (current === item.id ? ' aria-current="page"' : '') +
     '>' + item.title + '</a>').join('') + '</nav>';
-  const cards = all.filter(game => !current || playMode(game.track) === current).map(card);
-  return '<div class="st-library browse-library">' + deck('כל המשחקים', cards, filter + (available.length > 1 ? modes : '')) + '</div>';
+  const games = all.filter(game => !current || playMode(game.track) === current);
+  // On a mixed page, sample each place before showing the next game from
+  // the same shelf. Filtering by a single subject keeps its teaching order.
+  if (!selected && !knowledgeOnly) {
+    const turns = new Map();
+    const ranked = games.map(game => {
+      const turn = turns.get(game.subject) || 0;
+      turns.set(game.subject, turn + 1);
+      return {game, turn};
+    });
+    return flightLibrary(ranked.sort((a,b) => a.turn-b.turn).map(entry => entry.game), filters, modes);
+  }
+  return flightLibrary(games, filters, modes);
 }
 export function passportView([areaId, cardId, side]) {
   const area = areas.find(a => a.id === areaId);
@@ -454,6 +475,13 @@ export function passportView([areaId, cardId, side]) {
     </article></div>`;
 }
 
+export function journalEntries(read = load) {
+  return Object.entries(tracks).map(([id, t]) => {
+    const saved = read(t.storage);
+    return { id, t, saved, s: t.summary(saved) };
+  });
+}
+
 export function logbook(page, section, item) {
   const snapshots = new Map();
   const read = key => {
@@ -463,10 +491,7 @@ export function logbook(page, section, item) {
   const stars = academyStars(read);
   if (page === 'stars') return starsView(stars, section, item);
   const lastId = read(lastKey).track;
-  const entries = Object.entries(tracks).map(([id, t]) => {
-    const saved = read(t.storage);
-    return { id, t, saved, s: t.summary(saved) };
-  });
+  const entries = journalEntries(read);
   // A visit alone is not learning evidence. A saved, unfinished activity still deserves a way back in.
   const practiced = entries.filter(({s}) => s.resume || s.started || s.done || s.journal);
   const priority = ({id, s}) => Number(id === lastId) * 2 + Number(Boolean(s.resume));
@@ -497,9 +522,10 @@ export function logbook(page, section, item) {
   const note = practiced.length
     ? 'בחרי פעילות כדי לחזור אליה. כאן שמורים גם ניסויים וחידות שעצרת באמצע.'
     : 'כאן יישמרו החידות שתפתרי והמשימות שתתחילי. רוצה לנסות חידה?';
-  return '<div class="st-journal"><header class="st-journal-head"><div><h1>יומן הטיסה שלך</h1><p>' + note + '</p></div>' +
+  return '<div class="st-journal"><header class="st-journal-head"><div class="st-journal-intro"><h1>יומן הטיסה שלך</h1><p>' + note + '</p>' +
     '<nav class="st-journal-links" aria-label="דפים ביומן"><a href="#log/stars"><b aria-hidden="true">✦</b>' +
-    starJournalLabel(stars.stars) + '</a><a href="#passport">' + icon('book') + 'דרכון התגליות</a></nav></header>' +
+    starJournalLabel(stars.stars) + '</a><a href="#passport">' + icon('book') + 'דרכון התגליות</a></nav></div>' +
+    '<a class="st-atlas-link" href="#log/atlas"><span>' + icon('orbit') + 'לאטלס המסעות ' + icon('left') + '</span></a></header>' +
     deck(practiced.length ? 'מה שכבר התחלת' : 'חידה להתחלה', cards,
       '<a class="st-journal-browse" href="#games">לכל המשחקים ' + icon('left') + '</a>') + '</div>';
 }
@@ -514,7 +540,7 @@ export function fitDeck(main) {
     pager = main.querySelector('.st-pager');
   const areaMap = !!grid.closest('.st-area-view');
   const passportCollection = !!grid.closest('.pp-collection');
-  const gameLibrary = !!grid.closest('.browse-library');
+  const gallery = grid.closest('.flight-library');
   const route = location.hash || '#home';
   const scope = window.AstroAccounts?.scope() || 'guest';
   const saved = history.state?.academyDeck;
@@ -528,6 +554,13 @@ export function fitDeck(main) {
     }
   }
   let start = 0, capacity = 1;
+  const preview = gallery && mountFlightPreview(gallery, items, (index, save) => {
+    if (index < 0 || index >= items.length) return;
+    anchor = index;
+    if (anchor < start || anchor >= start + capacity) update();
+    else preview.show(anchor);
+    if (save) remember();
+  });
   function remember() {
     history.replaceState({ ...history.state, academyDeck: { route, scope, index: anchor, card: cardKey(items[anchor]) } }, '');
   }
@@ -538,14 +571,17 @@ export function fitDeck(main) {
     const gap = parseFloat(getComputedStyle(grid).gap) || 0;
     const crewCollection = width >= 1040 && grid.querySelector('.st-cast-portrait');
     const minWidth = crewCollection ? 160 : width < 640 ? 138 : 205;
-    const cols = Math.max(1, Math.min(crewCollection ? 6 : 4, items.length, Math.floor((width + gap) / (minWidth + gap))));
+    const availableCols = Math.max(1, Math.min(crewCollection ? 6 : 4, items.length, Math.floor((width + gap) / (minWidth + gap))));
+    // Four destinations share two balanced pairs if a third column would leave one orphan.
+    const cols = gallery ? flightColumns(width) : areaMap && items.length === 4 && availableCols === 3 ? 2 : availableCols;
     // An illustrated passport card needs room for both its cover and its action.
-    const minHeight = areaMap ? 112 : passportCollection ? 255 : gameLibrary && width >= 640 ? 240 : width < 640 ? 140 : 165;
+    const minHeight = areaMap ? (width >= 580 ? 205 : 142) : passportCollection ? 255 : width < 640 ? 140 : 165;
+    const rowCount = gallery ? Math.round((height + gap) / ((width / cols) * .57 + (width < 700 ? 46 : 65) + gap)) : Math.floor((height + gap) / (minHeight + gap));
     const rows = Math.max(
       1,
       Math.min(
         Math.ceil(items.length / cols),
-        Math.floor((height + gap) / (minHeight + gap)),
+        rowCount,
       ),
     );
     capacity = cols * rows;
@@ -555,10 +591,15 @@ export function fitDeck(main) {
     grid.style.setProperty('--cols', cols);
     grid.style.setProperty('--rows', rows);
     const cardHeight = (height - gap * (rows - 1)) / rows;
-    if (areaMap) grid.dataset.compactArea = String(cardHeight < 150);
+    if (areaMap) {
+      grid.dataset.compactArea = String(cardHeight < 150);
+      const cardWidth = (width - gap * (cols - 1)) / cols;
+      grid.toggleAttribute('data-side-cover', cardWidth >= 305 && cardHeight < cardWidth * .73);
+    }
     items.forEach((item, i) => {
       item.hidden = i < start || i >= start + capacity;
     });
+    if (preview) preview.show(anchor);
     pager.hidden = items.length <= capacity;
     pager.querySelector('span').textContent =
       Math.floor(start / capacity) + 1 + ' / ' + Math.ceil(items.length / capacity);
@@ -577,7 +618,10 @@ export function fitDeck(main) {
   });
   grid.addEventListener('focusin', e => {
     const index = items.indexOf(e.target.closest('.st-card'));
-    if (index >= 0) anchor = index;
+    if (index >= 0) {
+      anchor = index;
+      if (preview) preview.show(index);
+    }
   });
   grid.addEventListener('click', e => {
     const index = items.indexOf(e.target.closest('a.st-card'));
@@ -588,5 +632,5 @@ export function fitDeck(main) {
   const observer = new ResizeObserver(() => update());
   observer.observe(grid);
   update();
-  return () => observer.disconnect();
+  return () => { observer.disconnect();preview?.dispose(); };
 }

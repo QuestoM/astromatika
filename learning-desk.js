@@ -6,11 +6,15 @@ const activities = [
 
 export function learningDesk(resume) {
   const links = activities.map(a => {
-    const savedHref = a.track !== 'physics' && resume(a.track);
+    const savedHref = resume(a.track);
     const href = savedHref || a.href;
-    return '<a class="desk-activity" data-track="' + a.track + '" href="' + href + '">' +
-      '<img src="./assets/desk-' + a.art + '.webp" width="112" height="112" alt="">' +
-      '<span><strong>' + a.title + '</strong><small>' + (savedHref ? 'להמשיך מהמקום שעצרת בו' : a.prompt) +
+    const otherExperiment = a.track === 'physics' && savedHref && !savedHref.startsWith(a.href);
+    const title = otherExperiment ? 'הניסוי שלי בפיזיקה' : a.title;
+    const art = otherExperiment ? 'passport/physics-resume.webp' : 'desk-' + a.art + '.webp';
+    return '<a class="desk-activity" data-track="' + a.track + '" href="' + href + '"' +
+      (savedHref ? ' data-saved' : '') + '><img src="./assets/' + art + '" width="112" height="112" alt="">' +
+      '<span class="desk-activity-copy"><strong>' + title + '</strong><small>' +
+      (savedHref ? 'להמשיך מהמקום שעצרת בו' : a.prompt) +
       '</small></span><i aria-hidden="true">←</i></a>';
   });
   return '<nav class="learning-desk" aria-label="שולחן המשחק"><header><h2>שולחן המשחק</h2>' +
