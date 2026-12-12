@@ -118,7 +118,7 @@ export function mountFeelings(root, api) {
       '<div class="fl-actions">' + content + '</div></div></article></div>' +
       '<footer class="fl-nav">' + controls + '</footer></section>';
     const voice = recordings.get('feelings-' + cue);
-    api.setNarration?.({ id: voice.id, speaker: voice.character, text: voice.text, auto: false });
+    api.setNarration?.({ id: voice.id, speaker: voice.character, text: voice.text });
     if (focus) root.querySelector('h1').focus({ preventScroll: true });
   }
   async function handle(event) {

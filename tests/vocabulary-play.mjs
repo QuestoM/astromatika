@@ -240,6 +240,29 @@ export async function checkVocabulary(browser, base, device = {}) {
     await fits();
     assert.equal(await p.locator('.vw-app [data-answer]').count(),3);
     assert.equal((await read()).run.current.hinted,true);
+    // Travel past the first map window without losing a paused listening prompt.
+    await act('pause');await wait('home');
+    await p.setViewportSize({width:320,height:480});
+    const forward=p.locator('.vw-districts [data-shift="1"]');
+    for(let i=2;i<6;i++) {
+      await forward.click();
+      await p.locator('[data-district="'+i+'"][aria-pressed=true]').waitFor();
+      await fits();
+    }
+    assert.ok(await forward.isDisabled());
+    await p.locator('[data-district="5"]').press('ArrowRight');
+    await p.locator('[data-stop=bakery]').waitFor();
+    await act('resume');await wait('play');
+    assert.equal((await read()).run.visit,'park');
+    assert.equal((await read()).run.current.hinted,true);
+    // The shared player should also reveal listening choices, without a hint.
+    await p.locator('[data-answer="'+(await read()).run.current.correctIndex+'"]').click();
+    await act('advance');await find('hint').waitFor();
+    assert.equal(await p.locator('.vw-app [data-answer]').count(),0);
+    await p.locator('academy-header academy-voice .av-play').first().click();
+    await p.locator('.vw-app [data-answer]').first().waitFor();
+    assert.equal(await p.locator('.vw-app [data-answer]').count(),3);
+    assert.equal((await read()).run.current.hinted,false);
     assert.deepEqual(errors,[]);
   } finally {await p.close();}
 }

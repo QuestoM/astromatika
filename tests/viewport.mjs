@@ -8,7 +8,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { checkBeginnerEntry } from './morse-entry.mjs';
-import { checkVoice } from './voice-play.mjs';
+import { checkVoice, checkFollow } from './voice-play.mjs';
 import { checkCrew } from './crew-experience.mjs';
 import { checkPassportArt } from './passport-art-play.mjs';
 import { checkScienceJourneys } from './science-journey-play.mjs';
@@ -272,6 +272,7 @@ try {
   await checkClockDial(browser, base);
   await checkCrew(browser, base);
   await checkVoice(browser, base);
+  await checkFollow(browser, base);
   console.log('Verified six guides, spaced guest visits, quiet mode, reduced motion and brand chapter');
   await checkBeginnerEntry(browser, base);
   console.log('Verified beginner coaching, independent credit, refresh and earlier Morse drafts');

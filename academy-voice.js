@@ -22,7 +22,23 @@
   }
   let muted = stored(muteKey), follow = stored(followKey), active = false, epoch = 0, timer;
   let page = { id: 'home', speaker: 'kepler' }, layers = new Map(), current = page;
-  let notice = '', utterance, asideSpeaker;
+  let notice = '', utterance, asideSpeaker, stall, lastGuide;
+  // Coalesce render bursts (for example, a route, then its restored exercise).
+  // A hover preview, pointer drag and a scored typing run are not screen changes.
+  const transitionDelay = 125;
+  function shouldFollow() {
+    return follow && !muted && !current.silent && current.auto !== false && !document.hidden;
+  }
+  function schedule() {
+    clearTimeout(timer);
+    timer = undefined;
+    if (!shouldFollow()) return;
+    const ticket = epoch;
+    timer = setTimeout(() => {
+      timer = undefined;
+      if (ticket === epoch && shouldFollow()) play(false, undefined, true);
+    }, transitionDelay);
+  }
   const audio = new Audio();
   audio.preload = 'none';
   const line = (id) => Object.hasOwn(window.AstroVoiceLines || {}, id) ? window.AstroVoiceLines[id] : null;
@@ -34,7 +50,9 @@
     ++epoch;
     asideSpeaker = undefined;
     clearTimeout(timer);
-    audio.onended = audio.onerror = null;
+    timer = undefined;
+    clearTimeout(stall);
+    audio.onplaying = audio.onended = audio.onerror = null;
     audio.pause();
     if (wordSource) {
       wordSource.onended = null;
@@ -54,18 +72,21 @@
   function mute(value, persist = true) {
     muted = Boolean(value);
     if (persist) store(muteKey, muted);
-    if (muted) stop();
+    if (muted) { lastGuide = undefined; stop(); }
+    else if (persist && shouldFollow()) schedule();
     window.dispatchEvent(new CustomEvent('academy-audio-mute', { detail: { muted } }));
     changed();
   }
-  function hebrewVoice() {
+  function deviceVoice(english = false) {
     try {
-      const voices = window.speechSynthesis?.getVoices().filter(v => /^(he|iw)(-|_|$)/i.test(v.lang));
+      const voices = window.speechSynthesis?.getVoices().filter(v => (english ? /^en(-|_|$)/i : /^(he|iw)(-|_|$)/i).test(v.lang));
       return voices?.find(v => v.localService) || voices?.[0];
     } catch { return null; }
   }
   function finish(token, message = '') {
     if (epoch !== token) return;
+    clearTimeout(stall);
+    audio.onplaying = audio.onended = audio.onerror = null;
     active = false;
     utterance = null;
     notice = message;
@@ -87,12 +108,12 @@
     return true;
   }
   function tryAside(context) {
-    if (!follow || muted || active || layers.size || current.silent || document.hidden || !line(context.id)?.src) return;
+    if (!follow || muted || active || (timer && shouldFollow()) || layers.size || current.silent || document.hidden || !line(context.id)?.src) return;
     play(false, context);
   }
-  function play(guide = false, aside) {
+  function play(guide = false, aside, automatic = false) {
     stop();
-    if (muted || current.silent) return;
+    if (muted || current.silent || document.hidden) return;
     const context = aside || current;
     asideSpeaker = aside?.speaker;
     const token = epoch;
@@ -101,11 +122,19 @@
     const fallback = line(context.guideId) || line('area-' + base);
     // Static dialogue has a recording. Changing values, shuffled options and fresh feedback
     // can use the device's Hebrew reader. Never read values from inputs or player profiles.
-    const voice = hebrewVoice();
-    const text = context.text || exact?.text;
-    const playable = guide ? fallback || exact : exact?.src ? exact : (!context.exactOnly && (!voice || !text) ? fallback : null);
+    const english = (context.recordingId || context.id || '').startsWith('city-pip-');
+    const voice = deviceVoice(english);
+    const text = english && exact?.text ? exact.text : context.text || exact?.text;
+    // A changing question can have a recorded guide but no recording for its
+    // particular values. Only use that guide once in a row. Never substitute a
+    // subject welcome, or an unrelated line, for an automatic reading.
+    const useGuide = !context.exactOnly && (!voice || !text);
+    const playable = guide ? fallback || exact : exact?.src ? exact :
+      useGuide ? (automatic ? line(context.guideId) : fallback) : null;
+    if (automatic && !exact?.src && !voice && (!playable?.src || playable === lastGuide)) return;
+    if (!aside) lastGuide = playable;
     function speak() {
-      if (epoch !== token || muted || utterance) return;
+      if (epoch !== token || muted || utterance || document.hidden) return;
       if (!voice || !text || !window.SpeechSynthesisUtterance) {
         finish(token, text || fallback?.text || 'ההקראה אינה זמינה כרגע.');
         return;
@@ -129,16 +158,25 @@
     audio.onended = () => finish(token);
     function startRecording(src, backupSrc) {
       let handled = false;
+      const started = () => {
+        if (epoch === token && !handled) clearTimeout(stall);
+      };
       const failed = error => {
         if (handled || epoch !== token || utterance || !active) return;
         handled = true;
-        audio.onerror = null;
+        clearTimeout(stall);
+        audio.onplaying = audio.onerror = null;
+        audio.pause();
         if (aside && error?.name === 'NotAllowedError') finish(token);
         else if (error?.name === 'NotAllowedError') finish(token, 'אפשר ללחוץ על הדמות כדי להתחיל להאזין.');
         else if (backupSrc) startRecording(backupSrc);
         else speak();
       };
+      audio.onplaying = started;
       audio.onerror = () => failed();
+      // Bound the wait for a stalled CDN. Once playing, a long explanation
+      // can finish normally. The next screen and mute also invalidate this timer.
+      stall = setTimeout(() => { if (!audio.currentTime) failed(); }, backupSrc ? 3400 : 8000);
       audio.src = src;
       audio.play()?.catch(failed);
     }
@@ -254,23 +292,32 @@
     stop();
     current = next;
     changed();
-    if (allowAutoplay && follow && !muted && !current.silent && current.auto !== false && !document.hidden)
-      timer = setTimeout(play, 350);
+    if (allowAutoplay) schedule();
   }
   function setNarration(context, owner) {
     const next = { ...context, speaker: Object.hasOwn(crew, context.speaker) ? context.speaker : 'kepler' };
-    if (owner) layers.set(owner, next);
+    if (owner) {
+      // A newly opened sheet becomes the active speaker. Updates behind
+      // another open sheet only refresh its stored narration.
+      layers.set(owner, next);
+    }
     else page = next;
     refresh();
   }
-  function clearLayer(owner, {allowAutoplay = true} = {}) {
+  function clearLayer(owner, {allowAutoplay = false} = {}) {
     layers.delete(owner);
     refresh(allowAutoplay);
   }
   function setFollow(value) {
     follow = Boolean(value);
     store(followKey, follow);
-    if (follow) { if (muted) mute(false); play(); } else stop();
+    if (follow) {
+      if (muted) mute(false);
+      if (shouldFollow()) play(false, undefined, true);
+    } else {
+      lastGuide = undefined;
+      stop();
+    }
     changed();
   }
   const speakerIcon = '<path d="M3 9h4l5-4v14l-5-4H3z"/>';
@@ -283,6 +330,16 @@
         '<button type="button" class="av-mute"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></svg></button>' +
         '<div class="av-notice" popover="manual" hidden><span role="status"></span><button type="button" aria-label="סגירת הודעת ההקראה">סגירה</button></div>';
       this.play = this.querySelector('.av-play');
+      if (this.closest('academy-header')) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'av-follow';
+        option.setAttribute('role', 'switch');
+        option.setAttribute('aria-label', 'הקראה אוטומטית במעבר בין מסכים');
+        option.addEventListener('click', () => setFollow(!follow || muted));
+        this.play.after(option);
+        this.followButton = option;
+      }
       this.sound = this.querySelector('.av-mute');
       this.play.addEventListener('click', toggle);
       this.sound.addEventListener('click', () => mute(!muted));
@@ -303,6 +360,14 @@
       this.listening = null;
     }
     update() {
+      if (this.followButton) {
+        const on = follow && !muted;
+        this.followButton.setAttribute('aria-checked', String(on));
+        this.closest('academy-header')?.querySelector('#voice-follow')?.setAttribute('aria-checked', String(on));
+        this.followButton.title = on ? 'להפסיק את ההקראה במעבר בין מסכים' : 'להקריא כל מסך חדש בקול הדמות';
+        this.followButton.textContent = 'ליווי קולי';
+        this.toggleAttribute('data-following', on);
+      }
       const face = this.play.querySelector('img');
       if (face.dataset.speaker !== current.speaker) {
         face.dataset.speaker = current.speaker;
@@ -353,10 +418,10 @@
     if (e.key === followKey || e.key === null) { follow = stored(followKey); if (!follow) stop(); changed(); }
   });
   window.addEventListener('pageshow', e => {
-    if (e.persisted) { mute(stored(muteKey), false); follow = stored(followKey); changed(); }
+    if (e.persisted) { mute(stored(muteKey), false); follow = stored(followKey); changed(); schedule(); }
   });
   window.addEventListener('pagehide', stop);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-  window.addEventListener('academy-account-changing', stop);
-  hebrewVoice();
+  window.addEventListener('academy-account-changing', () => { lastGuide = undefined; stop(); });
+  deviceVoice();
 })();

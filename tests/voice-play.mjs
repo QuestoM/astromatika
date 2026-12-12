@@ -126,3 +126,88 @@ export async function checkVoice(browser, base) {
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 }
+
+// Verify the persistent option through real playback, including a transition
+// within a game and cancellation of delayed work when the child moves on.
+export async function checkFollow(browser, base) {
+  const page = await newSignedInPage(browser, base, { viewport: {width:1366,height:768}, reducedMotion:'reduce' });
+  try {
+    await page.addInitScript(() => {
+      const Native = Audio;
+      window.heard = [];
+      window.Audio = class extends Native {
+        constructor(...args) {
+          super(...args);
+          this.addEventListener('playing', () => {
+            window.heard.push(this.currentSrc);
+            window.currentReader = this;
+          });
+        }
+      };
+    });
+    const header = page.locator('academy-header');
+    const follow = header.locator('.av-follow');
+    const mute = header.locator('.av-mute');
+    const waitFor = async id => {
+      await page.waitForFunction(key => {
+        const src = new URL(window.AstroVoiceLines[key].src, location.href).href;
+        return window.heard.at(-1) === src && !window.currentReader.paused;
+      }, id, {timeout:8000});
+    };
+    const go = route => page.evaluate(hash => { window.heard = []; location.hash = hash; }, route);
+    await page.goto(base+'#area/english');
+    await follow.click();
+    await waitFor('area-english');
+    assert.equal(await follow.getAttribute('aria-checked'), 'true');
+    for (const [route,id] of [
+      ['physics/map/trail','voyage-physics-trail'], ['physics/thermal-particles','tour-thermal-particles-intro'],
+      ['astronomy/map/trail','voyage-astronomy-trail'], ['five','five-road-trail'], ['five/balance','five-levels'],
+      ['area/thinking/math','journey-math'], ['english-vocabulary','vocabulary-pip-city'],
+    ]) {
+      await go(route);
+      await waitFor(id);
+      assert.equal(await page.evaluate(()=>window.heard.length),1, route);
+    }
+    await page.evaluate(() => {
+      const voice = window.AstroVoice;
+      window.heard = [];
+      voice.setNarration({id:'area-english',speaker:'pip'});
+      voice.setNarration({id:'area-thinking',speaker:'kepler'});
+      voice.setNarration({id:'log',speaker:'kepler'});
+    });
+    await waitFor('log');
+    assert.equal(await page.evaluate(()=>window.heard.length),1, 'Only the last screen plays');
+    await mute.click();
+    assert.equal(await page.evaluate(()=>window.currentReader.paused),true);
+    await go('typing');
+    await page.waitForTimeout(350);
+    assert.deepEqual(await page.evaluate(()=>window.heard),[]);
+    await page.setViewportSize({width:375,height:667});
+    await header.locator('.ac-trigger').click();
+    const setting = page.locator('#voice-follow');
+    assert.equal(await setting.getAttribute('aria-checked'),'false');
+    await setting.click();
+    await waitFor('typing-ready-0');
+    await page.reload();
+    await waitFor('typing-ready-0');
+    await header.locator('.av-play').click();
+    assert.equal(await page.evaluate(()=>window.currentReader.paused),true);
+    await go('area/skills');
+    await waitFor('area-skills');
+    await page.evaluate(() => {
+      const voice = window.AstroVoice;
+      window.heard = [];
+      const transient = {};
+      voice.setNarration({id:'area-physics',speaker:'nitza'},transient);
+      voice.clearLayer(transient);
+    });
+    await page.waitForTimeout(300);
+    assert.deepEqual(await page.evaluate(()=>window.heard),[],'Closing a sheet cancels its reading without replaying the previous screen');
+    await header.locator('.ac-trigger').click();
+    await setting.click();
+    assert.equal(await page.evaluate(()=>window.AstroVoice.follow),false);
+    await go('area/english');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await page.evaluate(()=>window.heard),[]);
+  } finally { await page.close(); }
+}

@@ -147,7 +147,7 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
       if(!help&&gameId==='balance')id=balanceModelVoice(p);
     }
     const line=voiceById.get(id) || window.AstroVoiceLines?.[id];
-    if(line)api.setNarration?.({id,speaker:'kepler',text:line.text,guideId:'five-'+gameId+'-intro',auto:false});
+    if(line)api.setNarration?.({id,speaker:'kepler',text:line.text,guideId:'five-'+gameId+'-intro'});
   }
   function header() {
     const atTask=!run.orientation&&!viewingExample()&&!free&&Object.hasOwn(taskStages,run.phase);

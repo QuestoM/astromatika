@@ -7,7 +7,7 @@ export const quietMorse = { id: 'morse-signal', text: '', speaker: 'roni', silen
 
 export function morseFoundationVoice({ screen, mode, helpOpen, sending, phase }) {
   if (mode === 'playing' || sending) return quietMorse;
-  if (helpOpen) return stationLine('morse-tools', 'roni', false);
+  if (helpOpen) return stationLine('morse-tools', 'roni');
   if (screen === 'welcome') return stationLine('morse-welcome', 'roni');
   if (screen === 'checkpoint') return stationLine('morse-checkpoint', 'roni');
   if (screen === 'finished') return stationLine('morse-foundation-done', 'roni');
@@ -20,8 +20,8 @@ export function morseFoundationVoice({ screen, mode, helpOpen, sending, phase })
 
 export function morseCourseVoice({ page, tool, kind, checking, feedback, signal }) {
   if (signal || page === 'foundation') return quietMorse;
-  if (tool === 'alphabet') return stationLine('morse-atlas', 'roni', false);
-  if (tool) return stationLine(tool === 'guide' ? 'morse-rhythm' : 'morse-tools', 'roni', false);
+  if (tool === 'alphabet') return stationLine('morse-atlas', 'roni');
+  if (tool) return stationLine(tool === 'guide' ? 'morse-rhythm' : 'morse-tools', 'roni');
   if (page === 'intro') return stationLine(checking ? 'morse-check' : 'morse-ready', 'roni');
   if (page === 'result') return stationLine('morse-done', 'roni');
   if (page === 'task') {
@@ -33,9 +33,9 @@ export function morseCourseVoice({ page, tool, kind, checking, feedback, signal 
 }
 
 export function typingVoice({ page, screen, stage, mode }) {
-  if (page === 'guide' || page === 'details') return stationLine('typing-ready-' + stage, 'roni', false);
+  if (page === 'guide' || page === 'details') return stationLine('typing-ready-' + stage, 'roni');
   if (page === 'stations' || page === 'map') return stationLine('typing-' + page, 'roni');
-  if (page === 'tools') return stationLine('typing-tools', 'roni', false);
+  if (page === 'tools') return stationLine('typing-tools', 'roni');
   if (screen === 'active') return stationLine(mode === 'check' ? 'typing-check' : 'typing-practice', 'roni', false);
   if (screen === 'ready') return stationLine('typing-ready-' + stage, 'roni');
   return stationLine(screen === 'paused' ? 'typing-pause' : 'typing-result', 'roni');

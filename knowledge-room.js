@@ -261,7 +261,7 @@ export function mountKnowledge(root, api) {
     const attrs=screen==='play' ? ' data-kn-id="'+escape(state.id)+'" data-kn-mode="'+escape(state.mode)+'"' : '';
     root.innerHTML='<div class="kn-room" data-stage="'+visibleStage()+'"'+attrs+'>'+body+'</div>';
     layout.attach(root.firstElementChild);
-    if (reading) api.setNarration({...reading, auto:screen==='play' && state.stage!=='intro'});
+    if (reading) api.setNarration(reading);
     if (focus) root.querySelector('h1')?.focus({preventScroll:true});
   }
   async function persist(change={}) {

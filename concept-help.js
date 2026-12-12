@@ -279,7 +279,7 @@ export function mountConceptHelp(root, {entries, topics, narration, onOpen, fall
     prev.disabled = index === 0;
     next.disabled = index === ids.length - 1;
     nav.querySelector('span').textContent = 'מושג ' + (index + 1) + ' מתוך ' + ids.length;
-    voice()?.setNarration({...narration(term, expanded), auto:false, exactOnly:true}, owner);
+    voice()?.setNarration({...narration(term, expanded), exactOnly:true}, owner);
     updateListen();
     position();
   }

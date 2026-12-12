@@ -1,6 +1,9 @@
+import {cityStops} from './vocabulary-city.js';
+
 // Pip's recorded instructions can accompany a changing card without naming the
 // hidden word, a child's list title, or any part of a typed answer.
 const lines = {
+  ...Object.fromEntries(cityStops.map(stop => ['station-' + stop.id, stop.title + '. ' + stop.intro])),
   hear: 'לחצי כדי לשמוע את המשפט באנגלית. מה פיפ רוצה לומר? בחרי את התשובה שמתארת את המצב. אפשר להקשיב שוב, או לפתוח את המשפט הכתוב.',
   revisit: 'בואי נבדוק מה עזר להבין את המשפט. קראי את ההסבר בעברית ונסי לומר את המשפט באנגלית בקול שלך.',
   city: 'בואי לטייל איתי באנגלית! בחרי תחנה במפה. בכל תחנה נשמע שלוש מילים במשפטים, ונשתמש בהן בעצמנו.',

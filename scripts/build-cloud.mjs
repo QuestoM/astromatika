@@ -1,7 +1,8 @@
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { routeCloudGuides } from './cloud-library-guides.mjs';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   out = resolve(process.argv[2] || 'dist-cloud');
 const pages = process.argv.includes('--pages');
@@ -28,8 +29,6 @@ for (const doc of [
 if (!pages) {
   // An existing output directory may have been used for a Pages build.
   await rm(join(out, 'assets', 'guides'), { recursive: true, force: true });
-  const registry = join(out, 'voice-lines.js');
-  await writeFile(registry, routeCloudGuides(await readFile(registry, 'utf8'), process.env.GITHUB_SHA));
   await writeFile(
     join(out, 'staticwebapp.config.json'),
     JSON.stringify(
@@ -46,6 +45,7 @@ if (!pages) {
           { route: '/api/academy/recovery-close', allowedRoles: ['authenticated'], headers: { 'Cache-Control': 'no-store, private' } },
           { route: '/api/*', headers: { 'Cache-Control': 'no-store' } },
           { route: '/*.html', headers: { 'Cache-Control': 'no-cache' } },
+          { route: '/voice-lines.js', headers: { 'Cache-Control': 'no-cache' } },
           { route: '/accounts*.js', headers: { 'Cache-Control': 'no-cache' } },
         ],
       },
@@ -54,5 +54,9 @@ if (!pages) {
     ),
   );
   const { fitCloudAudio } = await import('./cloud-guide-audio.mjs');
-  await fitCloudAudio(out);
+  const revision = process.env.GITHUB_SHA || (await promisify(execFile)('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
+  if (!/^[0-9a-f]{40}$/i.test(revision)) throw new Error('Expected a full Git commit for public audio fallbacks.');
+  await fitCloudAudio(out, revision);
+} else {
+  await rm(join(out, 'staticwebapp.config.json'), { force: true });
 }

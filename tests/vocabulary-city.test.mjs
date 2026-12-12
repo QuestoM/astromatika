@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateDoc } from '../api/src/protocol.js';
 import { mergeProgressKey } from '../progress-merge.js';
-import { cityStops, cityScore, cityPhrases, districts, nextCityStop, prepareVisit } from '../vocabulary-city.js';
+import { cityStops, cityScore, cityPhrases, districts, districtStops, nextCityStop, prepareVisit } from '../vocabulary-city.js';
 import { vocabulary } from '../vocabulary-data.js';
 import { vocabularyState, advanceRound, answerTurn, beginRound, contextSentence } from '../vocabulary-engine.js';
 
@@ -20,8 +20,9 @@ function step(state, {hint=false, wrong=false}={}) {
 test('all city stops progress from recorded encounters to fresh contexts and unaided recall, surviving reloads', () => {
   let state=vocabularyState();
   assert.equal(new Set(cityStops.map(s=>s.id)).size,districts.length*4);
-  assert.equal(new Set(cityStops.flatMap(s=>s.words)).size,36);
-  assert.equal(Object.keys(cityPhrases).length,36);
+  assert.equal(districts.length,6);
+  assert.equal(new Set(cityStops.flatMap(s=>s.words)).size,72);
+  assert.equal(Object.keys(cityPhrases).length,72);
   for (const stop of cityStops) {
     assert.equal(nextCityStop(state).id,stop.id);
     const at=startAt(state,stop);
@@ -53,7 +54,36 @@ test('all city stops progress from recorded encounters to fresh contexts and una
     assert.equal(state.last.visit,stop.id);
   }
   assert.equal(state.stats.rounds,cityStops.length);
-  assert.equal(Object.values(state.words).filter(w=>w.cityProof&&w.stage===1).length,36);
+  assert.equal(Object.values(state.words).filter(w=>w.cityProof&&w.stage===1).length,72);
+});
+test('the road preserves existing stops and skips already mastered detours across districts', () => {
+  const state = vocabularyState();
+  for (const stop of cityStops.slice(0,12)) {
+    startAt(state,stop);
+    while (state.run) step(state);
+  }
+  assert.equal(nextCityStop(state).id,'camp');
+  assert.equal(nextCityStop(state,{area:4}).id,'bakery');
+  startAt(state,districtStops(3)[1]);
+  assert.equal(nextCityStop(state).id,'trail');
+  assert.equal(nextCityStop(state,{after:'camp'}).id,'trail');
+  while (state.run) step(state);
+  assert.equal(nextCityStop(state,{after:'camp'}).id,'falls');
+  assert.equal(nextCityStop(state,{after:'robotics'}).id,'camp');
+});
+test('a targeted retry keeps real distractors but asks only for independently missing words', () => {
+  const state=vocabularyState(), place=cityStops.at(-1);
+  startAt(state,place);
+  while (state.run) step(state,{hint:state.run.current.key === 'word-battery' && state.run.current.mode==='type'});
+  assert.equal(cityScore(state,place),2);
+  const visit=prepareVisit(place,vocabulary,state);
+  const run=beginRound(state,vocabulary,{visit},start);
+  assert.deepEqual(run.steps,['listen','context','type']);
+  assert.deepEqual(run.items,Array(3).fill('word-battery'));
+  assert.equal(run.current.options.length,3);
+  while (state.run) step(state);
+  assert.equal(cityScore(state,place),3);
+  assert.equal(state.last.independent,3);
 });
 test('hinted or mistaken spelling must be retrieved again before the city awards writing credit',()=>{
   const base=vocabularyState(), stop=cityStops[0];

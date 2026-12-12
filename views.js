@@ -195,7 +195,7 @@ function mountHome(view) {
     if (announce) stage.querySelector('.home-status').textContent = area.title + ' · ' + feature.title;
     const cue = feature.returning ? window.AstroVoiceLines?.['area-' + area.id] :
       homeFeatureVoiceLines.find(line => line.id === 'home-feature-' + area.id);
-    if (cue) window.AstroVoice?.setNarration({...cue, id:feature.returning ? 'area-' + area.id : cue.id, auto:false});
+    if (cue) window.AstroVoice?.setNarration({...cue, id:feature.returning ? 'area-' + area.id : cue.id, auto:announce});
   }
   for (const [i, link] of links.entries()) {
     link.addEventListener('pointermove', e => {
@@ -207,7 +207,8 @@ function mountHome(view) {
       const next = { ArrowDown:forward, ArrowLeft:forward, ArrowUp:back, ArrowRight:back, Home:0, End:links.length-1 }[e.key];
       if (next === undefined) return;
       e.preventDefault();
-      links[next].focus({preventScroll:true});
+      select(next, true);
+    links[next].focus({preventScroll:true});
     }, options);
   }
   stage.addEventListener('click', e => {
