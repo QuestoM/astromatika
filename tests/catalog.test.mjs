@@ -7,6 +7,20 @@ import { MORSE } from '../morse.js';
 
 const root = new URL('../', import.meta.url);
 
+test('the shipped learner UI has no hard-coded off-site navigation', () => {
+  // Source metadata and media URLs may be external. Check destinations only.
+  // The viewport suite also checks resolved links after rendering.
+  const external = /(?:\bhref\s*[:=]\s*|\bsetAttribute\(\s*['"]href['"]\s*,\s*|\bwindow\.open\(\s*)['"`]?\s*(?:https?:)?\/\//i;
+  const offenders = [];
+  for (const name of readdirSync(root).filter(file => /\.(?:js|html)$/.test(file))) {
+    const lines = readFileSync(new URL(name, root), 'utf8').split('\n');
+    lines.forEach((line, index) => {
+      if (external.test(line)) offenders.push(name + ':' + (index + 1));
+    });
+  }
+  assert.deepEqual(offenders, []);
+});
+
 test('shipped raster artwork is encoded as WebP or JPEG', () => {
   const assets = readdirSync(new URL('assets/', root), { recursive: true }).map(path => 'assets/' + path);
   const entries = readdirSync(root).filter(name => /\.(?:html|js|css)$/i.test(name));

@@ -43,7 +43,7 @@ const types = {
 const server = createServer(withSignedInAccounts(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
   try {
-    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|passport|field-atlas|constellations|crew-gestures|vendor\/(?:fflate|ogl))\/)?)?[\w.-]+$/.test(path)) throw Error();
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|vendor\/(?:fflate|ogl))\/)?)?[\w.-]+$/.test(path)) throw Error();
     const content = await readFile(new URL(path, root));
     res.writeHead(200, { 'Content-Type': types[path.split('.').pop()] || 'text/plain' }).end(content);
   } catch {
@@ -80,6 +80,8 @@ try {
     ['#physics', '[data-chapter][href="#physics/map/1"]'],
     ['#astronomy', '[data-chapter][href="#astronomy/map/1"]'],
     ['#area/thinking', '.st-grid'],
+    ['#area/thinking/math', '.ja-pin'],
+    ['#area/thinking/verbal', '.ja-pin'],
     ['#analogies', '.rq-launch'],
     ['#context', '.rq-launch'],
     ['#quant', '.rq-launch'],
@@ -99,6 +101,13 @@ try {
     ['brand.html#mastery', '#book-page > *'],
     ['brand.html#crew', '#book-page > *'],
   ];
+  async function checkLearnerLinks(path) {
+    const external = await page.locator('a[href], area[href]').evaluateAll(links => links
+      .map(link => new URL(link.getAttribute('href'), document.baseURI))
+      .filter(url => /^https?:$/.test(url.protocol) && url.origin !== location.origin)
+      .map(url => url.origin));
+    assert.deepEqual(external, [], 'Off-site link on ' + path);
+  }
   async function settled() {
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -114,6 +123,21 @@ try {
       // math.html ships its board in the HTML before account restoration reveals the header.
       await page.locator('academy-header .ac-brand').waitFor({state:'visible'});
       await settled();
+      await checkLearnerLinks(path);
+      if (path.startsWith('#area/')) {
+        await page.locator('.ja-scene > img').evaluate(image => image.decode());
+        const pins = page.locator('.ja-pin');
+        const names = await pins.locator('b').allTextContents();
+        assert.ok(names.length >= 2);
+        await pins.first().focus();
+        for (const name of names) {
+          assert.equal(await page.locator('.ja-brief:visible h2').textContent(), name);
+          const active = page.locator('.ja-pin[aria-current]');
+          assert.equal(await active.locator('b').textContent(), name);
+          assert.equal(await active.getAttribute('href'), await page.locator('.ja-play:visible').getAttribute('href'));
+          await page.keyboard.press('ArrowLeft');
+        }
+      }
       if (path === 'brand.html#mastery') {
         assert.equal(await page.locator('#book-index').inputValue(), 'mastery');
         assert.equal(new URL(page.url()).hash.split('/')[0], '#mastery');
@@ -207,6 +231,17 @@ try {
     }
     console.log('Verified single-screen routes at ' + width + ' × ' + height);
   }
+  // Inspect the revealed explanations too. Links here come from data at run time.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const path of ['#physics/notebook', '#astronomy/notebook']) {
+    await page.goto(base + path);
+    await page.locator('.sc-fieldbook [data-sc="case-fact"]').click();
+    await page.locator('.sc-fact-text').waitFor({ state: 'attached' });
+    await checkLearnerLinks(path);
+  }
+  await page.goto(base + '#english-vocabulary');
+  await page.locator('.vw-app').waitFor();
+  await checkLearnerLinks('#english-vocabulary');
   for (const alias of ['#area/thinking/math/reasoning']) {
     await page.goto(base + alias);
     await page.waitForURL((url) => url.pathname.endsWith('/math.html'));

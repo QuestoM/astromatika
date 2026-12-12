@@ -15,12 +15,35 @@ import {
   needsFirstLesson,
   lessonInProgress,
 } from '../science-engine.js';
+import { everydayNarration, everydayPair, everydayScience } from '../science-everyday.js';
+import { relatedInstruments } from '../science-ideas.js';
 import { extraDiscoveries } from '../science-discoveries.js';
 
 const domains = Object.fromEntries(
   await Promise.all(Object.entries(science).map(async ([id, m]) => [id, await m.load()])),
 );
 const scenes = Object.values(domains).flat();
+test('every journal connects a voiced prediction, a real one-dial experiment and an internal destination', () => {
+  assert.deepEqual(Object.keys(everydayScience).sort(), scenes.map(s => s.id).sort());
+  for (const scene of scenes) {
+    const { id, duration } = scene;
+    const { choices, answer, question, why, compare } = everydayScience[id];
+    assert.ok(question.endsWith('?') && choices[answer] && why);
+    assert.equal(new Set(choices).size, 2, id);
+    const ask = everydayNarration(id, false);
+    assert.equal(ask.speaker, domains.physics.includes(scene) ? 'nitza' : 'lyra');
+    assert.equal(ask.text, question + ' ' + choices.join(', או ') + '?');
+    assert.equal(everydayNarration(id, true).text, why);
+    const {control, trials:[a, b]} = everydayPair(scene);
+    assert.deepEqual(Object.keys(a).filter(key => a[key] !== b[key]), [control.id], id);
+    assert.deepEqual([a[control.id], b[control.id]], compare.values, id);
+    assert.notEqual(scene.readout(a, duration), scene.readout(b, duration), id);
+    const { href, label } = relatedInstruments[id];
+    assert.match(href, /^#(physics|astronomy)\/[a-z-]+$/);
+    const [area, next] = href.slice(1).split('/');
+    assert.ok(label && next !== id && domains[area].some(s => s.id === next), id);
+  }
+});
 test('every scientific instrument and discovery is reachable and sourced', () => {
   assert.deepEqual(
     Object.values(domains).map((s) => s.length),

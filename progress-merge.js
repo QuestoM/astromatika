@@ -621,6 +621,9 @@ function mergeVocabularyWord(b = {}, l = b, r = b) {
     sameTurn && caution(winner) > 0
       ? [b.proofDays, winner.proofDays]
       : [b.proofDays, l.proofDays, r.proofDays];
+  // A later flashcard or review on another device cannot erase unaided
+  // writing in the city. Conflicting answers to the same turn remain cautious.
+  if (b.cityProof || (!sameTurn && (l.cityProof || r.cityProof))) out.cityProof = true;
   const days = set(...evidence)
     .sort((a, z) => a - z)
     .slice(-6);

@@ -123,7 +123,7 @@ function butterflyWing(g, x, side) {
   ].forEach(([a, b, r]) => circle(g, a, b, r, '#fff3cf'));
   g.restore();
 }
-function mirror(g, value) {
+function mirror(g, value, round) {
   plate(g, 226, 19, 395, 197, 11, '#f4e5bd', '#e0bd84');
   for (let x = 250; x <= 610; x += 32)
     line(
@@ -186,6 +186,14 @@ function mirror(g, value) {
     1.7
   );
   g.setLineDash([]);
+  if (round && value >= 1) {
+    const span = axis - 410;
+    for (const side of [-1, 1]) {
+      const end = axis + side * span;
+      line(g, [[axis, 171], [axis, 180], [end, 180], [end, 171]], '#9b5129', 3);
+      if (value % 2 === 0) label(g, (axis + end) / 2, 195, String(span / 32), '#65341f', 17);
+    }
+  }
   plate(g, axis - 13, 22, 26, 17, 5, brass, ink);
   line(
     g,
@@ -209,12 +217,21 @@ function receiver(g, x, lit, index) {
   if (lit) circle(g, x, 128, 12, '#a4e5cc38');
   circle(g, x, 128, 6, lit ? jade : '#8a999a');
   plate(g, x - 17, 168, 34, 25, 5, lit ? '#326b67' : '#334953', '#9eab9d');
-  if (lit) label(g, x, 181, String(index), cream, 16);
+  if (lit) {
+    g.save();
+    g.translate(x, 181);
+    if (g.getTransform().a < 0) g.scale(-1, 1);
+    label(g, 0, 0, String(index), cream, 21);
+    g.restore();
+  }
 }
-function radio(g, value) {
-  const x = 260,
-    y = 128,
-    length = 321;
+function radio(g, value, round) {
+  const x = 260, y = 128, length = 238, near = 0.417;
+  g.save();
+  if (round) {
+    g.translate(2 * x + length * (1 + near), 0);
+    g.scale(-1, 1);
+  }
   for (let i = 0; i < 2; i++) {
     const t = value - i * 0.065;
     if (t >= 0 && t <= 1) {
@@ -234,7 +251,6 @@ function radio(g, value) {
     '#9bada5',
     2
   );
-  const near = 0.417;
   receiver(g, x + length * near, value >= near, 1);
   receiver(g, x + length, value >= 1, 2);
   line(
@@ -270,44 +286,103 @@ function radio(g, value) {
       2
     );
   circle(g, 274, 180, 4, value >= 0 ? jade : cream);
-}
-function balance(g, value) {
-  const px = 416,
-    py = 131,
-    delta = 28;
-  const angle = (value - 2) * 0.065;
-  g.save();
-  g.translate(px, py);
-  g.rotate(angle);
-  plate(g, -161, -4, 322, 10, 5, brass, '#664d3b');
-  for (let i = -5; i <= 5; i++) circle(g, i * delta, 1, 2, '#765443');
-  function weight(offset, color) {
-    plate(g, offset - 18, -34, 36, 29, 5, color, '#37464a');
-    g.beginPath();
-    g.arc(offset, -34, 6, Math.PI, 2 * Math.PI);
-    g.strokeStyle = cream;
-    g.lineWidth = 2.7;
-    g.stroke();
-    label(g, offset, -19, '1', ink, 17);
-  }
-  weight(-3 * delta, apricot);
-  weight((value + 1) * delta, '#7cc9e8');
   g.restore();
+}
+// The dolls each weigh one unit. A sandbag adds one more. Their marks on
+// the plank are equally spaced, so gravity cancels from the comparison.
+export function seesawMeasure(round, position) {
+  const left = round === 2 ? 1 : 4;
+  const right = position + 1;
+  const orange = round === 2 ? 2 : 1;
+  const blue = round === 1 ? 2 : 1;
+  const difference = blue * right - orange * left;
+  return { left, right, orange, blue, difference };
+}
+
+function doll(g, x, blue, loaded) {
+  // Legs hang in front of the plank. A tagged sandbag follows its rider.
+  const fabric = blue ? '#3799c9' : '#ee8c3b';
+  const shade = blue ? '#245878' : '#8b472e';
+  g.save();
+  g.translate(x, -10);
+  g.scale(blue ? -1 : 1, 1);
+  if (loaded) {
+    plate(g, -40, -33, 29, 32, 9, '#a75135', '#663623');
+    plate(g, -40, -29, 29, 13, 6, '#e4a05a', '#763e20');
+    plate(g, -29, -24, 6, 9, 2, '#fee091', '#824727');
+  }
+  for (const side of [-1, 1]) {
+    circle(g, 13 * side, -58, 9, shade);
+    circle(g, 13 * side, -59, 7, fabric);
+    circle(g, 13 * side, -59, 4, '#ffe6be');
+    plate(g, 12 * side - 5, -5, 11, 26, 5, fabric, shade);
+    plate(g, 12 * side - 5, 12, 15, 10, 5, '#fff0c7', shade);
+  }
+  plate(g, -17, -37, 34, 36, 14, fabric, shade);
+  plate(g, -10, -26, 21, 22, 10, '#fff1d2');
+  plate(g, -17, -33, 34, 7, 3, '#ffcf52', shade);
+  circle(g, 0, -46, 20, shade);
+  circle(g, 0, -47, 19, fabric);
+  circle(g, 4, -41, 10, '#ffeacf');
+  circle(g, 4, -45, 3.2, ink);
+  for (const eye of [-6, 12]) {
+    circle(g, eye, -50, 3, ink);
+    circle(g, eye + 0.8, -51, 1, '#fff');
+  }
   g.beginPath();
-  g.moveTo(px, py + 4);
-  g.lineTo(px + 24, 195);
-  g.lineTo(px - 24, 195);
+  g.arc(4, -41, 4, 0.2, Math.PI - 0.2);
+  g.strokeStyle = shade;
+  g.lineWidth = 1.3;
+  g.stroke();
+  line(g, [[26, -1], [26, -21]], '#2b525d', 5);
+  line(g, [[20, -21], [32, -21]], '#e1ae50', 6);
+  line(g, [[-9, -22], [4, -13], [24, -21]], shade, 11);
+  line(g, [[-9, -23], [4, -14], [24, -22]], fabric, 9);
+  circle(g, 24, -22, 5, '#ffebbc');
+  g.restore();
+}
+
+const pivotX = 382;
+const seatStep = 48;
+function balance(g, value, round) {
+  const { left, right, orange, blue, difference } = seesawMeasure(round, value);
+  // The angle illustrates the direction of rotation, limited by the ground stops.
+  const angle = Math.atan(difference * 0.075) * 0.81;
+  g.beginPath();
+  g.ellipse(pivotX, 205, 213, 10, 0, 0, 2 * Math.PI);
+  g.fillStyle = '#774d3240';
+  g.fill();
+  g.beginPath();
+  g.moveTo(pivotX, 122);
+  g.lineTo(pivotX + 31, 199);
+  g.lineTo(pivotX - 31, 199);
   g.closePath();
-  g.fillStyle = gradient(g, px - 24, 0, px + 24, 0, [
-    [0, '#567a7a'],
-    [1, '#284950'],
+  g.fillStyle = gradient(g, pivotX - 16, 0, pivotX + 24, 0, [
+    [0, '#6fb9a8'], [0.55, '#2d7773'], [1, '#214549'],
   ]);
   g.fill();
-  circle(g, px, py, 6, cream);
-  plate(g, px - 35, 192, 70, 8, 4, '#b7b9a7', ink);
-  for (let i = 1; i <= 5; i++) {
-    label(g, px + i * delta, 213, String(i), '#e8e3cf', 12);
-    label(g, px - i * delta, 213, String(i), '#e8e3cf', 12);
+  plate(g, pivotX - 43, 195, 86, 11, 5, '#315958', '#263f3b');
+  g.save();
+  g.translate(pivotX, 136);
+  g.rotate(angle);
+  plate(g, -220, -10, 440, 19, 7, '#93512e', '#6b3823');
+  plate(g, -220, -10, 440, 12, 6, '#f2b35f', '#925028');
+  line(g, [[-215, -7], [215, -7]], '#ffe495', 2);
+  for (let i = -4; i <= 4; i++) circle(g, i * seatStep, -1, 3, '#733d25');
+  for (const [seat, color] of [[-left, '#ce622d'], [right, '#2879b9']])
+    plate(g, seat * seatStep - 21, -13, 42, 8, 4, color, ink);
+  doll(g, -left * seatStep, false, orange > 1);
+  doll(g, right * seatStep, true, blue > 1);
+  circle(g, 0, 0, 12, '#1e4850');
+  circle(g, 0, 0, 8, '#ffecb3');
+  circle(g, 0, 0, 4, '#ac6733');
+  g.restore();
+  for (let i = -4; i <= 4; i++) {
+    const x = pivotX + i * seatStep;
+    const active = i === -left || i === Math.round(right);
+    const color = i < 0 ? '#a4441c' : '#155e91';
+    plate(g, x - 17, 202, 34, 28, 9, active ? color : '#fff0d4', '#89552e');
+    label(g, x, 217, i ? String(Math.abs(i)) : 'ציר', active ? '#fff' : ink, i ? 20 : 16);
   }
 }
 function parallax(g, value) {
@@ -354,13 +429,14 @@ function parallax(g, value) {
   plate(g, 326, 199, 179, 16, 8, track, '#a89a7a');
   plate(g, 332 + value * 68, 201, 30, 12, 6, '#f5cf8e');
 }
-function shadows(g, value) {
+function shadows(g, value, round) {
   const lampX = 277,
     lampY = 79 - 14 * value,
     leafX = 411,
     leafY = 115,
     floor = 167;
-  const shadowTip = leafX + ((leafX - lampX) * (floor - leafY)) / (leafY - lampY);
+  const tipFor = y => leafX + ((leafX - lampX) * (floor - leafY)) / (leafY - y);
+  const shadowTip = tipFor(lampY);
   g.beginPath();
   g.moveTo(lampX, lampY);
   g.lineTo(shadowTip, floor);
@@ -376,6 +452,11 @@ function shadows(g, value) {
   g.ellipse((leafX + shadowTip) / 2, floor + 3, (shadowTip - leafX) / 2, 4, 0, 0, Math.PI * 2);
   g.fillStyle = '#394e4b';
   g.fill();
+  if (round) {
+    const target = tipFor(79 - 14 * 2);
+    star(g, target, floor + 11, 10, 4, '#ffe278');
+    line(g, [[target, floor - 8], [target, floor + 3]], cream, 2);
+  }
   line(
     g,
     [
@@ -483,7 +564,7 @@ function compound(g, value) {
   }
 }
 const render = { kepler: mirror, roni: radio, nitza: balance, lyra: parallax, luma: shadows, pip: compound };
-export function drawEncounter(canvas, speaker, value) {
+export function drawEncounter(canvas, speaker, value, round = 0) {
   if (!canvas.clientWidth || !canvas.clientHeight) return;
   const ratio = Math.min(devicePixelRatio || 1, 3);
   const w = Math.round(canvas.clientWidth * ratio),
@@ -498,7 +579,7 @@ export function drawEncounter(canvas, speaker, value) {
   g.clearRect(0, 0, width, height);
   g.lineJoin = 'round';
   g.lineCap = 'round';
-  render[speaker](g, value);
+  render[speaker](g, value, round);
 }
 export function encounterPointerValue(speaker, rect, x, y) {
   const px = ((x - rect.left) * width) / rect.width,
@@ -507,7 +588,7 @@ export function encounterPointerValue(speaker, rect, x, y) {
     case 'kepler':
       return (px - 410) / 16;
     case 'nitza':
-      return (px - 416) / 28 - 1;
+      return (px - pivotX) / seatStep - 1;
     case 'lyra':
       return (px - 347) / 68;
     case 'luma':

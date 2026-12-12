@@ -59,7 +59,7 @@ function style() {
     css.onload=resolve;
     css.onerror=() => { sheet=undefined;css.remove();reject(new Error('Invitation styles did not load')); };
   });
-  css.rel='stylesheet';css.href=new URL('./middot-context.css',import.meta.url);css.dataset.mdiStyle='';
+  css.rel='stylesheet';css.href=new URL('./middot-context.css?v=2',import.meta.url);css.dataset.mdiStyle='';
   document.head.append(css);
   return sheet;
 }
@@ -81,12 +81,13 @@ function openInvitation(slot, invitation, trigger, options) {
   const dialog=node('dialog','mdi-dialog');
   dialog.dataset.midInvitationDialog='';dialog.dir='rtl';dialog.setAttribute('aria-labelledby','mdi-title');
   const head=node('div','mdi-head');
+  const type=node('span','mdi-kind','הפסקת סיפור');
   const title=node('h2','',invitation.title);title.id='mdi-title';title.tabIndex=-1;
   const speech=node('academy-voice','mdi-voice');
   const exit=node('button','mdi-close','סגירה');exit.type='button';exit.dataset.midClose='';
-  head.append(title,speech,exit);
+  head.append(type,speech,exit);
   let selected=invitation;
-  const chooser=node('label','mdi-situation','איפה הסיפור קורה?');
+  const chooser=node('label','mdi-situation','בחירת סיפור לפי מקום');
   const select=node('select','');
   select.dataset.midSituation='';
   for (const option of options) {
@@ -96,12 +97,17 @@ function openInvitation(slot, invitation, trigger, options) {
   const text=node('p','mdi-text',selected.text);
   text.setAttribute('aria-live','polite');
   const actions=node('div','mdi-actions');
-  const story=node('a','mdi-story','להמשך הסיפור');story.href=destination(invitation.card);story.dataset.midStory='';
+  const story=node('a','mdi-story','לבחור מה יקרה');story.href=destination(invitation.card);story.dataset.midStory='';
   const hub=node('a','mdi-hub','לכל הסיפורים');hub.href=destination();hub.dataset.midHub='';
-  const quiet=node('button','mdi-quiet','בלי הצעות לסיפורים');quiet.type='button';quiet.dataset.midQuiet='';
-  actions.append(story,hub);dialog.append(head);
-  if (options.length>1) dialog.append(chooser);
-  dialog.append(text,actions,quiet);
+  const quiet=node('button','mdi-quiet','כיבוי הצעות לסיפורים');quiet.type='button';quiet.dataset.midQuiet='';
+  actions.append(story,hub);
+  const choice=node('p','mdi-choice','נסי שתי דרכים להמשך הסיפור וגלי מה ישתנה בכל אחת.');
+  const panel=node('div','mdi-preview');
+  panel.append(title,text,choice,actions);
+  const other=node('div','mdi-other');
+  if (options.length>1) other.append(chooser);
+  other.append(quiet);
+  dialog.append(head,panel,other);
   function narrate() {
     window.AstroVoice?.setNarration({id:selected.id,speaker:speakers[selected.area],text:selected.text,auto:false},dialog);
   }
@@ -169,8 +175,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('middot-invitat
         }
         const invitation=options.find(item=>item.context===context);
         if (!invitation) return;
-        const trigger=node('button','mdi-trigger',this.dataset.midLabel || invitation.title);
-        trigger.setAttribute('aria-label','סיפור קצר, '+invitation.title);
+        const trigger=node('button','mdi-trigger',this.dataset.midLabel || 'הפסקת סיפור');
         trigger.type='button';trigger.dataset.midInvite='';trigger.setAttribute('aria-haspopup','dialog');
         trigger.onclick=()=>openInvitation(this,invitation,trigger,options);
         requestAnimationFrame(() => {
@@ -181,12 +186,17 @@ if (typeof customElements !== 'undefined' && !customElements.get('middot-invitat
           // eligible pause can still offer the single invitation for this tab.
           if (!fits(trigger) || !peers.every(fits)) trigger.textContent='סיפור קצר';
           if (!fits(trigger) || !peers.every(fits)) { this.replaceChildren();this.hidden=true;return; }
+          trigger.setAttribute('aria-label',trigger.textContent+', '+invitation.title);
           try { sessionStorage.setItem(shownKey,'1'); } catch { this.replaceChildren();this.hidden=true;return; }
           claimed=true;
           visibleSlot=this;
           checkSize=() => {
-            if (!this.isConnected || this.hidden) {checkSize=undefined;return;}
-            if (!opened && (!fits(trigger) || !peers.filter(el=>el.isConnected).every(fits))) this.hidden=true;
+            if (!this.isConnected || !middotContextPreference()) {checkSize=undefined;return;}
+            if (opened) return;
+            // An orientation change can free room again for this same offer.
+            // Never replace an action the learner could otherwise reach.
+            this.hidden=false;
+            if (!fits(trigger) || !peers.filter(el=>el.isConnected).every(fits)) this.hidden=true;
           };
         });
       }).catch(() => { bank=undefined; });
@@ -208,5 +218,5 @@ if (typeof customElements !== 'undefined' && !customElements.get('middot-invitat
   window.addEventListener('storage',event=>{if(event.key===prefKey) refreshPreference();});
   window.addEventListener('academy-account-changing',()=>dismissOpen?.());
   window.addEventListener('hashchange',()=>dismissOpen?.());
-  window.addEventListener('resize',()=>{ if (checkSize) requestAnimationFrame(()=>checkSize?.()); });
+  window.addEventListener('resize',()=>{ if (checkSize) requestAnimationFrame(()=>requestAnimationFrame(()=>checkSize?.())); });
 }

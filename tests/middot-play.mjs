@@ -323,10 +323,13 @@ async function checkInvites(main,base,pref,touch) {
     const slot=await openNotebook(tab,base,'physics');
     const invite=slot.locator('[data-mid-invite]');
     await invite.waitFor(); await reachable(invite);
+    assert.match(await invite.innerText(), /סיפור/, 'the optional action describes a story, not an unrelated task');
     const modal=tab.locator('dialog[data-mid-invitation-dialog][open]');
     assert.equal(await modal.count(),0,'the contextual invitation starts as an optional button');
     await click(invite);
     await modal.waitFor();
+    assert.match(await modal.locator('.mdi-choice').innerText(), /שתי דרכים/);
+    assert.match(await modal.locator('[data-mid-story]').innerText(), /לבחור/);
     await tab.evaluate(()=>{window.middotPlayAttempts=[];});
     await expectNoAudio(tab);
     const contextId=await slot.getAttribute('data-mid-context');

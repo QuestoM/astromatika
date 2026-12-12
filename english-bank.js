@@ -1,5 +1,25 @@
 // Each row pairs a word with a new context for transfer. Distractors stay in the same family.
 const cargo = {
+  schoolbag: {
+    title: 'מה שכחנו בתיק?',
+    example: 'זוכרת מה צריך לשיעור חשבון? מחברת היא notebook. כשאת רואה note בתוך המילה, חשבי על פתק שכתבת.',
+    explanation: 'דמייני שאת פותחת את הקלמר. מה עושים בכל אחד מהחפצים?',
+    rows: [
+      ['eraser', 'מחק', 'כתבת בעיפרון יום שלישי במקום יום שני. במה תשתמשי כדי לתקן?'],
+      ['glue', 'דבק', 'גזרת תמונות לעיתון הכיתה. מה יחבר אותן לדף?'],
+      ['sharpener', 'מחדד', 'חוד העיפרון נשבר באמצע הציור. מה יכין לו חוד חדש?'],
+      ['folder', 'תיקייה', 'יש לך שישה דפי עבודה נפרדים. במה תתייקי אותם יחד?'],
+      ['bookmark', 'סימנייה', 'הצלצול קטע את הסיפור בדיוק במתח. מה תשאירי בין הדפים כדי לחזור לאותו מקום?'],
+      ['calculator', 'מחשבון', 'על איזה מכשיר קטן יש מקשים עם מספרים ועם סימן שווה?'],
+    ],
+    inquiry: {
+      context: 'נועה ראתה בשלט את המילים book ו־mark, ספר וסימן. אחר כך מצאה בקשה: Put a bookmark on page ten.',
+      prompt: 'איך שתי המילים עוזרות להבין את הבקשה?',
+      choices: ['לסמן מקום בספר', 'להחזיר ספר למדף', 'לבחור שם לספר', 'לקרוא עשרה ספרים'],
+      answer: 0,
+      explanation: 'שתי המילים מתחברות למילה חדשה, bookmark. סימנייה שומרת לנו מקום בספר.',
+    },
+  },
   tools: {
     title: 'כלים לתיקון', example: 'על המגירה כתוב lamp. בפנים יש מנורה.',
     explanation: 'אפשר להיעזר במה שעושים עם הכלי כדי להיזכר בשמו.',
@@ -145,6 +165,83 @@ export const radio = bank(messages, (row, level) => ({
   hint: level === 1 ? 'היעזרי בדוגמה מהמשפחה של המילה.' : 'קראי שוב וחפשי מילה שאת כבר מכירה מתוך ההודעה.',
   explanation: row[2 * (level - 1)] + ' — ' + row[2 * level - 1] + '.',
 }));
+
+// Keep the same communicative need across three different exchanges. A response
+// must fit the question even when the speaker changes the words she uses.
+radio.guides.conversation = {
+  title: 'מה עונים לחברה?',
+  example: 'Is this your pencil? מישהי רוצה לדעת אם העיפרון שלך. אפשר לענות Yes, it is. כלומר כן, הוא שלי.',
+  explanation: 'נסי לדמיין מה החברה תעשה כשתשמע את התשובה. האם עכשיו יש לה את המידע שחיפשה?',
+  inquiry: {
+    context: 'מאיה שאלה Can I sit here? וחברה ענתה Sorry, this seat is taken.',
+    prompt: 'מה למדה מאיה מהתשובה?',
+    choices: ['איך קוראים לחברה', 'שהמקום כבר תפוס', 'מתי מתחיל השיעור', 'שהכיסא נשבר'],
+    answer: 1,
+    explanation: 'המילה seat פירושה מקום ישיבה. כשאומרים על כיסא שהוא taken, מישהו כבר תפס אותו.',
+  },
+};
+const conversations = [
+  {
+    id:'lend', clue:'בקשה לשאול חפץ לזמן קצר', hint:'חשבי אם החברה מבקשת מידע או צריכה שתיתני לה משהו.',
+    turns:[
+      ['Can I borrow a pen?', 'Sure, here you go.', 'היא רוצה לשאול עט. הנה, קחי, היא תשובה שמלווה מסירה.'],
+      ['Could you lend me your ruler?', 'Yes, give it back after class.', 'ביקשו ממך להשאיל סרגל. את מסכימה ומבקשת אותו בחזרה אחרי השיעור.'],
+      ['I left my crayons at home. May I use yours?', 'Of course. Pick a color.', 'הצבעים נשכחו בבית. את מציעה לחברה לבחור צבע משלך.'],
+    ],
+  },
+  {
+    id:'directions', clue:'חיפוש מקום', hint:'דמייני חברה שעומדת במסדרון ומנסה למצוא משהו.',
+    turns:[
+      ['Where is the library?', 'Next to the office.', 'שאלו איפה הספרייה. היא ליד המזכירות.'],
+      ['How do I get to the gym?', 'Go straight and turn left.', 'החברה מחפשת דרך לאולם הספורט. המשיכי ישר ופני שמאלה.'],
+      ['I can’t find the art room. Which way should I go?', 'Up the stairs, then right.', 'היא מחפשת את חדר האמנות. עלי במדרגות ואחר כך פני ימינה.'],
+    ],
+  },
+  {
+    id:'time', clue:'בירור שעה', hint:'בדקי אם התשובה תעזור לחברה לדעת מתי להגיע.',
+    turns:[
+      ['What time is lunch?', 'At twelve.', 'שאלו באיזו שעה אוכלים. התשובה היא בשתים עשרה.'],
+      ['When does practice start?', 'At half past four.', 'מתי מתחיל האימון? חצי שעה אחרי ארבע, כלומר בארבע וחצי.'],
+      ['I missed the first bus. When is the next one?', 'In ten minutes.', 'היא פספסה את האוטובוס. האוטובוס הבא יגיע בעוד עשר דקות.'],
+    ],
+  },
+  {
+    id:'choose', clue:'בחירה בין שתי אפשרויות', hint:'חפשי שתי אפשרויות ובדקי איזו מהן מופיעה בתשובה.',
+    turns:[
+      ['Tea or water?', 'Water, please.', 'הציעו שתי אפשרויות לשתייה. בחרת במים והוספת בבקשה.'],
+      ['Would you like an apple or a pear?', 'An apple sounds good.', 'הציעו תפוח או אגס. הביטוי sounds good מראה שתפוח מוצא חן בעינייך.'],
+      ['We have time for one game. Would you rather play cards or chess?', 'Let’s play chess.', 'יש זמן למשחק אחד. הציעו קלפים או שחמט ואת בוחרת בשחמט.'],
+    ],
+  },
+  {
+    id:'count', clue:'בירור כמות', hint:'בדקי אם ביקשו ממך לספור.',
+    turns:[
+      ['How many sisters do you have?', 'Two sisters.', 'שאלו כמה אחיות יש לך. התשובה היא שתי אחיות.'],
+      ['How many tickets do we need?', 'Three, one for each of us.', 'ביקשו את מספר הכרטיסים הדרוש. שלושה כרטיסים, אחד לכל אחת.'],
+      ['There are six of us and only four chairs. How many more do we need?', 'Two more chairs.', 'יש שש חברות וארבעה כיסאות. המילה more מכוונת לשני הכיסאות החסרים.'],
+    ],
+  },
+  {
+    id:'reason', clue:'בקשה להסבר', hint:'חפשי בתשובה סיבה למשהו שקרה.',
+    turns:[
+      ['Why are you wet?', 'Because it’s raining.', 'שאלו למה את רטובה. כי יורד גשם.'],
+      ['Why are we whispering?', 'The baby is asleep.', 'שאלו למה לוחשות. התינוק ישן. אפשר לתת סיבה גם בלי המילה because.'],
+      ['What made you run all the way to school?', 'I thought I was late.', 'כששואלים What made you run רוצים לדעת למה רצת. חשבתי שאני מאחרת, ולכן רצתי עד בית הספר.'],
+    ],
+  },
+];
+for (const [index, scene] of conversations.entries()) {
+  for (const [step, [context, reply, explanation]] of scene.turns.entries()) {
+    const choices = [0, 1, 2, 4].map(offset =>
+      conversations[(index + offset) % conversations.length].turns[step][1]);
+    radio.items.push({
+      id:'dialog-' + scene.id + '-' + (step + 1), scene:'dialog-' + scene.id,
+      family:'conversation', level:step + 1, context, prompt:'איזו תשובה מתאימה לשיחה?',
+      choices, answer:choices.indexOf(reply), explanation, hint:scene.hint,
+      lesson:{...radio.guides.conversation, title:scene.clue},
+    });
+  }
+}
 
 // The four plans refer to the same two actions so recognizing a noun alone cannot solve the order.
 const commandPairs = [

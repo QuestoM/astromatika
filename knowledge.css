@@ -40,7 +40,7 @@
 .kn-gate strong {font-size:clamp(.98rem,2.2vmin,1.55rem);line-height:1.12}
 .kn-gate small {font-size:clamp(.77rem,1.65vmin,1rem);color:#42534f;line-height:1.18}
 .kn-controls,.kn-bar,.kn-footer {display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
-.kn-link,.kn-source {color:#265c54;text-underline-offset:.2em;font-weight:600}
+.kn-link {color:#265c54;text-underline-offset:.2em;font-weight:600}
 .kn-back,.kn-quiet,.kn-next,.kn-heart,.kn-primary,.kn-select select {border:1px solid #abafa2;border-radius:.65em;padding:.53em .8em;background:#fffdf8;font-weight:650;line-height:1.12;min-height:41px}
 .kn-room .kn-primary {background:var(--kn-green);color:white;border-color:var(--kn-green)}
 .kn-room .kn-next {background:#fee4ab;color:#42351d;border-color:#c4a673}

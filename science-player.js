@@ -8,7 +8,7 @@ import { markConcepts, mountConceptHelp } from './concept-help.js';
 import { scienceConcepts, stationConcepts } from './science-glossary.js';
 import { scienceLessons } from './science-lessons.js';
 import { physicsObservations, observationWindow } from './physics-observations.js';
-import { scienceMapView, paintScienceMap } from './science-voyage-map.js';
+import { scienceMapView, paintScienceMap, paintStationPreview, launchStation } from './science-voyage-map.js';
 import { scienceVoyages } from './science-voyages.js';
 import { scienceFieldNotes } from './science-field-notes.js';
 import { science } from './science-tracks.js';
@@ -34,6 +34,8 @@ import {
 } from './science-engine.js';
 import { progressSignature } from './progress-snapshot.js';
 import { paginateBlocks } from './page-fragments.js';
+import { load } from './storage.js';
+import { everydayScience, everydayNarration, everydayPair } from './science-everyday.js';
 import { extraDiscoveries } from './science-discoveries.js';
 
 const glossaryEntries = {
@@ -61,14 +63,6 @@ const link = (href, txt, primary = false) =>
 const p = (content) => '<p>' + esc(content) + '</p>';
 const measured = (text) =>
   String(text).replace(/[-−+]?\d+(?:[.,:/]\d+)*(?:\s*°C|%|°)?/g, (n) => '\u2066' + n + '\u2069');
-const factSource = (f) =>
-  '<a class="sc-source" href="' +
-  esc(f.url) +
-  '" target="_blank" rel="noopener noreferrer">' +
-  esc(f.source) +
-  ' ↗</a>';
-const sourceBlock = (f) => '<div class="sc-fact-text">' + p(f.text) + factSource(f) + '</div>';
-
 export function mountScience(root, api, area, scenes) {
   const meta = science[area],
     byId = new Map(scenes.map((s) => [s.id, s]));
@@ -95,6 +89,9 @@ export function mountScience(root, api, area, scenes) {
     mapVoice = null,
     observedPaper = null,
     bookIndex = 0,
+    noteView = book ? 'case' : 'fact',
+    caseChoice = null,
+    trialIndex = 0,
     readPage = 0,
     taskReading = false,
     side = 'b',
@@ -136,7 +133,10 @@ export function mountScience(root, api, area, scenes) {
       run && (!run.guided || run.phase === 'predict') && !['result', 'reveal'].includes(run.phase);
   }
   function stationGlossary() {
-    if (scene && !overlay && !book && !neutralHelpOnly()) return stationConcepts[scene.id];
+    if (book || overlay === 'book') return stationConcepts[orderedStations[bookIndex]];
+    if (scene && (!overlay || overlay === 'fact' || overlay === 'model') && !neutralHelpOnly()) {
+      return stationConcepts[scene.id];
+    }
   }
   const glossary = mountConceptHelp(root, {
     entries: glossaryEntries,
@@ -164,9 +164,12 @@ export function mountScience(root, api, area, scenes) {
   root.classList.add('sc-host');
   root.dataset.science = area;
   const currentRecord = (id) => sceneRecord(store.scenes[id]);
-  const allIds = meta.groups.flatMap((g) => g.ids);
   const chapterGroups = isPhysics ? physicsLevels : meta.groups;
   const orderedStations = chapterGroups.flatMap(group => group.ids);
+  if (book) {
+    const firstNote = byId.has(path[1]) ? path[1] : store.last;
+    bookIndex = Math.max(0, orderedStations.indexOf(firstNote));
+  }
   const stationChapter = requestedScene ? chapterGroups.findIndex(group => group.ids.includes(requestedScene.id)) : -1;
   if (scene) {
     restoreRecord(store.scenes[scene.id]);
@@ -643,7 +646,7 @@ export function mountScience(root, api, area, scenes) {
     return view.html;
   }
   function mapLayout(pageDelta = 0) {
-    mapPage = paintScienceMap(root, mapPage, pageDelta);
+    mapPage = paintScienceMap(root, mapPage, pageDelta, byId);
   }
   const pages = () =>
     '<div class="sc-paper"><div class="sc-sheet sc-visible"></div><div class="sc-sheet sc-measure" aria-hidden="true" inert></div></div>' +
@@ -772,6 +775,10 @@ export function mountScience(root, api, area, scenes) {
       status.hidden = true;
       next.textContent = tpl.content.querySelector('.sc-result-pair') ? 'להשוואת שתי המדידות ←' :
         tpl.content.querySelector('[data-param]') ? 'להנחיות ולכיוון ←' : 'לכל ההנחיות ←';
+    } else if (move === 'trial-result') {
+      // A phone in landscape can put the result on the next sheet. Bring it
+      // into view immediately after the learner changes the setting.
+      readPage = list.findIndex(page => page.some(block => block.matches('.sc-field-result')));
     } else if (activeControl || move === 'expand') {
       const anchor = activeControl || tpl.content.querySelector('[data-param]')?.dataset.param;
       const samePage = anchor && list.findIndex(page => page.some(block => block.querySelector('[data-param]')?.dataset.param === anchor));
@@ -828,7 +835,8 @@ export function mountScience(root, api, area, scenes) {
     const partNames = ['מכירות את המכשיר', 'מודדות פעם אחת', 'משנות ומודדות', 'משוות תוצאות'];
     return (
       '<header class="sc-station-head"><a href="' +
-      route(stationChapter < 0 ? 'map' : 'map/' + (stationChapter + 1)) +
+      route(book ? 'map/' + (chapterGroups.findIndex(group => group.ids.includes(orderedStations[bookIndex])) + 1)
+        : stationChapter < 0 ? 'map' : 'map/' + (stationChapter + 1)) +
       '" aria-label="חזרה למפת המסע">⌁ <span>למפה</span></a><h1>' +
       esc(name) +
       '</h1>' +
@@ -1302,53 +1310,106 @@ export function mountScience(root, api, area, scenes) {
     readPage = 0;
     render(true);
   }
+  function noteScene() {
+    return book || overlay === 'book' ? byId.get(orderedStations[bookIndex]) : scene;
+  }
+  function relatedExperiment(id) {
+    const related = relatedInstruments[id];
+    if (!related) return '';
+    const [destination, station] = related.href.slice(1).split('/');
+    const canEnter = destination !== 'physics' ||
+      (isPhysics ? access : physicsAccess(load('astromatika.physics.v1').scenes)).available(station);
+    const invitation = canEnter ? related.label : 'חידה מהיומן · ' + everydayScience[station].title;
+    const href = canEnter ? related.href : '#physics/notebook/' + station;
+    return '<a class="sc-link sc-bridge" data-keep-together href="' + esc(href) + '">' +
+      esc(invitation) + '<span aria-hidden="true"> ←</span></a>';
+  }
+  function notebookComparison(which) {
+    const { prompt, control, trials } = everydayPair(which);
+    const detail = scienceFieldNotes[which.id];
+    const buttons = trials.map((params, index) =>
+      btn('case-switch', labelValue(control, params[control.id]), false,
+        'data-index="' + index + '" aria-pressed="' + (index === trialIndex) + '"')).join('');
+    return '<p class="sc-field-question">' + esc(prompt) + '</p>' +
+      '<div class="sc-field-dials" data-keep-together role="group" aria-label="' + esc(control.label) + '">' +
+      buttons + '</div><p role="status" class="sc-field-result">' +
+      esc(which.readout(trials[trialIndex], which.duration)) + '</p>' +
+      '<p class="sc-field-landmark"><strong>' + esc(detail.object) + '.</strong> ' + esc(detail.landmark) + '</p>';
+  }
+  function journalFigures(which, record, journal) {
+    const open = allowed(which.id);
+    const unlock = open ? '' : sealGoal(physicsLevelFor(which.id).seals - access.seals);
+    const status = !open ? 'עוד ' + unlock + ' לפתיחת הניסוי' :
+      record.mastered ? '✦ חותם חקר הושג' :
+      record.clean.length ? 'עוד תחזית עצמאית נכונה לחותם' :
+      record.discoveries ? 'השוואות שביצעת · ' + record.discoveries :
+      lessonInProgress(record.lesson) ? 'התחלת את הסיור' :
+      record.lesson?.phase === 'done' ? 'הסיור הושלם' : '';
+    const launch = !journal ? {href:route('notebook/' + which.id), label:'ליומן התגליות'} :
+      open ? launchStation(area, which.id, store) :
+      {href:route('map/' + (physicsLevels.indexOf(access.current) + 1)), label:'לפרק הפתוח'};
+    return '<section class="sc-field-preview" aria-label="הניסוי ביומן">' +
+      '<header><strong>' + esc(which.title) + '</strong>' +
+      (status ? '<small>' + esc(status) + '</small>' : '') + '</header>' +
+      '<canvas aria-hidden="true" data-note-preview></canvas>' +
+      link(launch.href, launch.label + ' ←', true) + '</section>';
+  }
+  function everydayNote(which, record, journal) {
+    const item = everydayScience[which.id];
+    const facts = noteView === 'fact';
+    const answered = caseChoice !== null;
+    const trial = noteView === 'trial';
+    const name = facts ? 'איך זה עובד?' : trial ? 'בודקות במכשיר' : item.title;
+    let content;
+    if (trial) {
+      content = notebookComparison(which);
+    } else if (facts) {
+      content = p(ideas[which.id]) + '<p class="sc-fact-text">' + esc(which.fact.text) + '</p>';
+      const extra = extraDiscoveries[which.id];
+      if (record.mastered && extra) content += '<h3>' + esc(extra.title) + '</h3>' + p(extra.text);
+      content += relatedExperiment(which.id);
+    } else if (answered) {
+      const feedback = caseChoice === item.answer ? 'בדיוק כך' : 'מה קורה בפועל?';
+      content = '<p class="sc-case-answer"><small>' + feedback + '</small><strong>' +
+        esc(item.choices[item.answer]) + '</strong></p>' + p(item.why);
+    } else {
+      content = '<p class="sc-case-question">' + esc(item.question) + '</p>' +
+        item.choices.map((choice, index) =>
+          btn('case-answer', choice, false, 'data-keep-together data-index="' + index + '"')).join('');
+    }
+    const compare = answered && allowed(which.id)
+      ? btn(trial ? 'case-return' : 'case-try', trial ? 'בחזרה לתשובה' : 'בדקי במכשיר', !trial) : '';
+    const toggle = compare + btn(facts ? 'case-show' : 'case-fact', facts ? 'לחידה מהחיים' : 'להסבר המדעי');
+    const invitation = '<middot-invitation data-mid-slot="' + area + '" data-mid-context="explore" data-mid-return="#' +
+      area + '/notebook"></middot-invitation>';
+    const actions = journal
+      ? toggle + (answered ? '' : invitation)
+      : toggle + btn('close', 'חזרה לניסוי', true);
+    const nav = journal ? '<nav class="sc-index" aria-label="דפדוף ביומן">' +
+      btn('note-prev','→ הקודמת',false,bookIndex === 0 ? 'disabled' : '') +
+      '<span>תחנה ' + (bookIndex + 1) + ' מתוך ' + orderedStations.length + '</span>' +
+      btn('note-next','הבאה ←',false,bookIndex === orderedStations.length - 1 ? 'disabled' : '') + '</nav>' : '';
+    const heading = stationHead(journal ? 'יומן התגליות' : 'מחברת המעבדה');
+    const preview = journalFigures(which, record, journal);
+    return '<div class="sc-notebook-head">' + heading + nav + '</div>' +
+      '<div class="sc-notes sc-fieldbook">' + preview + panel(name, content, actions) + '</div>';
+  }
   function note() {
     if (overlay === 'diagram-readings')
       return stationHead(scene.title) + '<div class="sc-gate">' +
         panel('הקריאות שבאיור', drawingRows.join(''), btn('close', 'חזרה למדידה', true)) + '</div>';
-    const journal = book || overlay === 'book';
-    const which = journal ? byId.get(allIds[bookIndex]) : scene;
-    const r = journal ? currentRecord(which.id) : rec;
-    let title = which.title,
-      contents = '';
-    if (overlay === 'hint') {
-      title = 'רמז לחקירה';
-      contents = p(scenario(scene, rec.run).challenge.hint);
-    } else if (overlay === 'model') {
-      title = 'איך פועל הדגם?';
-      contents =
-        p(ideas[which.id]) + '<h3>מה המודל מניח?</h3>' + p(which.modelNote) + factSource(which.fact);
-    } else {
-      contents =
-        (journal
-          ? p(r.discoveries ? 'השוואות שביצעת · ' + r.discoveries : 'התצפית הזאת עוד מחכה לך.')
-          : '') + sourceBlock(which.fact);
-      if (r.mastered && extraDiscoveries[which.id])
-        contents +=
-          '<h3>' +
-          esc(extraDiscoveries[which.id].title) +
-          '</h3>' +
-          sourceBlock(extraDiscoveries[which.id]);
-      const related = relatedInstruments[which.id];
-      if (related)
-        contents +=
-          '<div><a class="sc-source" href="' + related.href + '">' + esc(related.label) + ' ←</a></div>';
-      if (journal && r.mastered) contents += '<p class="sc-earned">✦ חותם חקר</p>';
+    const which = noteScene();
+    if (book || overlay === 'book' || overlay === 'fact') {
+      return everydayNote(which, currentRecord(which.id), book || overlay === 'book');
     }
-    const actions = journal
-      ? (bookIndex ? btn('note-prev', '→ הקודמת') : '') +
-        (bookIndex < allIds.length - 1 ? btn('note-next', 'הבאה ←') : '') +
-        link(route(which.id), allowed(which.id) ? 'למכשיר' : 'איך פותחים את המכשיר?', true)
-      : btn('close', 'חזרה לניסוי', true) +
-        (overlay === 'fact' ? link(route('notebook'), 'ליומן התגליות') : '');
-    return (
-      stationHead(journal ? 'יומן התגליות' : 'מחברת המעבדה') +
-      '<div class="sc-notes" style="--sc-art:url(./assets/' +
-      meta.art +
+    const hint = overlay === 'hint';
+    const title = hint ? 'רמז לחקירה' : 'איך פועל הדגם?';
+    const content = hint ? p(scenario(scene, rec.run).challenge.hint) :
+      p(ideas[which.id]) + '<h3>מה המודל מניח?</h3>' + p(which.modelNote);
+    return stationHead('מחברת המעבדה') +
+      '<div class="sc-notes" style="--sc-art:url(./assets/' + meta.art +
       ')"><div class="sc-note-image"></div>' +
-      panel(title, contents, actions + (journal ? '<middot-invitation data-mid-slot="'+area+'" data-mid-context="explore" data-mid-return="#'+area+'/notebook"></middot-invitation>' : '')) +
-      '</div>'
-    );
+      panel(title, content, btn('close', 'חזרה לניסוי', true)) + '</div>';
   }
   function headerActions() {
     const actions = [];
@@ -1356,6 +1417,9 @@ export function mountScience(root, api, area, scenes) {
       actions.push({label: 'הקריאות שבאיור', run: openDrawingReadings});
     if (scene && !overlay) {
       if (teaching()) {
+        if (rec.lesson.phase === 'intro' || rec.lesson.phase === 'explain') {
+          actions.push({ label: 'חידה מהחיים', run: () => openNote('fact', 'case') });
+        }
         api.setHeaderActions?.(actions);
         return;
       }
@@ -1368,7 +1432,7 @@ export function mountScience(root, api, area, scenes) {
       if (mission && ['tune', 'predict'].includes(rec.run.phase))
         actions.push({ label: 'רמז למשימה', run: () => openNote('hint') });
       actions.push(
-        { label: 'תגלית ומקור מדעי', run: () => openNote('fact') },
+        { label: 'ההסבר המדעי', run: () => openNote('fact') },
         { label: 'איך פועל הדגם?', run: () => openNote('model') },
       );
       if (mission)
@@ -1416,7 +1480,9 @@ export function mountScience(root, api, area, scenes) {
       });
     api.setHeaderActions?.(actions);
   }
-  function openNote(which) {
+  function openNote(which, view = 'fact') {
+    noteView = view;
+    caseChoice = null;
     stop();
     if (overlay === 'diagram-readings' && !which) {
       overlay = drawingReturn;
@@ -1431,7 +1497,7 @@ export function mountScience(root, api, area, scenes) {
     const returningToLessonComparison = teaching() && overlay === 'compare' && !which;
     stopCompare();
     if (active() && which && ['tune', 'predict'].includes(rec.run.phase)) rec.run.helped = true;
-    if (which === 'book' && scene) bookIndex = allIds.indexOf(scene.id);
+    if (which === 'book' && scene) bookIndex = orderedStations.indexOf(scene.id);
     persist();
     overlay = which;
     large = false;
@@ -1442,6 +1508,18 @@ export function mountScience(root, api, area, scenes) {
     if (returningToLessonComparison) $('.sc-sides [data-sc="compare"]')?.focus({ preventScroll: true });
   }
   function publishVoice() {
+    if ((book || overlay === 'book' || overlay === 'fact') && noteView === 'trial') {
+      const which = noteScene();
+      api.setNarration?.({
+        ...scienceVoice({ area, scene:which, lesson:{phase:'landmark'} }),
+        auto:false,
+      });
+      return;
+    }
+    if ((book || overlay === 'book' || overlay === 'fact') && noteView === 'case') {
+      api.setNarration?.({ ...everydayNarration(noteScene().id, caseChoice !== null), auto:true });
+      return;
+    }
     if (overlay === 'diagram-readings') {
       api.setNarration?.({...diagramReadingsVoice, auto:false, exactOnly:true});
       return;
@@ -1456,7 +1534,7 @@ export function mountScience(root, api, area, scenes) {
     }
     api.setNarration?.(scienceVoice({
       area, scene, book, overlay, locked: !!(requestedScene && !scene),
-      notebookScene: book || overlay === 'book' ? byId.get(allIds[bookIndex]) : null,
+      notebookScene: book || overlay === 'book' ? byId.get(orderedStations[bookIndex]) : null,
       lesson: teaching() ? rec.lesson : null, run: active(),
       listening: !!(playing && sound && scene?.audioArrival && !window.AstroVoice?.muted),
     }));
@@ -1467,7 +1545,7 @@ export function mountScience(root, api, area, scenes) {
     glossary.close(false);
     const locked = requestedScene && !scene;
     const phase = locked ? 'locked' : teaching() ? 'lesson-' + rec.lesson.phase : active()?.phase || 'free';
-    const key = [scene?.id, phase, teaching() && rec.lesson.revisit, overlay, bookIndex].join('|');
+    const key = [scene?.id, phase, teaching() && rec.lesson.revisit, overlay, bookIndex, noteView, caseChoice].join('|');
     if (key !== currentPanelKey) {
       readPage = 0;
       taskReading = false;
@@ -1537,6 +1615,15 @@ export function mountScience(root, api, area, scenes) {
     if ($('.sc-map')) mapLayout();
     else {
       fitPanel();
+      const preview = $('[data-note-preview]');
+      if (preview) {
+        const which = noteScene();
+        if (noteView === 'trial') {
+          paintStationPreview(preview, which, true, everydayPair(which).trials[trialIndex], 1);
+        } else if (noteView === 'case') {
+          paintStationPreview(preview, which, true, everydayPair(which).trials[0]);
+        } else paintStationPreview(preview, which, true);
+      }
       paint(true);
       placeConceptMarker();
     }
@@ -1728,10 +1815,39 @@ export function mountScience(root, api, area, scenes) {
         case 'fact':
           openNote('fact');
           break;
+        case 'case-answer':
+          caseChoice = Number(b.dataset.index);
+          render(true);
+          break;
+        case 'case-try':
+          if (caseChoice === null || !allowed(noteScene().id)) break;
+          noteView = 'trial';
+          trialIndex = 0;
+          render(true);
+          break;
+        case 'case-return':
+          noteView = 'case';
+          render(true);
+          break;
+        case 'case-switch':
+          trialIndex = Number(b.dataset.index);
+          render();
+          if (!$('.sc-visible .sc-field-result')) fitPanel('trial-result');
+          ($('.sc-visible [data-sc="case-switch"][aria-pressed="true"]') ||
+            $('[data-sc="read-prev"]'))?.focus({preventScroll:true});
+          break;
+        case 'case-show':
+        case 'case-fact':
+          noteView = b.dataset.sc === 'case-show' ? 'case' : 'fact';
+          caseChoice = null;
+          render(true);
+          break;
         case 'note-prev':
         case 'note-next':
           bookIndex += b.dataset.sc === 'note-next' ? 1 : -1;
-          readPage = 0;
+          noteView = 'case';
+          caseChoice = null;
+          if (book) history.replaceState(history.state, '', route('notebook/' + orderedStations[bookIndex]));
           render(true);
           break;
       }

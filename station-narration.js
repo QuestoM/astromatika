@@ -20,6 +20,7 @@ export function morseFoundationVoice({ screen, mode, helpOpen, sending, phase })
 
 export function morseCourseVoice({ page, tool, kind, checking, feedback, signal }) {
   if (signal || page === 'foundation') return quietMorse;
+  if (tool === 'alphabet') return stationLine('morse-atlas', 'roni', false);
   if (tool) return stationLine(tool === 'guide' ? 'morse-rhythm' : 'morse-tools', 'roni', false);
   if (page === 'intro') return stationLine(checking ? 'morse-check' : 'morse-ready', 'roni');
   if (page === 'result') return stationLine('morse-done', 'roni');

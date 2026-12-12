@@ -867,6 +867,7 @@ export function mountMorse(root, api) {
     return stage('אטלס האותיות', '22 אותיות בעברית', text + '<middot-invitation data-mid-slot="skills" data-mid-context="explore" data-mid-return="#morse"></middot-invitation>', 'מקלט האטלס');
   }
   function utility() {
+    if (tool === 'alphabet') return atlas();
     if (tool === 'menu') {
       const hint =
         page === 'task' && !exam() && !feedback && ['mix', 'rx', 'tx'].includes(current()?.kind)
@@ -921,7 +922,7 @@ export function mountMorse(root, api) {
         '<div class="ms-rules"><strong>נקודה • פעימה אחת</strong><strong>קו ━ שלוש פעימות</strong></div>' +
           '<p>ההפסקה בין סימנים באותה אות אורכת פעימה, בין אותיות שלוש ובין מילים שבע. ך, ם, ן, ף ו־ץ משודרות כמו אותיות הבסיס.</p>' +
           button('demo', '▷ הדגמת נקודה וקו', 'ms-secondary') +
-          '<a class="ms-source" href="https://stwww1.weizmann.ac.il/communication/?p=132" target="_blank" rel="noopener noreferrer">טבלת מכון ויצמן ↗</a>' +
+          (page === 'task' ? '' : button('tool', 'לשמוע אות במורס', 'ms-secondary', 'data-tool="alphabet"')) +
           notice(),
         'דוגמת שידור',
       );

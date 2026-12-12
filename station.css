@@ -945,31 +945,6 @@ body.playing:not(.temporary-store) .station-footer {
 .st-route-popover header button { min-width: 44px; min-height: 44px; color: inherit; font: inherit; font-size: 24px; border: 0; background: transparent; cursor: pointer; }
 .st-route-popover a { display: flex; align-items: center; min-height: 44px; padding-inline: 12px; text-decoration: none; border-radius: 8px; font-weight: 620; color: #463858; }
 .st-route-popover a:hover, .st-route-popover a:focus-visible { background: #eee8f2; }
-.st-area-view .st-heading > :is(.st-return,.st-jump) {
-  margin: 0; margin-inline-end: auto; padding: 4px 6px; font-size: 13px; box-shadow: none;
-  background: transparent; color: #584566; border: 0;
-}
-.st-area-view .st-heading > :is(.st-return,.st-jump):hover { text-decoration: underline; }
-.st-area-view .st-hero-copy > .st-jump { max-width: 100%; }
-.st-area-view .st-map:has(> middot-invitation:not([hidden]):not(:empty)) { grid-template-rows: auto minmax(0, 1fr) auto; }
-.st-area-view .st-map > middot-invitation { justify-self: start; }
-.st-area-view .st-map > middot-invitation .mdi-trigger {
-  border-color: transparent; background: transparent; padding-inline: 4px; color: #396349;
-}
-.st-area-view [data-compact-area='true'] .st-card-copy { padding: 5px 9px; }
-.st-area-view [data-compact-area='true'] .st-card-copy p,
-.st-area-view [data-compact-area='true'] .st-subject-name { display: none; }
-.st-area-view [data-compact-area='true'] .st-card-footer { border: 0; padding-top: 2px; }
-@media (max-width: 700px) {
-  .st-area-view .st-heading { gap: 3px; }
-  .st-area-view .st-heading h2 .s-icon { display: none; }
-  .st-area-view .st-heading > :is(.st-return,.st-jump) .s-icon { display: none; }
-}
-@media (max-height: 530px) and (min-aspect-ratio: 6/5) {
-  .st-area-view .st-hosted { display: grid; align-items: stretch; grid-template-rows: minmax(0,1fr) auto; gap: 5px; }
-  .st-area-view .st-hosted .st-hero-copy { grid-row: 2; }
-  .st-area-view .st-hero-crew { position: relative; grid-row: 1; inset: auto; height: auto; width: 100%; }
-}
 @media(max-width:640px), (max-height:530px) and (min-aspect-ratio:6/5) {
   .as-home-total { min-width:43px; min-height:36px; padding:4px 9px; }
   .as-home-label { display:none; }

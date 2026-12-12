@@ -119,11 +119,36 @@ export async function checkBeginnerEntry(browser, base) {
     await returning.locator('.ac-trigger').click();
     await returning.getByRole('button', { name: 'עזרה בתרגיל', exact: true }).click();
     await returning.locator('[data-mi="exit"]').click();
+    await returning.locator('[data-tool="menu"]').click();
+    await returning.locator('[data-tool="guide"]').click();
+    const guide = returning.locator('.ms-app[data-view="guide"]');
+    assert.equal(await guide.locator('a[href]').count(), 0);
+    await guide.locator('[data-tool="alphabet"]').click();
+    const atlas = returning.locator('.ms-app[data-view="alphabet"]');
+    await atlas.waitFor();
+    const letters = new Set();
+    for (let i = 0; i < 4; i++) {
+      const keys = atlas.locator('[data-m="hear"]');
+      for (const key of await keys.evaluateAll(nodes => nodes.map(el => el.dataset.letter))) letters.add(key);
+      if (i === 0) {
+        await keys.first().click();
+        await atlas.locator('.ms-screen[data-playing="true"]').first().waitFor({ state: 'attached' });
+      }
+      const next = atlas.locator('[data-m="atlas-step"][data-step="1"]');
+      if (i === 3) assert.ok(await next.isDisabled());
+      else await next.click();
+    }
+    assert.deepEqual(letters, new Set('אבגדהוזחטיכלמנסעפצקרשת'));
+    await atlas.locator('[data-m="close-tool"]').click();
+    assert.equal(new URL(returning.url()).hash, '#morse');
     await returning.locator('[data-m="legacy"]').click();
     assert.equal((await read(returning)).run.queue[0].target, 'נ');
     assert.equal((await read(returning)).run.done, 8);
     await returning.locator('[data-tool="menu"]').click();
     await returning.locator('[data-m="foundation"]').waitFor();
+    await returning.locator('[data-tool="guide"]').click();
+    assert.equal(await returning.locator('[data-tool="alphabet"]').count(), 0,
+      'the atlas cannot reveal answers inside a saved exercise');
   } finally {
     await returning.close();
   }

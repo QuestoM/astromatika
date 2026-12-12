@@ -97,8 +97,8 @@ function answerText(q, pos) {
   }
   return '<span>' + ink(q.choices[pos], q) + '</span>';
 }
-const button = (act, label, style = '') =>
-  '<button type="button" class="' + style + '" data-rq="' + act + '">' + escape(label) + '</button>';
+const button = (act, label, style = '', route = '') =>
+  '<button type="button" class="' + style + '" data-rq="' + act + '"' + (route ? ' data-route="' + escape(route) + '"' : '') + '>' + escape(label) + '</button>';
 const para = (value, q, cls = '') => (value ? '<p class="' + cls + '">' + ink(value, q) + '</p>' : '');
 const pairHTML = (pair) =>
   '<div class="rq-pair" aria-label="' +
@@ -269,7 +269,15 @@ export function mountResearch(root, api, mode, banks) {
     render(true);
   }
   const chooseLabel = mode === 'expedition' ? 'בחירת מסלול' : 'בחירת נושא';
+  const featured = {
+    'english-words': ['schoolbag', 'לארוז תיק לבית הספר'],
+    'english-radio': ['conversation', 'לענות לחברה'],
+    'class-clock': ['overlap', 'מתי ניפגש?'],
+    'class-measure': ['fill', 'למזוג לכוסות'],
+  }[mode];
   function welcomeAction() {
+    if (meta.area === 'english' && featured)
+      return button('start', featured[1], 'rq-primary', mode + '/' + featured[0]);
     if (mode === 'class-clock' && !state.clockDial?.finished)
       return button('open-dial', state.clockDial ? 'המשיכי להזיז את המחוגים' : 'הזיזי את המחוגים', 'rq-primary');
     if (workshop) {
@@ -291,7 +299,9 @@ export function mountResearch(root, api, mode, banks) {
       ...(workshop ? [{title:'מעבדת היחידות', detail:'ניסוי עם לומה', action:'unit-map'}] : []),
       ...(mode === 'class-clock' ? [{title:'השעון של לומה', detail:'הזזת המחוגים', action:'open-dial'}] : []),
       {title:'סיבוב מעורב', detail:'חמש חידות בנושאים מתחלפים', value:''},
-      ...Object.entries(banks[mode].guides).map(([id, guide]) => {
+      ...Object.entries(banks[mode].guides)
+        .sort(([a],[b]) => Number(b === featured?.[0]) - Number(a === featured?.[0]))
+        .map(([id, guide]) => {
         const value = mode + '/' + id;
         const counts = state.skills[value]?.counts || {};
         const earned = [1, 2, 3].filter(level => counts[level] >= 2).length;

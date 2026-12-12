@@ -75,8 +75,24 @@ const stages = [
       'חכח כחכ חח',
       'כחכ חכח כח',
       'חכ ככח חכ',
+      'חכ חח כח',
+      'ככ חכח ככ',
+      'חכח חכ ככח',
+      'כחח חכ ככ',
+      'חכח חכח כח',
+      'ככ כח כחח',
+      'חחכ חחכ כח',
+      'חכ חכח ככ',
     ],
-    checks: ['כח חכח ככח חחכ', 'חחכ כחכ חכ ככח', 'ככח חחכ כחכ חכח', 'חכח ככח חכ כחכ'],
+    checks: [
+      'כח חכח ככח חחכ', 'חחכ כחכ חכ ככח', 'ככח חחכ כחכ חכח', 'חכח ככח חכ כחכ',
+      'ככח כחכ חכ חח',
+      'חכ ככ חכח כח',
+      'כח חחכ חכ ככח',
+      'חכח ככ כחכ חח',
+      'חח ככ כח ככח',
+      'ככ כחכ חכ ככח',
+    ],
   },
   {
     name: 'שורת הבית',
@@ -90,8 +106,26 @@ const stages = [
       'יש לך דף',
       'גיל לחש לשי',
       'שלג על גג',
+      'יש לי דג',
+      'יש לי דף',
+      'דג על דף',
+      'לשי יש כד',
+      'לך יש דג',
+      'גל על גל',
+      'יש לי כד',
+      'גיל גלש',
+      'שלג על שיש',
+      'גל של שלג',
     ],
-    checks: ['גיל של ילד', 'דג עף שלג', 'יד על כד', 'דף של גיל', 'לחש של ילד', 'שייך לך'],
+    checks: [
+      'גיל של ילד', 'דג של גיל', 'יד על כד', 'דף של גיל', 'לחש של ילד', 'שייך לך',
+      'על יד דג',
+      'דף ליד כד',
+      'גג על גג',
+      'יש לך שלג',
+      'ילד לחש לשי',
+      'כד של ילד',
+    ],
   },
   {
     name: 'למעלה ביד שמאל',
@@ -105,8 +139,26 @@ const stages = [
       'איש שר שיר',
       'שיר על קרח',
       'רגע של אש',
+      'קרא לי',
+      'אש על קרש',
+      'דג ליד קרח',
+      'לשי יש קרש',
+      'גיל קרא לדג',
+      'קרש על קרש',
+      'ראש של איש',
+      'שיר של דג',
+      'ילד על קרש',
+      'איש שקד על שיר',
     ],
-    checks: ['קיר של קרח', 'ראש רגיל', 'גיל קרא שיר', 'איש על קרקע', 'קרח על קיר'],
+    checks: [
+      'קיר של קרח', 'דג על קרש', 'גיל קרא שיר', 'איש על גג', 'קרח על קיר',
+      'על גג של קרח',
+      'ילד קרא לגיל',
+      'שיר של גל',
+      'רק קיר אחד',
+      'איש ליד אש',
+      'דגל ליד שער',
+    ],
   },
   {
     name: 'למעלה ביד ימין',
@@ -120,8 +172,26 @@ const stages = [
       'שיר על טיל',
       'פיל ליד קיר',
       'אור ירוק',
+      'יום של כיף',
+      'רוח על חוף',
+      'שלום לך גיל',
+      'קול של דולפין',
+      'גשם על חלון',
+      'ים של פרחים',
+      'ילד שר שיר',
+      'פרפרים על קיר',
+      'דף עף לו',
+      'קטיף של שקד',
     ],
-    checks: ['טיל קטן עף', 'אור על חלון', 'אור על קרח', 'ים שקט וקר', 'פיל ליד חלון', 'אופק רחוק'],
+    checks: [
+      'טיל קטן עף', 'אור על חלון', 'אור על קרח', 'ים שקט וקר', 'פיל ליד חלון', 'אופק רחוק',
+      'פיל אפור קטן',
+      'דג טורף גדול',
+      'אור ירוק דולק',
+      'גשם קל על גג',
+      'חלון של קרח',
+      'חוף עם חול דק',
+    ],
   },
   {
     name: 'למטה ביד שמאל',
@@ -135,8 +205,26 @@ const stages = [
       'חלון בהיר באופק',
       'ענן קטן עבר',
       'ברק זהר לרגע',
+      'הכדור עבר',
+      'הפסקה בגן',
+      'החול הזהוב',
+      'הגשם פסק',
+      'הנה נהר',
+      'סוס עלה בהר',
+      'זברה בספר',
+      'הכלב עבר בשער',
+      'הזיזי כדור',
+      'שיר חדש ברדיו',
     ],
-    checks: ['סהר זוהר בשחור', 'נוגה עברה באופק', 'ענן זהב נראה', 'זה הרגע להביט', 'בסיס על הירח'],
+    checks: [
+      'סהר זוהר בשחור', 'נוגה עברה באופק', 'ענן זהב נראה', 'זה הרגע להביט', 'בסיס על הירח',
+      'נשאר דף לבן',
+      'אור נדלק בערב',
+      'הנה שועל קטן',
+      'כדור זהב בגן',
+      'אור בחדר הסגור',
+      'רכבי על סוס לבן',
+    ],
   },
   {
     name: 'למטה ביד ימין',
@@ -150,6 +238,18 @@ const stages = [
       'מצלמה צילמה כוכב',
       'צאי אל המרפסת',
       'מפת הירח מוכנה',
+      'ניפגש ליד השער',
+      'מצאתי מפתח כחול',
+      'מי באה לשחק',
+      'כל הכיתה בחצר',
+      'התור מתחיל כאן',
+      'הספר החדש הגיע',
+      'התיק שלי בספרייה',
+      'מתי יוצא האוטובוס',
+      'הגיע תורך לגלוש',
+      'המשחק עוד מעט מתחיל',
+      'בכיכר פונים ימינה',
+      'הכדור מאחורי העץ',
     ],
     checks: [
       'ניצוץ כתום מעל הארץ',
@@ -157,6 +257,12 @@ const stages = [
       'מסלול קצר אל התחנה',
       'חמצן מחכה בחללית',
       'צוות התצפית ממריא',
+      'כתבתי לך מכתב',
+      'מי מצאה את המחברת',
+      'נפגשנו בשביל העץ',
+      'מיץ תפוזים קר',
+      'עברנו דרך השוק',
+      'מתי מתחילה ההצגה',
     ],
   },
   {
@@ -171,6 +277,18 @@ const stages = [
       'הענן חלף, השמים בהירים.',
       'הצוות התכונן, המנוע שקט.',
       'המגדל הבהב, השער נפתח.',
+      'היום חוג, מחר טיול.',
+      'תודה על הספר, רון.',
+      'על המדף, בקצה.',
+      'יש מקום, בואי.',
+      'הגשם פסק, נצא לחצר.',
+      'בדרך הביתה, ראיתי קשת.',
+      'נועה, השארתי לך מים.',
+      'יוצאים לדרך, כולם כאן.',
+      'הכנף נפתחה, העפיפון עלה.',
+      'נדבר אחר כך, אני בכיתה.',
+      'הכובע שלך כאן, על העץ.',
+      'היי שחר, נתראה בחוף.',
     ],
     checks: [
       'המסך דלק, והצוות חייך.',
@@ -178,6 +296,12 @@ const stages = [
       'מעל הים, ענן לבן עף.',
       'בתוך המדף, מצפן קטן.',
       'כולם כאן, ואפשר לצאת.',
+      'אתמול גשם, היום שמש.',
+      'מיץ קר, בדיוק בזמן.',
+      'מכתב קטן, בסוף הספר.',
+      'סוף הקיץ, החוף מתרוקן.',
+      'העץ פרח, האביב הגיע.',
+      'המפתח כאן, בתוך התיק.',
     ],
   },
   {
@@ -194,11 +318,17 @@ const stages = [
       'באמצע הדרך עצרנו ליד טבעת של קרח. פנס אחד האיר את השביל, ופנס שני נשאר בתא.',
       'בקצה המדף חיכתה מפה מקופלת. הקווים הובילו אל מצוק, ומעבר לו השתרע מישור כסוף.',
       'בלילה האחרון ישבנו ליד החלון. ראינו שלוש נקודות אור ורשמנו אותן ביומן הטיסה.',
+      'התחנה הבאה נמצאת ליד הספרייה. הילדה שליד הדלת קיפלה את המפה, ואני צלצלתי בפעמון.',
+      'המורה הרימה לוח קטן עם שם הקבוצה. סימנו לה ביד ועברנו אל השולחן ליד החלון.',
+      'בכניסה לגינה מישהי ציירה חץ בגיר. הלכנו בעקבותיו וגילינו על הספסל מכתב קטן.',
+      'בבוקר ראינו בחול שורה של עקבות זעירות. עקבנו אחריה עד לשיח שממנו הציץ קיפוד.',
+      'שני התיקים נראו בדיוק אותו דבר. רק על אחד מהם מצאתי את סרט הבד הירוק שלי.',
+      'כתבנו תחזית לעיתון של הכיתה. הגשם התחיל בדיוק כשהדבקנו את הדף ליד השער.',
     ],
   },
 ];
 const shortCues = [
-  'הרגישי את הבליטות על כ ועל ח.',
+  'הניחי את האצבעות על הבליטות. שמאל על כ וימין על ח.',
   'הניחי ארבע אצבעות בכל צד של שורת הבית.',
   'עלי ביד שמאל וחזרי אל כ.',
   'עלי ביד ימין וחזרי אל ח.',
@@ -217,6 +347,18 @@ const finalPractice = [
   'כשהאור בתא כבה, ראינו יותר כוכבים בחלון. ספרנו אותם יחד עד שהירח עלה.',
   'מצאנו למי שייכת הכפפה הצהובה. הטכנאית חייכה וחזרה לתקן את האנטנה.',
   'בכיס החליפה חיכה זרע זעיר. טמנו אותו בחממה וסימנו את היום ביומן.',
+  'הודעה לחברות בחוג. החזרה עברה לאולם שליד הגינה, והכניסה היא מהשער הכחול.',
+  'חיפשתי את הספר בכל הבית. לבסוף מצאתי אותו בתוך התיק, ליד פתק ההחזרה.',
+  'תזכורת לטיול מחר. בתיק הקטן כדאי להשאיר מקום לבקבוק מים ולכובע.',
+  'רציתי לכתוב שיש לי שיעור, אבל כתבתי שיש לי שיער. מזל שקראתי שוב לפני ששלחתי.',
+  'במגרש נשארה קופסת אוכל כחולה. על המכסה יש ציור קטן של שועל עם משקפיים.',
+  'תחנת הרדיו של הכיתה יוצאת לשידור. מי שרוצה להציע שיר יכולה להשאיר פתק בתיבה.',
+  'ביקשתי מכמה חברות לצייר מפה של החצר. בכל מפה היה עץ גדול במקום קצת אחר.',
+  'ברשימה כתוב לקנות פלפל אחד. הגעתי למדף וגיליתי שיש לו לפחות ארבעה צבעים.',
+  'שלחנו לסבתא תמונה של השתיל החדש. היא ענתה בתמונה של העץ ששתלה כשהייתה ילדה.',
+  'בדף האחרון של המחברת מצאתי התחלה של סיפור. פתחתי מחברת חדשה וכתבתי את ההמשך.',
+  'בדרך לחוג עברתי ליד חנות עם שעונים משונים. רק השעון שעל היד שלי הראה את השעה הנכונה.',
+  'בפעם הראשונה ששמענו את ההקלטה, חשבנו שזאת סערה. בפעם השנייה זיהינו את המזגן של הכיתה.',
 ];
 const symbols = {
   keyboard:
@@ -272,6 +414,21 @@ export function chooseLines(stage, mode, weak, previous = []) {
   const words = practiceItems(lesson.words.split(' ')).slice(0, 4);
   return [warmup, words.join(' '), practiceItems(lesson.messages)[0]];
 }
+// Keep the same three steps for a short repair. The target comes from the
+// just-finished run, even if later correct presses have cleared its weak score.
+export function keyPractice(stage, target) {
+  const messages = stages.slice(0, Math.min(stage + 1, 7)).flatMap(s => s.messages);
+  const candidates = messages.filter(text => text.includes(target));
+  const words = [...new Set(messages.flatMap(line => line.split(' ')))];
+  const matches = target === ' ' ? words : words.filter(word => word.includes(target));
+  const pair = shuffled(matches).slice(0, 2);
+  const warmup = target === ' ' ? 'כ ח כ' : [target, target, target].join(' ');
+  return [warmup, pair.join(' '), shuffled(candidates)[0]];
+}
+
+const keyName = letter => ({' ':'רווח', ',':'פסיק', '.':'נקודה'}[letter] || letter);
+const fingerName = letter => fingers[byLetter.get(letter).finger].replace(/ (שמאל|ימין)$/, ' ביד $1');
+
 function validRun(run) {
   if (!run || !integer(run.stage) || !stages[run.stage] || !['check', 'practice'].includes(run.mode))
     return false;
@@ -351,6 +508,12 @@ export function mountTyping(root, api) {
     : [];
   let best = Number.isFinite(stored.best) && stored.best > 0 ? Math.round(stored.best) : 0;
   let run = validRun(stored.run) ? stored.run : null;
+  if (run) {
+    run.misses = Object.fromEntries(
+      Object.entries(run.misses || {}).filter(([k,v]) => byLetter.has(k) && integer(v) && v > 0),
+    );
+    if (!byLetter.has(run.focusKey)) delete run.focusKey;
+  }
   const nextStation = () => {
     const n = stages.findIndex((_, i) => !passed.includes(i));
     return n < 0 ? 7 : n;
@@ -427,11 +590,14 @@ export function mountTyping(root, api) {
       q('[data-ty="resume"]')?.focus({ preventScroll: true });
     }
   }
-  function start(mode) {
+  function start(mode, focusKey) {
     page = 'flight';
-    const lines = chooseLines(selected, mode, weak, checks[selected] || []);
+    const lines = focusKey
+      ? keyPractice(selected, focusKey)
+      : chooseLines(selected, mode, weak, checks[selected] || []);
     if (mode === 'check') checks[selected] = lines;
     run = { stage: selected, mode, lines, line: 0, pos: 0, errors: 0, ms: 0, touchCount: 0 };
+    if (focusKey) run.focusKey = focusKey;
     result = null;
     screen = 'active';
     lastTick = null;
@@ -448,11 +614,13 @@ export function mountTyping(root, api) {
     if (virtual) run.touchCount++;
     if (char !== expected) {
       run.errors++;
+      run.misses ||= {};
+      run.misses[expected] = (run.misses[expected] || 0) + 1;
       weak[expected] = Math.min(999, (weak[expected] || 0) + 2);
       notice =
         run.mode === 'check'
           ? 'נסי שוב באותו מקום.'
-          : 'נסי שוב את ' + (expected === ' ' ? 'מקש הרווח' : 'האות ' + expected) + '.';
+          : 'נסי שוב את המקש ' + keyName(expected) + '.';
       q('.ty-reader').classList.add('ty-miss');
       clearTimeout(flashTimer);
       flashTimer = setTimeout(() => q('.ty-reader')?.classList.remove('ty-miss'), 200);
@@ -487,7 +655,11 @@ export function mountTyping(root, api) {
     practiced.sort((a, b) => a - b);
     if (success && !passed.includes(selected)) passed.push(selected);
     if (success) best = Math.max(best, wpm);
-    result = { accuracy, wpm, check, success, hardware, errors: run.errors, size };
+    const focusKey = Object.keys(run.misses || {})
+      .filter(letter => (letter === ' ' || stages.slice(0,selected+1).some(s => s.letters.includes(letter))) &&
+        run.lines.some(line => line.includes(letter)))
+      .sort((a,b) => run.misses[b] - run.misses[a])[0];
+    result = { accuracy, wpm, check, success, hardware, errors: run.errors, size, focusKey };
     run = null;
     lastTick = null;
     screen = 'result';
@@ -496,49 +668,62 @@ export function mountTyping(root, api) {
     render();
     q('.ty-result-title').focus({ preventScroll: true });
   }
+  function resultPlan() {
+    const r = result;
+    const target = threshold(selected);
+    const improve = r.focusKey && r.accuracy < target;
+    const repair = r.focusKey ? button('repair', 'אימון קצר על ' + keyName(r.focusKey)) : '';
+    const assess = button('check', r.check ? 'ניסיון נוסף' : 'שידור עצמאי', !improve, 'flag');
+    if (!r.hardware) {
+      const next = nextPractice();
+      return {
+        title:'אימון המסך נשמר',
+        text:'להשלמת התחנה עוברים למקלדת פיזית. כאן אפשר להמשיך להתאמן.',
+        primary:next >= 0 ? button('next-practice','לאימון הבא',true,'arrow') : button('stations','למפת התחנות',true,'flag'),
+        secondary:repair, voice:'typing-on-screen',
+      };
+    }
+    if (r.success) {
+      const done = passed.length === stages.length;
+      return {
+        title:done ? 'כל התחנות הושלמו!' : 'התחנה הושלמה!',
+        text:done ? 'השלמת את כל שמונת השידורים העצמאיים. בחרי תחנה לעוד סיבוב.' :
+          'השידור נקלט. התחנה הבאה שלך היא ״' + stages[nextStation()].name + '״.',
+        primary:done ? button('stations','למפת התחנות',true,'flag') : button('next','לתחנה הבאה',true,'arrow'),
+        secondary:button('check','שידור חדש'), voice:done ? 'typing-complete' : 'typing-passed',
+      };
+    }
+    if (improve) return {
+      title:r.check ? 'לקראת שידור חוזר' : 'האימון הסתיים',
+      text:'נסי את המקש לבד, במילים ובשורה. בשידור עצמאי מקלידים בלי מפה ומכוונים ל־' + target + '% דיוק.',
+      primary:button('repair','אימון קצר על ' + keyName(r.focusKey),true,'keyboard'),
+      secondary:assess, voice:'typing-focus',
+    };
+    return {
+      title:r.check ? 'לקראת שידור חוזר' : 'האימון הושלם!',
+      text:'להשלמת התחנה הקלידי בלי מפה במקלדת פיזית. היעד הוא ' + target + '% דיוק.',
+      primary:assess, secondary:repair || button('practice','עוד אימון'), voice:'typing-independent',
+    };
+  }
+  function resultMarkup() {
+    const r = result, plan = resultPlan();
+    const focus = r.focusKey && !r.success;
+    const cue = focus ? '<div class="ty-refine"><kbd>' + keyName(r.focusKey) +
+      '</kbd><span>לתרגול עם <b>' + fingerName(r.focusKey) +
+      '</b></span></div>' : '';
+    const invite = r.success || (!r.check && r.accuracy >= threshold(selected));
+    return '<div class="ty-report">' +
+      '<span class="ty-sectionlabel">תחנה ' + (selected+1) + ' מתוך ' + stages.length + ' · ' + stages[selected].name + '</span>' +
+      '<h2 class="ty-result-title" tabindex="-1">' + plan.title + '</h2>' +
+      '<div class="ty-tally"><strong><bdi dir="ltr">' + r.accuracy + '%</bdi> דיוק</strong>' +
+      '<span>' + r.size + ' מתוך ' + (r.size + r.errors) + ' הקשות נכונות</span></div>' +
+      cue + '<p>' + plan.text + '</p><div class="ty-controls">' + plan.primary + plan.secondary + '</div>' +
+      (invite ? '<middot-invitation data-mid-slot="skills" data-mid-context="keyboard" data-mid-return="#typing"></middot-invitation>' : '') +
+      '</div>';
+  }
   function sessionMarkup() {
     const stage = stages[selected];
-    if (screen === 'result') {
-      const r = result;
-      const title = r.success
-        ? selected === 7
-          ? 'יומן הטיסה הושלם'
-          : 'התחנה הושלמה!'
-        : r.check
-          ? 'דוח טיסת מבחן'
-          : 'האימון הושלם!';
-      let nextAction = button('check', 'שידור עצמאי', true, 'flag');
-      if (!r.hardware) {
-        nextAction = nextPractice() >= 0
-          ? button('next-practice', 'לאימון הבא', true, 'arrow')
-          : button('stations', 'למפת התחנות', true, 'flag');
-      } else if (r.success) {
-        nextAction = passed.length < stages.length
-          ? button('next', 'לתחנה הבאה', true, 'arrow')
-          : button('stations', 'למפת התחנות', true, 'flag');
-      }
-      const message = r.success
-        ? 'השידור הגיע.'
-        : !r.check
-          ? 'האימון נרשם במפת התחנות.'
-          : !r.hardware
-            ? 'תרגול המסך נרשם. את מבחן התחנה משלימים במקלדת פיזית.'
-            : 'היעד הוא ' + threshold(selected) + '% דיוק. ננסה שוב.';
-      return (
-        '<div class="ty-result"><span class="ty-result-icon">' +
-        icon(r.success ? 'flag' : 'aim') +
-        '</span><h2 class="ty-result-title" tabindex="-1">' +
-        title +
-        '</h2><p>' +
-        message +
-        '</p><div class="ty-scores"><div><b>' +
-        r.accuracy +
-        '%</b><span>דיוק</span></div></div><div class="ty-controls">' +
-        nextAction +
-        (r.success || !r.check ? '<middot-invitation data-mid-slot="skills" data-mid-context="' + (r.check ? 'after-round' : 'after-help') + '" data-mid-return="#typing"></middot-invitation>' : '') +
-        '</div></div>'
-      );
-    }
+    if (screen === 'result') return resultMarkup();
     if (screen === 'paused') {
       return (
         '<div class="ty-pause-card"><div class="ty-result-icon">' +
@@ -551,7 +736,7 @@ export function mountTyping(root, api) {
     if (screen === 'active') {
       return (
         '<div class="ty-session-head"><div><span class="ty-sectionlabel">' +
-        (run.mode === 'check' ? 'שידור עצמאי' : stage.name) +
+        (run.mode === 'check' ? 'שידור עצמאי' : run.focusKey ? 'אימון קצר על ' + keyName(run.focusKey) : stage.name) +
         '</span><h2>' +
         'הקלידי את השורה' +
         '</h2></div>' +
@@ -576,6 +761,7 @@ export function mountTyping(root, api) {
       keyboardMarkup() +
       '</div><div class="ty-controls">' +
       button('practice', 'מתחילות להקליד', true, 'keyboard') +
+      button('stations','מפת התחנות',false,'flag') +
       '</div>'
     );
   }
@@ -606,12 +792,37 @@ export function mountTyping(root, api) {
       '</div></header>'
     );
   }
+  function stationPath() {
+    const positions = [[87,81],[63,87],[36,78],[12,83],[19,43],[42,28],[67,38],[87,14]];
+    const progress = passed.length ? 'השלמת ' + passed.length + ' מתוך ' + stages.length :
+      practiced.length === 1 ? 'האימון נשמר' :
+      practiced.length ? 'תרגלת ב־' + practiced.length + ' תחנות' : stages.length + ' תחנות';
+    const mapAction = screen === 'result' && passed.length < stages.length &&
+      (result.hardware || nextPractice() >= 0);
+    const current = result?.success && passed.length < stages.length ? nextStation() : selected;
+    const nodes = stages.map((stage, i) => {
+      const done = passed.includes(i), trained = practiced.includes(i);
+      const state = done ? 'הושלמה' : trained ? 'אימון נשמר' : 'לתדריך';
+      const label = 'תחנה ' + (i+1) + ', ' + stage.name + ', ' + state;
+      const [x,y] = positions[i];
+      return '<button type="button" class="ty-stop" data-stage="' + i + '" data-effort="' +
+        (done ? 'passed' : trained ? 'trained' : 'open') + '" style="left:' + x + '%;top:' + y +
+        '%" aria-label="' + label + '" title="' + label + '"' + (current === i ? ' aria-current="step"' : '') +
+        '><span>' + (i+1) + '</span>' + (done ? icon('check') : '') + '</button>';
+    }).join('');
+    return '<nav class="ty-trail" aria-label="מפת תחנות ההקלדה">' +
+      '<div class="ty-trail-head">' + (mapAction ? button('stations','מפת התחנות',false,'flag') :
+        '<strong>מסלול ההקלדה</strong>') +
+      '<span>' + progress + '</span></div>' +
+      '<div class="ty-trail-route"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+      '<path d="M87 81 Q74 91 63 87 T36 78 C27 75 21 90 12 83 S6 49 19 43 S32 24 42 28 S56 42 67 38 S79 19 87 14"/>' +
+      '</svg>' + nodes + '</div></nav>';
+  }
   function flightArt() {
-    if (
-      page === 'flight' &&
-      (screen === 'ready' || (screen === 'result' && (result.success || !result.check)))
-    )
-      return '<aside class="ty-art ty-meeting"><div data-ty-crew></div></aside>';
+    if (page === 'flight' && (screen === 'ready' || screen === 'result')) {
+      const crew = !result?.check || result.success ? '<div data-ty-crew></div>' : '';
+      return '<aside class="ty-art ty-meeting ty-route-art">' + stationPath() + crew + '</aside>';
+    }
     return '<aside class="ty-art"><div class="ty-static-crew"><img data-voice-speaker="roni" src="./assets/crew-roni.webp" alt=""><span><b>רוני</b><small>אלחוטנית התחנה</small></span></div></aside>';
   }
   function mapPanel() {
@@ -715,7 +926,12 @@ export function mountTyping(root, api) {
          ${guided ? mapPanel() : screen === 'active' ? '' : flightArt()}</div>`;
     root.innerHTML = `<section class="ty-lab" lang="he" dir="rtl"><div class="ty-frame">${topBar()}${room}</div></section>`;
     refreshCrew();
-    if (page === 'guide' && guidePage > 0) {
+    const newCue = page === 'details' ? 'typing-details' :
+      page === 'flight' && screen === 'result' ? resultPlan().voice :
+      page === 'flight' && screen === 'active' && run.focusKey ? 'typing-repair' : null;
+    if (newCue && window.AstroVoiceLines?.[newCue]) {
+      api.setNarration?.({ id:newCue, text:window.AstroVoiceLines[newCue].text, speaker:'roni', auto:screen === 'result' && page === 'flight' });
+    } else if (page === 'guide' && guidePage > 0) {
       api.setNarration?.({ id: 'typing-guide-' + guidePage, text: guide[guidePage - 1][1], speaker: 'roni', auto: false });
     } else {
       api.setNarration?.(typingVoice({ page, screen, stage: selected, mode: run?.mode }));
@@ -797,7 +1013,8 @@ export function mountTyping(root, api) {
       parent.append(span);
     }
     q('.ty-meter span').style.width = (pressedSoFar(run) / totalChars(run)) * 100 + '%';
-    const phase = run.mode === 'practice' && run.stage < 7 && run.lines.length === 3
+    const phase = run.focusKey ? ['מקש', 'מילים', 'שורה חדשה'][run.line] :
+      run.mode === 'practice' && run.stage < 7 && run.lines.length === 3
       ? ['חימום', 'מילים', run.stage ? 'מברק לרוני' : 'קוד ההמראה'][run.line]
       : 'קטע';
     q('.ty-line-count').textContent = phase + ' · ' + (run.line + 1) + ' מתוך ' + run.lines.length;
@@ -935,6 +1152,7 @@ export function mountTyping(root, api) {
         render();
         q('.ty-page-title').focus({ preventScroll: true });
       } else if (action === 'practice' || action === 'check') start(action);
+      else if (action === 'repair' && result?.focusKey) start('practice',result.focusKey);
       else if (action === 'pause') pause();
       else if (action === 'resume') {
         screen = 'active';
@@ -952,6 +1170,7 @@ export function mountTyping(root, api) {
         page = 'flight';
         encounter++;
         run = null;
+        result = null;
         screen = 'ready';
         save();
         render();

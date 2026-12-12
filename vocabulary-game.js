@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 import { vocabularyRecordings } from './vocabulary-narration.js';
+import { cityStops, cityStop, cityScore, districts, nextCityStop, prepareVisit } from './vocabulary-city.js';
 import {
   activeLists, addEntry, advanceRound, answerTurn, beginRound, contextSentence, modes, newList, normalize,
   importVocabularyPaste, parseVocabularyPaste, parkRound, removeEntry, resumeParkedRound, spelling, vocabularyState, wordPool,
@@ -35,6 +36,116 @@ function reviewLabel(record) {
 }
 const speakButton = label => btn('sound', '♪ ' + label);
 const stamp = run => run && [run.id, run.index, run.current.phase, run.current.hinted].join('/');
+
+function stopLocation(stop) {
+  const index = cityStops.indexOf(stop);
+  const district = districts[Math.floor(index / 4)];
+  return {district, index, pin:district.pins[index % 4]};
+}
+
+function cityMap(state, stop) {
+  const {district, index} = stopLocation(stop);
+  const area = districts.indexOf(district);
+  const start = area * 4;
+  const stops = cityStops.slice(start, start + 4);
+  const count = cityScore(state,stop);
+  const visited = state.run?.visit === stop.id;
+  const saved = visited ? state.run : Object.values(state.parked).find(run => run.visit === stop.id);
+  const marks = stops.map((place, i) => {
+    const [x,y] = district.pins[i];
+    const done = cityScore(state, place) === place.words.length;
+    return '<button type="button" data-stop="' + place.id + '" aria-pressed="' + (stop === place) +
+      '" style="left:' + x + '%;top:' + y + '%"><b>' + (start+i+1) + '</b><span>' + place.title +
+      (done ? '<i aria-label="הושלם">✓</i>' : '') + '</span></button>';
+  }).join('');
+  const tabs = districts.map((place, i) =>
+    '<button type="button" data-district="' + i + '" aria-pressed="' + (place === district) + '">' +
+    place.title + '</button>').join('');
+  const [[x1,y1],[x2,y2],[x3,y3],[x4,y4]] = district.pins;
+  const route = `M ${x1} ${y1} Q 62 45 ${x2} ${y2} C 51 24 52 62 ${x3} ${y3} Q 35 46 ${x4} ${y4}`;
+  const pinPath = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+    '<path d="' + route + '"></path><path d="' + route + '"></path></svg>';
+  const progress = saved ? 'צעד ' + (saved.index+1) + ' מתוך ' + saved.items.length :
+    count ? 'כתבת בעצמך ' + count + ' מתוך 3 מילים' : 'נשמע, נבחר ונכתוב 3 מילים';
+  const action = saved ? 'להמשיך בתחנה' : count === 3 ? 'לתרגל שוב' : 'לשחק בתחנה';
+  return '<nav class="vw-districts" aria-label="אזורי העיר">' + tabs + '</nav>' +
+    '<section class="vw-town"><div class="vw-city-map" role="group" aria-label="תחנות לבחירה">' +
+    '<img alt="" src="./assets/english-town/' + district.id + '.webp">' + pinPath + marks + '</div>' +
+    '<div class="vw-stop" aria-live="polite"><div class="vw-stop-copy"><small>תחנה ' + (index + 1) +
+    ' מתוך ' + cityStops.length + '</small><h2>' + stop.title + '</h2>' +
+    '<p>' + stop.intro + '</p></div><div class="vw-launch"><small>' + progress + '</small>' +
+    btn(visited ? 'resume' : 'travel', action, true) + '</div></div></section>';
+}
+
+function cityScene(stop) {
+  const {district, pin} = stopLocation(stop);
+  return '<div class="vw-city-scene" aria-hidden="true" style="background-image:url(./assets/english-town/' +
+    district.id + '.webp);background-position:' + (pin[0]>50?100:0) + '% ' + (pin[1]>50?100:0) +
+    '%"><img alt="" src="./assets/crew-pip.webp"></div>';
+}
+
+function visitCard(run, word, heard) {
+  const current = run.current;
+  const stop = cityStop(run.visit);
+  const question = current.mode;
+  const isListen = question === 'listen';
+  const isRecall = question === 'type';
+  const isGap = question === 'context';
+  const revealed = current.phase === 'revealed';
+  const feedback = current.phase === 'feedback';
+  const index = run.index + 1;
+  const header = stop.title + ' · ' + ({flash:'היכרות',listen:'הבנת הנשמע',context:'מילה במשפט',type:'כתיבה'})[question] +
+    ' · ' + index + ' מתוך ' + run.items.length;
+  const hear = '<button type="button" class="vw-hear" data-action="sentence">' +
+    '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">' +
+    '<path d="M3 9H7L12 5V19L7 15H3Z M16 8Q20 12 16 16 M19 5Q26 12 19 19"/></svg>' +
+    (heard ? 'שוב באנגלית' : 'לשמוע את המשפט') + '</button>';
+  const footer = actions => '<div class="vw-actions">' + actions + btn('pause','למפה') + '</div>';
+  const body = html => [header, cityScene(stop) + '<section class="vw-city-card">' + html + '</section>'];
+  const label = '<div class="vw-word">' + en(word.en) + '<strong>' + esc(word.he) + '</strong></div>';
+  if (feedback) {
+    const title = current.correct ? 'נכון!' : 'בואי נבדוק יחד';
+    let note = esc(isGap ? word.exampleHe : word.dialogueHe);
+    if (isRecall && !current.correct) {
+      const want = spelling(word.en), typed = spelling(current.answer);
+      const first = [...want].findIndex((letter,i) => letter !== typed[i]);
+      note = first === -1 ? 'המילה מסתיימת אחרי ' + want.length + ' אותיות.' :
+        'במקום ' + (first+1) + ' כותבים ' + en(want[first]) + '.';
+    }
+    return body('<h2>' + title + '</h2>' + label +
+      '<p class="vw-line">' + en(isGap ? word.example : word.dialogue) + '</p><p>' + note + '</p>' +
+      (isGap ? '<p class="vw-why">' + esc(word.clue) + '</p>' : '') +
+      footer(btn('advance', index === run.items.length ? 'לתוצאות' : 'להמשיך', true) + (isGap ? speakButton('לשמוע מילה') : hear)));
+  }
+  if (question === 'flash') {
+    const phrase = '<bdi dir="ltr" lang="en">' + esc(word.dialogue).replace(/[A-Za-z]+/g,
+      token => token.toLowerCase() === word.en ? '<mark>' + token + '</mark>' : token) + '</bdi>';
+    return body('<p class="vw-line">' + phrase + '</p>' +
+      (revealed ? '<p>' + esc(word.dialogueHe) + '</p>' + label :
+        '<p>מה אומר פיפ? הקשיבי ונסי לנחש מה פירוש המילה המסומנת.</p>') +
+      '<div class="vw-actions">' + hear + speakButton('רק המילה') + '</div>' +
+      footer(btn(revealed ? 'card-next' : 'flip', revealed ? 'המשך' : 'להפוך את הכרטיס', true)));
+  }
+  if (isRecall) {
+    const letters = [...word.en];
+    return body('<div class="vw-prompt"><small>כתבי באנגלית את המילה שלמדת</small><strong>' + esc(word.he) +
+      '</strong><small>' + letters.length + ' אותיות' + (current.hinted ? ' · מתחילה ב־' + en(letters[0]) : '') + '</small></div>' +
+      '<form data-submit="answer"><input data-field="answer" aria-label="המילה באנגלית" lang="en" dir="ltr" ' +
+      'autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="80" required value="' + esc(current.draft) + '">' +
+      '<button type="submit" class="vw-primary">בדיקה</button></form>' +
+      footer(current.hinted ? speakButton('לשמוע את המילה') : btn('hint','רמז')));
+  }
+  const instruction = isListen ? 'איזה משפט בעברית מתאר את מה ששמעת?' : 'מה חסר במשפט החדש?';
+  const text = isListen ? hear + (current.hinted ? '<p class="vw-line">' + en(word.dialogue) + '</p>' : '') :
+    '<div class="vw-prompt"><strong>' + en(contextSentence(word)) + '</strong>' +
+    (current.hinted ? '<small data-context-gloss>' + esc(word.he) + '</small>' : '') + '</div>';
+  const ready = !isListen || heard || current.hinted;
+  const buttons = current.options.map((value,i) =>
+    '<button data-answer="' + i + '">' + (isListen ? esc(value) : en(value)) + '</button>').join('');
+  return body('<p>' + instruction + '</p>' + text +
+    (ready ? '<div class="vw-choices">' + buttons + '</div>' : '') +
+    footer(current.hinted ? '' : btn('hint', isListen ? 'לקרוא במקום לשמוע' : 'רמז בעברית')));
+}
 export function mountVocabulary(root, api, inventory) {
   const abort = new AbortController();
   const byId = new Map(inventory.map(w => [w.id, w]));
@@ -46,6 +157,8 @@ export function mountVocabulary(root, api, inventory) {
     return '<small>מילה אישית · ההגייה באנגלית נוצרת כאן במכשיר. לחצי כדי לשמוע אותה.</small>';
   }
   let state = vocabularyState(api.load()), view = api.path?.[0] === 'resume' && state.run ? 'play' : 'home';
+  let selectedStop = (api.path?.[0] === 'city' && cityStop(api.path[1])) || nextCityStop(state);
+  let heardTurn = '';
   let listId = '', band = 0, topic = '', mode = 'mixed', choicePage = -1;
   let finishedSettings;
   let search = '', page = 0, word = null, origin = 'browse', addingTo = '', inputEn = '', editing = null;
@@ -104,7 +217,7 @@ export function mountVocabulary(root, api, inventory) {
         '"><small>שורה ' + row.line + '</small>' + (row.reason ? '<span>' + esc(row.reason) + '</span>' :
         en(row.en) + '<span>' + esc(row.he) + '</span>' + (row.status === 'duplicate' ? '<small>כפילות</small>' : '')) + '</div>'
       : view === 'saved' ? '<button class="vw-row" data-saved="' + esc(row.id) + '"><strong>' +
-        esc(row.source === 'core' ? 'מסע המילים' : state.lists[row.listId]?.name || 'הרשימה שלי') + '</strong><span>' +
+        esc(cityStop(row.visit)?.title || (row.source === 'core' ? 'מסע המילים' : state.lists[row.listId]?.name || 'הרשימה שלי')) + '</strong><span>' +
         esc(modes[row.mode]) + ' · ' + (row.index + 1) + ' / ' + row.items.length + '</span></button>'
       : '<button class="vw-row" data-word="' + esc(row.id) + '">' + en(row.en) + '<span>' + esc(row.he) + '</span></button>').join('') ||
       '<p>' + (view === 'lists' ? 'כאן יופיעו רשימות המילים שלך.' : view === 'list' ? 'הרשימה מחכה למילה הראשונה שלך.' : 'לא נמצאו מילים בחיפוש הזה.') + '</p>';
@@ -137,27 +250,19 @@ export function mountVocabulary(root, api, inventory) {
     const run = state.run;
     const w = runWord(), c = run?.current;
     if (view === 'home') {
-      const seen = Object.keys(state.words).length;
       const due = Object.values(state.words).filter(record => record.due <= Date.now()).length;
       const hasParked = Object.keys(state.parked || {}).length > 0;
-      const progress = run ? 'כרטיס ' + (run.index + 1) + ' מתוך ' + run.items.length :
-        seen ? (due ? 'לחזרה היום · ' + due + ' מילים' : 'מילים שכבר פגשת · ' + seen) : '';
       const shelves = [
-        ['setup', 'launch', 'בחירת תרגול', 'בחרי נושא ודרך לשחק'],
+        ['setup', 'launch', 'בחירת תרגול', due ? 'לחזרה היום · ' + due + ' מילים' : 'בחרי נושא ודרך לשחק'],
         ['browse', 'book', 'מילון 5,000 המילים', 'חפשי מילה ושמעי אותה'],
         ['lists', 'save', 'הרשימות שלי', 'שחקי במילים מהכיתה'],
       ];
+      if (run && run.visit !== selectedStop.id) shelves.unshift(['resume', 'orbit', 'המשך תרגול', cityStop(run.visit)?.title || modes[run.mode]]);
       if (hasParked) shelves.push(['saved', 'orbit', 'סיבובים שמורים', 'חזרי לסיבוב קודם']);
       const shelf = shelves.map(([action, symbol, title, description]) =>
         '<button type="button" data-action="' + action + '">' + icon(symbol) + '<span><strong>' +
         title + '</strong><small>' + description + '</small></span></button>').join('');
-      return ['אטלס המילים של פיפ', '<div class="vw-atlas"><section class="vw-atlas-cover">' +
-        '<div class="vw-atlas-copy">' + (progress ? '<small>' + progress + '</small>' : '') +
-        '<h2>' + (run ? 'הכרטיס שמחכה לך' : seen ? 'ממשיכות במסע המילים' : 'המילים הראשונות שלך') + '</h2>' +
-        '<p>' + (run ? 'הכרטיס נשאר פתוח בדיוק במקום שבו עצרת.' :
-          'שמעי מילה באנגלית, נסי להיזכר בפירוש שלה והפכי את הכרטיס כדי לגלות.') + '</p>' +
-        btn(run ? 'resume' : 'travel', run ? 'להמשיך מהכרטיס שלי' : seen ? 'למסע הבא' : 'למסע הראשון', true) +
-        '</div><img class="vw-atlas-pip" src="./assets/crew-pip.webp" alt="פיפ"></section>' +
+      return ['אטלס המילים של פיפ', '<div class="vw-atlas">' + cityMap(state,selectedStop) +
         '<nav class="vw-atlas-shelf" aria-label="דפי האטלס">' + shelf + '</nav></div>'];
     }
     if (view === 'saved') return ['הסיבובים השמורים', pager + footer(btn('home','חזרה לאטלס'))];
@@ -193,7 +298,8 @@ export function mountVocabulary(root, api, inventory) {
       return ['כרטיס מילה', '<div class="vw-word">' + en(word.en) + '<strong>' + esc(word.he) + '</strong>' +
         (record ? '<small>מפגשים עם המילה · ' + record.seen + ' · ' + reviewLabel(record) + '</small>' : '') + '</div>' + footer(speakButton('לשמוע באנגלית') +
         (word.example ? btn('example','המילה במשפט') : '') +
-        (Object.hasOwn(unitLinks, word.en) && byId.has(word.id) ? '<a href="#class-measure/units/' + unitLinks[word.en] + '">ניסוי ביחידות מידה</a>' : '') +
+        (Object.hasOwn(unitLinks, word.en) && byId.has(word.id) ? '<a class="vw-experiment" href="#class-measure/units/' + unitLinks[word.en] + '">' +
+          icon('launch') + 'לניסוי ביחידות מידה</a>' : '') +
         (origin === 'list' ? btn('edit-entry','עריכת המילה') + btn('remove','הוצאה מהרשימה') :
           btn('choose-list', addingTo ? 'להוסיף לרשימה הזאת' : 'להוסיף לרשימה',true)) + btn('back-word','חזרה'))];
     }
@@ -204,6 +310,18 @@ export function mountVocabulary(root, api, inventory) {
       footer(btn('new-list','יצירת רשימה חדשה') + btn('word','חזרה למילה'))];
     if (view === 'results' && state.last) {
       const last = state.last;
+      const place = cityStop(last.visit);
+      if (place) {
+        const written = new Set(last.results.filter(item => item.mode === 'type' && item.correct && !item.assisted).map(item=>item.key));
+        const skills = place.words.map(name => '<li>' + en(name) + '<span>' + esc(byId.get('word-'+name).he) + '</span>' +
+          '<small>' + (written.has('word-' + name) ? '✓ כתבת בעצמך' : 'נתרגל שוב') + '</small></li>').join('');
+        const next = cityStops[cityStops.indexOf(place)+1];
+        const onward = next ? btn('next-stop','לתחנה הבאה',true) : btn('setup','לתרגול במילון',true);
+        return ['סוף הביקור ' + place.title, cityScene(place) + '<section class="vw-city-card"><h2>' +
+          last.right + ' מתוך ' + last.tried + ' תשובות נכונות</h2><ul class="vw-written">' + skills +
+          '</ul><small class="vw-star-note">כוכב לכל מילה חדשה שזיהית או כתבת בעצמך בפעם הראשונה.</small>' +
+          footer(onward + btn('repeat','שוב בתחנה') + btn('home','למפה')) + '</section>'];
+      }
       return ['הסיבוב הושלם', '<div class="vw-summary">' + (last.tried ? '<strong>' + last.right + ' מתוך ' + last.tried + ' תשובות נכונות</strong><p>' +
         last.independent + ' פתרונות עצמאיים</p>' : '') + (last.cards ? '<p>כרטיסיות שפגשת · ' + last.cards + '</p>' : '') +
         '</div>' + footer(btn('repeat','להמשיך באותו תרגול',true) + btn('setup','לבחור תרגול אחר') + btn('home','לאטלס המילים') + '<middot-invitation data-mid-slot="english" data-mid-context="after-round" data-mid-return="#english-vocabulary"></middot-invitation>')];
@@ -226,6 +344,7 @@ export function mountVocabulary(root, api, inventory) {
         detail + footer(speakButton('לשמוע את המילה') + btn('feedback','חזרה לכרטיס',true))];
     }
     if (view !== 'play' || !w) return ['אטלס המילים', footer(btn('home','לבית האטלס',true))];
+    if (cityStop(run.visit)) return visitCard(run,w,heardTurn === stamp(run));
     const count = (run.index + 1) + ' מתוך ' + run.items.length;
     const title = modes[c.mode] + ' · ' + count;
     if (c.phase === 'feedback') {
@@ -267,8 +386,12 @@ export function mountVocabulary(root, api, inventory) {
   function render(focus = false) {
     if (disposed) return;
     const [title, body] = screen();
-    root.innerHTML = '<section class="vw-app" data-view="' + view + '" data-mode="' +
+    const place = (view === 'play' && cityStop(state.run?.visit)) || (view === 'results' && cityStop(state.last?.visit));
+    const written = view === 'home' ? cityStops.reduce((n,s) => n + cityScore(state,s), 0) : 0;
+    const total = cityStops.reduce((n,s) => n + s.words.length, 0);
+    root.innerHTML = '<section class="vw-app" data-view="' + view + '"' + (place ? ' data-city="' + place.id + '"' : '') + ' data-mode="' +
       (view === 'play' ? esc(state.run?.current?.mode) : '') + '"><header><h1 tabindex="-1">' + esc(title) + '</h1>' +
+      (written ? '<small class="vw-written-count">כתבת בעצמך · ' + written + ' מתוך ' + total + '</small>' : '') +
       (view === 'play' && state.run ? '<progress aria-label="התקדמות בסיבוב" max="' + state.run.items.length +
         '" value="' + (state.run.index + Number(state.run.current.phase === 'feedback')) + '"></progress>' : '') + '</header><div class="vw-body">' + body + '</div><div class="vw-notice" role="status">' + esc(notice) + '</div></section>';
     rows();
@@ -282,17 +405,22 @@ export function mountVocabulary(root, api, inventory) {
     const shown = query('.vw-word');
     const c = state.run?.current, w = runWord();
     const privateText = view === 'play' && state.run.wordSnapshots.some(w => !byId.has(w.id));
-    const cue = view === 'play' ? c.phase === 'feedback' ? (c.correct ? 'correct' : 'again') :
+    const cue = view === 'home' ? 'city' : view === 'results' && state.last?.visit ? 'finish' :
+      place && c.phase === 'prompt' && c.mode === 'listen' ? 'hear' :
+      place && c.phase === 'feedback' && c.mode === 'context' ? 'revisit' :
+      place && c.phase === 'prompt' && c.mode === 'flash' ? 'model' :
+      place && c.phase === 'prompt' && c.mode === 'context' ? 'gap' :
+      view === 'play' ? c.phase === 'feedback' ? (c.correct ? 'correct' : 'again') :
       c.phase === 'revealed' ? 'revealed' : c.mode === 'listen' && personalAudio(w) ? 'personal' : c.mode :
-      ({home:'welcome', compare:'again', setup:'setup', browse:'browse', bulk:'lists', 'bulk-review':'lists', lists:'lists', list:'lists', 'list-tools':'lists', name:'lists',
+      ({compare:'again', setup:'setup', browse:'browse', bulk:'lists', 'bulk-review':'lists', lists:'lists', list:'lists', 'list-tools':'lists', name:'lists',
         'confirm-delete':'lists', 'entry-en':'lists', 'entry-he':'lists', 'choose-list':'lists', saved:'saved', results:'results'})[view];
     // Global narration may use a browser-provided voice. Only local English playback receives personal words.
     const guideId = cue ? 'vocabulary-pip-' + (cue === 'context' ? 'context-clue' : cue) : 'area-english';
-    const narration = view === 'play' && !privateText ? [title, prompt?.textContent, shown?.textContent,
+    const narration = view === 'play' && !place && !privateText ? [title, prompt?.textContent, shown?.textContent,
       choices.length ? 'האפשרויות הן ' + choices.join(', ') : ''].filter(Boolean).join('. ') :
       vocabularyRecordings[guideId]?.text || title;
     api.setNarration?.({id:'vocabulary-' + view + '-' + (c?.phase || '') + '-' + (state.run?.index || 0),
-      speaker:'pip', guideId, recordingId: (view !== 'play' || privateText) && cue ? guideId : undefined, text:narration, auto:false});
+      speaker:'pip', guideId, recordingId: (view !== 'play' || place || privateText) && cue ? guideId : undefined, text:narration, auto:false});
   }
   function message(text) {
     notice = text;
@@ -321,10 +449,12 @@ export function mountVocabulary(root, api, inventory) {
       else apply();
     } finally { busy = false; }
   }
-  function start(selectedMode) {
+  function start(selectedMode, place) {
     mutate(() => {
-      const cfg = {mode:selectedMode, band:listId ? 0 : band, topic:listId ? '' : topic, listId};
-      const matches = run => run && run.mode === cfg.mode && run.band === cfg.band && run.listId === cfg.listId && (run.topic || '') === cfg.topic;
+      const cfg = place ? {mode:'mixed', visit:prepareVisit(place, inventory)} :
+        {mode:selectedMode, band:listId ? 0 : band, topic:listId ? '' : topic, listId};
+      const matches = run => run && (place ? run.visit === place.id :
+        !run.visit && run.mode === cfg.mode && run.band === cfg.band && run.listId === cfg.listId && (run.topic || '') === cfg.topic);
       if (!matches(state.run)) {
         const parked = Object.values(state.parked || {}).find(matches);
         if (parked) resumeParkedRound(state, parked.id);
@@ -433,6 +563,16 @@ export function mountVocabulary(root, api, inventory) {
   root.addEventListener('click', e=>{
     const b=e.target.closest('button');
     if (!b || !root.contains(b) || b.disabled) return;
+    if (b.dataset.stop || b.dataset.district) {
+      const districtStart = 4 * Number(b.dataset.district);
+      const stops = cityStops.slice(districtStart, districtStart+4);
+      selectedStop = cityStop(b.dataset.stop) || stops.find(stop => stop.id === state.run?.visit) ||
+        stops.find(stop => cityScore(state,stop) < stop.words.length) || stops[0];
+      render();
+      const selector = b.dataset.stop ? '[data-stop][aria-pressed=true]' : '[data-district][aria-pressed=true]';
+      query(selector)?.focus({preventScroll:true});
+      return;
+    }
     if (b.dataset.saved) {
       const id = b.dataset.saved;
       mutate(()=>{if (state.run?.id !== id) resumeParkedRound(state,id);if (state.run?.id===id) view='play';});return;
@@ -446,12 +586,16 @@ export function mountVocabulary(root, api, inventory) {
     if (b.dataset.answer!==undefined) {mutate(()=>answerTurn(state,Number(b.dataset.answer)),true);return;}
     switch(b.dataset.action){
       case 'home': addingTo='';go('home');break;
-      case 'travel': listId='';band=0;topic='';mode='mixed';start(mode);break;
+      case 'travel': start('mixed',selectedStop);break;
+      case 'next-stop':
+        selectedStop=cityStops[(cityStops.indexOf(cityStop(state.last.visit))+1) % cityStops.length];
+        start('mixed',selectedStop);break;
       case 'setup': case 'study-list':
         if(b.dataset.action==='setup')listId='';
         mode='mixed';go('setup');break;
       case 'begin': start(query('[data-field=mode]').value);break;
       case 'repeat': {
+        if (state.last.visit) {selectedStop=cityStop(state.last.visit);start('mixed',selectedStop);break;}
         const cfg = finishedSettings?.id === state.last?.id ? finishedSettings : state.last;
         listId = cfg.listId || ''; band = cfg.band || 0; topic = cfg.topic || ''; mode = cfg.mode;
         if (wordPool(state, inventory, {listId, band, topic}).some(w => mode !== 'context' || contextSentence(w))) start(mode);
@@ -464,7 +608,7 @@ export function mountVocabulary(root, api, inventory) {
       case 'saved': page=0;go('saved');break;
       case 'example': go('example');break;
       case 'resume': go('play');break;
-      case 'pause': go('home');break;
+      case 'pause': selectedStop=cityStop(state.run?.visit) || selectedStop;go('home');break;
       case 'compare': go('compare');break;
       case 'feedback': go('play');break;
       case 'choose': choicePage=0;render(true);break;
@@ -476,6 +620,19 @@ export function mountVocabulary(root, api, inventory) {
       case 'card-next': advanceCard(true);break;
       case 'advance': advanceCard();break;
       case 'sound': sound();break;
+      case 'sentence': {
+        const w = runWord();
+        if (!w?.dialogue) break;
+        const voice = window.AstroVoice;
+        if (voice?.muted) {message('השמע מושתק. אפשר להפעיל קול בראש המסך או לקרוא את המשפט.');break;}
+        heardTurn = stamp(state.run);
+        render();
+        query('[data-action=sentence]')?.focus({preventScroll:true});
+        const id = 'city-pip-' + w.en;
+        if (window.AstroVoiceLines?.[id]?.src) voice.play(false,{id,speaker:'pip',text:w.dialogue});
+        else api.playEnglish?.(w.dialogue);
+        break;
+      }
       case 'lists': page=0;search='';addingTo='';go('lists');break;
       case 'list': page=0;search='';addingTo='';go('list');break;
       case 'bulk': case 'bulk-edit': go('bulk');break;

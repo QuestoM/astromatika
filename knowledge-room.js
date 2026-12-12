@@ -118,7 +118,6 @@ export function mountKnowledge(root, api) {
     screen = 'play';
   } else if (path==='explore' || path==='time' || path==='case') start(path==='explore'?'cards':path);
   const host = speaker => '<span class="kn-host" data-companion-area="'+homes[speaker]+'" data-companion-topic="knowledge"></span>';
-  const source = item => item.source ? '<a class="kn-source" href="'+escape(item.source)+'" target="_blank" rel="noopener noreferrer">למקור התגלית ↗</a>' : '';
   function hub(saved) {
     const featured=saved ? byId.get(saved.id) : coverFact(progress);
     const coverArt=featured.id==='nat-gecko-feet' ? './assets/knowledge/gecko-cover.webp' : topicArt(featured.topic);
@@ -171,7 +170,7 @@ export function mountKnowledge(root, api) {
       copy=opened ? 'התגלית כבר ביומן שלך.' : 'פתיחה ראשונה מוסיפה כוכב ליומן שלך.';
       actions=button('reveal',opened?'לקרוא שוב':'לפתוח את התגלית','kn-primary')+button('quiz',solved?'לתרגל שוב':'לקפוץ לחידה','kn-quiet');
     } else if (state.stage==='read') {
-      copy=f.body; actions=button('quiz','לנסות את החידה','kn-primary')+(everyday[f.id]?button('try','לנסות '+places[everyday[f.id].place],'kn-quiet'):'')+source(f);
+      copy=f.body; actions=button('quiz','לנסות את החידה','kn-primary')+(everyday[f.id]?button('try','לנסות '+places[everyday[f.id].place],'kn-quiet'):'');
     } else if (state.stage==='try' && everyday[f.id]) {
       title='לנסות '+places[everyday[f.id].place];copy=everyday[f.id].text;actions=button('quiz','לנסות את החידה','kn-primary')+button('read-again','חזרה לתגלית','kn-quiet');
     } else if (choice) {
@@ -181,7 +180,7 @@ export function mountKnowledge(root, api) {
       title=state.stage==='correct'?'פיצחת את החידה!':'מה אפשר ללמוד מזה?';
       copy=f.why;
       play='<div class="kn-result-answer">'+escape(f.answers[f.correct])+'</div>';
-      actions=source(f);
+      actions=button('read-again','חזרה לתגלית','kn-quiet');
     }
     return {title,copy,play,actions,pin:fav,narration:state.stage==='intro'?guideById('knowledge-explore'):state.stage==='try'?{id:'try-'+f.id,speaker:topicSpeakers[f.topic],text:copy}:
       knowledgeNarration(f,choice?'quiz':finished?'why':'know')};
@@ -204,7 +203,7 @@ export function mountKnowledge(root, api) {
     if (end) {
       copy=item.why;
       // The illustrated timeline holds the earned sequence in order.
-      actions=source(item)+'<middot-invitation data-mid-slot="thinking" data-mid-context="explore" data-mid-return="#knowledge"></middot-invitation>';
+      actions='<middot-invitation data-mid-slot="thinking" data-mid-context="explore" data-mid-return="#knowledge"></middot-invitation>';
     } else if (state.mode==='time') {
       copy=item.prompt;
       play='<p class="kn-prompt">בחרי את התחנה ה'+['ראשונה','שנייה','שלישית'][state.picks.length]+'.</p>'+
@@ -332,7 +331,7 @@ export function mountKnowledge(root, api) {
     if (action==='favorite') return persist({favorite:!progress.favorites.includes(item.id)});
     if (action==='reveal' && state.stage==='intro') {state.stage='read';return persist({explored:true});}
     if(action==='try' && state.stage==='read' && everyday[item.id]) {state.stage='try';return persist();}
-    if(action==='read-again' && state.stage==='try') {state.stage='read';return persist();}
+    if(action==='read-again' && ['try','learn','correct'].includes(state.stage)) {state.stage='read';return persist({explored:true});}
     if (action==='quiz' && ['intro','read','try'].includes(state.stage)) {state.stage='quiz';return persist();}
     if (action!=='answer' || !Number.isInteger(number)) return;
     if (state.stage==='quiz') {

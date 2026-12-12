@@ -127,8 +127,7 @@
 .st-home-view .desk-activity[data-saved] { border-color:#567f68; }
 .st-home-view .desk-activity[data-saved] small { color:#275f49; font-weight:660; }
 .st-home-view .st-map-links > :is(a,button) { color:inherit; }
-.st-home-view :is(.home-world,.desk-activity,.st-jump,.home-feature-controls button):focus-visible,
-.st-area-view :is(.st-card,.st-jump,.st-pager button):focus-visible {
+.st-home-view :is(.home-world,.desk-activity,.st-jump,.home-feature-controls button):focus-visible {
   outline:3px solid #ffa743; outline-offset:-3px;
 }
 @media (hover:hover) and (pointer:fine) {
@@ -140,56 +139,6 @@
   .st-home-view .desk-activity:hover { transform:translateY(-2px); box-shadow:0 4px 6px #8a705043; }
   .st-home-view .home-world img { transition:transform .22s ease; }
   .st-home-view .home-world:is(:hover,:focus-visible) img { transform:scale(1.07); }
-}
-/* Subject entrances keep the same cast, materials and launch affordance. */
-.st-area-view .st-hero { border:1px solid #b69a68; border-radius:18px; background:#113139; }
-.st-area-view .st-hero::after { background:linear-gradient(270deg,#11343afa 3%,#15383de3 28%,#102f344d 65%,transparent); }
-.st-area-view .st-hero h1 { color:#fff4da; }
-.st-area-view .st-jump { background:#ffdc93; color:#273d37; border:1px solid #b79159; box-shadow:0 3px 0 #966d3d; }
-.st-area-view .st-card { border:1px solid #baa67f; border-radius:12px; background:#fcf4df; color:#233a39; }
-.st-area-view .st-art { border-block-end:1px solid #c8b089; }
-.st-area-view .st-card h3 { color:#263c39; }
-.st-area-view .st-card p { color:#4a5b54; }
-.st-area-view .st-card-footer { border-color:#cebea0; color:#3c6053; }
-.st-area-view .st-enter,.st-area-view .st-pager button { color:#fff3d4; background:#274d4b; }
-/* The subject host occupies one end of the table, leaving the open folio
-   for the games themselves. A game's painting and its caption are one card. */
-.st-area-view .st-card-copy p { min-block-size:0; }
-.st-area-view .st-heading h2 .s-icon { color:#86683e; }
-.st-area-view .st-heading > :is(.st-return,.st-jump) { color:#365751; }
-@media (min-width:850px) and (min-height:531px) {
-  .st-area-view { grid-template:minmax(0,1fr)/minmax(0,.78fr) minmax(0,1.65fr); gap:clamp(12px,1.5vw,24px); }
-  .st-area-view .st-hero {
-    display:grid; grid-template-rows:auto minmax(0,1fr); align-items:stretch;
-    gap:8px; padding:clamp(18px,2.3vw,37px) clamp(15px,1.9vw,28px) 0;
-  }
-  .st-area-view .st-hero::before { background-position:45% bottom; }
-  .st-area-view .st-hero::after {
-    background:linear-gradient(180deg,#142e36f5 0%,#13373cec 27%,#0b323788 57%,#12323b14 78%),
-      linear-gradient(0deg,#0c293934,transparent 40%);
-  }
-  .st-area-view .st-hosted .st-hero-copy { max-width:100%; z-index:2; }
-  .st-area-view .st-hero-copy h1 { font-size:clamp(35px,min(4dvw,6.8dvh),65px); }
-  .st-area-view .st-hero-copy p { font-size:clamp(16px,1.28vw,21px); line-height:1.4; }
-  .st-area-view .st-hero-crew { position:relative; inset:auto; width:100%; height:100%; }
-  .st-area-view .st-hero-crew .crew-face { object-position:center bottom; }
-  .st-area-view .st-hero-crew .crew-copy { right:0; bottom:12px; }
-  .st-area-view .st-map {
-    padding:clamp(10px,1.25vw,20px); border:1px solid #bcab8e; border-radius:16px;
-    background:linear-gradient(135deg,#fff8e8,#f3ebd7 70%,#e8dfc8);
-    box-shadow:inset 0 0 0 4px #fff8e74d,0 3px 0 #8c836b38;
-  }
-  .st-area-view .st-grid { gap:clamp(7px,1vw,15px); }
-  .st-area-view .st-card { box-shadow:0 3px 6px #675b3a22; }
-  .st-area-view .st-card-copy { padding:clamp(8px,1vw,16px); }
-  .st-area-view .st-card-copy h3 { font-size:clamp(17px,1.5vw,25px); }
-  .st-area-view .st-grid[data-side-cover] .st-card:not([hidden]) { display:grid; grid-template:minmax(0,1fr)/.94fr 1fr; }
-  .st-area-view .st-grid[data-side-cover] .st-art { border-block-end:0; border-inline-end:1px solid #c8b089; }
-  .st-area-view .st-grid[data-side-cover] .st-card-copy { align-self:center; }
-  .st-area-view .st-card-copy p { font-size:clamp(13px,1.08vw,17px); }
-}
-@media (min-width:541px) and (max-width:849px) and (min-height:531px) {
-  .st-area-view { grid-template-rows:minmax(max-content,.68fr) minmax(0,1.32fr); }
 }
 @media (max-width:850px) and (min-height:541px) {
   .st-home-view { grid-template:"worlds" auto "feature" minmax(0,1fr) "desk" minmax(78px,15.2%) "more" auto / minmax(0,1fr); }

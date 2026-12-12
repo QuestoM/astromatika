@@ -90,3 +90,40 @@ test('every chapter of a 37-chapter physics curriculum is reachable with bounded
     physicsLevels.splice(original);
   }
 });
+
+test('resuming a station keeps the preview, narration, question and action together', () => {
+  const saved = initialScience({last:'thermal-particles', lastMode:'mission', scenes:{'thermal-particles':{run:{scored:false}}}});
+  const {html, voice} = scienceMapView('physics', ['map','1'], physics, scenes, saved, physicsAccess(saved.scenes));
+  assert.equal(launch(html), '#physics/thermal-particles/mission');
+  assert.match(html, /ניסוי 4 מתוך 5/);
+  assert.doesNotMatch(html, /מעבורת/);
+  assert.equal(voice.id, 'voyage-stop-thermal-particles');
+  assert.match(html, /data-preview-id="thermal-particles"/);
+  assert.match(html, /href="#physics\/map\/1\/wave-rope"/);
+  assert.match(html, /href="#physics\/map\/1\/electric-loop"/);
+  assert.equal(launch(map(saved,['map','1','inertia'])), '#physics/inertia');
+  assert.equal(launch(map(saved,['map','1','free-fall'])), '#physics/thermal-particles/mission');
+  assert.doesNotMatch(map(saved,['map','2','free-fall']), /data-journey-launch|data-preview-id|data-voy-shift/);
+});
+
+test('browsing the illustrated chapter reaches every station with its own spoken question', async () => {
+  const lines = new Set();
+  for (const area of ['physics', 'astronomy']) {
+    const meta = science[area], groups = area === 'physics' ? physicsLevels : meta.groups;
+    const catalog = new Map((await meta.load()).map(scene => [scene.id, scene]));
+    const store = initialScience({scenes:Object.fromEntries([...catalog.keys()].map(id => [id, {mastered:true}]))});
+    const access = physicsAccess(store.scenes);
+    for (const [i, chapter] of groups.entries()) {
+      for (const [j, id] of chapter.ids.entries()) {
+        const {html, voice} = scienceMapView(area,['map',String(i+1),id],meta,catalog,store,access);
+        assert.equal(launch(html), '#' + area + '/' + id);
+        assert.ok(html.includes('data-preview-id="' + id + '"'));
+        const prompt = html.match(/class="voy-hook">([^<]+)</)[1];
+        assert.ok(voice.text.endsWith(prompt), id);
+        assert.ok(html.includes('/map/' + (i+1) + '/' + chapter.ids[(j+1)%chapter.ids.length] + '"'));
+        assert.ok(!lines.has(voice.id));
+        lines.add(voice.id);
+      }
+    }
+  }
+});

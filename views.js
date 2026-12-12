@@ -1,3 +1,4 @@
+import { areaJourney, mountAreaJourney } from './journey-areas.js';
 import { flightLibrary, flightColumns, flightGameCover, mountFlightPreview } from './flight-library.js';
 import { learningDesk, playModes, playMode, browseHref } from './learning-desk.js';
 import { academyStars } from './academy-stars.js';
@@ -13,7 +14,6 @@ import { homeWorlds, homeFeatureVoiceLines } from './home-worlds.js';
 export const lastKey = 'astromatika.station.v1';
 const art = (name) => './assets/' + name;
 const arrow = '<span class="st-enter" aria-hidden="true">' + icon('left') + '</span>';
-const countGames = (n) => (n === 1 ? 'משחק אחד' : n + ' משחקים');
 
 function card({ title, cover, focalPoint, description, label, href, track, tint, pale, progress, subject, host, replay, mark }) {
   const meter = Number.isFinite(progress)
@@ -246,22 +246,6 @@ export function gamePath(id) {
       }
   return '';
 }
-function gameEntry(game, area, topic, subject) {
-  const t = tracks[game.track],
-    summary = t.summary(load(t.storage));
-  return card({
-    title: topic.games.length === 1 ? topic.title : game.title,
-    cover: flightGameCover(game.track, game.art),
-    description: game.description,
-    subject: subject?.title === topic.title ? '' : subject?.title,
-    label: summary.done || summary.resume ? summary.label : 'למשחק',
-    href: gameHref(game),
-    track: game.track,
-    tint: area.tint,
-    pale: area.pale,
-    progress: summary.done ? (summary.done / t.total) * 100 : undefined,
-  });
-}
 export function areaView({ area, subject, topic, node }) {
   const path = '#area/' + area.id;
   const parentHref = topic ? path + '/' + subject.id : subject ? path : '#home';
@@ -279,70 +263,8 @@ export function areaView({ area, subject, topic, node }) {
       }) +
       '</div>'
     );
-  const cards = [];
-  const games = topic ? topic.games : subject ? subject.topics.flatMap(t => t.games) : gamesIn(area);
-  const lastId = load(lastKey).track;
-  const last = area.id === 'thinking' && !subject && lastId === 'expedition'
-    ? { track: lastId, title: tracks[lastId].title }
-    : games.find(g => g.track === lastId);
-  const track = last && tracks[last.track];
-  const saved = track && load(track.storage);
-  const resume = track && track.summary(saved).resume;
-  const next = resume ? last : games[0];
-  const nextHref = next && (resume && track.resumeHref?.(saved) || gameHref(next));
-  for (const s of subject ? [subject] : area.subjects) {
-    if (!subject && area.subjects.length > 1 && s.topics.length > 1) {
-      cards.push(
-        card({
-          title: s.title,
-          description: s.description || 'בחרי נושא לתרגול.',
-          cover: s.art || s.topics[0].games[0]?.art || area.art,
-          label: s.topics.length + ' נושאים',
-          href: path + '/' + s.id,
-          tint: area.tint,
-          pale: area.pale,
-        }),
-      );
-      continue;
-    }
-    for (const t of topic ? [topic] : s.topics) {
-      if (
-        t.games.length === 1 ||
-        topic ||
-        (s.topics.length === 1 && (subject || area.subjects.length === 1))
-      )
-        cards.push(...t.games.map((g) => gameEntry(g, area, t, !subject && area.subjects.length > 1 ? s : null)));
-      else
-        cards.push(
-          card({
-            title: t.title,
-            subject: !subject && area.subjects.length > 1 ? s.title : '',
-            description: t.description,
-            cover: t.games[0]?.art || area.art,
-            label: countGames(t.games.length),
-            href: catalogDestination(t) || path + '/' + s.id + '/' + t.id,
-            tint: area.tint,
-            pale: area.pale,
-          }),
-        );
-    }
-  }
-  return (
-    '<div class="st-overview st-area-view" data-area="'+area.id+'">' +
-    scene({
-      title: node.title,
-      host: area.id,
-      clue: !subject && !topic && mapClues[area.id],
-      description: node.description,
-      cover: node.art || area.art,
-      action: next && (resume || !cards.some(html => html.includes('href="' + nextHref + '"'))) ? launch(nextHref, resume ? 'להמשיך · ' + track.title : 'לשחק · ' + next.title, next.track) : '',
-    }) +
-    deck(area.id === 'thinking' && !subject ? 'בחירת מקצוע' : 'בחירת משחק', cards,
-      subject || topic ? back : area.id === 'thinking' ? launch('#expedition', 'מסע משולב · 20 חידות', 'expedition') : '',
-      !subject && !topic && ['thinking','skills','english','classroom'].includes(area.id)
-        ? '<middot-invitation data-mid-slot="'+area.id+'" data-mid-context="enter" data-mid-return="#area/'+area.id+'"></middot-invitation>' : '') +
-    '</div>'
-  );
+  return areaJourney({area, subject, node, back, lastId:load(lastKey).track,
+    clue:!subject && !topic && mapClues[area.id]});
 }
 // A direct route for a child who remembers the game, but not which branch contains it.
 export function library(areaId, requestedMode) {
@@ -534,11 +456,12 @@ export function logbook(page, section, item) {
 export function fitDeck(main) {
   const grid = main.querySelector('.st-grid');
   if (!grid?.children.length) return;
+  const journey = grid.closest('.journey-area');
+  if (journey) return mountAreaJourney(journey);
   const homeView = grid.closest('.st-home-view');
   if (homeView) return mountHome(homeView);
   const items = Array.from(grid.children),
     pager = main.querySelector('.st-pager');
-  const areaMap = !!grid.closest('.st-area-view');
   const passportCollection = !!grid.closest('.pp-collection');
   const gallery = grid.closest('.flight-library');
   const route = location.hash || '#home';
@@ -572,10 +495,9 @@ export function fitDeck(main) {
     const crewCollection = width >= 1040 && grid.querySelector('.st-cast-portrait');
     const minWidth = crewCollection ? 160 : width < 640 ? 138 : 205;
     const availableCols = Math.max(1, Math.min(crewCollection ? 6 : 4, items.length, Math.floor((width + gap) / (minWidth + gap))));
-    // Four destinations share two balanced pairs if a third column would leave one orphan.
-    const cols = gallery ? flightColumns(width) : areaMap && items.length === 4 && availableCols === 3 ? 2 : availableCols;
+    const cols = gallery ? flightColumns(width) : availableCols;
     // An illustrated passport card needs room for both its cover and its action.
-    const minHeight = areaMap ? (width >= 580 ? 205 : 142) : passportCollection ? 255 : width < 640 ? 140 : 165;
+    const minHeight = passportCollection ? 255 : width < 640 ? 140 : 165;
     const rowCount = gallery ? Math.round((height + gap) / ((width / cols) * .57 + (width < 700 ? 46 : 65) + gap)) : Math.floor((height + gap) / (minHeight + gap));
     const rows = Math.max(
       1,
@@ -590,12 +512,6 @@ export function fitDeck(main) {
     start = Math.floor(anchor / capacity) * capacity;
     grid.style.setProperty('--cols', cols);
     grid.style.setProperty('--rows', rows);
-    const cardHeight = (height - gap * (rows - 1)) / rows;
-    if (areaMap) {
-      grid.dataset.compactArea = String(cardHeight < 150);
-      const cardWidth = (width - gap * (cols - 1)) / cols;
-      grid.toggleAttribute('data-side-cover', cardWidth >= 305 && cardHeight < cardWidth * .73);
-    }
     items.forEach((item, i) => {
       item.hidden = i < start || i >= start + capacity;
     });

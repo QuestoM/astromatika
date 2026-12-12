@@ -72,12 +72,18 @@
     changed();
   }
   // A first discovery can make one sound. Speech always has priority over it.
-  function effect(id) {
+  function effect(id, narrateAfter = false) {
     if (!Object.hasOwn(encounterSounds, id) || !follow || muted || active || !audio.paused ||
         current.silent || document.hidden || document.documentElement.dataset.crewQuiet === 'true') return false;
-    audio.onended = audio.onerror = null;
+    // Use the same player and cancellation token as narration. A new step,
+    // dismissal or mute invalidates the queued explanation, even on a late error.
+    const token = epoch;
+    const resume = () => {
+      if (narrateAfter && epoch === token && follow && !muted && !document.hidden && !current.silent) play();
+    };
+    audio.onended = audio.onerror = resume;
     audio.src = encounterSounds[id];
-    audio.play()?.catch(() => {});
+    audio.play()?.catch(resume);
     return true;
   }
   function tryAside(context) {
