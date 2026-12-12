@@ -1,3 +1,4 @@
+import { learningDesk, playModes, playMode, browseHref } from './learning-desk.js';
 import { academyStars } from './academy-stars.js';
 import { starJournalLabel, starsView } from './stars-view.js';
 import { collections, passportProgress, passportRoute } from './passport.js';
@@ -150,7 +151,10 @@ export function home() {
     '<div class="st-hero-copy">' + featureCopy(selected, homeFeature(selected, lastId)) + '</div>' +
     '<div class="home-feature-controls"><button type="button" data-home-step="-1" aria-label="המסע הקודם">' + icon('right') + '</button>' +
     '<button type="button" data-home-step="1" aria-label="המסע הבא">' + icon('left') + '</button></div>' +
-    '<span class="home-status" role="status"></span></section>' + more + '</div>';
+    '<span class="home-status" role="status"></span></section>' + learningDesk(id => {
+      const t = tracks[id], state = load(t.storage);
+      return t.summary(state).resume && t.resumeHref?.(state);
+    }) + more + '</div>';
 }
 
 function mountHome(view) {
@@ -247,12 +251,12 @@ function gameEntry(game, area, topic, subject) {
     cover: game.art,
     description: game.description,
     subject: subject?.title === topic.title ? '' : subject?.title,
-    label: summary.label,
+    label: summary.done || summary.resume ? summary.label : 'למשחק',
     href: gameHref(game),
     track: game.track,
     tint: area.tint,
     pale: area.pale,
-    progress: (summary.done / t.total) * 100,
+    progress: summary.done ? (summary.done / t.total) * 100 : undefined,
   });
 }
 export function areaView({ area, subject, topic, node }) {
@@ -328,7 +332,7 @@ export function areaView({ area, subject, topic, node }) {
       clue: !subject && !topic && mapClues[area.id],
       description: node.description,
       cover: area.art,
-      action: next ? launch(nextHref, resume ? 'להמשיך · ' + track.title : 'לשחק · ' + next.title, next.track) : '',
+      action: next && (resume || !cards.some(html => html.includes('href="' + nextHref + '"'))) ? launch(nextHref, resume ? 'להמשיך · ' + track.title : 'לשחק · ' + next.title, next.track) : '',
     }) +
     deck(area.id === 'thinking' && !subject ? 'בחירת מקצוע' : 'בחירת משחק', cards,
       subject || topic ? back : area.id === 'thinking' ? launch('#expedition', 'מסע משולב · 20 חידות', 'expedition') : '',
@@ -338,38 +342,51 @@ export function areaView({ area, subject, topic, node }) {
   );
 }
 // A direct route for a child who remembers the game, but not which branch contains it.
-export function library(areaId) {
+export function library(areaId, requestedMode) {
   const selected = areas.find(a => a.id === areaId);
-  const filter = '<label class="st-filter">אזור לימוד <select data-library-area>' +
-    '<option value="">כל האזורים</option>' + areas.map(a =>
-      '<option value="' + a.id + '"' + (a === selected ? ' selected' : '') + '>' + a.title + '</option>'
-    ).join('') + '</select></label>';
-  const cards = [];
-  if (!selected || selected.id === 'thinking') {
+  const knowledgeOnly = areaId === 'knowledge';
+  const areaKey = selected?.id || (knowledgeOnly ? 'knowledge' : '');
+  const mode = playModes.find(item => item.id === requestedMode)?.id || '';
+  const subjects = [...areas, {id:'knowledge', title:'בית הסקרנות'}];
+  const all = [];
+  if (!selected) {
     const t = tracks.knowledge;
-    cards.push(card({ title:t.title, cover:t.art, subject:'ידע כללי', description:'לחקור תגליות, לסדר אירועים ולפענח ראיות.',
-      href:t.href, track:'knowledge', label:t.summary(load(t.storage)).label, tint:'#38685d', pale:'#dfede6' }));
+    all.push({title:t.title, cover:t.art, subject:'ידע כללי', description:'לחקור תגליות, לסדר אירועים ולפענח ראיות.',
+      href:t.href, track:'knowledge', label:'לבית הסקרנות', tint:'#38685d', pale:'#dfede6'});
   }
-  for (const area of selected ? [selected] : areas) {
+  for (const area of knowledgeOnly ? [] : selected ? [selected] : areas) {
     for (const game of gamesIn(area)) {
-      const track = tracks[game.track];
-      const saved = load(track.storage);
-      const summary = track.summary(saved);
-      let label = summary.label;
+      const t = tracks[game.track], state = load(t.storage), summary = t.summary(state);
+      let label = summary.done || summary.resume ? summary.label : 'למשחק';
       if (Number.isInteger(game.world)) {
-        const total = suffix => [0, 1, 2].filter(level => saved.completed?.[game.world + '-' + level + suffix] === true).length;
-        label = 'חידות <bdi>' + total('') + '/3</bdi> · שטח <bdi>' + total('-field') + '/3</bdi>';
+        const total = suffix => [0, 1, 2].filter(level => state.completed?.[game.world + '-' + level + suffix] === true).length;
+        const classic = total(''), field = total('-field');
+        if (classic || field) label = 'חידות <bdi>' + classic + '/3</bdi> · שטח <bdi>' + field + '/3</bdi>';
       }
-      cards.push(card({ title: game.title, cover: game.art, description: game.description,
-        subject: area.title, label, href: gameHref(game), track: game.track, tint: area.tint, pale: area.pale }));
+      all.push({title:game.title, cover:game.art, description:game.description,
+        subject:area.title, label, href:gameHref(game), track:game.track, tint:area.tint, pale:area.pale});
     }
     if (area.id === 'thinking') {
       const t = tracks.expedition;
-      cards.push(card({ title: t.title, cover: t.art, subject: area.title, description: 'מסע של 20 חידות מילים ומספרים.',
-        label: t.summary(load(t.storage)).label, track: 'expedition', href: t.href, tint: area.tint, pale: area.pale }));
+      all.push({title:t.title, cover:t.art, subject:area.title, description:'מסע של 20 חידות מילים ומספרים.',
+        label:'לצאת למסע', track:'expedition', href:t.href, tint:area.tint, pale:area.pale});
     }
   }
-  return '<div class="st-library">' + deck('כל המשחקים', cards, filter) + '</div>';
+  const available = playModes.filter(item => all.some(game => playMode(game.track) === item.id));
+  const current = available.some(item => item.id === mode) ? mode : '';
+  const filter = '<label class="st-filter">תחום <select data-library-area>' +
+    '<option value="" data-href="' + browseHref('', current) + '">כל התחומים</option>' + subjects.map(a => {
+      const kinds = a.id === 'knowledge' ? ['explore'] : gamesIn(a).map(game => playMode(game.track));
+      const target = browseHref(a.id, kinds.includes(current) ? current : '');
+      return '<option value="' + a.id + '" data-href="' + target + '"' +
+        (a.id === areaKey ? ' selected' : '') + '>' + a.title + '</option>';
+    }).join('') + '</select></label>';
+  const choices = [{id:'', title:'הכול'}, ...available];
+  const modes = '<nav class="browse-modes" aria-label="בחירה לפי דרך המשחק">' + choices.map(item =>
+    '<a href="' + browseHref(areaKey,item.id) + '"' + (current === item.id ? ' aria-current="page"' : '') +
+    '>' + item.title + '</a>').join('') + '</nav>';
+  const cards = all.filter(game => !current || playMode(game.track) === current).map(card);
+  return '<div class="st-library browse-library">' + deck('כל המשחקים', cards, filter + (available.length > 1 ? modes : '')) + '</div>';
 }
 export function passportView([areaId, cardId, side]) {
   const area = areas.find(a => a.id === areaId);
@@ -380,7 +397,7 @@ export function passportView([areaId, cardId, side]) {
   };
   const back = (href, title) => '<a class="st-return" href="' + href + '">' + icon('right') + title + '</a>';
   if (!area) {
-    const found = loadFound();
+    const found = areaId === 'pocket' ? loadFound() : new Set();
     const entries = secrets.filter(secret => found.has(secret.id));
     if (areaId === 'pocket' && entries.length) {
       const cards = entries.map(s => {
@@ -398,8 +415,7 @@ export function passportView([areaId, cardId, side]) {
         description: earned === 2 ? 'שתי גלויות מ' + collections[a.id].guide + ' מחכות לך כאן.' : collections[a.id].goals[earned], label: earned + ' מתוך 2 גלויות',
         href: '#passport/' + a.id});
     });
-    const pocket = entries.length ? '<a class="pp-pocket-link" href="#passport/pocket">מגירת המציאות</a>' : '';
-    return '<div class="st-library pp-map" data-passport-voice="passport">' + deck('דרכון התגליות', cards, pocket + back('#log', 'ליומן')) + '</div>';
+    return '<div class="st-library pp-map" data-passport-voice="passport">' + deck('דרכון התגליות', cards, back('#log', 'ליומן')) + '</div>';
   }
   const collection = collections[area.id], progress = passportProgress(area.id, read);
   const path = '#passport/' + area.id;
@@ -451,35 +467,41 @@ export function logbook(page, section, item) {
     const saved = read(t.storage);
     return { id, t, saved, s: t.summary(saved) };
   });
-  // Keep every active flight visible in the journal, with the most recent one first.
-  const priority = ({ id, s }) => s.resume ? (id === lastId ? 3 : 2) : (s.done || s.started || id === lastId) ? 1 : 0;
-  entries.sort((a, b) => priority(b) - priority(a));
-  const cards = entries.map(({ id, t, saved, s }) => {
+  // A visit alone is not learning evidence. A saved, unfinished activity still deserves a way back in.
+  const practiced = entries.filter(({s}) => s.resume || s.started || s.done || s.journal);
+  const priority = ({id, s}) => Number(id === lastId) * 2 + Number(Boolean(s.resume));
+  practiced.sort((a, b) => priority(b) - priority(a));
+  const cards = practiced.map(({ id, t, saved, s }) => {
     const area = areas.find(a => a.id === (t.area || (id === 'math' ? 'thinking' : 'skills')));
     return card({
       title: t.title,
       cover: t.art,
-      description: s.journal || (s.resume ? 'יש לך משימה שמורה' : s.detail || ''),
-      label: s.label,
+      description: s.journal || s.detail || (s.resume ? 'המשימה שלך שמורה כאן.' : ''),
+      label: s.done ? s.label : s.resume ? 'להמשיך מהמקום ששמרת' : 'לחזור לפעילות',
       href: t.resumeHref?.(saved) || t.href,
       track: id,
-      subject: area.title,
+      subject: id === 'knowledge' ? '' : area.title,
       tint: area.tint,
       pale: area.pale,
-      progress: (s.done / t.total) * 100,
+      progress: s.done ? (s.done / t.total) * 100 : undefined,
     });
   });
-  return (
-    '<div class="st-overview">' +
-    scene({
-      title: 'יומן <em>הטיסה שלך</em>',
-      action: '<div class="st-launch-actions">' + launch('#log/stars', starJournalLabel(stars.stars)) +
-        launch('#passport', 'לדרכון התגליות') + '</div>',
-      original: true,
-    }) +
-    deck('ההתקדמות שלי', cards) +
-    '</div>'
-  );
+  if (!cards.length) {
+    const thinking = areas.find(area => area.id === 'thinking');
+    const first = gamesIn(thinking).find(game => game.track === 'math' && game.world === 0);
+    cards.push(card({
+      title: first.title, description: first.description, cover: first.art, href: gameHref(first),
+      label: 'לבחירת חידה ראשונה', tint: thinking.tint, pale: thinking.pale, subject: thinking.title,
+    }));
+  }
+  const note = practiced.length
+    ? 'בחרי פעילות כדי לחזור אליה. כאן שמורים גם ניסויים וחידות שעצרת באמצע.'
+    : 'כאן יישמרו החידות שתפתרי והמשימות שתתחילי. רוצה לנסות חידה?';
+  return '<div class="st-journal"><header class="st-journal-head"><div><h1>יומן הטיסה שלך</h1><p>' + note + '</p></div>' +
+    '<nav class="st-journal-links" aria-label="דפים ביומן"><a href="#log/stars"><b aria-hidden="true">✦</b>' +
+    starJournalLabel(stars.stars) + '</a><a href="#passport">' + icon('book') + 'דרכון התגליות</a></nav></header>' +
+    deck(practiced.length ? 'מה שכבר התחלת' : 'חידה להתחלה', cards,
+      '<a class="st-journal-browse" href="#games">לכל המשחקים ' + icon('left') + '</a>') + '</div>';
 }
 
 // Page the actual card collection according to the room remaining beneath the scene.
@@ -492,6 +514,7 @@ export function fitDeck(main) {
     pager = main.querySelector('.st-pager');
   const areaMap = !!grid.closest('.st-area-view');
   const passportCollection = !!grid.closest('.pp-collection');
+  const gameLibrary = !!grid.closest('.browse-library');
   const route = location.hash || '#home';
   const scope = window.AstroAccounts?.scope() || 'guest';
   const saved = history.state?.academyDeck;
@@ -517,7 +540,7 @@ export function fitDeck(main) {
     const minWidth = crewCollection ? 160 : width < 640 ? 138 : 205;
     const cols = Math.max(1, Math.min(crewCollection ? 6 : 4, items.length, Math.floor((width + gap) / (minWidth + gap))));
     // An illustrated passport card needs room for both its cover and its action.
-    const minHeight = areaMap ? 112 : passportCollection ? 255 : width < 640 ? 140 : 165;
+    const minHeight = areaMap ? 112 : passportCollection ? 255 : gameLibrary && width >= 640 ? 240 : width < 640 ? 140 : 165;
     const rows = Math.max(
       1,
       Math.min(

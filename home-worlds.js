@@ -36,6 +36,8 @@ export const homeWorlds = {
 
 export const homeFeatureVoiceLines = [
   { id:'home', speaker:'kepler', text:'ברוכה הבאה למשחוק! אני פרופסור קפלר. לאן נצא היום? החצים מחליפים מסע, הכפתור הצהוב מתחיל לשחק, ולחיצה על תמונה פותחת את העולם של אותה דמות.' },
+  { id:'workbench-home', speaker:'kepler', text:'ברוכה הבאה למשחוק! על שולחן המשחק מחכים לך אימון שליפה בלוח הכפל, קורה שצריך לאזן, וחידה בדרך לחמש יחידות. אפשר גם לבחור דמות ולצאת איתה לעולם שלה.' },
+  { id:'workbench-games', speaker:'kepler', text:'מה מתחשק לך לעשות? לפצח חידה, לחקור בניסוי, או להתאמן על משהו שתרצי לזכור. בחרי דרך משחק. אפשר גם לבחור מקצוע ולראות מה מחכה בו.' },
   ...Object.entries(homeWorlds).map(([world, scene]) => ({
     id:'home-feature-' + world, speaker:scene.speaker, text:scene.speech,
   })),

@@ -11,7 +11,8 @@
 .vw-app button,.vw-app select,.vw-app input {font:inherit; font-size:clamp(14px, 1.8cqw, 19px);border:1px solid #c8baac; border-radius:8px; color:#352c39;text-overflow:ellipsis;min-width:0;}
 .vw-app button {overflow-wrap:anywhere;cursor:pointer;padding:7px 13px;line-height:1.25;background:#fffdf8;}
 .vw-app select,.vw-app input {padding:6px 8px;max-width:100%;background:white;}
-.vw-app :focus-visible {outline:3px solid #71559b;outline-offset:2px;}
+.vw-app :is(a,button,input,textarea,select):focus-visible {outline:3px solid #71559b;outline-offset:2px;}
+.vw-app h1[tabindex="-1"]:focus {outline:0;}
 .vw-app button:disabled {opacity:.4;cursor:default;}
 .vw-app .vw-primary {background:#ffd09b;border-color:#bd8d61;font-weight:700;}
 .vw-actions,.vw-filters,.vw-settings,.vw-app form {display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;}
@@ -103,6 +104,50 @@
 .vw-app progress {width:clamp(44px,18%,145px);height:7px;accent-color:#ffc780;}
 .vw-app[data-view=play] .vw-word,.vw-app[data-view=play] .vw-prompt {
   border-inline-start:4px solid #cc9459;padding-inline-start:clamp(9px,2cqw,22px);
+}
+.vw-app[data-mode=context] .vw-prompt strong {
+  direction:ltr;
+  text-align:left;
+  overflow-wrap:break-word;
+}
+.vw-app[data-mode=context] [data-context-gloss] {
+  width:fit-content;
+  border-radius:6px;
+  padding:3px 8px;
+  color:#483b54;
+  background:#f0e7d8;
+}
+@container wordAtlas (min-width:860px) and (min-height:390px) {
+  .vw-app[data-mode=context] {
+    background:
+      radial-gradient(ellipse at 9% 96%,#4637544d 0,transparent 30%),
+      linear-gradient(90deg,transparent 18%,#fffaf0 39%),
+      url(./assets/area-english.webp) left center / auto 100% no-repeat #fffaf0;
+    position:relative;
+    isolation:isolate;
+  }
+  .vw-app[data-mode=context]::before {
+    content:'';
+    position:absolute;
+    z-index:-1;
+    left:1%;
+    bottom:5%;
+    width:32%;
+    height:73%;
+    background:url(./assets/crew-pip.webp) center bottom / contain no-repeat;
+    pointer-events:none;
+  }
+  .vw-app[data-mode=context] .vw-body { width:65%; align-self:flex-start; margin-inline-start:2%; }
+  .vw-app[data-mode=context] .vw-prompt {
+    background:#ffffffbc;
+    border:1px solid #d9c9b7;
+    border-inline-start:4px solid #ab7845;
+    border-radius:12px;
+    padding:clamp(12px,2cqh,26px);
+  }
+  .vw-app[data-mode=context] .vw-prompt > strong { font-size:clamp(24px,min(3.1cqw,5.2cqh),42px); }
+  .vw-app[data-mode=context] .vw-choices button { min-height:44px; }
+  .vw-app[data-mode=context] .vw-choices button:hover { background:#f5e9d4; border-color:#947758; }
 }
 @container wordAtlas (max-width:500px) and (min-height:390px) {
   .vw-welcome img {display:block;grid-row:1;width:100%;max-height:24cqh;margin-inline:auto;}

@@ -1,4 +1,4 @@
-import { checkHomeFeature } from './home-feature-play.mjs';
+import { checkHomeFeature, checkLearningDesk } from './home-feature-play.mjs';
 import { checkConceptHelp } from './science-concepts-play.mjs';
 import { checkTimesRoom } from './times-play.mjs';
 import { newSignedInPage, registerSignedInSite, withSignedInAccounts } from './signed-in-fixture.mjs';
@@ -42,7 +42,7 @@ const types = {
 const server = createServer(withSignedInAccounts(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
   try {
-    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|journeys|passport|crew-gestures|vendor\/(?:fflate|ogl))\/)?)?[\w.-]+$/.test(path)) throw Error();
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|passport|crew-gestures|vendor\/(?:fflate|ogl))\/)?)?[\w.-]+$/.test(path)) throw Error();
     const content = await readFile(new URL(path, root));
     res.writeHead(200, { 'Content-Type': types[path.split('.').pop()] || 'text/plain' }).end(content);
   } catch {
@@ -210,6 +210,7 @@ try {
     await page.goto(base + alias);
     await page.waitForURL((url) => url.pathname.endsWith('/math.html'));
   }
+  await checkLearningDesk(browser,base);
   await checkConceptHelp(browser, base);
   if (!process.env.ACADEMY_URL) await checkPassportArt(browser,base);
   await checkScienceJourneys(browser, base);

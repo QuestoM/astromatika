@@ -1,0 +1,70 @@
+/* The play desk stays within reach when the selected world changes. */
+.st-home-view {
+  grid-template: "worlds worlds" auto "feature desk" minmax(0,1fr) "more more" auto /
+    minmax(0,1.95fr) minmax(255px,1fr);
+}
+.st-home-view .home-gallery { grid-area:worlds; }
+.st-home-view .home-stage { grid-area:feature; }
+.st-home-view .st-map-links { grid-area:more; }
+.learning-desk {
+  grid-area:desk; min-height:0; min-width:0; display:grid; grid-template-rows:auto repeat(3,minmax(0,1fr));
+  gap:clamp(5px,1.2dvh,14px); background:#fffaf0; border:1px solid #dccfb8;
+  border-radius:22px; padding:clamp(9px,1.4vw,21px); color:#212d40;
+}
+.learning-desk header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.learning-desk h2 { font-size:clamp(18px,2vw,28px); margin:0; }
+.learning-desk header a { font-size:14px; font-weight:650; color:#245c5a; text-underline-offset:3px; }
+.desk-activity {
+  display:flex; overflow:hidden; align-items:center; min-height:0; min-width:0; gap:clamp(6px,1vw,15px);
+  color:inherit; background:#fffef9; border:1px solid #dcd5c6; border-radius:15px; text-decoration:none;
+}
+.desk-activity img { width:29%; height:100%; object-fit:cover; }
+.desk-activity span { flex:1; min-width:0; }
+.desk-activity strong, .desk-activity small { display:block; }
+.desk-activity strong { font-size:clamp(16px,1.6vw,23px); line-height:1.16; }
+.desk-activity small { font-size:clamp(13px,1.13vw,16px); line-height:1.35; margin-top:5px; color:#4c5260; }
+.desk-activity i { font-style:normal; margin-inline-end:9px; color:#386b62; }
+.desk-activity:is(:hover,:focus-visible) { border-color:#407665; background:#f1f7ef; }
+.browse-modes { display:flex; align-items:center; gap:3px; border-radius:13px; background:#e9e8e3; padding:3px; }
+.browse-modes a { padding:5px 10px; border-radius:10px; color:#394652; text-decoration:none; line-height:1.35; }
+.browse-modes a[aria-current] { background:#233b42; color:white; }
+.browse-modes a:hover { text-decoration:underline; }
+@media (max-width:800px) {
+  .st-home-view { grid-template:"worlds" auto "feature" minmax(0,1fr) "desk" auto "more" auto / minmax(0,1fr); }
+  .learning-desk { grid-template:auto auto / repeat(3,minmax(0,1fr)); gap:5px; border-radius:14px; padding:6px; }
+  .learning-desk header { grid-column:1/-1; }
+  .learning-desk h2 { font-size:16px; }
+  .desk-activity { gap:5px; min-height:42px; border-radius:8px; }
+  .desk-activity strong { font-size:14px; }
+  .desk-activity img { width:32%; height:46px; }
+  .desk-activity small, .desk-activity i { display:none; }
+}
+@media (max-width:380px), (max-height:590px) {
+  .desk-activity strong { font-size:13px; }
+  .browse-modes a { font-size:13px; padding:3px 6px; }
+}
+@media (max-height:540px) and (min-aspect-ratio:6/5) {
+  .st-home-view { grid-template:"worlds feature" minmax(0,1fr) "desk desk" auto "more more" auto / minmax(0,.78fr) minmax(0,1.22fr); }
+  .learning-desk { grid-template:auto / auto repeat(3,minmax(0,1fr)); padding:3px 6px; gap:4px; border-radius:9px; }
+  .learning-desk header { grid-column:auto; }
+  .learning-desk h2 { display:none; }
+  .desk-activity { min-height:28px; gap:5px; border-radius:6px; }
+  .desk-activity img { height:29px; width:27%; }
+  .desk-activity small,.desk-activity i { display:none; }
+}
+@media (max-width:479px) and (max-height:610px) {
+  .learning-desk { padding:3px 5px; }
+  .learning-desk h2,.learning-desk header a { font-size:13px; }
+  .desk-activity { min-height:29px; }
+  .desk-activity img { height:32px; width:22%; }
+}
+@media (min-width:801px) and (max-height:675px) {
+  .desk-activity small { font-size:13px; }
+}
+@media (max-width:380px) and (max-height:525px) {
+  .st-home-view .home-stage { padding:8px 10px; }
+  .st-home-view .home-stage .st-hero-copy { max-width:74%; }
+  .st-home-view .home-stage h1 { font-size:24px; margin:1px 0; }
+  .st-home-view .home-stage p { margin-top:2px; font-size:13px; line-height:1.24; }
+  .home-stage .st-jump { margin-top:5px; min-height:29px; padding:4px 8px; }
+}

@@ -31,6 +31,14 @@ export async function checkFiveTransfer(browser, base, options = {}) {
     assert.equal(await room.locator('.ft-question').innerText(),'כמה ספרים קנתה?');
     assert.equal(await room.locator('.ft-prompt').innerText(),p.story);
     assert.doesNotMatch(await room.innerText(),/[x=]/);
+    await click('inspect'); await stage('instrument'); await fits();
+    const dial=room.locator('#ft-dial');
+    await dial.focus(); await dial.press('End');
+    assert.match(await room.locator('.ft-readings').innerText(),/42/);
+    await click('uninspect'); await stage('brief');
+    await page.reload(); await stage('brief'); await click('inspect');
+    assert.equal(await dial.inputValue(),'9');
+    await click('uninspect');
     await click('models'); await stage('equation');
     assert.match(await room.locator('.ft-unknown').innerText(),/מספר הספרים שנעמה קנתה/);
     await click('brief'); await stage('brief');
@@ -41,12 +49,15 @@ export async function checkFiveTransfer(browser, base, options = {}) {
     await choices.nth(p.correct).click(); await stage('answer'); await fits();
     await page.reload(); await stage('answer');
     await room.locator('input').fill('12');
+    await page.reload(); await stage('answer');
+    assert.equal(await room.locator('input').inputValue(),'12');
     await click('brief'); await stage('brief'); await fits();
     await click('resume'); await stage('answer');
     assert.equal(await room.locator('input').inputValue(),'12');
     assert.equal(await room.locator('h1').innerText(),p.question);
     await room.locator('input').fill('26'); await room.locator('form button').click();
     await fits();
+    assert.match(await room.locator('.ft-feedback').innerText(),/110.*26/);
     await room.locator('input').focus();
     for (const height of [240,150]) {
       await page.evaluate(height => {

@@ -117,17 +117,19 @@ export function mountFiveRoad(root, api) {
   }
 
   function levelsView(game) {
+    const fieldMode=path[1]==='stories';
     const open = highestFiveLevel(progress, game.id);
     const done = progress.completed[game.id] || [];
     const saved = Object.keys(progress.drafts).find(key => key.startsWith(game.id + '/') && key.endsWith('/practice') && Number(key.split('/')[1]) <= open);
     const suggested = saved ? Number(saved.split('/')[1]) : suggestedChapter(progress, game);
     const rows = game.levels.map((level, i) => {
       const locked = i > open;
-      const mode = locked ? 'jump' : 'play';
-      const practice = progress.drafts[fiveTaskKey(game.id, i, 'practice')];
+      const mode = locked ? 'jump' : fieldMode ? 'transfer' : 'play';
+      const practice = progress.drafts[fiveTaskKey(game.id, i, fieldMode?'transfer':'practice')];
+      const solved=progress.transfers.filter(key=>key.startsWith(game.id+'/'+i+'/')).length;
       const jumpDraft = locked && progress.drafts[fiveTaskKey(game.id, i - 1, 'placement')];
       const status = locked ? (jumpDraft ? 'המשיכי באתגר הקפיצה' : 'אתגר קפיצה לפתיחה') :
-        practice ? 'המשיכי מהשמירה' : done.includes(i) ? 'הושלם · שחקי שוב' :
+        practice ? 'המשיכי מהשמירה' : fieldMode ? (solved ? solved+' מתוך 2 חידות נפתרו' : 'שתי חידות מהחיים בדגם ובמשוואה') : done.includes(i) ? 'הושלם · שחקי שוב' :
         i > 0 && (progress.placement[game.id] || 0) >= i ? 'פתוח בזכות קפיצה' : 'דוגמה עם קפלר ואז תורך';
       return '<a class="fr-level"' + (i === suggested ? ' data-fr-recommended' : '') + ' data-fr-level="' + (i + 1) + '" data-open="' + !locked + '" href="' +
         gameHref(game.id) + '/' + mode + '/' + (i + 1) + '"><span class="fr-number" aria-label="שלב ' +
@@ -136,10 +138,10 @@ export function mountFiveRoad(root, api) {
     }).join('');
     return '<div class="fr-road fr-detail" data-fr-screen="levels"><header class="fr-game-head" style="--fr-art:url(' +
       art(game) + ')"><div><h1 tabindex="-1">' + game.title + '</h1><p>' + previews[game.id] +
-      '</p></div></header><section class="fr-detail-body"><div class="fr-section-head"><h2>בחרי שלב</h2>' +
+      '</p></div></header><section class="fr-detail-body"><div class="fr-section-head"><h2>'+ (fieldMode?'חידות מהחיים':'בחרי שלב') +'</h2>' +
       link(gameHref(game.id) + '/free','התנסות חופשית','fr-free') + '</div><div class="fr-levels">' + rows +
-      '</div><p class="fr-rule">שתי תשובות נכונות מתוך שלוש פותחות את השלב הבא. אפשר גם לקפוץ לשלב מתקדם.</p></section>' +
-      '<footer class="fr-bottom">' + link(backToMap(game), '→ לכל ששת המשחקים') + '</footer></div>';
+      '</div><p class="fr-rule">'+(fieldMode?'שני את הדגם, בחרי משוואה וגלי איזה מספר פותר אותה.':'שתי תשובות נכונות מתוך שלוש פותחות את השלב הבא. אפשר גם לקפוץ לשלב מתקדם.')+'</p></section>' +
+      '<footer class="fr-bottom">' + link(backToMap(game), '→ לכל ששת המשחקים') + link(gameHref(game.id)+(fieldMode?'':'/stories'),fieldMode?'בחזרה לשלבי המשחק':'לחידות מהחיים ←','fr-free')+'</footer></div>';
   }
 
   function backToMap(game) {

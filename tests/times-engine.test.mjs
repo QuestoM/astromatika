@@ -227,3 +227,36 @@ test('six-question adaptive daily sessions can reach genuine 100% through normal
   }
   assert.ok(finishedDay >= 4 && finishedDay < 90, 'Expected mixed practice to produce full retention within one term; day '+finishedDay);
 });
+
+test('a missed packet returns after three intervening products and a successful repair is not forced again', () => {
+  const responses = ['7x8','7x2','7x5','7x3'].map((id,i)=>({id,correct:i!==0}));
+  const next = list => pickTimesFact({}, {row:7,recent:list.map(a=>a.id),responses:list,random:()=>0}).id;
+  assert.notEqual(next(responses.slice(0,3)),'7x8');
+  assert.equal(next(responses),'7x8');
+  assert.notEqual(next([...responses,{id:'7x8',correct:true}]),'7x8');
+});
+
+test('a recommended row rehearses its previously missed item behind other transmissions', () => {
+  const responses=['7x3','7x4','7x5'].map(id=>({id,correct:true}));
+  const choose = list => pickTimesFact({}, {row:7, responses:list, recent:list.map(a=>a.id),
+    reinforceId:'7x8',random:()=>0}).id;
+  assert.notEqual(choose(responses.slice(0,2)),'7x8');
+  assert.equal(choose(responses),'7x8');
+  assert.notEqual(choose([...responses,{id:'7x8',correct:true}]),'7x8');
+});
+
+test('an early mixed broadcast samples the upper factors and uses different products after success', () => {
+  for (let seed=0;seed<25;seed++) {
+    const random=seedRandom(seed), recent=[], responses=[], pairs=new Set();
+    let doc={}, upper=0;
+    for(let turn=0;turn<6;turn++){
+      const now=start+turn*10000;
+      const f=pickTimesFact(doc,{now,turn,recent,responses,random});
+      assert.ok(!pairs.has(pair(f)), 'a recalled product is already represented in this transmission');
+      if ([6,7,8,9].includes(f.a) && [6,7,8,9].includes(f.b)) upper++;
+      pairs.add(pair(f)); recent.push(f.id); responses.push({id:f.id,correct:true});
+      doc=submit(doc,f.id,now);
+    }
+    assert.ok(upper>=1, 'a beginner mixed round samples beyond easy fives and tens');
+  }
+});

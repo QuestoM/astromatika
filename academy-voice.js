@@ -4,6 +4,14 @@
     kepler: 'פרופסור קפלר', roni: 'רוני', nitza: 'ניצה', lyra: 'לירה', luma: 'לומה', pip: 'פיפ',
   };
   const areas = { thinking: 'kepler', skills: 'roni', physics: 'nitza', astronomy: 'lyra', classroom: 'luma', english: 'pip' };
+  const encounterSounds = {
+    'encounter-kepler': './assets/sounds/encounter-kepler.a27b0419f550fa24.mp3',
+    'encounter-roni': './assets/sounds/encounter-roni.e6868469b20a27f9.mp3',
+    'encounter-nitza': './assets/sounds/encounter-nitza.6b986c74641d3193.mp3',
+    'encounter-lyra': './assets/sounds/encounter-lyra.4121a808a30aafc0.mp3',
+    'encounter-luma': './assets/sounds/encounter-luma.377c9d40194860e5.mp3',
+    'encounter-pip': './assets/sounds/encounter-pip.0e3fd4ab39abdb33.mp3',
+  };
   const muteKey = 'astromatika.audio.muted.v1';
   const followKey = 'astromatika.audio.follow.v1';
   function stored(key) {
@@ -62,6 +70,15 @@
     utterance = null;
     notice = message;
     changed();
+  }
+  // A first discovery can make one sound. Speech always has priority over it.
+  function effect(id) {
+    if (!Object.hasOwn(encounterSounds, id) || !follow || muted || active || !audio.paused ||
+        current.silent || document.hidden || document.documentElement.dataset.crewQuiet === 'true') return false;
+    audio.onended = audio.onerror = null;
+    audio.src = encounterSounds[id];
+    audio.play()?.catch(() => {});
+    return true;
   }
   function tryAside(context) {
     if (!follow || muted || active || layers.size || current.silent || document.hidden || !line(context.id)?.src) return;
@@ -321,7 +338,7 @@
   }
   customElements.define('academy-voice', VoiceControls);
   window.AstroVoice = Object.freeze({
-    setNarration, clearLayer, stop, play, tryAside, playEnglish, setFollow, speakerFor: area => areas[area] || 'kepler',
+    setNarration, clearLayer, stop, play, tryAside, effect, playEnglish, setFollow, speakerFor: area => areas[area] || 'kepler',
     get muted() { return muted; }, get follow() { return follow; },
     get active() { return active; }, get notice() { return notice; },
   });

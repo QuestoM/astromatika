@@ -1,6 +1,6 @@
 import { createSecretStudio } from './academy-secrets.js';
 import { secrets } from './secrets-catalog.js';
-import { loadFound, rememberSecret, secretKey } from './secret-progress.js';
+import { loadFound, secretKey } from './secret-progress.js';
 
 let studio;
 let owner;
@@ -13,7 +13,7 @@ function mount() {
   }
   studio?.destroy();
   owner = scope;
-  studio = createSecretStudio({ catalog: secrets, isFound: id => loadFound().has(id), onFind: rememberSecret });
+  studio = createSecretStudio({ catalog: secrets, isFound: id => loadFound().has(id) });
 }
 mount();
 window.addEventListener('academy-access-changed', mount);

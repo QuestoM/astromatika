@@ -11,7 +11,17 @@ export async function checkVoice(browser, base) {
     await page.addInitScript(() => {
       const RealAudio = window.Audio;
       window.Audio = class extends RealAudio {
-        constructor(...args) { super(...args); window.testAcademyAudio = this; }
+        constructor(...args) {
+          super(...args);
+          window.testAcademyAudio = this;
+          const captureMirror = event => {
+            if (!this.currentSrc.includes('/assets/sounds/encounter-kepler.')) return;
+            window.testMirrorSound = {event:event.type, src:this.currentSrc, error:this.error?.message};
+            window.testMirrorPlayer = this;
+          };
+          this.addEventListener('playing', captureMirror);
+          this.addEventListener('error', captureMirror);
+        }
       };
     });
     const hdr = page.locator('academy-header academy-voice');
@@ -84,6 +94,30 @@ export async function checkVoice(browser, base) {
     await flight.locator('academy-voice .av-mute').click();
     assert.equal(await page.evaluate(() => window.AstroVoice.muted), true);
     assert.equal(await page.evaluate(() => window.testAcademyAudio.paused), true);
+    // Open the mirror as a learner and slide it until the wings meet. Listen for the
+    // native playback event before the key press so a short sound can finish in CI.
+    await page.goto(base + '#area/thinking');
+    const tools = page.locator('academy-header .ac-trigger');
+    await tools.click();
+    await page.locator('#voice-follow').click();
+    assert.equal(await page.evaluate(() => window.AstroVoice.follow), true);
+    assert.equal(await page.evaluate(() => window.AstroVoice.effect('encounter-kepler')), false, 'Voice gets priority');
+    await page.locator('.crew-appearance[data-area="thinking"] img[data-pal-open="kepler"]').click();
+    const mirror = page.locator('.pal-dialog[open].pal-at-bench');
+    await mirror.getByRole('slider').waitFor();
+    await mirror.getByRole('slider').press('Home');
+    assert.equal(await mirror.getAttribute('data-pal-line'), 'encounter-kepler-notice');
+    const started = await (await page.waitForFunction(() => window.testMirrorSound)).jsonValue();
+    assert.equal(started.event, 'playing', started.error || started.src);
+    await mirror.locator('.av-mute').click();
+    assert.equal(await page.evaluate(() => window.testMirrorPlayer.paused), true);
+    assert.equal(await page.evaluate(() => window.AstroVoice.effect('encounter-kepler')), false, 'Global mute');
+    assert.equal(await page.evaluate(() => {
+      window.AstroVoice.setFollow(true);
+      window.AstroVoice.stop();
+      window.AstroCrew.quietMode(true);
+      return window.AstroVoice.effect('encounter-kepler');
+    }), false, 'Quiet companions');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 }

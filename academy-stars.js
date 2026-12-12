@@ -142,7 +142,7 @@ function secretGroup(s) {
   const ids = new Set(list(s.found));
   const earned = secrets.filter(secret => ids.has(secret.id)).length;
   return {title:'מגירת המציאות', href:earned ? '#passport/pocket' : '#passport', rules:[
-    rule('חידת הפתעה שפתרת בפעם הראשונה', 2, earned)
+    rule('הפתעות שכבר נשמרו במשחקים קודמים', 2, earned)
   ]};
 }
 
@@ -162,7 +162,7 @@ export function academyStars(read) {
   const areas = Object.entries(groups).map(([id, build]) => {
     const area = build(get(id === 'feelings' ? 'knowledge' : id));
     return { ...area, id, stars: area.rules.reduce((n, r) => n + r.earned * r.points, 0) };
-  });
+  }).filter(area => area.id !== 'secrets' || area.stars > 0);
   const stars = areas.reduce((n, area) => n + area.stars, 0);
   const unlocked = constellations.filter(item => item.at <= stars);
   const next = constellations[unlocked.length] || null;

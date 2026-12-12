@@ -197,8 +197,16 @@ export async function checkVocabulary(browser, base, device = {}) {
     const contextual=(await read()).run;
     assert.equal(contextual.current.mode,'context');
     assert.ok((await p.locator('.vw-prompt strong').textContent()).includes('____'));
+    const clueWord = contextual.wordSnapshots.find(word => word.id === contextual.current.key);
+    assert.ok(!(await p.locator('.vw-prompt').innerText()).includes(clueWord.he));
     await p.locator('[data-answer="'+contextual.current.correctIndex+'"]').click();await find('advance').waitFor();
     assert.equal((await read()).run.results[0].assisted,false);
+    await act('advance');await act('hint');
+    const hinted = (await read()).run;
+    const hintedWord = hinted.wordSnapshots.find(word => word.id === hinted.current.key);
+    assert.ok((await p.locator('[data-context-gloss]').innerText()).includes(hintedWord.he));
+    await p.locator('[data-answer="'+hinted.current.correctIndex+'"]').click();await find('advance').waitFor();
+    assert.equal((await read()).run.results.at(-1).assisted,true);
     // Long teacher-written glosses remain fully readable and selectable on a small screen.
     await act('pause');await act('lists');await act('new-list');
     await submit('name','<המסע הארוך>');await wait('list');

@@ -7,7 +7,7 @@
     "test:viewport": "node tests/viewport.mjs",
     "test:mobile": "node tests/mobile-compat.mjs",
     "test:accounts": "node tests/account-play.mjs",
-    "test:account-mobile": "node tests/account-mobile.mjs && node tests/entry-gate.mjs"
+    "test:account-mobile": "node tests/account-mobile.mjs && node tests/entry-gate.mjs && node tests/account-navigation.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.1"

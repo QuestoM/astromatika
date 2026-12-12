@@ -47,6 +47,7 @@ export function mountVocabulary(root, api, inventory) {
   }
   let state = vocabularyState(api.load()), view = api.path?.[0] === 'resume' && state.run ? 'play' : 'home';
   let listId = '', band = 0, topic = '', mode = 'mixed', choicePage = -1;
+  let finishedSettings;
   let search = '', page = 0, word = null, origin = 'browse', addingTo = '', inputEn = '', editing = null;
   let bulkText = '', bulkPreview;
   let busy = false, disposed = false, notice = '', phaseBeforeForm = 'lists';
@@ -205,7 +206,7 @@ export function mountVocabulary(root, api, inventory) {
       const last = state.last;
       return ['הסיבוב הושלם', '<div class="vw-summary">' + (last.tried ? '<strong>' + last.right + ' מתוך ' + last.tried + ' תשובות נכונות</strong><p>' +
         last.independent + ' פתרונות עצמאיים</p>' : '') + (last.cards ? '<p>כרטיסיות שפגשת · ' + last.cards + '</p>' : '') +
-        '</div>' + footer(btn('setup','סיבוב נוסף',true) + btn('home','לאטלס המילים') + '<middot-invitation data-mid-slot="english" data-mid-context="after-round" data-mid-return="#english-vocabulary"></middot-invitation>')];
+        '</div>' + footer(btn('repeat','להמשיך באותו תרגול',true) + btn('setup','לבחור תרגול אחר') + btn('home','לאטלס המילים') + '<middot-invitation data-mid-slot="english" data-mid-context="after-round" data-mid-return="#english-vocabulary"></middot-invitation>')];
     }
     if (view === 'compare' && w && c?.phase === 'feedback') {
       let detail;
@@ -237,14 +238,16 @@ export function mountVocabulary(root, api, inventory) {
       '<strong>' + esc(w.he) + '</strong>' + (w.example ? '<span>' + en(w.example) + '</span>' : '') : '<small>נסי להיזכר בפירוש</small>') +
       '</div>' + footer(btn(c.phase==='revealed'?'card-next':'flip',c.phase==='revealed'?'הכרטיס הבא':'להפוך את הכרטיס',true) + speakButton('לשמוע באנגלית') + btn('pause','עצירה'))];
     const prompt = c.mode === 'meaning' ? en(w.en) : c.mode === 'word' || c.mode === 'type' ? esc(w.he) :
-      c.mode === 'context' ? en(contextSentence(w)) + '<small>המילה החסרה פירושה ״' + esc(w.he) + '״.</small>' :
+      c.mode === 'context' ? en(contextSentence(w)) :
       c.hinted ? en(w.en) : speakButton('לשמוע את המילה');
     const audioHelp = c.mode === 'listen' ? audioNote(w) : '';
     const helper = c.mode === 'listen' ? 'איזו מילה שמעת? בחרי את הפירוש שלה.' : c.mode === 'meaning' ? 'מה פירוש המילה?' :
       c.mode === 'word' ? 'איזו מילה באנגלית מתאימה?' : c.mode === 'context' ? 'איזו מילה משלימה את המשפט?' : 'איך כותבים את המילה באנגלית?';
     const letters = [...w.en];
     const typeClue = c.mode === 'type' ? '<small>' + letters.filter(ch=>ch!==' ').length + ' אותיות</small>' : '';
-    const hints = c.hinted && c.mode !== 'listen' ? '<small>תחילת המילה · ' + en(letters.slice(0,2).join('')) + '</small>' : '';
+    const hints = !c.hinted || c.mode === 'listen' ? '' : c.mode === 'context' ?
+      '<small data-context-gloss>פירוש המילה החסרה · ' + esc(w.he) + '</small>' :
+      '<small>תחילת המילה · ' + en(letters.slice(0,2).join('')) + '</small>';
     const option = (text,i) => '<button data-answer="' + i + '">' +
       (['word','context'].includes(c.mode) ? en(text) : esc(text)) + '</button>';
     const compact = c.options && (c.options.some(text => text.length > 54) || w.he.length > 90 ||
@@ -258,7 +261,7 @@ export function mountVocabulary(root, api, inventory) {
     const choices = compact ? footer(btn('choose','לבחירת תשובה',true)) : c.mode === 'type' ? form('answer',input('answer','התשובה שלי',c.draft || '',80,true),'בדיקה') :
       '<div class="vw-choices">' + c.options.map(option).join('') + '</div>';
     return [title,'<div class="vw-prompt"><small>' + helper + '</small><strong>' + prompt + '</strong>' + typeClue + hints + audioHelp + '</div>' + choices +
-      footer((!c.hinted && ['listen','word','type','context'].includes(c.mode) ? btn('hint',c.mode==='listen'?'להציג את המילה':'רמז') : '') +
+      footer((!c.hinted && ['listen','word','type','context'].includes(c.mode) ? btn('hint',c.mode==='listen'?'להציג את המילה':c.mode==='context'?'רמז בעברית':'רמז') : '') +
       (c.mode==='meaning' ? speakButton('להאזנה') : '') + btn('pause','עצירה'))];
   }
   function render(focus = false) {
@@ -284,7 +287,7 @@ export function mountVocabulary(root, api, inventory) {
       ({home:'welcome', compare:'again', setup:'setup', browse:'browse', bulk:'lists', 'bulk-review':'lists', lists:'lists', list:'lists', 'list-tools':'lists', name:'lists',
         'confirm-delete':'lists', 'entry-en':'lists', 'entry-he':'lists', 'choose-list':'lists', saved:'saved', results:'results'})[view];
     // Global narration may use a browser-provided voice. Only local English playback receives personal words.
-    const guideId = cue ? 'vocabulary-pip-' + cue : 'area-english';
+    const guideId = cue ? 'vocabulary-pip-' + (cue === 'context' ? 'context-clue' : cue) : 'area-english';
     const narration = view === 'play' && !privateText ? [title, prompt?.textContent, shown?.textContent,
       choices.length ? 'האפשרויות הן ' + choices.join(', ') : ''].filter(Boolean).join('. ') :
       vocabularyRecordings[guideId]?.text || title;
@@ -334,6 +337,18 @@ export function mountVocabulary(root, api, inventory) {
       }
       view = 'play';
     });
+  }
+  function advanceCard(flash = false) {
+    choicePage = -1;
+    mutate(() => {
+      const run = state.run;
+      if (flash && !answerTurn(state, null)) return;
+      advanceRound(state, inventory);
+      if (state.last?.id === run.id) {
+        finishedSettings = {id:run.id, listId:run.listId, band:run.band, topic:run.topic, mode:run.mode};
+        view = 'results';
+      }
+    }, true);
   }
   function putWord(destination) {
     const target = state.lists[destination];
@@ -436,6 +451,16 @@ export function mountVocabulary(root, api, inventory) {
         if(b.dataset.action==='setup')listId='';
         mode='mixed';go('setup');break;
       case 'begin': start(query('[data-field=mode]').value);break;
+      case 'repeat': {
+        const cfg = finishedSettings?.id === state.last?.id ? finishedSettings : state.last;
+        listId = cfg.listId || ''; band = cfg.band || 0; topic = cfg.topic || ''; mode = cfg.mode;
+        if (wordPool(state, inventory, {listId, band, topic}).some(w => mode !== 'context' || contextSentence(w))) start(mode);
+        else {
+          listId = ''; band = 0; topic = ''; mode = 'mixed'; go('setup');
+          message('המילים מהסיבוב הזה כבר לא זמינות. בחרי מילים לסיבוב הבא.');
+        }
+        break;
+      }
       case 'saved': page=0;go('saved');break;
       case 'example': go('example');break;
       case 'resume': go('play');break;
@@ -448,10 +473,8 @@ export function mountVocabulary(root, api, inventory) {
       case 'read': choicePage=-1;render(true);break;
       case 'hint': mutate(()=>{state.run.current.hinted=true;state.run.updated=Date.now();},true);break;
       case 'flip': mutate(()=>{state.run.current.phase='revealed';state.run.updated=Date.now();},true);break;
-      case 'card-next':
-        choicePage=-1;mutate(()=>{const id=state.run.id;if(answerTurn(state,null))advanceRound(state,inventory);
-          if(state.last?.id===id)view='results';},true);break;
-      case 'advance': choicePage=-1;mutate(()=>{const id=state.run.id;advanceRound(state,inventory);if(state.last?.id===id)view='results';},true);break;
+      case 'card-next': advanceCard(true);break;
+      case 'advance': advanceCard();break;
       case 'sound': sound();break;
       case 'lists': page=0;search='';addingTo='';go('lists');break;
       case 'list': page=0;search='';addingTo='';go('list');break;

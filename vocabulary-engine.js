@@ -1,5 +1,7 @@
 // Each independent retrieval can extend a word's interval once per UTC day.
 // Seeing a translation, uncovering a hint, or turning a card over never proves recall.
+import { wordScenes } from './vocabulary-scenes.js';
+
 const day = 86400000;
 const intervals = [0, 1, 3, 7, 14, 30, 60];
 export const modes = {
@@ -176,6 +178,12 @@ function currentTurn(run, inventory, random) {
   const mode = run.steps[run.index];
   const c = {key: word.id, mode, phase: 'prompt', hinted: false};
   if (mode === 'flash' || mode === 'type') return c;
+  const scene = mode === 'context' && wordScenes[normalize(word.en)];
+  if (scene && scene.sentence === word.example) {
+    c.options = shuffled([word.en, ...scene.foils], random);
+    c.correctIndex = c.options.indexOf(word.en);
+    return c;
+  }
   const english = mode === 'word' || mode === 'context';
   const side = english ? 'en' : 'he';
   const opposite = english ? 'he' : 'en';

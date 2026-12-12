@@ -190,7 +190,7 @@ async function toys(page, base, touch, landscape) {
     await page.locator('.ss-dialog[data-secret-stage="discovery"]').waitFor();
     assert.ok((await dialog.innerText()).includes(secret.discovery));
     await reachable(action('replay'), 'replay has an unobstructed target');
-    await reachable(action('shelf'), 'found object can be revisited in the journal');
+    assert.equal(await action('shelf').count(), 0, 'a discovery adds no trip to a collection');
   }
   for (const [id, route] of routes) {
     const secret = secrets.find(item => item.id === id);
@@ -209,36 +209,39 @@ async function toys(page, base, touch, landscape) {
     assert.equal(await dialog.getAttribute('data-secret-id'), id);
     assert.ok(await dialog.evaluate(el => el.contains(document.activeElement)));
     if (landscape && found.length % 2 === 1) await page.setViewportSize(landscape);
+    if (!touch) await page.emulateMedia({reducedMotion:'no-preference'});
     await solve(secret);
+    if (secret.toy === 'stars') {
+      const path = dialog.locator('.ss-chart svg polyline');
+      assert.equal(await path.count(), secret.points.length - 1, 'one segment connects each actual pair of stars');
+      assert.equal(await path.last().getAttribute('points'), secret.points.slice(-2).map(point => point.join(',')).join(' '));
+    }
+    if (!touch) await page.emulateMedia({reducedMotion:'reduce'});
     found.push(id);
     if (id === 'fire-fly') {
       await play(action('replay'));
       assert.equal(await dialog.getAttribute('data-secret-stage'), 'play');
       assert.equal(await dialog.locator('[data-piece][aria-pressed="true"]').count(), 0);
       await solve(secret);
-      await play(action('shelf'));
-      await page.waitForURL('**/#passport/pocket');
-      await page.reload();
-      await page.getByText(secret.title, { exact: true }).first().waitFor();
-      for (const unseen of secrets.filter(item => item.id !== id))
-        assert.ok(!(await page.locator('main').innerText()).includes(unseen.title), 'drawer reveals only found objects');
-      const shelfItem = page.locator('[data-secret-replay="' + id + '"]');
-      await activate(shelfItem, touch);
-      await dialog.getByRole('heading', { name: secret.title }).waitFor();
-      await solve(secret);
-      await play(action('close'));
-      await dialog.waitFor({ state: 'detached' });
-      assert.ok(await shelfItem.evaluate(el => document.activeElement === el));
-    } else {
-      if (touch) await play(action('close'));
-      else await page.keyboard.press('Escape');
-      await dialog.waitFor({ state: 'detached' });
-      assert.ok(await clue.evaluate(el => document.activeElement === el), 'focus returns to ' + id);
     }
+    if (touch) await play(action('close'));
+    else await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    assert.ok(await clue.evaluate(el => document.activeElement === el), 'focus returns to ' + id);
     if (landscape) await page.setViewportSize(portrait);
     const stored = await page.evaluate(key => window.AstroAccounts.load(key)?.found, secretKey);
-    assert.deepEqual(stored?.slice().sort(), [...found].sort(), 'unique account finds retained between pages');
+    assert.deepEqual(stored ?? [], [], 'hidden play never adds a tally or awards stars');
   }
+  // Existing learners can still replay the objects saved by older releases.
+  await page.evaluate(async () => (await import('./secret-progress.js')).rememberSecret('fire-fly'));
+  await page.goto(base + '#passport/pocket');
+  const oldToy = page.locator('[data-secret-replay="fire-fly"]');
+  await activate(oldToy, touch);
+  await dialog.getByRole('heading', { name: secrets.find(item => item.id === 'fire-fly').title }).waitFor();
+  await play(action('close'));
+  await dialog.waitFor({ state: 'detached' });
+  assert.ok(await oldToy.evaluate(el => document.activeElement === el));
+  assert.equal(await page.locator('[data-secret-replay]').count(), 1, 'replay an old memory on its original URL');
 }
 
 async function libraryHistory(page, base) {

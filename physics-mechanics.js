@@ -1,3 +1,4 @@
+import { createLeverView, drawLeverYard, leverFeedback, moveLeverWeight } from './physics-lever-yard.js';
 import { sky, orb, arrow, text, line, roundBox } from './space-art.js';
 
 // All calculations use SI units. Time is laboratory time, measured from release.
@@ -261,8 +262,13 @@ function drawSled(ctx, x, y, mass, force, color) {
   }
   if (force > 0) arrow(ctx, x + 29, y - 9, x + 29 + force * 12, y - 9, gold, 4);
 }
+function drawExperimentClock(ctx, label, elapsed) {
+  roundBox(ctx, 272, 18, 256, 44, 14, '#19333e', '#7ca49e');
+  text(ctx, label + ' · ' + number(elapsed) + ' שנ׳', 400, 40, '#fff0c5', 23);
+}
 function drawForce(ctx, p, t) {
   sky(ctx, '#223b48', '#172d40');
+  drawExperimentClock(ctx, 'זמן מהזינוק', t);
   const left = 73,
     scale = 74;
   horizontalRuler(ctx, left, 325, scale, 8);
@@ -378,6 +384,7 @@ function drawRamp(ctx, p, t) {
   sky(ctx, '#173843', '#264b55');
   const s = rampSample(p.height, p.length, t),
     run = Math.sqrt(p.length ** 2 - p.height ** 2);
+  drawExperimentClock(ctx, 'זמן הגלישה', Math.min(t, s.bottomTime));
   const x1 = rampX,
     y1 = rampY - p.height * rampScale,
     x2 = rampX + run * rampScale;
@@ -446,84 +453,8 @@ function moveRamp(x, y) {
   return { height: clamp(Math.round(((rampY - y * 400) / rampScale) * 2) / 2, 0.5, 2) };
 }
 
-const pivotX = 400,
-  pivotY = 192,
-  leverScale = 400;
-function drawLever(ctx, p, t) {
-  sky(ctx, '#283345', '#344555');
-  const radius = p.arm / 100,
-    s = leverSample(p.mass, radius, t),
-    edge = (beamLength / 2) * leverScale;
-  if (t > 0 && Math.abs(s.angle) > 0.025) {
-    ctx.save();
-    ctx.setLineDash([8, 8]);
-    line(ctx, pivotX - edge, pivotY, pivotX + edge, pivotY, '#a8b9c3', 2);
-    line(ctx, pivotX - 115, 104, pivotX - 83, 104, '#a8b9c3', 2);
-    ctx.restore();
-    text(ctx, 'גובה הקורה בשחרור', pivotX, 104, '#c9d9db', 18);
-  }
-  line(ctx, 61, 306, 739, 306, '#6f8790', 4);
-  for (const side of [-1, 1]) {
-    const x = pivotX + side * edge * Math.cos(stopAngle),
-      y = pivotY + edge * Math.sin(stopAngle) + 6;
-    roundBox(ctx, x - 12, y, 24, 306 - y, 6, '#586577', '#89929c');
-    roundBox(ctx, x - 15, y - 2, 30, 8, 3, '#dba673');
-  }
-  shape(
-    ctx,
-    [
-      [pivotX, pivotY - 4],
-      [pivotX - 49, 306],
-      [pivotX + 49, 306],
-    ],
-    '#8d9caa',
-    '#596071',
-  );
-  ctx.save();
-  ctx.translate(pivotX, pivotY);
-  ctx.rotate(s.angle);
-  roundBox(ctx, -edge, -7, edge * 2, 14, 4, '#d4b98d', '#705d53');
-  for (let i = -6; i <= 6; i++)
-    line(ctx, (i * leverScale) / 10, -6, (i * leverScale) / 10, 2, '#645b5d', 2);
-  ctx.restore();
-  dot(ctx, pivotX, pivotY, 9, '#f6df97');
-  for (const [arm, m, color] of [
-    [-leftRadius, leftMass, '#a79bd0'],
-    [radius, p.mass, '#83d3bd'],
-  ]) {
-    const x = pivotX + leverScale * arm * Math.cos(s.angle),
-      y = pivotY + leverScale * arm * Math.sin(s.angle);
-    orb(ctx, x, y, 16 + 3 * m, color);
-    text(ctx, m + ' kg', x, y - 35, ink, 19);
-    arrow(ctx, x, y + 21, x, y + 21 + 9 * m, gold, 3);
-  }
-  text(
-    ctx,
-    t <= 0
-      ? 'מוכנה לשחרור'
-      : s.balanced
-        ? 'מאוזנת'
-        : s.stopped
-          ? s.initialTorque > 0
-            ? 'ימין למטה'
-            : 'שמאל למטה'
-          : s.initialTorque > 0
-            ? 'ימין יורד'
-            : 'שמאל יורד',
-    pivotX,
-    68,
-    t <= 0 ? ink : s.balanced ? mint : gold,
-    26,
-  );
-  text(ctx, 'שמאל · 30 ס״מ', 225, 354, '#d8c8ef', 21);
-  text(ctx, 'ימין · ' + p.arm + ' ס״מ', 560, 354, mint, 21);
-}
-function moveWeight(x, y) {
-  const dx = x * 800 - pivotX,
-    dy = y * 400 - pivotY;
-  if (dx < 18 || Math.abs(dy) > 72) return {};
-  const centimeters = Math.round((Math.hypot(dx, dy) / leverScale) * 10) * 10;
-  return { arm: clamp(centimeters, 10, 60) };
+function leverDrawing(ctx, params, t, view, showState = true) {
+  drawLeverYard(ctx, params, t, leverSample(params.mass, params.arm / 100, t), view, showState);
 }
 
 export const mechanicsScenes = [
@@ -630,7 +561,7 @@ export const mechanicsScenes = [
         return `שני הגלשנים במנוחה. מסת גלשן הניסוי ${p.mass} ק״ג, והכוח שנקבע להפעלה הוא ${p.force} ניוטון.`;
       const s = sledSample(p.force, p.mass, t),
         ref = sledSample(2, 2, t);
-      return `הניסוי עבר ${number(s.distance)} מ׳ והייחוס ${number(ref.distance)} מ׳. תאוצת הניסוי ${number(s.acceleration)} מ׳ לשנייה בריבוע.`;
+      return `הניסוי עבר ${number(s.distance)} מ׳ והייחוס ${number(ref.distance)} מ׳. תאוצת הניסוי ${number(s.acceleration)} מ׳ לשנייה בריבוע. זמן מהזינוק ${number(t)} שנ׳.`;
     },
     fact: {
       text: 'התאוצה היא הכוח השקול חלקי המסה. באותו כוח, מסה כפולה מקבלת חצי תאוצה.',
@@ -797,7 +728,7 @@ export const mechanicsScenes = [
       const s = rampSample(p.height, p.length, t);
       return (
         (s.atBottom ? 'צילום בתחתית. ' : '') +
-        `גובה ${number(s.height)} מ׳, מהירות ${number(s.speed)} מ׳ לשנייה. אנרגיית גובה ${number(s.potential)} ג׳ול, תנועה ${number(s.kinetic)} ג׳ול.`
+        `גובה ${number(s.height)} מ׳, מהירות ${number(s.speed)} מ׳ לשנייה. אנרגיית גובה ${number(s.potential)} ג׳ול, תנועה ${number(s.kinetic)} ג׳ול. זמן הגלישה ${number(Math.min(t, s.bottomTime))} שנ׳.`
       );
     },
     fact: {
@@ -878,8 +809,14 @@ export const mechanicsScenes = [
       },
     ],
     duration: 2,
-    draw: drawLever,
-    gesture: moveWeight,
+    createView: createLeverView,
+    draw: leverDrawing,
+    drawObservation(ctx, params, t, view) { leverDrawing(ctx, params, t, view, false); },
+    gesture(x, y, params, view, t = 0) {
+      const angle = t > 0 ? leverSample(params.mass, params.arm / 100, t).angle : 0;
+      return moveLeverWeight(x, y, params, view, angle);
+    },
+    freeTrial: { title:'לאזן את המטען', release:'שחררי את הקורה', feedback:leverFeedback },
     readout(p, t) {
       if (t <= 0)
         return `הקורה מוחזקת אופקית. משמאל 2 ק״ג ב־30 ס״מ, מימין ${p.mass} ק״ג ב־${p.arm} ס״מ.`;

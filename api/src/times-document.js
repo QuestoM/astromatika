@@ -20,18 +20,20 @@ function evidence(r) {
     list(r.stamps,16,time) && list(r.cert,3,time) && (r.setback === 0 || time(r.setback)) &&
     list(r.recent,8, a => Array.isArray(a) && a.length === 3 && time(a[0]) && prompt(a[1]) && count(a[2],5));
 }
+const answer = a => fields(a,['id','correct','fast','assisted']) && fact(a.id) && bool(a.correct) && bool(a.fast) && bool(a.assisted);
 function checkpoint(s) {
   return fields(s,['mode','row','current','promptId','phase','answers','helped','startedAt']) && rowMode(s) &&
     fact(s.current) && prompt(s.promptId) && ['question','feedback'].includes(s.phase) &&
-    bool(s.helped) && time(s.startedAt) && list(s.answers,6,a => fields(a,['id','correct','fast','assisted']) &&
-      fact(a.id) && bool(a.correct) && bool(a.fast) && bool(a.assisted));
+    bool(s.helped) && time(s.startedAt) && list(s.answers,6,answer);
 }
 function session(s) {
   if (!s || !time(s.at)) return false;
   if (s.closed === true) {
     const r = s.result;
-    return fields(s,['at','closed','result']) && fields(r,['mode','row','correct','fast','total','at']) &&
-      rowMode(r) && time(r.at) && r.total === 6 && count(r.correct,6) && count(r.fast,r.correct);
+    return fields(s,['at','closed','result']) && fields(r,['mode','row','correct','fast','total','at','answers']) &&
+      rowMode(r) && time(r.at) && r.total === 6 && count(r.correct,6) && count(r.fast,r.correct) &&
+      (r.answers === undefined || (list(r.answers,6,answer) && r.answers.length === r.total &&
+        r.answers.filter(a=>a.correct).length === r.correct && r.answers.filter(a=>a.fast).length === r.fast));
   }
   return fields(s,['at','draft']) && checkpoint(s.draft);
 }

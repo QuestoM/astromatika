@@ -1,5 +1,7 @@
 // Original bilingual scenes. The spelling used in each English line is the exact
 // headword so independent sentence practice can hide it without changing grammar.
+import { wordScenes } from './vocabulary-scenes.js';
+
 export const examples = Object.fromEntries(`
 hello|At the radio, Pip says hello to his new crew.|ליד מכשיר הקשר פיפ אומר שלום לצוות החדש שלו.
 goodbye|We wave goodbye as the train leaves.|אנחנו מנופפים לשלום כשהרכבת יוצאת.
@@ -610,4 +612,4 @@ false|The claim that every bird can fly is false because penguins cannot fly.|ה
 `.trim().split('\n').map(row => {
   const [word, sentence, translation] = row.split('|');
   return [word, [sentence, translation]];
-}));
+}).concat(Object.entries(wordScenes).map(([word, {sentence, translation}]) => [word, [sentence, translation]])));

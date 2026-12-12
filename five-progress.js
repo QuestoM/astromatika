@@ -172,7 +172,7 @@ export function fiveDraftWriter(game,level,mode,id) {
     // A stale live tab cannot edit over a different device's newer checkpoint.
     if (seen?.id === id && current?.id === id && later(seen,current) === current && canon(seen) !== canon(current))
       return Promise.resolve();
-    const snapshot = structuredClone(draft);
+    const snapshot = mode==='transfer' ? transferSnapshot(draft) : structuredClone(draft);
     delete snapshot.attemptId;
     if (seen?.id !== id || canon(seen.draft) !== canon(snapshot)) {
       const slot = {id,at:Math.max(Date.now(),num(seen?.at)+1),rev:(seen?.id === id ? num(seen.rev) : 0)+1,draft:snapshot};
@@ -245,12 +245,17 @@ async function update(game, level, mode, id, change) {
   return locks ? locks.request(fiveKey + ':' + actor, persist) : persist();
 }
 
+function transferSnapshot(draft) {
+  if (![0,1].includes(draft.index) || !['equation','answer'].includes(draft.step)) throw new TypeError('Invalid transfer checkpoint');
+  const {index, step, dial, inEquation, answerText} = draft;
+  const snapshot = {index, step};
+  if (Number.isInteger(dial) && Math.abs(dial)<=1000) snapshot.dial=dial;
+  if (inEquation === true && step==='equation') snapshot.inEquation=true;
+  if (typeof answerText==='string' && /^[+−–\d٠-٩۰-۹ -]{1,14}$/.test(answerText)) snapshot.answerText=answerText;
+  return snapshot;
+}
 export function saveFiveDraft(game, level, mode, attemptId, draft) {
   if (!draft || typeof draft !== 'object' || Array.isArray(draft)) throw new TypeError('Invalid five-unit checkpoint');
-  if (mode === 'transfer') {
-    if (![0,1].includes(draft.index) || !['equation','answer'].includes(draft.step)) throw new TypeError('Invalid transfer checkpoint');
-    draft = {index:draft.index, step:draft.step};
-  }
-  return update(game, level, mode, attemptId, {draft});
+  return update(game, level, mode, attemptId, {draft:mode === 'transfer' ? transferSnapshot(draft) : draft});
 }
 export const finishFive = (game, level, mode, attemptId, passed) => update(game, level, mode, attemptId, {passed:passed === true});

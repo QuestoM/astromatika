@@ -75,7 +75,17 @@ test('concurrent rows and completions keep individual checkpoints, fixed-size to
   const final=await finishTimes(id,result.recent[0]);
   assert.deepEqual(final.recent,result.recent);
   assert.equal(final.awarded,0);
-  const close=structuredClone(d.raw());const q=ask('5x2',start+day,'other');
+  const close=structuredClone(d.raw());
+  assert.equal(close.sessions[id].result.answers.length,6);
+  validateDoc('times',close);
+  const legacy=structuredClone(close); delete legacy.sessions[id].result.answers;
+  validateDoc('times',legacy);
+  assert.deepEqual(mergeTimesProgress(legacy,close),close);
+  assert.deepEqual(mergeTimesProgress(close,legacy),close);
+  const unsafe=structuredClone(close);
+  unsafe.sessions[id].result.answers[0].typed='000';
+  assert.throws(()=>validateDoc('times',unsafe));
+  const q=ask('5x2',start+day,'other');
   const other=receipt(run(3),q.startedAt,q);
   const merged=mergeTimesProgress(stale,other,close);
   assert.deepEqual(timesSummary(merged).drafts.map(d=>d.runId),[run(3)]);

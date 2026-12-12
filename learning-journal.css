@@ -1,0 +1,60 @@
+.st-journal {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(10px, 2.5vh, 24px);
+  height: 100%;
+}
+.st-journal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: clamp(16px, 3vw, 44px);
+  color: #fffaf0;
+  background: linear-gradient(90deg, #252345c7, #232345f5 68%), url(./assets/sky-gallery.webp) center 48% / cover;
+  border-radius: 20px;
+}
+.st-journal h1 {
+  margin: 0;
+  font-size: clamp(30px, 4vw, 58px);
+  line-height: 1.05;
+  letter-spacing: -.04em;
+}
+.st-journal-head p { max-width: 49ch; margin: .5em 0 0; line-height: 1.45; }
+.st-journal-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.st-journal-links a, .st-journal-browse {
+  display: inline-flex;
+  align-items: center;
+  gap: .4em;
+  min-height: 36px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+.st-journal-links a { padding: 3px 11px; border: 1px solid #e5daff82; border-radius: 9px; }
+.st-journal-links a:hover, .st-journal-links a:focus-visible { background: #e5daff24; }
+.st-journal-links b { color: #ffd989; }
+.st-journal-links .s-icon, .st-journal-browse .s-icon { width: 1.1em; height: 1.1em; }
+.st-journal-browse { margin-inline-start: auto; color: #504271; }
+.st-journal-browse:hover { text-decoration: underline; }
+.st-journal .st-grid:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) {
+  .st-journal .st-card:only-child { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .st-journal .st-card:only-child .st-card-copy { display: flex; flex-direction: column; padding: clamp(18px, 4vw, 62px); justify-content: center; }
+  .st-journal .st-card:only-child h3 { font-size: clamp(24px, 3.3vw, 48px); }
+  .st-journal .st-card:only-child p { font-size: clamp(16px, 1.6vw, 22px); }
+  .st-journal .st-card:only-child .st-card-footer {
+    margin-top: 16px; align-self: flex-start; min-height: 40px; gap: 15px; padding: 4px 12px;
+    border: 0; border-radius: 9px; background: var(--pale); color: #332841; font-size: 15px; font-weight: 600;
+  }
+}
+@media (max-height: 500px), (max-width: 520px) {
+  .st-journal { gap: 8px; }
+  .st-journal-head { padding: 10px 14px; gap: 6px; border-radius: 13px; }
+  .st-journal h1 { font-size: 25px; }
+  .st-journal-head p { font-size: 13px; margin-top: 3px; }
+  .st-journal-links { gap: 6px; }
+  .st-journal-links a, .st-journal-browse { min-height: 30px; font-size: 12px; }
+  .st-journal .st-heading h2 { font-size: 18px; }
+}
