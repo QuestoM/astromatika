@@ -105,7 +105,8 @@
     streak = 0,
     authBusy = false,
     scopeEpoch = 0,
-    leavingPage = false;
+    leavingPage = false,
+    pageHidden = false;
   const scope = () => user?.id || 'guest';
   const currentScope = (id, epoch) => !leavingPage && epoch === scopeEpoch && id === scope();
   const prefix = (id, k) => 'astromatika.profile.' + id + '.' + k;
@@ -768,8 +769,24 @@
     else if (state !== 'reauth') finishArrival().catch(() => {});
   }
   window.addEventListener('academy-panel-closed', accessChanged);
+  window.addEventListener('beforeunload', () => {
+    if (!onCloud || leavingPage) return;
+    // While a replacement document loads, WebKit still runs this document's
+    // timers but already rejects new foreground requests. Dirty envelopes
+    // remain available to pagehide and to the next authenticated document.
+    leavingPage = true;
+    progressRequest?.abort();
+    requestAnimationFrame(() => {
+      // A canceled navigation (including a download) lets this document paint
+      // again. A document that actually left must reverify on pageshow instead.
+      if (pageHidden || !leavingPage) return;
+      leavingPage = false;
+      retry();
+    });
+  });
   window.addEventListener('pageshow', e => {
     if (!e.persisted || !onCloud) return;
+    pageHidden = false;
     leavingPage = false;
     verifiedId = null;
     checkingSession = true;
@@ -780,6 +797,7 @@
   window.addEventListener('pagehide', () => {
     // WebKit can resume a pending GET while unloading. Its continuation must
     // leave dirty records to the keepalive flush and the next verified page.
+    pageHidden = true;
     leavingPage = true;
     scopeEpoch++;
     progressRequest?.abort();
@@ -794,7 +812,7 @@
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') retry();
-    else if (user && hasPending()) lastChance();
+    else if (!pageHidden && user && hasPending()) lastChance();
   });
   if (onCloud) {
     setInterval(() => {
