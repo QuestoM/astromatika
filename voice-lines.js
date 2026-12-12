@@ -5155,5 +5155,8 @@ window.AstroVoiceLines = Object.freeze({
   "five-transfer-graph-1-1-move": {"speaker":"kepler","text":"התחילי על הסימון שלוש. כשעוברים משלוש לארבע חוצים מרווח אחד. המשיכי עד שחצית חמישה מרווחים.","src":"./assets/guides/five-transfer-graph-1-1-move.02a2a6156caf97bb.mp3"},
   "five-transfer-graph-1-2-move": {"speaker":"kepler","text":"שתי קומות למטה מביאות אותך מקומה שתיים לקומת האפס. כמה קומות עוד צריך לרדת?","src":"./assets/guides/five-transfer-graph-1-2-move.f398416106a5d339.mp3"},
   "five-transfer-graph-2-1-move": {"speaker":"kepler","text":"חלקי את המסירה לשני קטעים. קודם הגיעי ממינוס שלוש לאפס, ואז מאפס לארבע. שני הקטעים פונים ימינה.","src":"./assets/guides/five-transfer-graph-2-1-move.b51c8f441230c205.mp3"},
-  "five-transfer-graph-2-2-move": {"speaker":"kepler","text":"שימי לב לכיוון. מנקודה ארבע עד אפס נעים בכיוון השלילי, וממשיכים עוד צעד באותו כיוון.","src":"./assets/guides/five-transfer-graph-2-2-move.8c82f037347db9c4.mp3"}
+  "five-transfer-graph-2-2-move": {"speaker":"kepler","text":"שימי לב לכיוון. מנקודה ארבע עד אפס נעים בכיוון השלילי, וממשיכים עוד צעד באותו כיוון.","src":"./assets/guides/five-transfer-graph-2-2-move.8c82f037347db9c4.mp3"},
+  "flight-catalogue": {"speaker":"kepler","text":"בא לך לפצח חידה, או דווקא לחקור? בחרי תחום ודרך משחק. דפדפי בין האיורים כדי לקבל הצצה. מצאת משחק שמסקרן אותך? לחצי על הכרטיס שלו.","src":"./assets/guides/flight-catalogue.ca871dd98a099485.mp3"},
+  "flight-orbital-atlas": {"speaker":"lyra","text":"בחרי עולם במפה או ברשימת העולמות. אחר כך בחרי משחק. תוכלי לראות מה כבר השלמת ולצאת לפעילות. כדי לחזור ליומן, לחצי על יומן הטיסה.","src":"./assets/guides/flight-orbital-atlas.a7e589ea190b4038.mp3"},
+  "flight-subject-chooser": {"speaker":"kepler","text":"בחרי תחום לפי הדמות או התמונה שלו. כדי לראות שוב משחקים מכל העולמות, בחרי בכל התחומים.","src":"./assets/guides/flight-subject-chooser.11303f3cdfefe97d.mp3"}
 });

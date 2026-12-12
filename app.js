@@ -1,14 +1,14 @@
 import { watchPostcards, resultPostcard, openPostcard } from './passport-cue.js';
 import './viewport.js';
 import './middot-context.js';
-import { tracks, catalogRoute } from './catalog.js';
+import { areas, tracks, catalogRoute } from './catalog.js';
 import { load, save, hasStorage } from './storage.js';
 import { icon } from './icons.js';
 import { knowledgeKey } from './knowledge-progress.js';
 import { fiveKey } from './five-progress.js';
 import { timesKey } from './times-progress.js';
 import { secretKey } from './secret-progress.js';
-import { home, areaView, library, logbook, passportView, gamePath, lastKey, fitDeck } from './views.js';
+import { home, areaView, library, journalEntries, logbook, passportView, gamePath, lastKey, fitDeck } from './views.js';
 
 const main = document.querySelector('#content');
 const styles = new Map();
@@ -57,7 +57,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    const version = {research:8, science:18, times:9, vocabulary:10, knowledge:12, 'five-road':11}[id] || 8;
+    const version = {research:8, science:18, times:9, vocabulary:10, knowledge:12, 'five-road':12}[id] || 8;
     link.href = './' + id + '.css?v=' + version;
     styles.set(id, ready);
     document.head.append(link);
@@ -73,7 +73,7 @@ async function render() {
     clearMounted(true);
     current = '';
     main.replaceChildren();
-    document.body.classList.remove('playing');
+    document.body.classList.remove('playing', 'flight-deck');
     return;
   }
   const hash = location.hash.slice(1) || 'home';
@@ -91,11 +91,13 @@ async function render() {
     return;
   }
   main.dataset.view = track ? 'game' : 'map';
+  document.body.classList.toggle('flight-deck', ['home', 'map', 'content', 'games', 'area', 'log'].includes(id));
   main.classList.toggle('fr-main', id === 'five');
   main.classList.toggle('kn-main', id === 'knowledge');
   main.classList.toggle('sc-main', track?.style === 'science');
   document.body.classList.toggle('playing', !!track);
-  const title = track?.title || area?.node.title || (id === 'passport' ? 'דרכון התגליות' : id === 'log' ? 'יומן הטיסה' : id === 'games' ? 'כל המשחקים' : 'מפת האקדמיה');
+  const atlasRoute = id === 'log' && hash.split('/')[1] === 'atlas';
+  const title = atlasRoute ? 'אטלס המסעות שלי' : track?.title || area?.node.title || (id === 'passport' ? 'דרכון התגליות' : id === 'log' ? 'יומן הטיסה' : id === 'games' ? 'כל המשחקים' : 'מפת האקדמיה');
   document.title = 'משחוק · ' + title;
   const headerContext = area ? hash.split('/')[1] : id;
   const lastTrack = load(lastKey).track;
@@ -113,7 +115,9 @@ async function render() {
     : null;
   document.querySelector('academy-header').setContext(headerContext, resume);
   const areaId = area?.area.id || track?.area || (['morse','typing'].includes(id) ? 'skills' : null);
-  const guideId = areaId ? 'area-' + areaId : ({ home:'workbench-home', map:'workbench-home', content:'workbench-home', games:'workbench-games' }[id] || id);
+  const entranceVoice = resume ? 'home' : 'workbench-home';
+  const lobbyVoices = {home:entranceVoice, map:entranceVoice, content:entranceVoice, games:'flight-catalogue'};
+  const guideId = atlasRoute ? 'flight-orbital-atlas' : areaId ? 'area-' + areaId : lobbyVoices[id] || id;
   const voice = window.AstroVoice;
   const guide = window.AstroVoiceLines?.[guideId];
   voice.setNarration({
@@ -181,6 +185,17 @@ async function render() {
       console.error('Station module failed to load', e);
       panel.innerHTML =
         '<div class="st-loading"><h2>המשחק לא נטען</h2><p>בדקי את החיבור ונסי שוב.</p><button type="button" data-retry>טעינה מחדש</button></div>';
+    }
+    main.removeAttribute('aria-busy');
+  } else if (atlasRoute) {
+    main.setAttribute('aria-busy', 'true');
+    try {
+      const { flightAtlas } = await import('./flight-atlas.js');
+      if (serial !== generation) return;
+      main.innerHTML = flightAtlas(areas, journalEntries(), lastTrack);
+    } catch {
+      if (serial !== generation) return;
+      main.innerHTML = '<div class="st-loading"><h1>האטלס לא נטען</h1><button type="button" data-retry>לטעון שוב</button><a href="#log">ליומן הטיסה</a></div>';
     }
     main.removeAttribute('aria-busy');
   } else if (id === 'log') main.innerHTML = logbook(...hash.split('/').slice(1));

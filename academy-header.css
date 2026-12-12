@@ -422,3 +422,77 @@ academy-voice button:is(:focus-visible,:hover) { outline: 2px solid #9369bd; out
   color: #493015; background: #ffe6aa; border: 1px solid #b58e47; pointer-events: none;
 }
 .crew-copy .ac-postcard { justify-content: center; padding-inline: 5px; }
+
+/* Shared navigation uses the same materials as the instruments on the flight deck. */
+:root {
+  --flight-ink: #142234;
+  --flight-deep: #0d1b29;
+  --flight-paper: #f8f3e8;
+  --flight-teal: #1e6564;
+  --flight-gold: #efbf70;
+}
+academy-header {
+  background: var(--flight-deep);
+  color: #fffaf0;
+  border-bottom: 1px solid #ac8754;
+}
+.ac-logo {
+  border-radius: 10px;
+  background: #243744;
+  box-shadow: inset 0 0 0 1px #d4b37c75;
+}
+.ac-brand:hover { color: #ffe3ad; }
+.ac-nav a {
+  position: relative;
+  color: #d8e2e1;
+  font-weight: 550;
+}
+.ac-nav a:is(:hover,[aria-current]) {
+  background: #253744;
+  color: #fff4db;
+}
+.ac-nav a[aria-current]::after {
+  position: absolute;
+  content: "";
+  inset-inline: 12px;
+  inset-block-end: 0;
+  height: 2px;
+  background: var(--flight-gold);
+}
+.ac-account, .ac-trigger, .ac-bar .av-play, .ac-bar .av-mute {
+  color: #f7f1e6;
+  border-color: #627175;
+  background: #213342;
+}
+.ac-bar .av-play img { background: #f3dba9; }
+.ac-account:hover, .ac-trigger:hover, .ac-trigger[aria-expanded="true"],
+.ac-bar :is(.av-play,.av-mute):hover {
+  color: #fff6da;
+  background: #384b52;
+  border-color: var(--flight-gold);
+}
+.ac-bar .av-mute[aria-pressed="true"] {
+  border-color: #f0ce8e;
+  background: #59452d;
+}
+.ac-bar .ac-menu {
+  color: var(--flight-ink);
+  border: 1px solid #d5c4a3;
+  background: var(--flight-paper);
+  box-shadow: 0 10px 32px #06131d33;
+}
+.ac-bar .ac-menu h2 { color: #615343; }
+.ac-bar .ac-menu :is(a,button) { background: transparent; color: var(--flight-ink); }
+.ac-bar .ac-menu :is(a,button):hover { background: #e7dec9; }
+.ac-bar :is(a,button):focus-visible { outline: 3px solid #ffd585; outline-offset: 2px; }
+.ac-bar .ac-menu :is(a,button):focus-visible { outline-color: #1e6564; outline-offset: -2px; }
+@media (max-width: 470px) {
+  .ac-nav a { padding-inline: 5px; }
+  .ac-nav [data-nav="games"] svg { display: none; }
+}
+@media (max-width: 380px) {
+  .ac-brand > span:last-child { display: none; }
+}
+@media (forced-colors: active) {
+  .ac-nav a[aria-current] { outline: 1px solid currentColor; }
+}

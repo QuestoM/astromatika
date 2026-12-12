@@ -2,6 +2,7 @@
 (() => {
   const drawings = {
     map: '<circle cx="12" cy="12" r="6.6"/><ellipse cx="12" cy="12" rx="10.8" ry="3.7" transform="rotate(-30 12 12)"/>',
+    games: '<path d="M8.3 6.5h7.4c2.6 0 3.7 2.2 4.4 5l1 4.8c.4 2-1.7 3.5-3.2 2.1l-3-2.9H9.1l-3 2.9c-1.5 1.4-3.6-.1-3.2-2.1l1-4.8c.7-2.8 1.8-5 4.4-5Z"/><path d="M8.2 9.3v4.2m-2.1-2.1h4.2"/><circle cx="15.4" cy="11.7" r=".65"/><circle cx="17.4" cy="9.8" r=".65"/>',
     log: '<path d="M5 4h13.5v16H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1ZM4 17h14M8 4v13M11 8h4"/>',
     down: '<path d="m6 9 6 6 6-6"/>',
   };
@@ -30,6 +31,9 @@
         '<span class="ac-wide">מפת האקדמיה</span><span class="ac-short">מפה</span></a>' +
         '<a href="' +
         local +
+        '#games" data-nav="games" aria-label="ספריית המשחקים">' +
+        icon('games') + '<span class="ac-wide">המשחקים</span><span class="ac-short">משחקים</span></a>' +
+        '<a href="' + local +
         '#log" data-nav="log" aria-label="יומן הטיסה">' +
         icon('log') +
         '<span class="ac-wide">יומן הטיסה</span><span class="ac-short">יומן</span></a></nav>' +

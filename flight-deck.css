@@ -1,0 +1,111 @@
+/* The lobby is a paper chart set into a dark instrument case.
+   Keep the background quiet around working controls and illustrated covers. */
+.flight-deck {
+  color: var(--flight-ink);
+  background-color: #f2eee4;
+  background-image:
+    radial-gradient(ellipse at 94% 0%, #fff9ec 0%, transparent 53%),
+    linear-gradient(114deg, #e7e6dd, #f4f0e7 56%, #efe9da);
+}
+.flight-deck .station-footer { border-color: #c9c4b6; color: #4d5b5d; }
+.flight-deck .station-footer a { color: #334f53; }
+.flight-deck .st-crumbs { color: #485955; }
+.flight-deck main :is(button, a, select):focus-visible {
+  outline: 3px solid #13818a;
+  outline-offset: 2px;
+}
+.flight-deck :is(.home-stage, .st-journal-head, .st-hero, .as-sky) :is(a,button):focus-visible {
+  outline-color: #ffe098;
+}
+.st-journal {
+  container: journal / size;
+  grid-template-rows: minmax(138px, .8fr) minmax(0, 1.2fr);
+}
+.st-journal-head {
+  display: grid;
+  grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  overflow: clip;
+  padding: 0;
+  border: 1px solid #9e8761;
+  border-radius: 15px;
+  background: #142936;
+  box-shadow: 0 5px 17px #16262e20;
+}
+.st-journal-intro {
+  align-self: center;
+  padding: clamp(12px, min(3.5cqw, 3.5cqh), 40px);
+}
+.st-journal-head h1 { color: #fff4d7; }
+.st-journal-head p { color: #e5e9de; }
+.st-journal-links { align-items: center; margin-block-start: clamp(9px, 2cqh, 18px); }
+.st-journal-links a {
+  min-height: 34px;
+  background: #1b3640;
+  border-color: #97a99c;
+  color: #fff7e6;
+}
+.st-atlas-link {
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: clamp(10px, 2.3cqw, 28px);
+  color: #142234;
+  text-decoration: none;
+  background: linear-gradient(90deg, #101c2133, transparent 50%, #142936 100%),
+    url('./assets/field-atlas/cabinet-night.webp') 28% 53% / cover;
+}
+.st-atlas-link span {
+  display: inline-flex;
+  align-items: center;
+  gap: .5em;
+  min-height: 39px;
+  padding: 5px 13px;
+  border-radius: 8px;
+  background: #f6ce84;
+  border: 1px solid #ffe3a5;
+  box-shadow: inset 0 -2px #c39352, 0 3px 8px #1319104d;
+  font-weight: 700;
+}
+.st-atlas-link:hover span { background: #ffdfa7; }
+.st-journal-head .st-atlas-link:focus-visible { outline-offset: -5px; outline-color: #ffd585; }
+.st-journal-head .s-icon { width: 17px; height: 17px; }
+.st-journal .st-heading { color: var(--flight-ink); }
+.st-journal-browse { color: #1c5d60; }
+.st-journal .st-card { border-color: #bcb7a6; background: #fffbef; }
+@container journal (max-width: 560px) {
+  .st-journal-head { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); }
+  .st-journal-intro { padding: 10px; }
+  .st-journal-links { gap: 4px; margin-block-start: 6px; }
+  .st-journal-links a { min-height: 27px; padding: 2px 7px; font-size: 12px; }
+  .st-atlas-link { padding: 6px; background-position: 21% 48%; }
+  .st-atlas-link span { gap: 4px; padding: 3px 5px; font-size: 13px; min-height: 33px; }
+  .st-atlas-link .s-icon:last-child { display: none; }
+}
+@container journal (max-height: 350px) {
+  .st-journal-head h1 { font-size: 21px; }
+  .st-journal-head p { font-size: 12px; margin-top: 2px; line-height: 1.25; }
+  .st-journal-intro { padding: 5px 10px; }
+  .st-journal-links { margin-block-start: 3px; gap: 4px; }
+  .st-journal-links a { min-height: 22px; padding: 2px 5px; font-size: 12px; }
+}
+@media (max-width: 560px) {
+  .st-journal { grid-template-rows: minmax(154px, .72fr) minmax(0, 1.28fr); }
+}
+@media (max-height: 440px) and (min-aspect-ratio: 6/5) {
+  .st-journal { grid-template-rows: minmax(94px, .65fr) minmax(0, 1.35fr); gap: 4px; }
+}
+@container journal (max-width: 430px) {
+  .st-journal-head {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(34px, 1fr);
+  }
+  .st-journal-intro { align-self: start; padding: 7px 12px; }
+  .st-journal-head h1 { font-size: 23px; }
+  .st-journal-head p { font-size: 13px; margin: 3px 0 0; line-height: 1.33; }
+  .st-journal-links { flex-wrap: nowrap; margin-top: 5px; }
+  .st-atlas-link { padding: 3px 10px; align-items: center; background-position: 24% 54%; }
+}

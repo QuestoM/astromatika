@@ -11,7 +11,7 @@ html[data-academy-entry]:not([data-academy-access='open']) .aa-entry-screen {
   gap: .65rem;
   padding: 18px;
   color: #fff;
-  background: linear-gradient(#111b36aa, #0d1732e8), url('./assets/bridge.webp') center / cover #182441;
+  background: linear-gradient(110deg, #12202b22, #10223290 76%), url('./assets/field-atlas/cabinet-night.webp') 36% 55% / cover #142433;
   text-align: center;
   font: 500 16px/1.4 Rubik, Arial, sans-serif;
 }
@@ -22,3 +22,21 @@ html[data-academy-entry]:not([data-academy-access='open']) .aa-entry-screen {
   border-radius: 9px; color: #30233b; background: #ffe0b9; cursor: pointer;
 }
 .aa-entry-screen [hidden] { display: none; }
+
+html[data-academy-entry]:not([data-academy-access='open']) .aa-dialog {
+  color: #172938;
+  border-color: #c6ac79;
+  background: #fffaf0;
+  box-shadow: 0 18px 75px #08182266;
+}
+html[data-academy-entry]:not([data-academy-access='open']) .aa-dialog::backdrop {
+  background-color: #0b192b61;
+}
+html[data-academy-entry]:not([data-academy-access='open']) .aa-dialog .aa-primary {
+  color: #152a34;
+  border-color: #be9457;
+  background: #f4cc84;
+}
+html[data-academy-entry]:not([data-academy-access='open']) .aa-dialog input[type='checkbox'] {
+  accent-color: #1e6564;
+}

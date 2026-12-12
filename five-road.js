@@ -4,15 +4,18 @@ import { fiveLevelCount, fiveTaskKey, finishFive, newFiveAttempt, readFive, five
 
 const games = new Map(fiveGames.map(game => [game.id, game]));
 const images = {
-  linear:'mechanics-bench', balance:'physics-lab', graph:'research-voyage',
-  scale:'knowledge/invention', chance:'supply-depot', growth:'knowledge/patterns',
+  linear:'linear-race', balance:'balance-crates', graph:'graph-beacons',
+  scale:'scale-courtyard', chance:'chance-spinners', growth:'growth-mosaic',
 };
 const previews = {
   linear:'איזו נסיעה תעלה פחות כשהדרך מתארכת?', balance:'כמה שוקלת קופסה סגורה?',
   graph:'איך מוצאים כתובת בעזרת שני מספרים?', scale:'אם מכפילים אורך של דגם, מה קורה לשטח?',
   chance:'איך משנים את הסיכוי לשלוף כוכב מהשק?', growth:'כמה אריחים נצטרך לדגם הבא?',
 };
-const art = game => './assets/' + images[game.id] + '.webp';
+const art = game => './assets/field-atlas/' + images[game.id] + '.webp';
+// Wide chapter headers crop much more vertically than the illustrated cards.
+const heroArt = game => '--fr-art:url(' + art(game) + ')' +
+  (game.id === 'linear' ? ';--fr-focus:19%' : '');
 const link = (href, copy, cls = 'fr-link') => '<a class="' + cls + '" href="' + href + '">' + copy + '</a>';
 const gameHref = id => '#five/' + id;
 
@@ -108,7 +111,7 @@ export function mountFiveRoad(root, api) {
       next.mode === 'placement' ? 'אתגר קפיצה' : next.screen === 'transfer' ? 'משימה מהחיים' : next.game.levels[next.level].title;
     const play = '<a class="fr-primary fr-play" data-fr-play href="' + next.href + '">' +
       '<b aria-hidden="true">▶︎</b><span><strong>' + action + ' · ' + next.game.title + '</strong><small>' + detail + '</small></span></a>';
-    return '<div class="fr-road fr-map" data-fr-screen="map"><header class="fr-map-head" style="--fr-art:url(' + art(next.game) + ')"><div>' +
+    return '<div class="fr-road fr-map" data-fr-screen="map"><header class="fr-map-head" style="' + heroArt(next.game) + '"><div>' +
       '<h1 tabindex="-1">הדרך ל־5 יחידות</h1><p>' + previews[next.game.id] + '</p></div>' +
       '<div class="fr-map-tools">' + play + summary + '</div></header>' +
       '<section class="fr-destinations" aria-labelledby="fr-routes"><div class="fr-section-head"><h2 id="fr-routes">בחרי משחק</h2>' + pages +
@@ -136,8 +139,8 @@ export function mountFiveRoad(root, api) {
         (i + 1) + '">' + (i + 1) + '</span><span><strong>' + level.title + '</strong><small>' + status +
         '</small></span><b aria-hidden="true">' + (i === suggested ? '▶︎' : '←') + '</b></a>';
     }).join('');
-    return '<div class="fr-road fr-detail" data-fr-screen="levels"><header class="fr-game-head" style="--fr-art:url(' +
-      art(game) + ')"><div><h1 tabindex="-1">' + game.title + '</h1><p>' + previews[game.id] +
+    return '<div class="fr-road fr-detail" data-fr-screen="levels"><header class="fr-game-head" style="' +
+      heroArt(game) + '"><div><h1 tabindex="-1">' + game.title + '</h1><p>' + previews[game.id] +
       '</p></div></header><section class="fr-detail-body"><div class="fr-section-head"><h2>'+ (fieldMode?'חידות מהחיים':'בחרי שלב') +'</h2>' +
       link(gameHref(game.id) + '/free','התנסות חופשית','fr-free') + '</div><div class="fr-levels">' + rows +
       '</div><p class="fr-rule">'+(fieldMode?'שני את הדגם, בחרי משוואה וגלי איזה מספר פותר אותה.':'שתי תשובות נכונות מתוך שלוש פותחות את השלב הבא. אפשר גם לקפוץ לשלב מתקדם.')+'</p></section>' +
@@ -150,8 +153,8 @@ export function mountFiveRoad(root, api) {
 
   function jumpView(game, level) {
     const draft = progress.drafts[fiveTaskKey(game.id, level - 1, 'placement')];
-    return '<div class="fr-road fr-jump" data-fr-screen="jump"><header class="fr-game-head" style="--fr-art:url(' +
-      art(game) + ')"><div><small>' + game.title + '</small><h1 tabindex="-1">קפיצה לשלב ' + (level + 1) +
+    return '<div class="fr-road fr-jump" data-fr-screen="jump"><header class="fr-game-head" style="' +
+      heroArt(game) + '"><div><small>' + game.title + '</small><h1 tabindex="-1">קפיצה לשלב ' + (level + 1) +
       '</h1><p>' + game.levels[level].title + '</p></div></header><section class="fr-jump-body"><h2>כבר פגשת את הרעיון?</h2>' +
       '<p>נסי שלוש משימות בנושא ״' + game.levels[level - 1].title + '״. שתי תשובות עצמאיות נכונות יפתחו לך את שלב ' +
       (level + 1) + ' ואת הדרך אליו.</p><p>כל השלבים והכוכבים שכבר השגת נשמרים, ואפשר לנסות שוב.</p>' +

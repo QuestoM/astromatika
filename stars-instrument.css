@@ -1,0 +1,209 @@
+/* An optical mount with a raised, knurled brass rim. The partial arc and
+   pointer share the same angle and scale, while the chart keeps its proportions. */
+.as-overview .as-observatory {
+  --as-brass: #ecc784;
+  display: grid;
+  grid-template-columns: minmax(0,.90fr) minmax(0,1.1fr);
+  justify-items: center;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(15px,2.5vw,38px);
+  gap: clamp(8px,2.4vw,36px);
+  border: 1px solid #907955;
+  color: #fff7df;
+  background: linear-gradient(270deg,#102435f7 5%,#102237ec 37%,#0d1e2e64 70%,#0e20316b),
+              linear-gradient(0deg,#1023319e,transparent 45%), url('./assets/sky-gallery.webp') 18% 44% / cover;
+  box-shadow: inset 0 0 0 4px #e5cd8d15, inset 0 -6px 0 #06152499;
+  container-type: size;
+}
+.as-observatory-copy { justify-self: start; min-width: 0; margin-inline-start: 5%; }
+.as-observatory .as-balance {
+  margin: .26em 0 .48em;
+  font-size: clamp(16px,1.7vw,25px);
+  gap: .33em;
+  color: #f9db9c;
+}
+.as-observatory .as-balance bdi {
+  font-size: clamp(34px,min(5vw,8dvh),80px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.as-observatory .as-target { width: fit-content; border-inline-start: 2px solid #c4a979; padding-inline-start: 13px; }
+.as-observatory .as-target > span { color: #c9d6dc; }
+.as-observatory .as-target h2 { color: #fff4d4; margin-block: 2px 5px; }
+.as-observatory .as-target strong { font-weight: 600; }
+.as-observatory .as-target progress { position: absolute; width: 1px; height: 1px; margin: -1px; clip-path: inset(50%); }
+.as-telescope {
+  --diameter: clamp(125px,min(42cqw,74cqh),480px);
+  position: relative;
+  width: calc(var(--diameter) + 28px);
+  max-width: 100%;
+  height: calc(var(--diameter) + 34px);
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  isolation: isolate;
+  text-decoration: none;
+  color: #34271c;
+  -webkit-tap-highlight-color: transparent;
+}
+.as-optic {
+  position: relative;
+  display: block;
+  width: var(--diameter);
+  aspect-ratio: 1;
+  max-width: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 32% 19%,#fff1bd44,transparent 52%),
+    conic-gradient(from 135deg,#5b482f,#ad9257 16%,#e8c179 26%,#746341 41%,#e9d7a0 56%,#7c5c30 72%,#a88a50 88%,#5b482f);
+  transform: perspective(760px) rotateX(9deg) rotateY(-7deg);
+  box-shadow: inset 0 0 0 1px #f4d697, inset 0 -3px 0 #826e48,
+              1px 2px #594831, 2px 4px #75603e, 3px 6px #463920, 4px 9px #5d4a31,
+              5px 12px #322d26, 6px 15px #181e22, 10px 22px 16px #0008;
+  transition: transform .24s ease;
+}
+.as-graduations, .as-measure, .as-glass, .as-needle, .as-scale-start, .as-scale-end { position:absolute; }
+.as-graduations {
+  inset: 3.2%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 225deg,#f2ddad 0 .65deg,transparent .75deg 4.5deg),
+              radial-gradient(ellipse,#343d40,#514c3a);
+  box-shadow: inset 0 0 0 1px #5d4e32, 0 0 0 1px #f0daa5;
+}
+.as-measure {
+  inset: 7.4%;
+  border-radius: 50%;
+  border: 1px solid #c5a26a;
+  background: conic-gradient(from 225deg,#9ae8c8 0deg var(--as-arc),#283f47 var(--as-arc) 270deg,#354047 270deg 360deg);
+}
+.as-glass {
+  inset: 11.7%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #16263e;
+  box-shadow: 0 0 0 2px #3b433c, 0 0 0 3px #c2a066, inset 3px 5px 14px #070d1799;
+}
+.as-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(152deg,#b1f4e72e,transparent 38% 65%,#63858920);
+  box-shadow: inset 0 4px 11px #04090f80;
+}
+.as-optic-chart { width: 85%; height: auto; max-height: 70%; object-fit: contain; }
+.as-iris {
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #515d63;
+  background:
+    radial-gradient(circle,#192830 0 7%,#0c1820 8% 13%,transparent 14% 63%,#162631 64%),
+    repeating-conic-gradient(from 8deg,#40505a 0deg,#283c48 41deg,#59646a 42deg,#22323d 45deg);
+  box-shadow: 0 0 0 4px #172932, 0 0 0 5px #7d807178;
+}
+.as-needle {
+  inset: 0;
+  z-index: 1;
+  transform: rotate(calc(225deg + var(--as-arc)));
+  pointer-events: none;
+}
+.as-needle::before {
+  content: "";
+  position:absolute;
+  left: 48.2%;
+  top: 3.2%;
+  width: 3.6%;
+  height: 8%;
+  background: linear-gradient(90deg,#8d5327,#ffe4a0 48%,#d5a354);
+  clip-path: polygon(0 0,100% 0,50% 100%);
+}
+.as-scale-start, .as-scale-end {
+  bottom: 10%;
+  z-index: 1;
+  padding: 0 .22em;
+  color: #fff0c3;
+  background: #283a3d;
+  border-radius: 3px;
+  font-size: clamp(10px,calc(var(--diameter) / 22),19px);
+  font-weight: 750;
+  direction: ltr;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.as-scale-start { left: 15%; }
+.as-scale-end { right: 15%; }
+.as-mount {
+  position: absolute;
+  inset: 69% 11% 1%;
+  z-index: -1;
+  border-radius: 18% 18% 11% 11%;
+  border: 1px solid #aa945f;
+  transform: perspective(330px) rotateX(29deg);
+  background: linear-gradient(100deg,#253739,#536261 11%,#24383a 29%,#263c3e 67%,#67746c 91%,#344646);
+  box-shadow: inset 0 -5px #a38959, 0 5px #493b2b, 0 8px #162329, 0 12px 17px #020f17a8;
+}
+.as-plate {
+  position: absolute;
+  bottom: 3px;
+  max-width: 97%;
+  text-align: center;
+  padding: 5px 13px;
+  background: linear-gradient(#f0d19a,#d8b878);
+  box-shadow: inset 0 0 0 1px #e9d49e, 0 1px 0 2px #675b40, 0 4px 8px #162020b3;
+  border-radius: 5px;
+  font-weight: 750;
+  line-height: 1.1;
+}
+.as-plate i { font-style: normal; }
+@media (hover: hover) {
+  .as-telescope:hover .as-optic { transform: perspective(760px) rotateX(4deg) rotateY(-1deg); }
+  .as-telescope:hover .as-plate { background: #ffe9ae; }
+}
+.as-telescope:focus-visible { outline: 3px solid white; outline-offset: 4px; border-radius: 18px; }
+.as-overview .as-suggestion { background: #f5ebd8; border: 1px solid #c6b596; }
+.as-overview .as-tabs a, .as-overview .as-suggestion .as-link { color:#2b4b50; border-color:#b4b7a5; background:#fffaf0; }
+@media (max-width: 650px) and (orientation: portrait) {
+  .as-overview .as-observatory { grid-template-columns:1fr; grid-template-rows: auto minmax(0,1fr); gap:8px; padding:12px; }
+  .as-observatory-copy { justify-self: stretch; display:grid; grid-template-columns: 1fr 1fr; align-items:center; margin:0; gap:4px 8px; padding:7px 9px; border-radius:8px; background:#0c1f30d9; }
+  .as-observatory-copy h1 { grid-column:1/-1; font-size:clamp(22px,6vw,33px); }
+  .as-observatory .as-balance { margin:0; font-size:14px; flex-wrap:wrap; gap:3px; }
+  .as-observatory .as-balance bdi {font-size:clamp(24px,7vw,39px);}
+  .as-observatory .as-target {padding-inline-start:8px;}
+  .as-observatory .as-target > span, .as-observatory .as-target strong {font-size:12px;}
+  .as-observatory .as-target h2 {font-size:17px; margin:0;}
+  .as-telescope {--diameter:clamp(84px,min(65cqw,calc(84cqh - 75px)),290px); align-self:center;height:calc(var(--diameter) + 24px);}
+  .as-plate {font-size:12px; padding:4px 8px;bottom:0;}
+}
+@media (max-width: 650px) and (max-height: 600px) and (orientation: portrait) {
+  .as-overview .as-observatory {grid-template-columns:1.1fr 1fr;grid-template-rows:minmax(0,1fr);padding:7px;gap:5px;}
+  .as-observatory-copy {display:block;padding:4px 6px; background:#0c1f30ca;}
+  .as-observatory-copy h1 {font-size:18px;}
+  .as-observatory .as-balance {margin:3px 0;font-size:12px;}
+  .as-observatory .as-target {padding-inline-start:4px;}
+  .as-observatory .as-target h2 {font-size:15px;}
+  .as-observatory .as-target strong, .as-observatory .as-target > span {font-size:11px;}
+  .as-telescope {--diameter:clamp(65px,min(38cqw,calc(93cqh - 40px)),160px);height:calc(var(--diameter) + 26px);}
+  .as-plate {font-size:10px; padding:4px; bottom:0;}
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .as-overview .as-observatory { grid-template-columns:1fr 1fr; padding:6px 10px; gap:2px; }
+  .as-observatory-copy {margin:0;}
+  .as-observatory-copy h1 {font-size:clamp(15px,3vw,24px);}
+  .as-observatory .as-balance {margin:2px 0;font-size:12px;}
+  .as-observatory .as-balance bdi {font-size:22px;}
+  .as-observatory .as-target {padding-inline-start:6px;}
+  .as-observatory .as-target > span, .as-observatory .as-target strong {font-size:11px;}
+  .as-observatory .as-target h2 {font-size:14px; margin:0;}
+  .as-telescope {--diameter:clamp(70px,min(41cqw,56cqh),145px);height:calc(var(--diameter) + 22px);}
+  .as-plate {font-size:10px; padding:4px;}
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-telescope .as-optic, .as-telescope:hover .as-optic {transition:none; transform:perspective(760px) rotateX(6deg) rotateY(-4deg);}
+}
