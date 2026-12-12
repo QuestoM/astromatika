@@ -37,13 +37,13 @@ export async function checkInstruments(browser, base) {
       const face = panel.locator('.pal-actor-face');
       await face.evaluate((el) => el.decode());
       if (speaker === 'nitza') {
-        // Drag the weight itself from the first drilled hole to the third.
+        // Both dolls start at the ends. Slide the blue doll in by one seat.
         const bounds = await canvas.boundingBox();
         const x = (world) => bounds.x + (bounds.width * world) / 640;
         const y = bounds.y + (bounds.height * 112) / 235;
-        await page.mouse.move(x(444), y);
+        await page.mouse.move(x(574), y);
         await page.mouse.down();
-        await page.mouse.move(x(500), y, { steps: 4 });
+        await page.mouse.move(x(526), y, { steps: 4 });
         await page.mouse.up();
         assert.equal(await panel.getByRole('slider').inputValue(), '2');
       } else if (speaker === 'luma') {
@@ -80,6 +80,39 @@ export async function checkInstruments(browser, base) {
         }
         assert.match(await panel.locator('output').innerText(), /starfruit/);
       }
+      const next = panel.locator('.pal-next');
+      await next.click();
+      if (speaker === 'nitza') {
+        const seat = panel.getByRole('slider');
+        await seat.press('Home');
+        assert.equal(await next.isVisible(), false);
+        await seat.press('ArrowRight');
+        assert.equal(await panel.getAttribute('data-pal-line'), 'encounter-nitza-half');
+        await next.click();
+        assert.equal(await seat.inputValue(), '0');
+        await seat.press('ArrowRight');
+        assert.equal(await panel.locator('.pal-lab').getAttribute('href'), '#physics/lever-balance');
+        assert.match(await panel.locator('output').innerText(), /מאוזנת/);
+      } else if (speaker === 'roni') {
+        await panel.locator('.pal-send').click();
+      } else if (speaker === 'pip') {
+        await panel.getByRole('button', { name: 'FISH', exact: true }).tap();
+        assert.equal(await next.isVisible(), false);
+        await panel.getByRole('button', { name: 'LIGHT', exact: true }).tap();
+        assert.match(await panel.locator('output').innerText(), /starlight/);
+      } else {
+        const input = panel.getByRole('slider');
+        await input.press('Home');
+        if (speaker !== 'lyra') {
+          await input.press('ArrowRight');
+          await input.press('ArrowRight');
+        }
+      }
+      const result = {kepler:'twice', nitza:'solved', roni:'back', lyra:'finger', luma:'marked', pip:'skyline'}[speaker];
+      assert.equal(await panel.getAttribute('data-pal-line'), 'encounter-' + speaker + '-' + result);
+      assert.equal(await panel.locator('.pal-directions').innerText(), record[result]);
+      assert.ok(await panel.evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1),
+        'the full follow-up fits for ' + speaker);
       if (process.env.CREW_SCREENSHOTS)
         await panel.screenshot({ path: process.env.CREW_SCREENSHOTS + '/' + speaker + '.png' });
       await panel.getByRole('button', { name: 'סגירת השיחה' }).click();
@@ -90,6 +123,24 @@ export async function checkInstruments(browser, base) {
         await page.evaluate(() => window.AstroAccounts.load('astromatika.secrets.v1')?.found?.length ?? 0),
         0
       );
+      if (speaker === 'nitza') {
+        // Regression: the journey action must show actual progress for this
+        // station, not one of the character's collectible stories.
+        await page.goto(base + '#physics/map/1/thermal-particles');
+        const talk = page.locator('.voy-guide .pal-name');
+        await talk.press('Enter');
+        const dialog = page.locator('dialog.pal-dialog[open]');
+        await dialog.locator('.pal-progress').click();
+        assert.equal(await dialog.locator('.pal-tally').innerText(), '0 מתוך 30 חותמי חקר');
+        assert.match(await dialog.locator('.pal-milestone').innerText(), /חותם אחד/);
+        const destination = dialog.locator('.pal-itinerary .pal-next');
+        const launch = page.locator('[data-journey-launch]');
+        assert.match(await destination.innerText(), /תא החלקיקים/);
+        assert.equal(await destination.getAttribute('href'), await launch.getAttribute('href'));
+        await destination.click();
+        await page.waitForURL('**/#physics/thermal-particles*');
+        await dialog.waitFor({state:'detached'});
+      }
     } finally {
       await page.close();
     }

@@ -18,42 +18,113 @@
 .vw-actions,.vw-filters,.vw-settings,.vw-app form {display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;}
 .vw-settings {align-items:end;}
 .vw-actions {flex-shrink:0;}
+.vw-actions .vw-experiment {display:inline-flex;gap:7px;align-items:center;padding:7px 13px;background:#175453;color:#fff;border:1px solid #184548;border-radius:8px;font-weight:700;font-size:clamp(14px,1.8cqw,19px);line-height:1.25;text-decoration:none;}
+.vw-actions .vw-experiment:hover {background:#286761;}
 .vw-app label {display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;}
 .vw-app form label {flex:1;}
 .vw-app form input {flex:1;width:7em;}
-/* The open atlas has one playable spread and a small index of optional tools. */
-.vw-app[data-view=home] .vw-body { max-width:none; padding:0; }
-.vw-atlas { height:100%; min-height:0; display:grid; grid-template-rows:minmax(0,1fr) auto; }
-.vw-atlas-cover { position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:center;
-  padding:clamp(14px,5cqw,70px); color:#fff8ec;
-  background:linear-gradient(270deg,#292542fc 5%,#302b46eb 44%,#28213c42 83%),url('./assets/area-english.webp') center 47%/cover #292541; }
-.vw-atlas-copy { position:relative; z-index:1; width:63%; max-width:540px; }
-.vw-atlas-copy h2 { font-size:clamp(24px,min(5.4cqw,10cqh),64px); line-height:1.06; margin:0; text-wrap:balance; }
-.vw-atlas-copy p { max-width:32ch; font-size:clamp(15px,1.9cqw,22px); line-height:1.45; margin:.65em 0 1em; }
-.vw-atlas-copy small { display:block; margin-block-end:.5em; font-weight:650; color:#ffe6bd; }
-.vw-app .vw-atlas-cover button { min-height:40px; padding:.55em 1em; border-radius:12px; }
-.vw-atlas-pip { position:absolute; inset-inline-end:3%; bottom:0; width:38%; height:88%; object-fit:contain; object-position:center bottom; filter:drop-shadow(0 6px 12px #211a4099); }
-.vw-atlas-shelf { display:flex; align-items:stretch; background:#f8f0df; border-top:3px solid #c3a777; }
-.vw-app .vw-atlas-shelf button { display:flex; align-items:center; gap:clamp(4px,1.1cqw,13px); flex:1; min-width:0; padding:clamp(8px,2cqh,22px) clamp(5px,1.4cqw,16px); text-align:start; border:0; border-inline-end:1px solid #d4c5aa; border-radius:0; background:transparent; }
-.vw-app .vw-atlas-shelf button:last-child { border-inline-end:none; }
-.vw-app .vw-atlas-shelf button:hover { background:#efe2c8; }
-.vw-atlas-shelf .s-icon { flex-shrink:0; width:clamp(19px,2.5cqw,30px); height:auto; color:#705a7c; }
-.vw-atlas-shelf strong,.vw-atlas-shelf small { display:block; line-height:1.2; }
-.vw-atlas-shelf strong { font-size:clamp(12px,1.55cqw,18px); }
-.vw-atlas-shelf small { font-size:clamp(12px,1.25cqw,16px); color:#595361; margin-block-start:.25em; }
-@container wordAtlas (max-width:520px) {
-  .vw-atlas-copy { width:70%; }
-  .vw-atlas-cover { padding:12px; }
-  .vw-atlas-copy p { font-size:14px; }
-  .vw-app .vw-atlas-shelf button { flex-direction:column; align-items:flex-start; gap:5px; }
-  .vw-atlas-shelf small { display:none; }
+/* A numbered walk through three districts. The native controls remain
+   focusable over the same locations as the painted landmarks. */
+.vw-app[data-view=home] .vw-body {max-width:none; padding:0;}
+.vw-atlas {display:grid; height:100%; min-height:0; grid-template-rows:auto minmax(0,1fr) auto;}
+.vw-app:is([data-view=home],[data-city]) {background:#103c40; color:#fff8e7; border-color:#153937;}
+.vw-app:is([data-view=home],[data-city]) header {background:#102d35;}
+.vw-app[data-view=home] header {padding-block:clamp(6px,1.4cqh,14px);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px;}
+.vw-written-count {color:#ffd581;font-size:clamp(12px,1.5cqw,19px);}
+.vw-app[data-view=home] h1 {font-size:clamp(18px,2.4cqw,28px);}
+.vw-districts {display:flex; background:#102d35; gap:3px; padding-inline:clamp(5px,1.2cqw,16px);}
+.vw-districts button {
+  color:#f6efdf; padding:clamp(6px,1.6cqh,14px) 12px; background:none; border:none; border-radius:10px 10px 0 0;
+  min-height:36px; font-weight:600; flex:1;
 }
-@container wordAtlas (max-height:280px) {
-  .vw-atlas-cover { padding:8px 16px; }
-  .vw-atlas-copy p { font-size:14px; margin:.3em 0 .45em; }
-  .vw-atlas-copy small { margin:0; }
-  .vw-app .vw-atlas-cover button { min-height:33px; }
-  .vw-atlas-shelf small { display:none; }
+.vw-districts button:hover {background:#23464c;}
+.vw-districts button[aria-pressed=true] {background:#1b5655; box-shadow:inset 0 -3px #ffcf72; color:#ffde9e;}
+.vw-town {display:grid; min-height:0; grid-template-columns:minmax(0,1fr) minmax(265px,33%); direction:ltr;}
+.vw-city-map {position:relative; min-height:0; overflow:hidden; isolation:isolate; background:#387c75;}
+.vw-city-map > img,.vw-city-map > svg {width:100%; height:100%; position:absolute; inset:0; pointer-events:none;}
+.vw-city-map > img {object-fit:cover;}
+.vw-city-map > svg {fill:none; stroke:#162d30cb; stroke-width:1.1; stroke-linecap:round;}
+.vw-city-map path:last-child {stroke:#fff8bd; stroke-width:.5; stroke-dasharray:.72 1.26;}
+.vw-city-map button {
+  position:absolute; display:grid; justify-items:center; gap:2px; transform:translate(-50%,-40%); background:none;
+  border:none; padding:2px; color:white; max-width:39%; font-weight:800; direction:rtl;
+}
+.vw-city-map button b {
+  display:grid; place-items:center; width:clamp(30px,min(5cqw,10cqh),60px); aspect-ratio:1;
+  background:linear-gradient(#286361,#113a3e); border:2px solid #fff0cd; border-radius:50%;
+  box-shadow:0 3px 0 2px #142d35,0 6px 16px #291a16a8; font-size:clamp(16px,min(3cqw,6cqh),30px);
+}
+.vw-city-map button span {
+  color:#fff9e0; padding:.2em .56em; background:#102d35; border-radius:.4em; line-height:1.15;
+  font-size:clamp(13px,1.5cqw,20px); box-shadow:0 3px 6px #3324105e;
+}
+.vw-city-map button[aria-pressed=true] :is(span,b) {color:#442b13; background:#ffe2a1;}
+.vw-city-map button[aria-pressed=true] b {border-color:#774922; outline:3px solid #fff9d0;}
+.vw-city-map button:hover b {background:#fff5db;color:#262225;}
+.vw-city-map button i {
+  position:absolute; top:0; left:4%; border:1px solid #f8e2a1; border-radius:50%; background:#117248; color:white;
+  font-style:normal; width:1.4em; line-height:1.3; box-shadow:0 1px 4px #2228;
+}
+.vw-app:is([data-view=home],[data-city]) :is(button,input):focus-visible {outline:3px solid #e89a32; box-shadow:0 0 0 6px #17373b;}
+.vw-stop {
+  position:relative; display:flex; flex-direction:column; justify-content:center; gap:clamp(8px,5cqh,46px); direction:rtl;
+  padding:clamp(10px,2.8cqw,42px); background:radial-gradient(ellipse at 0 0,#25605a,transparent 78%),#103c40;
+}
+.vw-stop small {font-size:clamp(13px,1.4cqw,18px); color:#c6e7db;}
+.vw-stop h2 {font-size:clamp(28px,min(4.5cqw,10cqh),58px); margin:.15em 0; line-height:1.1;}
+.vw-stop p {font-size:clamp(15px,1.8cqw,23px); line-height:1.42;}
+.vw-launch {display:grid; gap:8px;}
+.vw-launch button,.vw-city-card .vw-primary {font-weight:800; background:#ffd581; border-color:#d9a746; box-shadow:0 3px 0 #ad7545; padding:10px 20px;}
+.vw-launch button:hover,.vw-city-card .vw-primary:hover {background:#ffe3a9;}
+.vw-atlas-shelf {display:flex; align-items:stretch; background:#faf1de; border-top:3px solid #c3a777;}
+.vw-app .vw-atlas-shelf button {display:flex;align-items:center;gap:clamp(4px,1.1cqw,13px);flex:1;min-width:0;padding:clamp(8px,2cqh,22px) clamp(5px,1.4cqw,16px);text-align:start;border:0;border-inline-end:1px solid #d4c5aa;border-radius:0;background:transparent;}
+.vw-app .vw-atlas-shelf button:last-child {border-inline-end:none;}
+.vw-app .vw-atlas-shelf button:hover {background:#efe2c8;}
+.vw-atlas-shelf .s-icon {flex-shrink:0; width:clamp(19px,2.5cqw,30px); height:auto; color:#216160;}
+.vw-atlas-shelf strong,.vw-atlas-shelf small {display:block; line-height:1.2;}
+.vw-atlas-shelf strong {font-size:clamp(12px,1.55cqw,18px);}
+.vw-atlas-shelf small {font-size:clamp(12px,1.25cqw,16px); color:#595361; margin-block-start:.25em;}
+@container wordAtlas (max-width:750px) {
+  .vw-districts button {padding:5px 3px; font-size:13px;}
+  .vw-app .vw-atlas-shelf button {justify-content:center; text-align:center;}
+  .vw-atlas-shelf small,.vw-atlas-shelf .s-icon {display:none;}
+  .vw-town {grid-template-columns:minmax(0,1fr) 39%;}
+  .vw-stop {padding:12px;}
+}
+@container wordAtlas (max-aspect-ratio:11/10) {
+  .vw-town {grid-template-columns:100%; grid-template-rows:minmax(0,1fr) minmax(max-content,calc(100% - 72cqw));}
+  .vw-stop {flex-direction:row; align-items:center; gap:10px; padding:clamp(8px,2.5cqw,18px);}
+  .vw-stop-copy {flex:1; min-width:0;}
+  .vw-stop h2 {font-size:clamp(22px,5cqw,34px);}
+  .vw-stop p {font-size:clamp(14px,2.6cqw,20px); line-height:1.3;}
+  .vw-launch {width:36%;}
+  .vw-launch button {padding:8px 3px;}
+}
+@container wordAtlas (max-aspect-ratio:72/100) and (min-height:520px) {
+  .vw-stop {flex-direction:column; justify-content:center; align-items:stretch; gap:clamp(8px,2.3cqh,32px); padding-inline:5cqw;}
+  .vw-stop-copy {flex:none;}
+  .vw-stop h2 {font-size:clamp(24px,7cqw,38px);}
+  .vw-stop p {font-size:clamp(16px,2.5cqh,22px);}
+  .vw-launch {width:auto;}
+  .vw-launch button {font-size:17px;}
+  .vw-atlas-shelf strong {font-size:14px;}
+  .vw-app .vw-atlas-shelf button {padding:10px 4px;}
+}
+@container wordAtlas (max-height:345px) {
+  .vw-app[data-view=home] header {display:none;}
+  .vw-stop {padding:7px 10px; gap:6px;}
+  .vw-stop p {line-height:1.24;font-size:14px;}
+  .vw-stop small {font-size:12px;}
+  .vw-stop h2 {font-size:20px;}
+  .vw-launch {gap:4px;}
+  .vw-launch button {padding:6px 2px;}
+  .vw-districts button {min-height:32px;}
+  .vw-city-map button b {width:27px;}
+  .vw-atlas-shelf small {display:none;}
+}
+@container wordAtlas (max-height:345px) and (max-width:410px) {
+  .vw-stop-copy p {font-size:13px;}
+  .vw-launch small {display:none;}
 }
 .vw-word,.vw-prompt,.vw-summary {display:flex; flex-direction:column;gap:5px; min-height:0; overflow-wrap:anywhere;}
 .vw-word > bdi,.vw-prompt > strong {font-size:clamp(20px,min(5cqw,7cqh),46px);line-height:1.18;}
@@ -66,7 +137,7 @@
 .vw-row bdi {font-weight:bold;flex-shrink:0;max-width:60%;}
 .vw-pager {display:flex;align-items:center;gap:9px;}
 .vw-pager[hidden],.vw-notice:empty{display:none;}
-.vw-notice {background:#ffebb5;padding:4px 12px;font-size:.9rem;line-height:1.25;}
+.vw-notice {background:#ffebb5;color:#352512;padding:4px 12px;font-size:.9rem;line-height:1.25;}
 @container wordAtlas (max-width:500px) {
   .vw-body {padding-inline:10px;}
   .vw-filters select {max-width:165px;}
@@ -118,7 +189,7 @@
   background:#f0e7d8;
 }
 @container wordAtlas (min-width:860px) and (min-height:390px) {
-  .vw-app[data-mode=context] {
+  .vw-app[data-mode=context]:not([data-city]) {
     background:
       radial-gradient(ellipse at 9% 96%,#4637544d 0,transparent 30%),
       linear-gradient(90deg,transparent 18%,#fffaf0 39%),
@@ -126,7 +197,7 @@
     position:relative;
     isolation:isolate;
   }
-  .vw-app[data-mode=context]::before {
+  .vw-app[data-mode=context]:not([data-city])::before {
     content:'';
     position:absolute;
     z-index:-1;
@@ -137,7 +208,7 @@
     background:url(./assets/crew-pip.webp) center bottom / contain no-repeat;
     pointer-events:none;
   }
-  .vw-app[data-mode=context] .vw-body { width:65%; align-self:flex-start; margin-inline-start:2%; }
+  .vw-app[data-mode=context]:not([data-city]) .vw-body { width:65%; align-self:flex-start; margin-inline-start:2%; }
   .vw-app[data-mode=context] .vw-prompt {
     background:#ffffffbc;
     border:1px solid #d9c9b7;
@@ -149,11 +220,6 @@
   .vw-app[data-mode=context] .vw-choices button { min-height:44px; }
   .vw-app[data-mode=context] .vw-choices button:hover { background:#f5e9d4; border-color:#947758; }
 }
-@container wordAtlas (max-width:500px) and (min-height:390px) {
-  .vw-welcome img {display:block;grid-row:1;width:100%;max-height:24cqh;margin-inline:auto;}
-}
-
-
 .vw-app .vw-paste {display:flex;align-items:stretch;flex-direction:column;min-height:0;}
 .vw-paste textarea {width:100%;height:clamp(70px,26cqh,170px);resize:none;border:1px solid #c8baac;border-radius:8px;padding:8px;font:inherit;font-size:16px;}
 .vw-import-row {border-bottom:1px solid #ded5c8;}
@@ -163,4 +229,88 @@
   .vw-app[data-view=bulk] header,.vw-app[data-view=bulk] .vw-import-help {display:none;}
   .vw-app .vw-paste {gap:2px;font-size:12px;}
   .vw-paste textarea {min-height:28px;height:clamp(28px,41cqh,70px);padding:3px;}
+}
+
+/* The district scene stays beside the exercise, leaving the reading surface quiet. */
+.vw-app[data-city] .vw-body {
+  max-width:none; width:100%; display:grid; grid-template-columns:minmax(0,1fr) 37%; align-items:stretch;
+  direction:rtl; background:#fffaf0; color:#15353d; gap:0; padding:0; overflow:hidden;
+}
+.vw-app[data-city]::before {content:none;}
+.vw-app[data-city] progress {accent-color:#ffd581;}
+.vw-city-scene {
+  position:relative; overflow:hidden; grid-column:2; grid-row:1; background-size:auto 173%; isolation:isolate;
+}
+.vw-city-scene::before {content:""; position:absolute; inset:0; background:linear-gradient(0deg,#14293398,transparent 55%);}
+.vw-city-scene img {position:absolute; bottom:0; left:10%; width:80%; height:67%; object-fit:contain; object-position:center bottom; filter:drop-shadow(0 4px 8px #2f20135e);}
+.vw-city-card {
+  grid-area:1/1; min-width:0; display:flex; flex-direction:column; justify-content:center;
+  padding:clamp(12px,3.8cqw,62px); gap:clamp(9px,2.5cqh,28px); font-size:clamp(16px,2cqw,24px);
+}
+.vw-city-card h2 {color:#166059; margin:0; line-height:1.1;}
+.vw-city-card .vw-word {gap:2px;}
+.vw-city-card .vw-word > bdi {font-weight:800;}
+.vw-city-card .vw-line {font-size:clamp(24px,min(4.2cqw,7.5cqh),48px); line-height:1.23; text-align:left; direction:ltr; font-weight:700;}
+.vw-city-card .vw-word + .vw-line {font-size:clamp(19px,2.8cqw,32px);}
+.vw-city-card mark {background:#ffdf8b; color:#18393c; border-radius:.13em; padding-inline:.05em;}
+.vw-city-card .vw-why {border-inline-start:3px solid #307268; padding-inline:10px; color:#265448; line-height:1.35; font-size:.88em;}
+.vw-city-card .vw-hear {background:#175453; color:white; display:inline-flex; align-self:flex-start; gap:6px; align-items:center; border-color:#103c40;}
+.vw-city-card .vw-hear svg {flex-shrink:0;}
+.vw-city-card input {width:0; flex:1; min-height:44px; font-size:20px;}
+.vw-city-card .vw-choices {gap:8px;}
+.vw-city-card .vw-choices button {padding:11px; font-weight:600;}
+.vw-city-card .vw-choices button:hover {background:#e1f1e9; border-color:#367167;}
+.vw-app[data-city][data-mode=listen] .vw-choices {grid-template-columns:1fr;}
+.vw-app[data-city][data-mode=listen] .vw-choices button {text-align:start;}
+.vw-written {padding:0; list-style:none; display:grid; gap:6px; margin:0;}
+.vw-written li {color:#194747; display:flex; align-items:baseline; gap:8px; border-bottom:1px solid #c0d7ca; padding-block:clamp(4px,1.8cqh,16px);}
+.vw-written bdi {font-weight:750; font-size:1.2em;}
+.vw-star-note {color:#22534f;}
+.vw-written small {margin-inline-start:auto;}
+@container wordAtlas (max-width:750px) {
+  .vw-app[data-city] .vw-body {grid-template-columns:minmax(0,1fr) 26%;}
+  .vw-city-card {padding:12px; gap:8px;}
+  .vw-city-card p {line-height:1.3;}
+  .vw-city-scene img {width:94%; left:3%;}
+}
+@container wordAtlas (max-width:560px) or (max-height:365px) {
+  .vw-app[data-city] .vw-body {grid-template-columns:100%;}
+  .vw-city-scene {display:none;}
+  .vw-city-card {padding:10px; gap:7px; font-size:16px;}
+  .vw-city-card .vw-actions {gap:6px;}
+  .vw-city-card .vw-choices button {padding:8px;}
+  .vw-city-card button {padding:7px 9px;}
+  .vw-app[data-city] h1 {font-size:16px;}
+}
+@container wordAtlas (max-width:560px) and (min-height:590px) {
+  .vw-app[data-city] .vw-body {grid-template-rows:24% 1fr;}
+  .vw-city-scene {display:block; grid-area:1/1; background-size:180% auto;}
+  .vw-city-scene img {width:36%; height:95%; left:0;}
+  .vw-city-card {grid-area:2/1; font-size:17px; gap:12px; padding:14px;}
+}
+@container wordAtlas (max-height:410px) {
+  .vw-city-card {font-size:15px; padding:7px 10px; gap:7px;}
+  .vw-city-card .vw-actions {gap:6px;}
+  .vw-city-card h2 {font-size:18px;}
+  .vw-city-card .vw-choices {gap:4px;}
+  .vw-city-card .vw-choices button {padding:6px;}
+  .vw-city-card button {padding:6px 8px;}
+  .vw-city-card .vw-line {font-size:19px;}
+  .vw-city-card .vw-word + .vw-line {font-size:17px;}
+  .vw-city-card .vw-word {flex-direction:row;align-items:center;gap:9px;}
+  .vw-city-card .vw-word > bdi {font-size:20px;}
+  .vw-city-card p {line-height:1.25;}
+}
+@container wordAtlas (max-height:280px) {
+  .vw-written li {padding-block:1px;}
+  .vw-star-note {font-size:12px;}
+  .vw-city-card {font-size:14px; padding:4px 10px; gap:4px;}
+  .vw-city-card .vw-choices button,.vw-city-card button {padding:4px 7px;}
+  .vw-city-card .vw-word + .vw-line {font-size:16px;}
+  .vw-city-card .vw-why {font-size:13px;}
+  .vw-app[data-city][data-mode=listen] .vw-choices {grid-template-columns:repeat(3,minmax(0,1fr));}
+  .vw-city-card .vw-line {font-size:17px;}
+}
+@container wordAtlas (max-height:145px) {
+  .vw-city-card input {min-height:30px;}
 }

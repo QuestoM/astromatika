@@ -221,6 +221,25 @@ export async function checkVocabulary(browser, base, device = {}) {
     await find('advance').waitFor();await fits();
     assert.equal(await p.locator('.vw-word strong').textContent(),gloss);
     await checkVocabularyBulk(p);
+    // A direct entry highlights a stop, and switching districts preserves prior work.
+    await p.goto(base+'#english-vocabulary/city/lab');
+    await p.locator('.vw-app [data-stop=lab][aria-pressed=true]').waitFor();
+    await fits();
+    assert.equal(await p.locator('.vw-app [data-stop]').count(),4);
+    await p.locator('[data-district="1"]').click();
+    await p.locator('[data-stop=park]').click();
+    await act('travel');
+    await wait('play');
+    assert.equal((await read()).run.visit,'park');
+    for (let i=0; i<3; i++) {await act('flip');await act('card-next');}
+    await find('hint').waitFor();
+    assert.equal((await read()).run.current.mode,'listen');
+    assert.equal(await p.locator('.vw-app [data-answer]').count(),0);
+    await act('hint');
+    await p.locator('.vw-city-card .vw-line').waitFor();
+    await fits();
+    assert.equal(await p.locator('.vw-app [data-answer]').count(),3);
+    assert.equal((await read()).run.current.hinted,true);
     assert.deepEqual(errors,[]);
   } finally {await p.close();}
 }

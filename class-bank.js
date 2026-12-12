@@ -72,6 +72,86 @@ for (const [family, { title, small, large, factor, objects, example, explanation
   }
 }
 
+// The available time is the overlap, not the length of either activity.
+clock.guides.overlap = {
+  title: 'מתי נוכל להיפגש?',
+  example: 'את פנויה משלוש עד חמש. חברה פנויה מארבע עד שש. הזמן המשותף מתחיל בארבע ומסתיים בחמש.',
+  explanation: 'מתחילות כששתיכן כבר פנויות ומסיימות כשאחת מכן צריכה לצאת.',
+  inquiry: {
+    context:'מיכל מגיעה לספרייה בשתיים ויוצאת בארבע. תמר תגיע בשלוש ותצא בחמש.',
+    prompt:'מה יוסיף להן זמן קריאה יחד?',
+    choices:['מיכל תגיע בשעה אחת','תמר תגיע בשתיים','תמר תצא בשש','מיכל תצא בשלוש'],
+    answer:1, explanation:'אם תמר תגיע בשתיים, שתיהן יהיו בספרייה משתיים עד ארבע. הן ירוויחו שעה שלמה יחד.',
+  },
+};
+const meetups = [
+  ['library','לקרוא בספרייה',14*60,30,45,15],
+  ['show','להתאמן על הצגה',15*60+15,45,30,20],
+  ['garden','להשקות את הגינה',8*60+20,20,25,10],
+  ['music','לנגן יחד',16*60+40,15,40,30],
+  ['project','להכין דגם לכיתה',13*60+50,25,50,20],
+  ['chess','לשחק שחמט',11*60+30,10,35,15],
+];
+for (const [i,[scene, activity, start, wait, together, after]] of meetups.entries()) {
+  const meet = start + wait, leave = meet + together, end = leave + after;
+  const first = time(start) + ' עד ' + time(leave);
+  const second = time(meet) + ' עד ' + time(end);
+  const context = 'את ותמר רוצות ' + activity + '. את פנויה מ־' +
+    (i % 2 ? second : first) + '. תמר פנויה מ־' + (i % 2 ? first : second) + '.';
+  const tasks = [
+    ['מה השעה המוקדמת ביותר שבה תוכלו להתחיל יחד?', [meet,start,leave,end].map(time),
+      'בדקי מי פנויה אחרונה.', 'רק ב־' + time(meet) + ' שתיכן כבר פנויות.'],
+    ['עד איזו שעה לכל המאוחר תוכלו להישאר יחד?', [leave,end,start,meet].map(time),
+      'מי צריכה לצאת ראשונה?', 'ב־' + time(leave) + ' אחת מכן כבר צריכה לצאת. כאן מסתיים המפגש.'],
+    ['כמה דקות לכל היותר תוכלו לבלות יחד?',
+      [together,together+wait,together+after,end-start].map(n=>n+' דקות'),
+      'סמני מתי שתיכן כבר שם ומתי הראשונה צריכה ללכת.',
+      'שתיכן פנויות מ־' + time(meet) + ' עד ' + time(leave) + '. אלה ' + together + ' דקות.'],
+  ];
+  for (const [step,[prompt, choices, hint, explanation]] of tasks.entries()) {
+    clock.items.push({id:'meet-'+scene+'-'+step, scene:'meet-'+scene, family:'overlap',
+      context, prompt, choices, hint, explanation, answer:0, level:step+1});
+  }
+}
+
+measure.guides.fill = {
+  title: 'בקבוק אחד, כמה כוסות?',
+  example: 'ליטר מיץ הוא אלף מיליליטר. בכוס נכנסים מאתיים מיליליטר. חמש כוסות מלאות ירוקנו את הבקבוק.',
+  explanation: 'נפח המשקה שווה למספר הכוסות המלאות כפול הנפח בכל כוס, ועוד מה שנשאר בבקבוק.',
+  inquiry: {
+    context:'לפיקניק יש לנו ליטר מים. החלפנו כוסות של מאה מיליליטר בכוסות של מאתיים מיליליטר.',
+    prompt:'איזה שינוי יקרה אם נמלא כל כוס עד הסוף?',
+    choices:['נמלא פי שניים כוסות','נמלא חצי ממספר הכוסות','נמלא אותו מספר כוסות','נמלא כוס אחת פחות'],
+    answer:1, explanation:'כל כוס מחזיקה פי שניים מים. אותו ליטר ימלא חמש כוסות גדולות במקום עשר קטנות.',
+  },
+};
+const drinks = [
+  ['lemon','לימונדה',100,1,4], ['orange','מיץ תפוזים',200,1,3],
+  ['water','מים',250,2,6], ['grape','מיץ ענבים',125,1,5],
+  ['tea','תה קר',200,2,7], ['apple','מיץ תפוחים',250,1,2],
+];
+for (const [scene, drink, cup, litres, poured] of drinks) {
+  const capacity = litres * 1000, used = poured * cup, left = capacity - used;
+  const context = 'בבקבוק יש ' + (litres === 1 ? 'ליטר אחד' : 'שני ליטרים') +
+    ' של ' + drink + '. כל כוס מכילה ' + cup + ' מ״ל.';
+  const tasks = [
+    ['כמה מ״ל נחוצים למילוי ' + poured + ' כוסות?',used,cup,' מ״ל',
+      'חברי את נפח הכוס שוב לכל כוס נוספת.',
+      'בכל כוס יש ' + cup + ' מ״ל. נכפיל ב־' + poured + ' ונקבל ' + used + ' מ״ל.'],
+    ['כמה כוסות מלאות אפשר למזוג מהבקבוק כולו?',capacity/cup,1,' כוסות',
+      'המירי את כל הבקבוק למיליליטרים וחלקי בנפח הכוס.',
+      'בבקבוק ' + capacity + ' מ״ל. נחלק ב־' + cup + ' ונקבל ' + capacity/cup + ' כוסות מלאות.'],
+    ['מזגנו ' + poured + ' כוסות מלאות. כמה מ״ל נשארו בבקבוק?',left,cup,' מ״ל',
+      'כמה מזגת לכוסות בסך הכול? החסירי מהכמות ההתחלתית.',
+      'מזגנו ' + used + ' מ״ל מתוך ' + capacity + ' מ״ל. נשארו ' + left + ' מ״ל.'],
+  ];
+  for(const [step,[prompt,value,delta,unit,hint,explanation]] of tasks.entries()) {
+    const choices = [0,-1,1,2].map(offset => (value + offset * delta) + unit);
+    measure.items.push({id:'fill-'+scene+'-'+step, scene:'fill-'+scene, family:'fill',
+      context, prompt, choices, hint, explanation, answer:0, level:step+1});
+  }
+}
+
 clock.guides.timetable = {
   title: 'בוחרות נסיעה לפי לוח',
   example: 'הקרון יוצא ב־09:10, ב־09:25 וב־09:40. הגעת לרציף ב־09:18. הקרון הראשון שתספיקי אליו יוצא ב־09:25.',

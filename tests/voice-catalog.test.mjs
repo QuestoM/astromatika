@@ -47,6 +47,8 @@ import { duoVoiceLines } from '../middot-duo-content.js';
 import { middotVoiceLines } from '../middot-cards.js';
 
 import { homeFeatureVoiceLines } from '../home-worlds.js';
+import { cityPhrases } from '../vocabulary-city.js';
+import { vocabularyRecordings } from '../vocabulary-narration.js';
 
 const sandbox = {window:{}};
 runInNewContext(await readFile(new URL('../voice-lines.js', import.meta.url), 'utf8'), sandbox);
@@ -60,6 +62,13 @@ function assertRecording({ id, text, speaker }) {
   assert.equal(clip.speaker, speaker, id);
 }
 
+test('Pip reads each city encounter and English practice guide in the displayed wording', () => {
+  for (const [word, phrase] of Object.entries(cityPhrases)) {
+    assertRecording({id:'city-pip-' + word, speaker:'pip', text:phrase.line});
+  }
+  for (const [id, clip] of Object.entries(vocabularyRecordings)) assertRecording({id,...clip});
+});
+
 test('every registered recording resolves to a packaged MP3 with the same speaker and text', async () => {
   const packaged = new Set(await readdir(new URL('../assets/voices/', import.meta.url)));
   const library = new Set(await readdir(new URL('../assets/guides/', import.meta.url)));
@@ -68,7 +77,11 @@ test('every registered recording resolves to a packaged MP3 with the same speake
   for (const [id, clip] of Object.entries(lines)) {
     assert.match(id, /^[a-z][a-z0-9-]*$/, id);
     assert.ok(speakers.has(clip.speaker), id);
-    assert.match(clip.text, /[א-ת]/, id);
+    if (id.startsWith('city-pip-')) {
+      assert.equal(clip.speaker,'pip',id);
+      assert.match(clip.text,/[A-Za-z]/,id);
+      assert.equal(clip.text,cityPhrases[id.slice('city-pip-'.length)]?.line,id);
+    } else assert.match(clip.text, /[א-ת]/, id);
     if (clip.src.startsWith('./assets/guides/')) {
       const name = clip.src.slice('./assets/guides/'.length);
       assert.ok(library.has(name), id);

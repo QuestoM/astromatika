@@ -1,13 +1,13 @@
 // Each station shares the research notebook, with a separate saved flight and skill history.
 export const schoolStations = {
   'english-words': {
-    title: 'מחסן המילים של פיפ', subject: 'מילים באנגלית', area: 'english', art: 'supply-depot.webp',
-    intro: 'קראי את תוויות הציוד ועזרי לפיפ לארוז למשלחת.',
+    title: 'מחסן המילים של פיפ', subject: 'מילים באנגלית', area: 'english', art: 'english-town/school.webp',
+    intro: 'מה פיפ צריך לשיעור? קראי או שמעי מילה באנגלית ובחרי מה להכניס לתיק.',
     color: '#805624', symbol: 'Aa', load: () => import('./english-bank.js').then(m => m.words),
   },
   'english-radio': {
-    title: 'הודעות מגשר הפיקוד', subject: 'הוראות באנגלית', area: 'english', art: 'radio.webp',
-    intro: 'קראי הודעה באנגלית וגלי איזו פעולה הצוות צריך לבצע.',
+    title: 'שיחות עם פיפ', subject: 'שיחות והוראות באנגלית', area: 'english', art: 'english-town/coast.webp',
+    intro: 'חברה שלחה לך הודעה באנגלית. הקשיבי לה ובחרי תשובה שמתאימה לשיחה.',
     color: '#386b7b', symbol: '✉', load: () => import('./english-bank.js').then(m => m.radio),
   },
   'class-clock': {

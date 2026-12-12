@@ -1,0 +1,146 @@
+/* Each stop is one real link over an illustrated scene. Its place on the
+   illustration is stable across viewport sizes and the touch reader order. */
+.journey-area {
+  --sea:#173d46; --depth:#102534; --mist:#a6e1d7;
+  display:grid; grid-template-rows:auto minmax(0,1fr); gap:clamp(5px,1.4vh,16px);
+  min-width:0; height:100%; color:var(--sea);
+}
+.journey-area[data-area=thinking] {--sea:#49365e;--depth:#20233f;--mist:#e1ccf1}
+.journey-area[data-area=english] {--sea:#134c60;--depth:#122e49;--mist:#aeebf2}
+.journey-area[data-area=skills] {--sea:#293963;--depth:#1b243d;--mist:#c7d9fe}
+.journey-area>header {display:flex;gap:8px;align-items:center;justify-content:space-between}
+.journey-area h1,.journey-area h2 {margin:0;font-size:clamp(24px,3vw,42px);letter-spacing:-.045em;line-height:1.1}
+.journey-area .st-return {flex:none;min-height:36px;gap:5px;border:1px solid #c8c4b4;
+  background:#fffcf3;border-radius:30px;padding:4px 15px;color:#273f50;font-weight:650;text-decoration:none}
+.journey-area .st-return:hover {background:#ffecbb}
+.ja-layout {
+  min-height:0;display:grid;grid-template-columns:minmax(0,1.95fr) minmax(300px,1fr);
+  direction:ltr;border-radius:28px;isolation:isolate;background:linear-gradient(124deg,var(--depth) 42%,var(--sea));
+  overflow:hidden;box-shadow:0 4px 0 #142939,0 10px 22px #19264721;
+}
+.ja-layout>* {direction:rtl;position:relative;min-width:0;min-height:0}
+.ja-scene {isolation:isolate;container-type:size;overflow:hidden}
+.ja-scene>img {position:absolute;width:100%;height:100%;inset:0;z-index:-1}
+.ja-scene::after {content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 45px #24130b32;z-index:-1}
+.ja-scene>.ss-clue-slot {position:absolute;inset:2% auto auto 2%;z-index:3}
+.ja-scene .st-grid {position:absolute;inset:0;display:block}
+.ja-scene .ja-pin {
+  position:absolute;left:var(--x);top:var(--y);align-items:center;
+  min-width:45px;min-height:45px;gap:7px;isolation:isolate;transform:translate(-50%,-50%);
+  white-space:nowrap;overflow:visible;box-shadow:none;background:none;border:none;
+  text-align:center;color:#fffde8;font-weight:720;line-height:1.12;border-radius:22px;
+}
+.ja-pin>span {
+  display:grid;place-items:center;width:clamp(33px,8cqmin,64px);aspect-ratio:1;position:relative;
+  font-size:clamp(18px,4cqmin,31px);font-weight:850;font-variant-numeric:tabular-nums;
+  background:radial-gradient(ellipse at top,#427581 0%,var(--sea) 60%,var(--depth));
+  border:3px solid #ffebbc;border-radius:50%;color:#fffefa;
+  box-shadow:0 1px 0 2px var(--depth),0 4px 0 2px #162230,0 7px 9px #18212977,inset 0 2px 2px #ffffff54;
+  transition:transform .22s ease;
+}
+.ja-pin>b {padding:4px 10px 5px;background:var(--depth);font-size:clamp(13px,2.6cqmin,20px);
+  box-shadow:0 3px 9px #13243845;border-radius:8px}
+.ja-pin[aria-current]>span {background:linear-gradient(#fff2ac,#ffca56);color:#3c2e1c;border-color:#fffbd5;
+  box-shadow:0 0 0 2px #99632b,0 5px 0 2px #875229,0 0 0 8px #fff9dd64,0 10px 16px #63321a88,inset 0 3px #fff9da;
+  transform:translateY(-4px)}
+.ja-pin[aria-current]>b {background:#fff0be;color:#302819}
+.ja-pin:focus-visible {outline:3px solid white;outline-offset:5px;box-shadow:0 0 0 10px #1c3247}
+.ja-side {display:flex;flex-direction:column;justify-content:space-between;gap:20px;
+  padding:clamp(20px,3vw,42px);color:#fff9e8;container-type:size}
+.ja-side::before {content:'';position:absolute;inset:0 0 auto 0;height:45%;pointer-events:none;
+ background:radial-gradient(ellipse at 40% -10%,#ffffff22,transparent 75%)}
+.ja-side .crew-appearance {--crew-size:clamp(70px,18cqh,140px);align-items:center;flex-direction:row-reverse;position:relative;justify-content:end}
+.ja-side .crew-copy {font-size:clamp(14px,1.25vw,19px);color:#fff8e3;line-height:1.35}
+.ja-side .crew-copy b {color:var(--mist);font-size:.96em}
+.ja-brief {min-height:0;max-width:100%;padding-top:clamp(14px,4cqh,32px);border-top:1px solid #fff4dc45}
+.ja-brief small {display:block;font-size:clamp(14px,1.2vw,18px);color:var(--mist);font-weight:650;margin-bottom:.6em}
+.ja-brief h2 {font-size:clamp(29px,3.1vw,48px);text-wrap:balance}
+.ja-brief p {font-size:clamp(17px,1.52vw,23px);line-height:1.45;max-width:32ch;margin:1em 0 1.45em;text-wrap:pretty}
+.ja-play {display:inline-flex;align-items:center;gap:16px;min-height:48px;padding:9px 20px;
+  background:linear-gradient(#ffe592,#ffc661);box-shadow:0 4px #af672a,inset 0 2px #fff5c9;
+  border-radius:15px;font-size:clamp(17px,1.35vw,21px);font-weight:760;text-decoration:none;color:#382c26}
+.ja-play:hover {background:#fff0b3}
+.ja-play:focus-visible {outline-color:white}
+.journey-area>middot-invitation {justify-self:start}
+@media(prefers-reduced-motion:no-preference) {
+  .ja-brief:not([hidden]) {animation:ja-arrive .22s ease-out}
+  @keyframes ja-arrive {from {opacity:.4;transform:translateY(7px)}}
+}
+@media(prefers-reduced-motion:reduce) {.ja-pin>span {transition:none}}
+@container (max-height:410px) {
+  .ja-side .crew-appearance {--crew-size:56px}
+  .ja-side .crew-copy {font-size:14px}
+  .ja-brief h2 {font-size:24px}
+  .ja-brief p {font-size:16px;margin:.5em 0 .75em;line-height:1.3}
+  .ja-brief small {margin-bottom:.4em}
+  .ja-brief {padding-block-start:10px}
+  .ja-play {min-height:40px;padding:6px 12px;font-size:16px}
+}
+@container (max-height:295px) {
+  .ja-brief small {display:none}
+  .ja-side .crew-appearance {--crew-size:46px}
+  .ja-side .crew-copy span {display:none}
+  .ja-brief {border:0;padding:0}
+  .ja-brief h2 {font-size:20px}
+  .ja-brief p {font-size:14px}
+  .ja-play {min-height:34px;font-size:14px;box-shadow:0 2px #af672a;border-radius:10px}
+}
+@container (max-width:485px) {
+  .ja-pin>b {font-size:13px;padding:4px 6px}
+  .ja-pin>span {width:34px;font-size:19px}
+  .ja-scene .ja-pin {gap:5px}
+}
+@media (max-width:940px),(max-height:540px) {
+  .ja-side {padding:16px;gap:10px}
+  .ja-layout {grid-template-columns: minmax(0,1.65fr) minmax(218px,1fr);border-radius:18px}
+  .journey-area h1 {font-size:23px}
+  .journey-area .st-return {font-size:14px}
+}
+@media (max-width:730px) and (min-height:500px), (max-aspect-ratio: 9/10) {
+  .ja-layout {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.5fr) minmax(160px,1fr)}
+  .ja-side {padding:14px 16px;display:block;container-type:size}
+  .ja-crew {position:absolute;top:8px;left:12px;z-index:2}
+  .ja-crew .crew-copy {display:none}
+  .ja-brief {border:none;padding:0;display:grid;grid-template-rows:auto 1fr auto;height:100%;align-items:center}
+  .ja-brief[hidden] {display:none}
+  .ja-brief h2 {max-width:calc(100% - 56px);font-size:clamp(20px,5vw,30px)}
+  .ja-brief p {margin:.25em 0;max-width:40ch;font-size:clamp(15px,2.1vh,19px);line-height:1.28}
+  .ja-brief small {display:none}
+  .ja-play {min-height:40px;justify-self:start;font-size:16px}
+}
+@media(max-width:490px) {
+  .journey-area h1 {font-size:clamp(17px,5vw,22px)}
+  .journey-area .st-return {font-size:13px;padding:3px 9px;gap:3px;min-height:32px}
+  .journey-area .st-return svg {width:15px}
+  .ja-side {padding:12px}
+  .ja-crew {top:6px;left:9px}
+  .ja-brief p {padding-inline-end:30px;font-size:clamp(14px,2.2vh,17px)}
+}
+@media (max-height:465px) and (orientation:landscape) {
+  .journey-area>header {min-height:28px}
+  .journey-area h1 {font-size:18px}
+  .journey-area .st-return {min-height:27px;padding:2px 9px}
+  .ja-side {padding:10px 12px;display:grid;align-content:center;grid-template-columns:minmax(0,1fr);gap:4px}
+  .ja-crew {position:absolute;left:5px;top:4px;z-index:3}
+  .ja-side .crew-copy {display:none}
+  .ja-brief h2 {padding-inline-end:42px;font-size:17px}
+  .ja-side .crew-appearance {--crew-size:36px}
+  .ja-brief p {font-size:13px;line-height:1.2}
+}
+/* Keep the optional reading break out of the map's working height. */
+@media(max-height:615px), (max-width:730px) {
+ .journey-area {position:relative}
+ .journey-area>middot-invitation {position:absolute;inset:auto auto 9px 9px;z-index:2}
+ .journey-area>middot-invitation .mdi-trigger {min-height:38px;padding-inline:7px;color:#ffefc4;border:1px solid #f8e5bd80;background:#11253fea;font-size:13px}
+ .journey-area:has(>middot-invitation:not(:empty):not([hidden])) .ja-play {max-width:calc(100% - 90px);gap:5px}
+}
+@media(min-aspect-ratio:9/10) and (min-width:731px), (orientation:landscape) and (max-height:499px) {
+ .journey-area:has(>middot-invitation:not(:empty):not([hidden])) .ja-play {max-width:100%}
+}
+@container (max-height:210px) {
+ [data-map=thinking] .ja-pin[data-pin="1"] {top:41%}
+ [data-map=thinking] .ja-pin[data-pin="0"] {top:35%}
+ [data-map=thinking] .ja-pin[data-pin="2"] {top:74%}
+ .ja-pin>span {width:29px;font-size:16px;border-width:2px}
+ .ja-pin>b {font-size:12px}
+}

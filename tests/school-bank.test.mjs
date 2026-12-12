@@ -44,6 +44,13 @@ test('new school calculations agree with the quantities and times shown to the c
     return hours * 60 + mins;
   };
   const schedule = await schoolStations['class-clock'].load();
+  for (const q of schedule.items.filter(q => q.family === 'overlap')) {
+    const [a,b,c,d] = q.context.match(/\d\d:\d\d/g).map(minutes);
+    const begin = Math.max(a,c), end = Math.min(b,d);
+    assert.ok(begin < end);
+    const answer = q.choices[q.answer];
+    assert.equal(q.level === 3 ? parseInt(answer,10) : minutes(answer), [begin,end,end-begin][q.level-1], q.id);
+  }
   for (const q of schedule.items.filter(q => ['timetable', 'countdown'].includes(q.family))) {
     const times = Array.from(q.context.matchAll(/\d\d:\d\d/g), match => minutes(match[0]));
     const durations = quantities(q.context.replace(/\d\d:\d\d/g, ''));
@@ -60,6 +67,12 @@ test('new school calculations agree with the quantities and times shown to the c
     assert.equal(minutes(q.choices[q.answer]), correct, q.id);
   }
   const workshop = await schoolStations['class-measure'].load();
+  for (const q of workshop.items.filter(q => q.family === 'fill')) {
+    const [cup] = quantities(q.context);
+    const capacity = q.context.includes('שני ליטרים') ? 2000 : 1000;
+    const poured = quantities(q.prompt)[0] * cup;
+    assert.equal(parseInt(q.choices[q.answer],10), [poured, capacity/cup, capacity-poured][q.level-1], q.id);
+  }
   for (const q of workshop.items.filter(q => ['ruler', 'balance'].includes(q.family))) {
     const [a, b, c] = quantities(q.context);
     let correct;
@@ -94,10 +107,10 @@ test('English sequence missions depend on the actual order in each dispatch', as
   }
 });
 
-test('all eight added topics offer three levels, six settings and a separate worked inquiry', async () => {
+test('twelve topics offer three levels, six settings and a separate worked inquiry', async () => {
   const additions = {
-    'english-words': ['places', 'stargazing'], 'english-radio': ['questions', 'sequence'],
-    'class-clock': ['timetable', 'countdown'], 'class-measure': ['ruler', 'balance'],
+    'english-words': ['places', 'stargazing', 'schoolbag'], 'english-radio': ['questions', 'sequence', 'conversation'],
+    'class-clock': ['timetable', 'countdown', 'overlap'], 'class-measure': ['ruler', 'balance', 'fill'],
   };
   for (const [station, topics] of Object.entries(additions)) {
     const bank = await schoolStations[station].load();

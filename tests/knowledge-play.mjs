@@ -242,7 +242,8 @@ export async function checkKnowledge(browser, base, device = {}) {
     await act(control('reveal'));
     await stage('read');
     assert.equal(await reading('.kn-passage p'), firstFact.body);
-    assert.equal(await room.locator('a.kn-source').getAttribute('href'), firstFact.source);
+    assert.equal(await room.locator('a[href^="http"], a[target="_blank"]').count(), 0);
+    await control('quiz').waitFor({state:'visible'});
     await bothSizes('longest story ' + firstFact.id);
     assert.deepEqual((await raw()).explored, [firstFact.id]);
     await act(control('hub'));

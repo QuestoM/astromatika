@@ -229,10 +229,10 @@
       } else if (context === 'book') {
         title = 'ספר המותג';
         actions = [
-          link('מסמך המקור', 'https://github.com/QuestoM/astromatika/blob/main/BRAND_BOOK.md'),
+          link('מסמך המקור', './BRAND_BOOK.md'),
           link(
             'אפיון הלמידה',
-            'https://github.com/QuestoM/astromatika/blob/main/LEARNING_DESIGN.md',
+            './LEARNING_DESIGN.md',
           ),
         ];
       } else {

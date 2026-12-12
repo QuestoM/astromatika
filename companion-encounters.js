@@ -1,9 +1,11 @@
-import { drawEncounter, encounterPointerValue } from './companion-stage.js';
+import { drawEncounter, encounterPointerValue, seesawMeasure } from './companion-stage.js';
 
 // Every instrument has a freely reversible action. A discovery is the change
 // on the table itself; interacting never writes learning progress or scores.
 export const encounters = {
   kepler: {
+    twice: 'שתי משבצות! אחת בין הכנף למראה ועוד אחת בין המראה להשתקפות. נסי את זה גם עם עיפרון מול מראה.',
+    gap: 'הזיזי את המראה משבצת אחת ימינה מגוף הפרפר. כמה משבצות מפרידות עכשיו בין הכנפיים?',
     title: 'כנף במראה',
     tool: 'המראה של קפלר',
     control: 'מיקום המראה',
@@ -20,6 +22,8 @@ export const encounters = {
     ],
   },
   roni: {
+    back: 'הפעם התחנה הימנית קלטה ראשונה! הגל עבר דרך קצרה יותר עד אליה. האטנו את ההדגמה כדי לראות את ההבדל.',
+    reverse: 'העברתי את המשדר לצד ימין של הגג. איזו תחנה קרובה אליו עכשיו? שדרי שוב כדי לבדוק.',
     title: 'אות על הגג',
     tool: 'המשדר של רוני',
     control: 'שידור אות',
@@ -27,22 +31,23 @@ export const encounters = {
     notice: 'התחנה הקרובה נדלקה קודם. הגל המשיך בדרכו והגיע גם לרחוקה.',
   },
   nitza: {
-    title: 'קורה על קצה האצבע',
-    tool: 'הקורה של ניצה',
-    control: 'מרחק המשקולת הכחולה מהציר',
-    invite: 'לשתי המשקולות אותה מסה. הזיזי את המשקולת הכחולה לאורך הקורה וראי איזו כף תרד.',
-    notice: 'אותו מרחק מהציר בשני הצדדים, והקורה מאוזנת. עכשיו אפשר להפר את השקט בנגיעה קטנה.',
-    initial: 0,
-    target: 2,
-    states: [
-      'חור 1 · הצד הכתום נמוך',
-      'חור 2 · הצד הכתום נמוך',
-      'חור 3 · הקורה מאוזנת',
-      'חור 4 · הצד הכחול נמוך',
-      'חור 5 · הצד הכחול נמוך',
-    ],
+    seals: 'חותם מקבלים כשמנבאים נכון מה יקרה בשתי חקירות שונות באותה תחנה, בלי רמזים.',
+    solved: 'שני הצדדים מאוזנים. הכחולה שוקלת חצי, אבל יושבת רחוק פי שניים מהציר. בניסוי במעבדה תוכלי לבדוק גם משקולות אחרות.',
+    switch: 'הפעם התיק אצל הכתומה. היא שוקלת פי שניים ויושבת בסימן הראשון. איפה צריכה לשבת הכחולה כדי לאזן?',
+    half: 'פי שניים משקל, חצי מהמרחק! הכחולה במרחק שני סימנים מהציר, והכתומה במרחק ארבעה. יש איזון.',
+    double: 'לתיק של הכחולה הכנסתי חול. עכשיו היא שוקלת פי שניים מהכתומה. איפה תושיבי אותה כדי לאזן את הנדנדה?',
+    notice: 'הכתומה רחוקה יותר מהציר, ולכן הצד שלה יורד. גם מקום הישיבה משפיע על הנדנדה!',
+    invite: 'בגינה, שתי בובות שוות במשקל יושבות בקצות הנדנדה. גררי את הכחולה לכיוון הציר שבאמצע. מי תרד?',
+    title: 'הנדנדה בגינה',
+    tool: 'לאזן נדנדה בגינה',
+    control: 'המושב הכחול · מרחק מהציר',
+    initial: 3,
+    positions: 4,
   },
   lyra: {
+    seals: 'חותם מקבלים כשמנבאים נכון מה יקרה בשתי חקירות שונות באותה תחנה, בלי רמזים.',
+    finger: 'נסי בחדר שלך. הושיטי אגודל מול החלון ועצמי בכל פעם עין אחרת. האגודל נראה כאילו הוא קופץ מול הנוף!',
+    return: 'חזרי לחלון השמאלי. נסי להחזיר את הכוכב הזהוב לסימן שממנו יצא.',
     title: 'שני חלונות לחלל',
     tool: 'החלונות של לירה',
     control: 'מקום התצפית',
@@ -53,6 +58,8 @@ export const encounters = {
     states: ['החלון השמאלי', 'בין החלונות', 'החלון הימני'],
   },
   luma: {
+    marked: 'קצה הצל הגיע לכוכב. כשהאור מגיע מהצד בזווית נמוכה, הצל מתארך. גם הצל שלך מתארך לקראת השקיעה.',
+    mark: 'הנחתי כוכב על המדף. באיזה גובה תציבי את הפנס כדי שקצה הצל ייגע בדיוק בכוכב?',
     title: 'גן של צללים',
     tool: 'הפנס של לומה',
     control: 'גובה הפנס',
@@ -63,6 +70,8 @@ export const encounters = {
     states: ['פנס נמוך · צל ארוך', 'הפנס עולה', 'פנס בגובה בינוני', 'פנס כמעט למעלה', 'פנס גבוה · צל קצר'],
   },
   pip: {
+    skyline: 'סטארלייט! סטאר הוא כוכב ולייט הוא אור. בעברית אומרים את המילים בסדר הפוך, אור כוכבים.',
+    sky: 'כבר לילה, ואני רוצה לצייר אור כוכבים. איזו מילה צריך לחבר לסטאר?',
     title: 'מה מתחבר לכוכב?',
     tool: 'הכיס של פיפ',
     control: 'מילה לחיבור עם STAR',
@@ -78,8 +87,20 @@ export const encounters = {
   },
 };
 
+const followups = {
+  kepler: [{ request: 'gap', result: 'twice', initial: 0, target: 2, label: 'משבצת אחת ימינה' }],
+  roni: [{ request: 'reverse', result: 'back', initial: -1, label: 'להחליף צד' }],
+  nitza: [
+    { request: 'double', result: 'half', initial: 3, label: 'להוסיף תיק' },
+    { request: 'switch', result: 'solved', initial: 0, label: 'להחליף תפקידים' },
+  ],
+  lyra: [{ request: 'return', result: 'finger', initial: 2, target: 0, label: 'למצוא את הכוכב' }],
+  luma: [{ request: 'mark', result: 'marked', initial: 4, target: 2, label: 'לפגוע במטרה' }],
+  pip: [{ request: 'sky', result: 'skyline', initial: -1, target: 1, label: 'חידת לילה' }],
+};
+
 export const encounterVoiceLines = Object.entries(encounters).flatMap(([speaker, scene]) =>
-  ['invite', 'notice', 'light', 'fruit']
+  ['invite', 'notice', 'light', 'fruit', 'seals', ...followups[speaker].flatMap(({request, result}) => [request, result])]
     .filter((kind) => scene[kind])
     .map((kind) => ({
       id: 'encounter-' + speaker + '-' + kind,
@@ -93,6 +114,12 @@ function node(tag, name, text) {
   n.className = name;
   if (text !== undefined) n.textContent = text;
   return n;
+}
+
+function seesawState(round, position) {
+  const { right, difference } = seesawMeasure(round, position);
+  const balance = !difference ? 'הנדנדה מאוזנת' : difference > 0 ? 'הכחולה למטה' : 'הכתומה למטה';
+  return 'סימן ' + right + ' · ' + balance;
 }
 
 export function mountEncounter(host, speaker, onLine) {
@@ -112,9 +139,40 @@ export function mountEncounter(host, speaker, onLine) {
   actor.append(traveler);
   stage.append(canvas, actor);
   const controls = node('div', 'pal-instrument-controls');
+  // Mirrors the two sides of the plank. On a phone the caption remains
+  // legible even when the drawing itself is scaled down.
+  const comparison = node('div', 'pal-balance-check');
+  const orange = node('b', 'pal-left-seat');
+  const blue = node('b', 'pal-right-seat');
+  comparison.append(blue, node('span', '', 'משקל × מרחק'), orange);
+  function showBalance() {
+    const measure = seesawMeasure(index, current);
+    for (const [seat, weight, distance] of [[blue, measure.blue, measure.right], [orange, measure.orange, measure.left]]) {
+      seat.dir = 'ltr';
+      seat.textContent = weight + ' × ' + distance + ' = ' + (weight * distance);
+    }
+  }
   const status = node('output', 'pal-observation');
   status.setAttribute('aria-live', 'polite');
-  let current = scene.initial ?? -1;
+  const rounds = [{ request: 'invite', result: 'notice', initial: scene.initial ?? -1, target: scene.target }, ...followups[speaker]];
+  let index = 0;
+  let round = rounds[index];
+  const step = node('span', 'pal-step');
+  const next = node('button', 'pal-next');
+  next.type = 'button';
+  const lab = node('a', 'pal-lab', 'לניסוי במשקולות');
+  lab.href = '#physics/lever-balance';
+  lab.onclick = () => host.closest('dialog')?.close();
+  const footer = host.closest('.pal-bench').querySelector('.pal-bench-foot');
+  footer.prepend(next);
+  if (speaker === 'nitza') footer.prepend(lab);
+  const description = value => speaker === 'nitza' ? seesawState(index, value) : scene.states[value];
+  function reached(value) {
+    if (speaker !== 'nitza') return round.target === value;
+    const { difference } = seesawMeasure(index, value);
+    return index === 0 ? difference < 0 : difference === 0;
+  }
+  let current = round.initial;
   let shown = current,
     frame = 0,
     run = false,
@@ -123,7 +181,7 @@ export function mountEncounter(host, speaker, onLine) {
   let range, pulse, words;
 
   function paint() {
-    if (!disposed) drawEncounter(canvas, speaker, shown);
+    if (!disposed) drawEncounter(canvas, speaker, shown, index);
   }
   function stop() {
     cancelAnimationFrame(frame);
@@ -133,15 +191,18 @@ export function mountEncounter(host, speaker, onLine) {
     const poses = ['./assets/crew-' + speaker + '.webp', './assets/crew-gestures/' + speaker + '.webp'];
     const source = poses[near ? 1 : 0];
     if (image.getAttribute('src') !== source) image.src = source;
-    actor.style.setProperty('--actor-left', Math.round(1 + value * 9) + '%');
+    actor.style.setProperty('--actor-left', (speaker === 'nitza' ? 0 : Math.round(1 + value * 9)) + '%');
     actor.dataset.reached = String(near);
   }
   function stateText(text) {
     status.textContent = text;
+    if (speaker === 'nitza') showBalance();
     canvas.setAttribute('aria-label', scene.title + ' · ' + text);
   }
-  function explain(kind = 'notice') {
-    onLine(kind, false);
+  function explain(kind = round.result) {
+    next.hidden = false;
+    lab.hidden = index !== rounds.length - 1;
+    onLine(kind, Boolean(window.AstroVoice?.follow) && !signaled);
     if (signaled) return;
     signaled = true;
     window.AstroVoice?.effect?.('encounter-' + speaker);
@@ -149,11 +210,10 @@ export function mountEncounter(host, speaker, onLine) {
   function shift(value) {
     if (value === current) return;
     current = value;
-    stateText(scene.states[value]);
-    range.setAttribute('aria-valuetext', scene.states[value]);
-    const span = scene.states.length - 1,
-      arrived = value === scene.target;
-    moveActor(1 - Math.abs(value - scene.target) / span, arrived);
+    stateText(description(value));
+    range.setAttribute('aria-valuetext', description(value));
+    const arrived = reached(value);
+    moveActor(arrived ? 1 : 0, arrived);
     stop();
     if (reduced.matches) {
       shown = value;
@@ -170,10 +230,15 @@ export function mountEncounter(host, speaker, onLine) {
       frame = requestAnimationFrame(tick);
     }
     if (arrived) explain();
-    else if (signaled) onLine('invite', false);
+    else {
+      next.hidden = true;
+      lab.hidden = true;
+      onLine(round.request, false);
+    }
   }
   function transmit() {
     if (run) return;
+    next.hidden = true;
     stop();
     run = true;
     stage.dataset.sending = 'true';
@@ -193,7 +258,7 @@ export function mountEncounter(host, speaker, onLine) {
       finish();
       return;
     }
-    onLine('invite', false);
+    onLine(round.request, false);
     shown = 0;
     stateText('האות יצא מהמשדר');
     paint();
@@ -209,32 +274,30 @@ export function mountEncounter(host, speaker, onLine) {
     }
     frame = requestAnimationFrame(tick);
   }
-  if (scene.states) {
+  if (scene.states || scene.positions) {
     const label = node('label', 'pal-range-label', scene.control);
     range = node('input', 'pal-range');
     range.type = 'range';
     range.min = '0';
-    range.max = String(scene.states.length - 1);
+    range.max = String((scene.positions || scene.states.length) - 1);
     range.step = '1';
-    range.value = String(current);
     range.dir = 'ltr';
     range.setAttribute('aria-label', scene.control);
-    range.setAttribute('aria-valuetext', scene.states[current]);
     range.addEventListener('input', () => shift(Number(range.value)));
     label.append(range);
     controls.append(label);
-    stateText(scene.states[current]);
     // The picture is a second pointer surface for the same keyboard-accessible slider.
     canvas.style.touchAction = 'none';
     function drag(event) {
       const rect = canvas.getBoundingClientRect();
       const value = encounterPointerValue(speaker, rect, event.clientX, event.clientY);
-      range.value = String(Math.max(0, Math.min(scene.states.length - 1, Math.round(value))));
+      range.value = String(Math.max(0, Math.min(Number(range.max), Math.round(value))));
       shift(Number(range.value));
     }
     canvas.addEventListener('pointerdown', (event) => {
       const rect = canvas.getBoundingClientRect();
-      if (event.button !== 0 || event.clientX < rect.left + rect.width * 0.34) return;
+      const start = speaker === 'nitza' ? 0.62 : 0.34;
+      if (event.button !== 0 || event.clientX < rect.left + rect.width * start) return;
       canvas.setPointerCapture(event.pointerId);
       drag(event);
     });
@@ -247,7 +310,6 @@ export function mountEncounter(host, speaker, onLine) {
     pulse.onclick = transmit;
     canvas.onclick = transmit;
     controls.append(pulse);
-    stateText('שתי התחנות מחכות לאות');
   } else {
     words = node('div', 'pal-words');
     words.setAttribute('role', 'group');
@@ -264,19 +326,52 @@ export function mountEncounter(host, speaker, onLine) {
         paint();
         for (const btn of words.children) btn.setAttribute('aria-pressed', String(btn === b));
         stateText(joined.toLowerCase() + ' · ' + meaning);
-        moveActor((i + 1) / 3, true);
-        explain(i === 0 ? 'notice' : word.toLowerCase());
+        const success = index === 0 || round.target === i;
+        moveActor((i + 1) / 3, success);
+        if (!index) explain(i === 0 ? 'notice' : word.toLowerCase());
+        else if (success) explain();
+        else {
+          next.hidden = true;
+          onLine(round.request, false);
+        }
       };
       words.append(b);
     });
     controls.append(words);
-    stateText('STAR · כוכב');
   }
+  function startRound(i) {
+    stop();
+    index = i;
+    round = rounds[i];
+    current = shown = round.initial;
+    signaled = false;
+    moveActor(0, false);
+    next.textContent = rounds[i + 1]?.label || 'מהתחלה';
+    next.hidden = lab.hidden = true;
+    comparison.hidden = index === 0;
+    step.textContent = 'שלב ' + (i + 1) + ' מתוך ' + rounds.length;
+    if (range) {
+      range.value = String(current);
+      range.setAttribute('aria-valuetext', description(current));
+      stateText(description(current));
+    } else if (words) {
+      for (const btn of words.children) btn.setAttribute('aria-pressed', 'false');
+      stateText('STAR · כוכב');
+    } else stateText('שתי התחנות מחכות לאות');
+    paint();
+    onLine(round.request, Boolean(window.AstroVoice?.follow));
+  }
+  next.onclick = () => {
+    startRound((index + 1) % rounds.length);
+    (range || pulse || words.firstElementChild).focus({ preventScroll: true });
+  };
   controls.append(status);
+  stage.append(step);
   host.replaceChildren(stage, controls);
+  if (speaker === 'nitza') host.append(comparison);
+  startRound(0);
   const observer = new ResizeObserver(paint);
   observer.observe(canvas);
-  paint();
   function motionChanged() {
     stop();
     if (speaker === 'roni' && run) {
@@ -289,6 +384,8 @@ export function mountEncounter(host, speaker, onLine) {
   }
   reduced.addEventListener('change', motionChanged);
   return () => {
+    next.remove();
+    lab.remove();
     disposed = true;
     stop();
     observer.disconnect();

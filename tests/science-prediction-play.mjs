@@ -41,7 +41,7 @@ export async function checkCompactTransferTargets(browser, base, device) {
     // The account merger reorders object keys even when this run is untouched.
     // Deliver another station's pinned measurement just before the actual tap.
     await page.evaluate(async () => {
-      const { mergeProgressKey } = await import('./progress-merge.js?v=9');
+      const { mergeProgressKey } = await import('./progress-merge.js?v=10');
       const key = 'astromatika.physics.v1', base = AstroAccounts.load(key);
       const otherDevice = structuredClone(base);
       otherDevice.scenes.inertia.reference = {pulse:1.5};

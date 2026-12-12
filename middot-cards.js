@@ -484,6 +484,8 @@ invite('skills','enter','mid-last-line',
   'הצלצול תפס את האונייה של דנה בדיוק באמצע האוקיינוס. האוקיינוס כולו מצויר בגיר בחצר.');
 invite('skills','explore','mid-two-towers',
   '״פנו ליד המגדל הכחול״, כתוב בכרטיס. שתי נווטות חוזרות משני צדדים שונים של החצר.');
+invite('skills','keyboard','mid-robot-driver',
+  'בחוג רובוטיקה יש מקלדת אחת לשתיים. מיכל מקלידה, וליערה יש שלושה רעיונות על פתק. מי תנסה את הפנייה הבאה?');
 invite('skills','after-help','mid-dance-count',
   'שש, שבע, סיבוב! במראה רואים שורה של נעליים. הנעל של שקד פונה אחרונה.');
 invite('skills','after-round','mid-voice-sample',

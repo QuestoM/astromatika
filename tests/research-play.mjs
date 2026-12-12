@@ -27,6 +27,17 @@ export async function checkResearch(browser, base) {
     return button;
   }
   try {
+    for (const [station, topic] of [
+      ['english-words','schoolbag'], ['english-radio','conversation'],
+      ['class-clock','overlap'], ['class-measure','fill']
+    ]) {
+      await p.goto(base + '#' + station);
+      if (station.startsWith('class-')) await act('topics').click();
+      const skill = station + '/' + topic;
+      await p.locator('[data-route="' + skill + '"]').click();
+      await p.locator('.rq-play').waitFor();
+      assert.deepEqual((await read()).runs[station].focus, [skill]);
+    }
     await p.goto(base + '#home');
     await p.locator('.st-card[href="#area/thinking"]').click();
     await p.locator('.st-card[href="#area/thinking/verbal"]').click();
@@ -53,7 +64,7 @@ export async function checkResearch(browser, base) {
     let firstRound;
     for (let round = 0; round < 2; round++) {
       await p.goto(base + '#area/thinking');
-      await p.locator('.st-jump[href="#expedition"]').click();
+      await p.locator('.ja-pin[href="#expedition"]').click();
       await act('start').click();
       for (let turn = 0; turn < 20; turn++) {
         await p.waitForFunction(

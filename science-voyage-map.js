@@ -1,7 +1,9 @@
-import { lessonInProgress } from './science-engine.js';
+import { lessonInProgress, scenario } from './science-engine.js';
 import { physicsLevels, physicsLevelFor, sealGoal } from './physics-progression.js';
 import { scienceLessons } from './science-lessons.js';
 import { scienceVoyages, scienceVoyageVoiceLines } from './science-voyages.js';
+import { voyagePrompts, stationMapCue } from './science-voyage-prompts.js';
+import { icon } from './icons.js';
 import { stationLine } from './station-narration.js';
 import { secretSlot } from './secrets-catalog.js';
 
@@ -27,7 +29,7 @@ function resumeInstruments(store, ids, allowed) {
   return available.find(id => !store.scenes[id]?.mastered) || last || available[0];
 }
 
-function launchStation(area, id, store) {
+export function launchStation(area, id, store) {
   const rec = store.scenes[id] || {};
   const base = '#' + area + '/' + id;
   const lastMode = id === store.last ? store.lastMode : null;
@@ -98,8 +100,9 @@ export function scienceMapView(area, path, meta, byId, store, access) {
   const cueId = 'voyage-' + area + '-' + (topics ? 'topics' : stations ? 'stations' : selected + 1);
   const cue = voiceLines.get(cueId);
 
-  const footer = '<footer class="voy-tools"><a href="' + base + '/topics">חיפוש לפי נושא</a><a href="' +
-    base + '/notebook">יומן התגליות</a></footer>';
+  const journal = '<a href="' + base + '/notebook">' + icon('book') + 'יומן התגליות</a>';
+  const footer = '<footer class="voy-tools"><a href="' + base + '/topics">' +
+    icon('orbit') + 'חיפוש לפי נושא</a>' + journal + '</footer>';
 
   if (topics || stations) {
     const inTopic = topic >= 0;
@@ -138,23 +141,27 @@ export function scienceMapView(area, path, meta, byId, store, access) {
       '</div><nav class="voy-pages" aria-label="עמודי הרשימה" hidden><button type="button" data-sc="map-prev" aria-label="עמוד קודם">→</button>' +
       '<span aria-live="polite"></span><button type="button" data-sc="map-next" aria-label="עמוד הבא">←</button></nav></section></div>' +
       '<footer class="voy-tools">' + invitation +
-      '<a href="' + base + '/notebook">יומן התגליות</a></footer></section>';
+      journal + '</footer></section>';
     return {html:content, voice:lockedList ? stationLine('physics-locked', 'nitza', false) : cue};
   }
 
-  const nextId = resumeInstruments(store, chapter.ids, allowed);
-  const completed = chapter.ids.filter(id => store.scenes[id]?.mastered).length;
   const open = !physics || access.seals >= chapter.threshold;
+  const requested = path[0] === 'map' && chapter.ids.includes(path[2]) && allowed(path[2]) ? path[2] : null;
+  const nextId = requested || resumeInstruments(store, chapter.ids, allowed);
+  const nextChapter = physics && access.next ? physicsLevels.indexOf(access.next) : -1;
   const spread = atlasSpread(area, selected, chapters.length);
   const trail = chapters.slice(spread.start, spread.end).map((destination, slot) => {
     const i = spread.start + slot;
-    const done = destination.ids.every(id => store.scenes[id]?.mastered);
+    const seals = destination.ids.filter(id => store.scenes[id]?.mastered).length;
+    const done = seals === destination.ids.length;
     const unlocked = !physics || access.seals >= destination.threshold;
     const [x,y] = spread.slots[slot];
-    const status = !unlocked ? 'נעול · הצצה לפרק' : done ? 'הושלם' : 'פתוח';
+    const status = !unlocked ? 'נעול · הצצה לפרק · נדרשים ' + sealGoal(destination.threshold) :
+      done ? 'הושלם' : 'פתוח · ' + seals + ' מתוך ' + destination.ids.length + ' חותמים';
     const badge = !unlocked ? '<i class="voy-lock"></i> ' : done ? '✦ ' : '';
     return '<a class="voy-pin" data-chapter="' + (i + 1) + '" data-open="' + unlocked + '" data-complete="' + done +
-      '" href="' + chapterRoute(i) + '" style="left:' + x + '%;top:' + y + '%" ' +
+      '" data-recommended="' + (i === recommended) + '" href="' + chapterRoute(i) + '" style="left:' + x +
+      '%;top:' + y + '%;--earned:' + (seals / destination.ids.length) * 100 + '%" ' +
       (selected === i ? 'aria-current="step" ' : '') + 'aria-label="פרק ' + (i + 1) + ' · ' +
       escape(destination.name) + ' · ' + status + '"><b aria-hidden="true">' + (i + 1) +
       '</b><small aria-hidden="true">' + badge + escape(destination.name) + '</small></a>';
@@ -163,37 +170,100 @@ export function scienceMapView(area, path, meta, byId, store, access) {
     (spread.previous !== null ? '<a rel="prev" href="' + chapterRoute(spread.previous) + '" aria-label="לפרקים הקודמים">→</a>' : '') +
     '<span>פרקים <bdi dir="ltr">' + (spread.start + 1) + '–' + spread.end + '</bdi></span>' +
     (spread.next !== null ? '<a rel="next" href="' + chapterRoute(spread.next) + '" aria-label="לפרקים הבאים">←</a>' : '') + '</div>' : '';
-  let dispatch;
+  let dispatch, preview = '', voice = cue;
   if (open && nextId) {
+    const scene = byId.get(nextId);
     const launch = launchStation(area, nextId, store);
-    const progress = stationProgress(store.scenes[nextId],true,physicsLevelFor(nextId)) ||
-      (completed ? completed + ' מתוך ' + chapter.ids.length + ' חותמים בפרק' : '');
-    dispatch = '<small>תחנה <bdi dir="ltr">' + stationNumbers.get(nextId) + '</bdi></small><strong>' + escape(byId.get(nextId).title) +
-      '</strong>' + (progress ? '<span class="voy-progress">' + escape(progress) + '</span>' : '') +
+    const rec = store.scenes[nextId];
+    const index = chapter.ids.indexOf(nextId);
+    const stations = chapter.ids.length;
+    const change = (delta, label) => {
+      const id = chapter.ids[(index + delta + stations) % stations];
+      const name = label + ' · ' + byId.get(id).title;
+      return '<a href="' + chapterHref + '/' + id + '" aria-label="' + escape(name) +
+        '" data-voy-shift="' + delta + '">' + icon(delta < 0 ? 'right' : 'left') + '</a>';
+    };
+    const marker = (physics ? 'ניסוי ' : 'תצפית ') + (index + 1) + ' מתוך ' + stations;
+    const navigator = '<nav class="voy-slider" aria-label="בחירת תחנה בפרק">' +
+      (stations > 1 ? change(-1,'לתחנה הקודמת') : '') + '<span>' + marker + '</span>' +
+      (stations > 1 ? change(1,'לתחנה הבאה') : '') + '</nav>';
+    const prompt = voyagePrompts[nextId] || scienceLessons[nextId]?.question || scene.intro;
+    const quickPrompt = scienceLessons[nextId]?.question || scene.intro;
+    const state = rec?.mastered ? 'החותם שלך' : rec?.clean?.length ? 'עוד תחזית עצמאית אחת לחותם' :
+      stationProgress(rec, true, physicsLevelFor(nextId));
+    preview = '<div class="voy-sample"><canvas data-preview-id="' + nextId + '" aria-hidden="true"></canvas></div>';
+    dispatch = navigator + '<strong>' + escape(scene.title) + '</strong>' +
+      '<p class="voy-hook">' + escape(prompt) + '</p><p class="voy-short-hook">' + escape(quickPrompt) + '</p>' +
+      (state ? '<span class="voy-progress">' + escape(state) + '</span>' : '') +
       '<a class="voy-launch" data-journey-launch data-station-id="' + nextId + '" href="' + launch.href +
-      '"><span class="voy-play-icon" aria-hidden="true"></span>' + launch.label + '</a>';
+      '" data-station-name="' + escape(scene.title) + '"><span class="voy-play-icon" aria-hidden="true"></span>' +
+      launch.label + '</a>';
+    if (nextId !== chapter.firstStation) voice = stationMapCue(area, scene) || cue;
   } else {
+    voice = stationLine('physics-locked', 'nitza', false);
     dispatch = '<small><i aria-hidden="true" class="voy-lock"></i> הצצה לפרק נעול</small><strong>עוד ' +
-      sealGoal(chapter.threshold - access.seals) + ' לפתיחה</strong><span class="voy-progress">חותם מרוויחים כשאת מנבאת נכון פעמיים בעצמך, במשימות שונות באותו ניסוי.</span>' +
+      sealGoal(chapter.threshold - access.seals) + ' לפתיחה</strong>' +
+      '<p class="voy-lock-help">כדי לקבל חותם, נבאי נכון שתי תוצאות שונות באותו ניסוי בלי רמז.</p>' +
       '<a class="voy-launch voy-return" data-journey-unlock href="' + chapterRoute(recommended) + '">לפרק פתוח · ' +
       escape(chapters[recommended].name) + '</a>';
   }
+  const goal = nextChapter !== -1 ? '<div class="voy-next"><span aria-hidden="true">✦</span> עוד ' +
+    sealGoal(access.next.seals - totalSeals) + ' לפתיחת פרק ' + (nextChapter + 1) + '</div>' : '';
   const html='<section class="sc-map voy-map" data-journey-view="atlas" ' + art + '>' +
     '<header class="voy-head"><h1 tabindex="-1">' + escape(meta.title) + '</h1>' + starred + '</header>' +
-    '<div class="voy-spread"><section class="sc-map-hero voy-brief"><div class="voy-chapter-copy"><div class="voy-caption">פרק ' +
-    (selected+1) + ' מתוך ' + chapters.length + '</div><h2>' + escape(chapter.name) + '</h2><p>' +
-    escape(chapter.story) + '</p></div><div class="voy-dispatch">' + dispatch +
+    '<div class="voy-spread"><section class="sc-map-hero voy-brief" data-gated="' + !open + '">' +
+    '<div class="voy-chapter-copy"><div class="voy-caption">פרק ' + (selected+1) + ' מתוך ' +
+    chapters.length + '</div><h2>' + escape(chapter.name) + '</h2>' +
+    (!open && chapter.story ? '<p>' + escape(chapter.story) + '</p>' : '') + '</div>' + preview +
+    '<div class="voy-dispatch">' + dispatch +
     '<a class="voy-manifest" data-journey-stations href="' + chapterHref + '/stations">' +
-    (open ? 'כל התחנות בפרק' : 'הצצה לתחנות') + ' (' + chapter.ids.length + ') ←</a></div></section>' +
-    '<nav class="voy-terrain" aria-label="פרקי המסע"><canvas class="voy-path" data-path="' + area + '" aria-hidden="true"></canvas>' +
-    trail + spreadNav + secretSlot(physics ? 'two-suns' : 'queens-crown') + '<div class="voy-guide sc-crew" aria-label="' + host + '"></div></nav></div>' +
+    (open ? 'כל התחנות' : 'הצצה לתחנות') + ' (' + chapter.ids.length + ') ' + icon('left') + '</a></div></section>' +
+    '<nav class="voy-terrain" aria-label="פרקי המסע"><div class="voy-route"><canvas class="voy-path" data-path="' + area + '" aria-hidden="true"></canvas>' +
+    trail + '</div>' + goal + spreadNav + secretSlot(physics ? 'two-suns' : 'queens-crown') + '<div class="voy-guide sc-crew" aria-label="' + host + '"></div></nav></div>' +
     footer + '</section>';
-  return {html, voice: open ? cue : stationLine('physics-locked', 'nitza', false)};
+  return {html, voice};
 }
 
-export function paintScienceMap(root, requestedPage, pageDelta = 0) {
+// Draw the station's first demonstration without starting a run, playing sound
+// or modifying its saved parameters. A new preview plays only once.
+export function paintStationPreview(canvas, scene, animate = false, params, still = .56) {
+  if (!canvas || !scene || !canvas.clientWidth || !canvas.clientHeight) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx || canvas.dataset.previewed === scene.id) return;
+  canvas.dataset.previewed = scene.id;
+  canvas.width = 800;
+  canvas.height = 400;
+  params ??= scenario(scene, {index:0}).a;
+  const draw = fraction => {
+    ctx.save();
+    ctx.clearRect(0, 0, 800, 400);
+    scene.draw(ctx, params, scene.duration * fraction);
+    ctx.restore();
+  };
+  if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    draw(still);
+    return;
+  }
+  const start = performance.now();
+  let lastFrame = -Infinity;
+  function tick(now) {
+    if (!canvas.isConnected || canvas.dataset.previewed !== scene.id) return;
+    const elapsed = now - start;
+    if (elapsed > 2600 || document.hidden) return draw(still);
+    if (now - lastFrame > 40) {
+      draw(still * elapsed / 2600);
+      lastFrame = now;
+    }
+    requestAnimationFrame(tick);
+  }
+  tick(start);
+}
+
+export function paintScienceMap(root, requestedPage, pageDelta = 0, byId) {
   const line = root.querySelector('.voy-path');
   if (line) {
+    const preview = root.querySelector('[data-preview-id]');
+    if (preview) paintStationPreview(preview, byId?.get(preview.dataset.previewId), true);
     const {width,height} = line.getBoundingClientRect();
     if (!width || !height) return 0;
     const scale = Math.min(2,devicePixelRatio || 1);
@@ -202,19 +272,26 @@ export function paintScienceMap(root, requestedPage, pageDelta = 0) {
     const ctx = line.getContext('2d');
     if (!ctx) return 0;
     ctx.scale(scale,scale);
-    const points=Array.from(root.querySelectorAll('.voy-pin'), pin => [
+    const pins = [...root.querySelectorAll('.voy-pin')];
+    const points = pins.map(pin => [
       width * parseFloat(pin.style.left) / 100, height * parseFloat(pin.style.top) / 100,
     ]);
-    ctx.lineCap='round';
-    ctx.lineJoin='round';
-    ctx.beginPath();
-    ctx.moveTo(...points[0]);
-    for (let i=1;i<points.length;i++) {
+    ctx.lineCap = 'round';
+    for (let i = 1; i < points.length; i++) {
       const [ax,ay]=points[i-1], [bx,by]=points[i];
+      const open = pins[i].dataset.open === 'true';
+      ctx.beginPath();
+      ctx.moveTo(ax,ay);
       ctx.bezierCurveTo(ax+(bx-ax)*.52,ay,bx-(bx-ax)*.52,by,bx,by);
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#142932b8';
+      ctx.lineWidth = open ? 8 : 5;
+      ctx.stroke();
+      if (!open) ctx.setLineDash([2,7]);
+      ctx.strokeStyle = open ? '#ffe390' : '#fff0be';
+      ctx.lineWidth = open ? 4.5 : 2;
+      ctx.stroke();
     }
-    ctx.strokeStyle='#142932b8';ctx.lineWidth=5;ctx.stroke();
-    ctx.strokeStyle='#fff0be';ctx.lineWidth=2.2;ctx.setLineDash([3,7]);ctx.stroke();
     return 0;
   }
   const list = root.querySelector('.voy-rows');

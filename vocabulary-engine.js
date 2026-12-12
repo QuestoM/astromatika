@@ -178,6 +178,16 @@ function currentTurn(run, inventory, random) {
   const mode = run.steps[run.index];
   const c = {key: word.id, mode, phase: 'prompt', hinted: false};
   if (mode === 'flash' || mode === 'type') return c;
+  if (run.visit && mode === 'listen') {
+    c.options = shuffled(run.wordSnapshots.map(w => w.meaning), random);
+    c.correctIndex = c.options.indexOf(word.meaning);
+    return c;
+  }
+  if (run.visit && mode === 'context') {
+    c.options = shuffled([word.en, ...word.foils], random);
+    c.correctIndex = c.options.indexOf(word.en);
+    return c;
+  }
   const scene = mode === 'context' && wordScenes[normalize(word.en)];
   if (scene && scene.sentence === word.example) {
     c.options = shuffled([word.en, ...scene.foils], random);
@@ -224,13 +234,15 @@ export function beginRound(state, inventory, config = {}, now = Date.now(), rand
   const eligible = wordPool(state, inventory, config);
   const pool = mode === 'context' ? eligible.filter(blankSentence) : eligible;
   if (!pool.length) return null;
-  const words = pickTargets(state, pool, now);
-  const queue = plan(state, words, mode);
+  const visit = config.visit;
+  const words = visit ? visit.words : pickTargets(state, pool, now);
+  const queue = visit ? visit.queue : plan(state, words, mode);
   const stream = streamId(state);
   const serial = (state.finished[stream] || 0) + 1;
   const run = {id: 'round-' + stream + ':' + serial, stream, serial, source: config.listId ? 'list' : 'core', listId: config.listId || '',
     band: Number(config.band) || 0, topic: config.topic || '', mode, index: 0, items: queue.map(x => x.id), steps: queue.map(x => x.kind),
-    wordSnapshots: words.map(w => ({id:w.id, en:w.en, he:w.he, ...(w.band ? {band:w.band}:{}),
+    ...(visit ? {visit:visit.id} : {}),
+    wordSnapshots: visit ? words : words.map(w => ({id:w.id, en:w.en, he:w.he, ...(w.band ? {band:w.band}:{}),
       ...(w.example ? {example:w.example}:{}), ...(w.exampleHe ? {exampleHe:w.exampleHe}:{})})),
     retries: [], results: [], updated: now};
   run.current = currentTurn(run, inventory, random);
@@ -255,6 +267,7 @@ export function answerTurn(state, answer, now = Date.now()) {
     next.outcome = !correct ? 'miss' : c.hinted ? 'hint' : 'recall';
     if (correct) next.correct++;
     if (correct && !c.hinted) {
+      if (run.visit && c.mode === 'type') next.cityProof = true;
       if (next.lastProofDay !== Math.floor(now / day)) {
         next.stage = Math.min(intervals.length - 1, next.stage + 1);
         next.lastProofDay = Math.floor(now / day);
@@ -271,7 +284,7 @@ export function answerTurn(state, answer, now = Date.now()) {
         const other = run.wordSnapshots.find(w => w.id !== word.id);
         if (run.index === run.items.length - 1 && other) { run.items.push(other.id); run.steps.push('flash'); }
         run.items.push(word.id);
-        run.steps.push(c.mode === 'meaning' ? 'word' : 'meaning');
+        run.steps.push(run.visit ? c.mode : c.mode === 'meaning' ? 'word' : 'meaning');
       }
     }
   }
@@ -295,7 +308,8 @@ export function advanceRound(state, inventory, now = Date.now(), random = Math.r
   if (run?.current.phase !== 'feedback') return false;
   if (++run.index === run.items.length) {
     const totals = roundTotals(run);
-    state.last = {id:run.id, source:run.source, listId:run.listId, mode:run.mode, results:run.results, updated:now, ...totals};
+    state.last = {id:run.id, source:run.source, listId:run.listId, mode:run.mode,
+      ...(run.visit ? {visit:run.visit} : {}), results:run.results, updated:now, ...totals};
     state.stats = {rounds:(state.stats.rounds || 0) + 1, best:Math.max(state.stats.best || 0, totals.right)};
     if (run.serial) state.finished[run.stream] = Math.max(state.finished[run.stream] || 0,run.serial);
     else state.finished[run.id] = 1;

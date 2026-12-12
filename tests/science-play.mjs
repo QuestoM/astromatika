@@ -246,9 +246,36 @@ export async function checkScience(browser, base) {
     let entry = await record('physics', inertia.id);
     assert.deepEqual(entry.reference, a);
     assert.equal(entry.discoveries, 0, 'free comparisons do not earn a mission result');
-    await openTool('תגלית ומקור מדעי');
-    assert.equal(await (await panelControl('.sc-source')).getAttribute('href'), inertia.fact.url);
+    await openTool('ההסבר המדעי');
+    await page.locator('.sc-fieldbook').waitFor();
+    assert.equal(await page.locator('.sc-fieldbook a[href^="http"]').count(), 0);
+    assert.equal(await (await panelControl('.sc-bridge')).getAttribute('href'), '#astronomy/orbital-periods');
+    await fits();
+    await action('case-show').click();
+    assert.match(await page.locator('.sc-panel h2').innerText(), /התיק באוטובוס/);
+    await (await panelControl('[data-sc="case-answer"][data-index="1"]')).click();
+    assert.match(await page.locator('.sc-case-answer').innerText(), /לעבר הנהגת/);
+    await fits();
     await page.keyboard.press('Escape');
+    await page.goto(base + '#physics/notebook');
+    await page.locator('.sc-fieldbook').waitFor();
+    assert.match(await page.locator('.sc-panel h2').innerText(), /התיק באוטובוס/);
+    await action('note-next').click();
+    assert.equal(new URL(page.url()).hash, '#physics/notebook/lever-balance');
+    await page.reload();
+    await page.locator('.sc-fieldbook').waitFor();
+    await (await panelControl('[data-sc="case-answer"][data-index="1"]')).click();
+    await action('case-try').click();
+    const dial = await panelControl('[data-sc="case-switch"][data-index="1"]');
+    await dial.click();
+    assert.match(await (await panelControl('.sc-field-result')).innerText(), /הקורה מאוזנת/);
+    await fits();
+    assert.deepEqual(await record('physics', inertia.id), entry, 'Journal trials preserve actual progress');
+    await page.goto(base + '#physics/notebook/free-fall');
+    await page.getByText('שתי הזמנות למסיבה', { exact:true }).waitFor();
+    assert.equal(await page.locator('.sc-field-preview a').getAttribute('href'), '#physics/map/1');
+    await (await panelControl('[data-sc="case-answer"][data-index="0"]')).click();
+    assert.equal(await action('case-try').count(), 0, 'A journal cannot unlock a restricted experiment');
 
     // The two camera angles and the sliders control the same machine. The
     // reading, optional guide and saved trial must agree after moving a load.
