@@ -1,3 +1,5 @@
+import { spokenChoices } from './spoken-choices.js';
+
 // These recordings speak about the activity, never a learner's draft or a hidden answer.
 const sciencePrompts = {
   'measurement-review': 'זו המדידה הראשונה שלך. גררי את מחוון הזמן כדי לחזור לרגע שמעניין אותך. כשתחזרי לניסוי, הכיוון שבחרת יישמר.',
@@ -12,10 +14,27 @@ const sciencePrompts = {
   notebook: 'זה יומן התגליות. דפדפי בין התחנות כדי למצוא את המדידות והתגליות שלך.',
 };
 
+// Record both possible button orders. The prompt depends only on the
+// visible letters. The transmitted letter is never passed to the reader.
+const letterNames = {
+  א:'אָלֶף', ב:'בֵּית', ג:'גִּימֶל', ד:'דָּלֶת', ה:'הֵא', ו:'וָו', ז:'זַיִן', ח:'חֵית',
+  ט:'טֵית', י:'יוֹד', כ:'כַּף', ל:'לָמֶד', מ:'מֵם', נ:'נוּן', ס:'סָמֶךְ', ע:'עַיִן',
+  פ:'פֵּא', צ:'צָדִי', ק:'קוֹף', ר:'רֵישׁ', ש:'שִׁין', ת:'תָּו',
+};
+const receiveLetter = letters =>
+  spokenChoices([...letters].map(l => 'האות ' + letterNames[l]), 'בחרי את האות שמתאימה לאיתות שקיבלת');
+const pairOrders = ['ות','אנ','ימ','שה','רד','כג','לב','חט','צע','פק','סז']
+  .flatMap(([a,b]) => [a+b,b+a]);
+export const morsePairIds = new Map(pairOrders.map((pair,i) => [pair,'morse-pick-pair-' + (i+1)]));
+
 export const stationVoiceLines = {
   'physics-locked': 'התחנה הזאת עוד סגורה. בחרי ניסוי פתוח, ופענחי בו שתי תחזיות שונות בעצמך כדי לקבל חותם. החותמים שלך פותחים עוד מכשירים.',
   ...Object.fromEntries(['physics', 'astronomy'].flatMap((area) =>
     Object.entries(sciencePrompts).map(([phase, text]) => [area + '-' + phase, text]))),
+  ...Object.fromEntries(Array.from(morsePairIds, ([pair,id]) => [id,receiveLetter(pair)])),
+  'morse-pick-durations': spokenChoices(['קצר', 'ארוך'], 'בחרי את משך האיתות שקיבלת'),
+  'morse-pick-spacing': spokenChoices(['אות אחת, אָלֶף', 'שתי אותיות, וָו ואחריה תָּו'], 'לפי הרווח בין ההבזקים, בחרי מה קיבלת'),
+  'morse-pick-letters-rx': receiveLetter('ותא'),
   'morse-welcome': 'כאן רוני, מתחנת הקשר על הירח. במורס אפשר לדבר בהבזקים. נתחיל מהבזק אחד, ואז יגיע תורך להחזיר לי אות.',
   'morse-lobby': 'ברוכה הבאה לתחנת הקשר. בחרי אם להמשיך במסלול שלך או להתנסות בשידור במעבדה.',
   'morse-ready': 'בתחנה הזאת גם קולטות וגם משדרות. הסתכלי אילו אותיות נפגוש, ואז נתחיל.',

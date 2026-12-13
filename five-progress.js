@@ -1,5 +1,6 @@
 import { load, save } from './storage.js';
 import { fiveGames as curriculum } from './five-curriculum.js';
+import { mergePractice } from './practice-progress.js';
 
 export const fiveKey = 'astromatika.five.v1';
 const limits = Object.fromEntries(curriculum.map(game => [game.id, game.levels.length]));
@@ -57,7 +58,10 @@ export function mergeFive(...docs) {
   }
   const transfers = [...new Set(snapshots.flatMap(doc => Array.isArray(doc.transfers) ? doc.transfers : [])
     .filter(validTransfer))].sort();
-  return {completed, placement, slots, transfers};
+  const merged = {completed, placement, slots, transfers};
+  const workshop = snapshots.map(doc => doc.practice).filter(Boolean);
+  if (workshop.length) merged.practice = mergePractice(...workshop);
+  return merged;
 }
 
 function validTransfer(key) {
@@ -122,7 +126,7 @@ function overlayRuns(doc, entries) {
     if (mode === 'practice' && !accessible(doc,game,Number(level))) continue;
     slots[key] = entry.slot;
   }
-  return mergeFive(doc,{slots});
+  return mergeFive(doc,{slots,practice:entries.practice?.workshop});
 }
 
 const flushes = new Map();
@@ -189,16 +193,41 @@ export function readFive() {
 }
 
 let serial = 0;
+function attemptId(highest) {
+  serial = Math.max(Date.now(), highest + 1, serial + 1);
+  const nonce = globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2).padEnd(8, '0');
+  return String(serial).padStart(16, '0') + '-' + nonce;
+}
 export function newFiveAttempt() {
   // Observe imported attempt clocks too, including when changing devices or
   // correcting the device clock. One compact tombstone per task is enough.
   const slots = Object.values(overlayRuns(mergeFive(load(fiveKey)),pendingRuns(scope())).slots);
   const highest = Math.max(0, ...slots.map(s => validAttempt(s?.id) ? Number(s.id.slice(0, 16)) : 0));
-  serial = Math.max(Date.now(), highest + 1, serial + 1);
-  const nonce = globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2).padEnd(8, '0');
-  const id = String(serial).padStart(16, '0') + '-' + nonce;
+  const id = attemptId(highest);
   owners.set(id, scope());
   return id;
+}
+
+// Workshop checkpoints use the same account lock and recovery journal as the
+// instruments. The result and the evidence it earned always travel together.
+export function readFivePractice() {
+  return mergePractice(load(fiveKey).practice,pendingRuns(scope()).practice?.workshop);
+}
+
+export async function updateFivePractice(change) {
+  const actor = scope();
+  if (actor === 'guest' || window.AstroAccounts?.canPlay?.() === false) return null;
+  const workshop = readFivePractice();
+  const highest = Number(workshop.run?.id.slice(0,16) || 0);
+  if (change(workshop,() => attemptId(highest))) {
+    const {id,index,results,hint} = workshop.run;
+    const token = [id,index,results?.length,hint].join('/');
+    setPending(actor,{...pendingRuns(actor),practice:{workshop,token}});
+    await recoverFiveRuns();
+  }
+  if (scope() !== actor) return null;
+  const current = readFivePractice().run;
+  return current?.closed ? null : current;
 }
 
 const accessible = (doc, game, level) => level === 0 || level <= (doc.placement[game] || 0) ||

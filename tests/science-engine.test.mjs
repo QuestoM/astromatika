@@ -32,7 +32,9 @@ test('every journal connects a voiced prediction, a real one-dial experiment and
     assert.equal(new Set(choices).size, 2, id);
     const ask = everydayNarration(id, false);
     assert.equal(ask.speaker, domains.physics.includes(scene) ? 'nitza' : 'lyra');
-    assert.equal(ask.text, question + ' ' + choices.join(', או ') + '?');
+    assert.ok(ask.text.startsWith(question + ' '));
+    assert.match(ask.text, /בחרי.*אפשרות ראשונה/u);
+    assert.ok(ask.text.endsWith('אפשרות ראשונה. ' + choices[0] + '. אפשרות שנייה. ' + choices[1] + '.'));
     assert.equal(everydayNarration(id, true).text, why);
     const {control, trials:[a, b]} = everydayPair(scene);
     assert.deepEqual(Object.keys(a).filter(key => a[key] !== b[key]), [control.id], id);

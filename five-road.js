@@ -113,8 +113,22 @@ export function fiveTrailState(state) {
 }
 
 export function mountFiveRoad(root, api) {
-  let progress = readFive();
   recoverFiveRuns().catch(() => {});
+  if (api.path?.[0] === 'practice') {
+    let cancelled = false, room;
+    root.innerHTML = '<div class="fr-loading">פותחות את מגרש האימונים…</div>';
+    import('./practice-room.js').then(({mountPractice}) => {
+      if (!cancelled) room = mountPractice(root,api);
+    }).catch(error => {
+      if (cancelled) return;
+      console.error('Practice workshop',error);
+      root.innerHTML = '<div class="fr-loading">האימון לא נטען. <a href="#five">חזרה לשביל</a></div>';
+    });
+    const dispose = () => { cancelled=true; room?.(); };
+    dispose.refreshProgress = () => room?.refreshProgress?.();
+    return dispose;
+  }
+  let progress = readFive();
   const path = api.path || [];
   let disposeTrail;
   let disposed = false, gameDispose, inGame = false;

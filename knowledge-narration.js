@@ -1,3 +1,5 @@
+import { spokenChoices } from './spoken-choices.js';
+
 export const topicSpeakers = Object.freeze({
   life: 'luma', earth: 'nitza', ocean: 'lyra',
   space: 'lyra', invention: 'roni', patterns: 'kepler',
@@ -13,7 +15,9 @@ export function knowledgeNarration(fact, stage = 'know') {
   let text;
   switch (stage) {
     case 'know': text = sentences([fact.title, fact.body]); break;
-    case 'quiz': text = sentences([fact.question, ...fact.answers]); break;
+    case 'quiz':
+      text = fact.question + ' ' + spokenChoices(fact.answers, 'הקשיבי לשלוש האפשרויות ובחרי תשובה אחת');
+      break;
     case 'why': text = fact.why; break;
     default: throw new RangeError('Unknown knowledge voice stage: ' + stage);
   }

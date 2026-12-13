@@ -151,3 +151,37 @@ test('every authored scene offers its own alternatives in context mode', async (
     assert.deepEqual(new Set(run.current.options), new Set([word.en, ...scene.foils]));
   }
 });
+
+test('Pip numbers the published options in the order of the current turn, independent of the right answer', async () => {
+  const { vocabularyChoiceReader } = await import('../vocabulary-narration.js');
+  const read = vocabularyChoiceReader(words);
+  for (const mode of ['meaning','word','listen','context','type','flash']) {
+    const state = vocabularyState();
+    beginRound(state, words, {mode,band:1}, start, seed);
+    while (state.run) {
+      const run = state.run, c = run.current;
+      const speech = read(run);
+      if (c.options) {
+        assert.ok(speech.includes('בחרי'), c.mode);
+        for (const [i, ordinal] of ['ראשונה','שנייה','שלישית','רביעית'].entries())
+          assert.ok(speech.includes('אפשרות ' + ordinal + '. ' + c.options[i] + '.'), c.mode);
+        const word = words.find(w => w.id === c.key);
+        if (c.mode === 'context') {
+          assert.ok(speech.includes(contextSentence(word).replaceAll('____','blank')));
+          assert.ok(!speech.includes(word.example));
+        }
+        if (c.mode === 'listen') {
+          assert.equal(speech, word.en + '. ' + read(run,true));
+          assert.ok(!read(run,true).includes(word.en));
+        }
+        assert.equal(read({...run,current:{...c,correctIndex:(c.correctIndex+1)%4}}),speech);
+        assert.equal(read({...run,current:{...c,phase:'feedback'}}),undefined);
+        assert.equal(read({...run,source:'list'}),undefined);
+        assert.equal(read({...run,listId:'mine'}),undefined);
+        assert.equal(read({...run,current:{...c,options:[...c.options,'פרט אישי']}}),undefined);
+        assert.equal(read({...run,current:{...c,key:'custom-secret'}}),undefined);
+      } else assert.equal(speech, undefined);
+      solve(state);
+    }
+  }
+});

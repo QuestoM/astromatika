@@ -1,3 +1,4 @@
+import { spokenChoices } from './spoken-choices.js';
 import { scienceChoiceOrder } from './science-engine.js';
 import { scienceLessons } from './science-lessons.js';
 import { observationNarration } from './physics-observations.js';
@@ -62,8 +63,11 @@ export function scienceVoice({ area, scene, book, notebookScene, overlay, lesson
   if (run.phase === 'tune') return authored(stationId + '-adjust-' + run.index, spokenMeasurement(challenge.task), true, 'tune');
   if (run.phase === 'predict') {
     const clue = challenge.observation ? 'המדידה המסתורית. ' + challenge.observation + '. ' : '';
-    // Every option is spoken in display order. Correctness and help text are unavailable to this line.
-    const prompt = clue + challenge.predict + ' האפשרויות הן: ' + scienceChoiceOrder(challenge).map(index => challenge.choices[index]).join('. או, ') + '.';
+    const instruction = challenge.kind === 'mystery' ? 'היעזרי במדידה ובחרי איזה מצב מתאים לה'
+      : challenge.kind === 'transfer' ? 'היעזרי במה שגילית בניסוי ובחרי תשובה למקרה החדש'
+      : 'בחרי את התחזית שלך לפני שנבדוק אותה בניסוי';
+    const options = scienceChoiceOrder(challenge).map(index => challenge.choices[index]);
+    const prompt = clue + challenge.predict + ' ' + spokenChoices(options, instruction);
     return authored(stationId + '-predict-' + run.index, spokenMeasurement(prompt), true, challenge.kind === 'mystery' ? 'mystery' : 'predict');
   }
   if (run.phase === 'result') return authored(stationId + '-explain-' + run.index, spokenMeasurement(challenge.why), true, 'result');

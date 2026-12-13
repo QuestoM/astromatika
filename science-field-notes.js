@@ -1,3 +1,4 @@
+import { spokenChoices } from './spoken-choices.js';
 // Each landmark is inside the tour's highlighted region. The check compares the
 // first challenge's two runs at the same instant, using the station's own model.
 const physics = {
@@ -277,9 +278,10 @@ export const scienceFieldNotes = { ...physics, ...astronomy };
 export const scienceFieldVoiceLines = Object.entries(scienceFieldNotes).flatMap(([id, note]) => {
   const speaker = Object.hasOwn(astronomy, id) ? 'lyra' : 'nitza';
   const cue = (part, text) => ({ id: 'field-' + id + '-' + part, speaker, text });
+  const question = note.question + ' ' + spokenChoices(note.choices, 'השווי בין שתי המדידות ובחרי מה ראית');
   return [
     cue('landmark', note.object + '. ' + note.landmark),
-    cue('question', note.question + ' ' + note.choices[0] + ', או ' + note.choices[1] + '?'),
-    cue('clue', note.clue),
+    cue('question', question),
+    cue('clue', note.clue + ' ' + question),
   ];
 });

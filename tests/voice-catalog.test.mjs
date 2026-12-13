@@ -6,6 +6,7 @@ import test from 'node:test';
 import { astronomyLessons, scienceLessons } from '../science-lessons.js';
 import { science } from '../science-tracks.js';
 import { scienceVoice } from '../science-narration.js';
+import { everydayNarration } from '../science-everyday.js';
 import { observationNarration, physicsObservations } from '../physics-observations.js';
 import { scienceFieldNotes, scienceFieldVoiceLines } from '../science-field-notes.js';
 import { scienceConcepts, scienceConceptVoiceLines, stationConcepts } from '../science-glossary.js';
@@ -201,14 +202,13 @@ test('each first physics measurement has its own recording for observation, help
   const cues = new Set();
   for (const scene of await science.physics.load()) {
     const task = physicsObservations[scene.id];
-    const passages = {
-      question: task.prompt + ' ' + task.choices.join('. ') + '.',
-      clue: task.clue,
-      explain: task.explain,
-    };
-    for (const [phase, text] of Object.entries(passages)) {
+    for (const phase of ['question','clue','explain']) {
       const cue = observationNarration(scene.id, phase);
-      assert.deepEqual(cue, { id: 'physics-observe-' + scene.id + '-' + phase, speaker: 'nitza', text });
+      assert.equal(cue.id, 'physics-observe-' + scene.id + '-' + phase);
+      assert.equal(cue.speaker, 'nitza');
+      if (phase === 'question') assert.ok(cue.text.startsWith(task.prompt));
+      if (phase === 'clue') assert.ok(cue.text.startsWith(task.clue));
+      if (phase === 'explain') assert.equal(cue.text, task.explain);
       assertRecording(cue);
       cues.add(lines[cue.id].src);
     }
@@ -220,6 +220,7 @@ test('each playable science challenge, hint and notebook discovery has the match
   for (const [area, track] of Object.entries(science)) {
     for (const scene of await track.load()) {
       const check = (state) => assertRecording(scienceVoice({ area, scene, ...state }));
+      assertRecording(everydayNarration(scene.id, false));
       check({ overlay: 'model' });
       check({ overlay: 'fact' });
       check({ book: true, notebookScene: scene });

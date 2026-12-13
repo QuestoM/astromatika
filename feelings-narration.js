@@ -1,4 +1,5 @@
 import { feelingCases } from './feelings-cases.js';
+import { spokenChoices } from './spoken-choices.js';
 
 export const feelingsGroups = {
   all: 'כל הסיפורים', class: 'בכיתה', friends: 'בין חברות', home: 'בבית', street: 'בשכונה', safety: 'גבולות ועזרה',
@@ -20,12 +21,12 @@ const guide = (id, text) => ({ id: 'feelings-' + id, character: 'luma', text });
 export const feelingsGuideLines = [
   guide('intro', 'מחליפות עדשה עם לומה. ניכנס לסיפור דמיוני וננסה את אפרת. אירוע, פירוש, רגש ותגובה. אפשר לדלג על כל סיפור.'),
   guide('observe-again', 'האם ראינו את זה בסיפור, או שזאת מחשבה על מה שקרה? אפשר לקרוא שוב את הרגע בסיפור.'),
-  guide('emotion', emotionPrompt + ' אפשר לבחור עלבון, חשש, כעס, סקרנות, הקלה או רגשות מעורבים. כמה רגשות יכולים להתאים. אין ציון לבחירה.'),
+  guide('emotion', spokenChoices(feelings, emotionPrompt + ' כמה רגשות יכולים להתאים. מה נראה לך?')),
   ...feelingCases.flatMap(story => [
     guide('case-' + story.id, story.title + '. ' + story.scene),
-    guide('observe-' + story.id, observationPrompt + ' ' + observations(story).map(o => o.text).join(' ')),
-    guide('lens-' + story.id, interpretationPrompt + ' ' + story.lenses.join(' ')),
-    guide('respond-' + story.id, 'איזו תגובה תרצי לנסות בסיפור? ' + story.responses.map(r => r.line).join(' ')),
+    guide('observe-' + story.id, spokenChoices(observations(story).map(o => o.text), observationPrompt)),
+    guide('lens-' + story.id, spokenChoices(story.lenses, interpretationPrompt)),
+    guide('respond-' + story.id, spokenChoices(story.responses.map(r => r.line), 'איזו תגובה תרצי לנסות בסיפור?')),
     ...story.responses.map((r, i) => guide(reflectionCue(story.id, i), r.effect)),
   ]),
 ];

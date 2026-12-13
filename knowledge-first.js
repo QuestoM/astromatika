@@ -1,4 +1,5 @@
 import { topicSpeakers } from './knowledge-narration.js';
+import { spokenChoices } from './spoken-choices.js';
 import { cases, timelines } from './knowledge-games.js';
 import { mailTable } from './knowledge-mail.js';
 import { tagTable } from './knowledge-tag-art.js';
@@ -65,9 +66,14 @@ export const gameClues = {
   'case-sample':'בחצרות ובכיתות אחרות עשויות להיות תשובות נוספות. מי עדיין לא קיבלה הזדמנות לענות לשאלה?'
 };
 
+const workshopActions = {
+  time:{try:'בחרי איך להחתים את המעטפה', check:'בחרי מה עשו קודם'},
+  case:{try:'בחרי אילו קטעים להשוות', check:'בחרי את המשפט שמתאים לספירה של החברות'},
+};
 const lessonLine = (mode, key, step, character) => ({
   id:'knowledge-first-'+mode+'-'+key, character,
-  text:[step.title,step.copy,...(step.choices || [step.action])].map(line=>/[.?!]$/.test(line)?line:line+'.').join(' ')
+  text:[step.title,step.copy,step.choices ? spokenChoices(step.choices,workshopActions[mode][key]) : step.action]
+    .map(line=>/[.?!]$/.test(line)?line:line+'.').join(' ')
 });
 export const knowledgeFirstVoiceLines = [
   ...Object.entries(firstGames).flatMap(([mode,game]) =>

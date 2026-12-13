@@ -1,7 +1,7 @@
 import { fiveGames } from './five-curriculum.js';
 import { cleanSettings, initialSettings, makeFiveProblem, problemSignature, readFive, sampleBag, seedsForFlight } from './five-model.js';
 import { drawFive, pointOnFiveMap } from './five-art.js';
-import { fiveAlgebra, fiveSubstitution, orderedFiveChoices } from './five-algebra.js';
+import { fiveAlgebra, fiveSubstitution, fiveChoiceTask } from './five-algebra.js';
 import { fiveWalkthrough, fiveLabCue, walkthroughVoiceLines } from './five-walkthrough.js';
 import { balanceAlgebraView, balanceModelVoice, balanceVoiceLines } from './five-balance.js';
 import { fiveVoices } from './five-voices.js';
@@ -154,6 +154,11 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
       if(p.g.race&&!help)id='five-linear-race';
       if(!help&&gameId==='balance')id=balanceModelVoice(p);
     }
+    if(id==='five-phase-equation'||id==='five-phase-operation'){
+      const {text}=fiveChoiceTask(algebra,phase,p.seed);
+      api.setNarration?.({id:'five-question-'+gameId+'-'+level+'-'+p.seed+'-'+phase,guideId:id,speaker:'kepler',text});
+      return;
+    }
     const line=voiceById.get(id) || window.AstroVoiceLines?.[id];
     if(line)api.setNarration?.({id,speaker:'kepler',text:line.text,guideId:'five-'+gameId+'-intro'});
   }
@@ -196,16 +201,15 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
   function algebraBody(){
     const phase=run.phase;
     const idx=['equation','operation','value'].indexOf(phase);
-    const instruction=idx===0?'איזו משוואה מתארת את הדגם?':idx===1?algebra.goal:'פתרי את המשוואה. מה הערך של x?';
+    const {instruction,ordered}=idx<2?fiveChoiceTask(algebra,phase,p.seed):{instruction:'פתרי את המשוואה. מה הערך של x?'};
     const feedback=['הדגם נכון. '+readFive(p,run.settings).reading,
       'המשוואה נכונה. '+equationReasons[gameId][level],
       'הצעד נכון. השוויון נשמר גם בכתיבה החדשה.'][idx];
-    const expressions=idx===0?algebra.equations:algebra.actions;
-    const ordered=idx<2?orderedFiveChoices(expressions,(p.seed+(idx?13:0))>>>0):[];
     return '<section class="fl-paper"><div class="fl-note"><span data-five-verdict="correct" id="fl-verdict">'+esc(feedback)+'</span>'+
       '<h2 data-five-focus tabindex="-1" aria-describedby="fl-verdict">'+esc(instruction)+'</h2><p><strong>נתוני הדגם</strong> '+esc(algebra.variable)+'</p></div>'+
       (idx!==0?'<div class="fl-expression">'+math(idx===1?algebra.equations[0]:algebra.reduced)+'</div>':'')+
-      (idx<2?'<div class="fl-options">'+ordered.map((choice,i)=>'<button type="button" data-five-option="'+i+'">'+
+      (idx<2?'<div class="fl-options">'+ordered.map((choice,i)=>'<button type="button" data-five-option="'+i+'"'+
+        (choice.spoken!==choice.text?' aria-description="'+esc(choice.spoken)+'"':'')+'>'+
         (idx===0?math(choice.text):esc(choice.text))+'</button>').join('')+'</div>':
         '<form class="fl-answer" data-five-form><label><bdi dir="ltr">x =</bdi> <input type="text" autocomplete="off" dir="ltr" inputmode="numeric" data-five-answer aria-label="ערך הנעלם x" maxlength="6" value="'+esc(run.answer)+'"></label>'+(gameId==='graph'?button('sign','±'):'')+'<button type="submit" data-five-act="answer" class="fl-primary">בדקי בהצבה</button>'+button('dismiss-keyboard','סגירת מקלדת','fl-dismiss-keyboard')+'</form>')+
       '</section><footer class="fl-foot">'+button('model-peek','עיון בדגם')+button('glossary','מילון הסימנים')+button('tip','רמז')+'</footer>';
@@ -438,7 +442,7 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
     if(b.hasAttribute('data-five-option')){
       if(help||!['equation','operation'].includes(run.phase))return;
       const eq=run.phase==='equation';
-      const ordered=orderedFiveChoices(eq?algebra.equations:algebra.actions,(p.seed+(eq?0:13))>>>0);
+      const {ordered}=fiveChoiceTask(algebra,run.phase,p.seed);
       const choice=ordered[Number(b.dataset.fiveOption)];
       if(!choice)return;
       if(!choice.correct){

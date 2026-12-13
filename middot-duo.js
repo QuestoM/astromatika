@@ -1,4 +1,4 @@
-import { duoActivities, duoSpeech, openings, twists, oddShapes, duoResultCue, radioLine } from './middot-duo-content.js';
+import { duoActivities, duoPrompt, duoNarration, openings, twists, oddShapes, duoResultCue, radioLine } from './middot-duo-content.js';
 
 const base = '#knowledge/middot/together';
 const positions = ['למעלה משמאל','למעלה מימין','למטה משמאל','למטה מימין'];
@@ -37,10 +37,11 @@ export function renderMiddotDuo(root, parts=[], api={}) {
     const kind=activity?.id, suffix=({map:['show','place','look'],odd:['first','second','look'],radio:['first','second','look']})[kind]?.[step];
     let scene=kind ? kind+'-'+suffix : 'hall';
     if (activity && step===2) scene=ideas ? 'odd-inspect' : duoResultCue(kind,original,picks);
-    const [speaker,text]=duoSpeech[scene];
-    api.setNarration?.({id:'middot-duo-'+scene,speaker,text,auto:false});
+    const {id,voice:speaker,text}=duoNarration(scene,picks[0]);
+    api.setNarration?.({id,speaker,text,auto:false});
     const heading=ideas ? 'החותמות מקרוב' : activity?.title || 'ניסוי בשניים';
-    let prompt=text, play='', footer='';
+    const prompt=duoPrompt(scene,picks[0]);
+    let play='', footer='';
     if (!activity) {
       play='<div class="duo-menu">'+duoActivities.map((a,i)=>
         '<a href="'+base+'/'+a.id+'"><span class="duo-mark" aria-hidden="true">'+['▦','◐','◖'][i]+'</span><span><strong>'+a.title+'</strong><small>'+a.hint+'</small></span></a>').join('')+'</div>';
@@ -55,7 +56,7 @@ export function renderMiddotDuo(root, parts=[], api={}) {
       }
     } else if (kind==='odd') {
       if (step<2) {
-        play='<div class="duo-shapes">'+oddShapes.map((s,i)=>'<button type="button" data-duo-pick="'+i+'" aria-label="'+['משולש אדום קטן מלא','עיגול כחול קטן מלא','עיגול אדום קטן חלול','עיגול אדום גדול מלא'][i]+'">'+shape(i)+'<span>'+s.name+'</span></button>').join('')+'</div>';
+        play='<div class="duo-shapes">'+oddShapes.map((s,i)=>'<button type="button" data-duo-pick="'+i+'" aria-label="'+s.label+'">'+shape(i)+'<span>'+s.name+'</span></button>').join('')+'</div>';
       } else {
         play='<div class="duo-pair">'+picks.map((i,n)=>{
           const order=n?'שנייה':'ראשונה', stamp=oddShapes[i];
@@ -68,7 +69,6 @@ export function renderMiddotDuo(root, parts=[], api={}) {
       }
     } else if (kind==='radio') {
       if (step<2) {
-        if (step===1) prompt=openings[picks[0]]+' איזה פרט תוסיף העורכת השנייה?';
         const options=step===0?openings:twists[picks[0]];
         play='<div class="duo-lines">'+options.map((line,i)=>'<button type="button" data-duo-pick="'+i+'">'+line+'</button>').join('')+'</div>';
       } else {

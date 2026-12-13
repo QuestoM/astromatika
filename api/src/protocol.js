@@ -1,5 +1,6 @@
 import { validComicDocument } from './comic-document.js';
 import { validTimesDocument } from './times-document.js';
+import { validPracticeDocument } from './practice-document.js';
 import { gzip, gunzip } from 'node:zlib';
 import { promisify } from 'node:util';
 
@@ -24,7 +25,7 @@ const topFields={
   station:'track updatedAt',
   secrets:'found',
   knowledge:'explored solved proofs marks checkpoint',
-  five:'completed placement slots transfers',
+  five:'completed placement slots transfers practice',
   times:'version facts sessions prefs',
   comics:'days choices',
 };
@@ -34,6 +35,7 @@ export function validateDoc(domain,value) {
   if(Object.keys(value).some(k=>!fields.includes(k)))fail(400,'invalid_progress');
   if (domain === 'comics' && !validComicDocument(value)) fail(400,'invalid_progress');
   if (domain === 'times' && !validTimesDocument(value)) fail(400,'invalid_progress');
+  if (domain === 'five' && value.practice !== undefined && !validPracticeDocument(value.practice)) fail(400,'invalid_progress');
   // Keep the JSON envelope compatible with all game versions while disallowing
   // object-prototype keys and pathological structures before compression.
   let nodes=0;

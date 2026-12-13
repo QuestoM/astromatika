@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { vocabularyRecordings } from './vocabulary-narration.js';
+import { vocabularyChoiceReader, vocabularyRecordings } from './vocabulary-narration.js';
 import { cityStops, cityStop, cityScore, districts, districtStops, nextCityStop, prepareVisit } from './vocabulary-city.js';
 import {
   activeLists, addEntry, advanceRound, answerTurn, beginRound, contextSentence, modes, newList, normalize,
@@ -166,6 +166,7 @@ function visitCard(run, word, heard) {
 export function mountVocabulary(root, api, inventory) {
   const abort = new AbortController();
   const byId = new Map(inventory.map(w => [w.id, w]));
+  const readChoices = vocabularyChoiceReader(inventory);
   const recordedSpellings = new Set(inventory.map(w => normalize(w.en)));
   const personalAudio = w => w && !recordedSpellings.has(normalize(w.en));
   function audioNote(w) {
@@ -482,7 +483,7 @@ export function mountVocabulary(root, api, inventory) {
       ({compare:'again', setup:'setup', browse:'browse', bulk:'lists', 'bulk-review':'lists', lists:'lists', list:'lists', 'list-tools':'lists', name:'lists',
         'confirm-delete':'lists', 'entry-en':'lists', 'entry-he':'lists', 'choose-list':'lists', saved:'saved', results:'results'})[view];
     // A resized viewport, explicit replay or hint is still the same turn.
-    // Do not narrate DOM text, answer choices, drafts or a child's list.
+    // Only published choice labels are read, never DOM text or a child's input.
     const key = play ? [state.run.id,state.run.index,c.phase].join('/') :
       view === 'home' ? 'map-' + selectedStop.id : view;
     if (spokenCard === key) return;
@@ -497,8 +498,9 @@ export function mountVocabulary(root, api, inventory) {
       ((!place && c.phase === 'prompt' && ['listen','flash'].includes(c.mode)) ||
       (place && c.phase === 'revealed'));
     const entry = hearWord ? byId.get(w.id) : view === 'word' && origin === 'browse' ? byId.get(word?.id) : null;
-    api.setNarration?.({id:'vocabulary-' + key, speaker:'pip', guideId, recordingId, text, auto:!entry});
-    if (entry && followVoice()) api.playEnglish?.(entry.en);
+    const spokenAfter = play ? readChoices(state.run) : undefined;
+    api.setNarration?.({id:'vocabulary-' + key, speaker:'pip', guideId, recordingId, text, spokenAfter, auto:!entry});
+    if (entry && followVoice()) api.playEnglish?.(entry.en, play ? readChoices(state.run, true) : undefined);
   }
   function message(text) {
     notice = text;
@@ -572,7 +574,8 @@ export function mountVocabulary(root, api, inventory) {
     const stillHere = () => !disposed && view === screen && (['play','compare'].includes(view) ? runWord() : word)?.id === target;
     try {
       const play = api.playEnglish || window.AstroVoice?.playEnglish;
-      const played = play && await play(w.en, w.id);
+      const spokenAfter = view === 'play' && state.run.current.mode === 'listen' ? readChoices(state.run, true) : undefined;
+      const played = play && await play(w.en, spokenAfter);
       if (played === false && stillHere()) message(view === 'play' && state.run.current.mode === 'listen' ?
         'השמע אינו זמין כרגע. אפשר לנסות שוב או לבחור ״להציג את המילה״.' : 'השמע אינו זמין כרגע. אפשר לנסות שוב.');
     } catch {if (stillHere()) message('ההשמעה לא הצליחה. אפשר לנסות שוב.');}
@@ -729,8 +732,9 @@ export function mountVocabulary(root, api, inventory) {
         render();
         query('[data-action=sentence]')?.focus({preventScroll:true});
         const id = 'city-pip-' + w.en;
-        if (window.AstroVoiceLines?.[id]?.src) voice.play(false,{id,speaker:'pip',text:w.dialogue});
-        else api.playEnglish?.(w.dialogue);
+        const spokenAfter = readChoices(state.run);
+        if (window.AstroVoiceLines?.[id]?.src) voice.play(false,{id,speaker:'pip',text:w.dialogue,spokenAfter});
+        else api.playEnglish?.(w.dialogue, spokenAfter);
         break;
       }
       case 'lists': page=0;search='';addingTo='';go('lists');break;

@@ -1,6 +1,7 @@
 // Text-only production manifest. Directions are kept out of captions and the
 // playback registry. Never generate from profile fields or personal lists.
 import { stories } from '../comic-shelf.js';
+import { spokenChoices } from '../spoken-choices.js';
 import { recordingPlan } from './voice-profiles.mjs';
 import { pathToFileURL } from 'node:url';
 
@@ -45,7 +46,7 @@ export function comicLines() {
     book.pages.forEach(([,caption,line,a,left,b,right],i)=>{
       const key=speaker+'-'+(i+1);
       add(key,caption+(/[.!?…״]$/.test(caption)?' ':'. ')+line);
-      add(key+'-pick',[a,b].join('... או ')+'?');
+      add(key+'-pick',spokenChoices([a,b], 'בחרי איך להמשיך את הסיפור.'));
       add(key+'-a',left);
       add(key+'-b',right);
     });

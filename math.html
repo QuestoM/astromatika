@@ -593,12 +593,12 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
 }
 </style>
 <link rel="stylesheet" href="./academy-header.css?v=10">
-<script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><link rel="stylesheet" href="./entry.css?v=2"><script src="./accounts.js?v=16"></script><script defer src="./academy-entry.js?v=1"></script>
-<script src="./voice-lines.js?v=21"></script><script src="./academy-voice.js?v=8"></script><script src="./academy-header.js?v=18"></script>
+<script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><link rel="stylesheet" href="./entry.css?v=2"><script src="./accounts.js?v=17"></script><script defer src="./academy-entry.js?v=1"></script>
+<script src="./voice-lines.js?v=22"></script><link rel="stylesheet" href="./choice-cursor.css?v=1"><script src="./choice-cursor.js?v=1"></script><script src="./academy-voice.js?v=9"></script><script src="./academy-header.js?v=18"></script>
 <link rel="stylesheet" href="./crew.css?v=3">
 <script src="./crew.js?v=4"></script>
 <link rel="stylesheet" href="./companion.css?v=3">
-<script type="importmap">{"imports":{"./companion-encounters.js":"./companion-encounters.js?v=3","./companion-stage.js":"./companion-stage.js?v=2","./middot-cards.js":"./middot-cards.js?v=3","./secret-instruments.js":"./secret-instruments.js?v=2","./academy-secrets.js":"./academy-secrets.js?v=2","./times-engine.js":"./times-engine.js?v=2","./times-progress.js":"./times-progress.js?v=2","./five-progress.js":"./five-progress.js?v=2","./vocabulary-engine.js":"./vocabulary-engine.js?v=3"}}</script>
+<script type="importmap">{"imports":{"./practice-memory.js": "./practice-memory.js?v=1","./practice-progress.js": "./practice-progress.js?v=1","./math-speech.js": "./math-speech.js?v=1","./spoken-choices.js": "./spoken-choices.js?v=1","./companion-encounters.js":"./companion-encounters.js?v=3","./companion-stage.js":"./companion-stage.js?v=2","./middot-cards.js":"./middot-cards.js?v=4","./secret-instruments.js":"./secret-instruments.js?v=2","./academy-secrets.js":"./academy-secrets.js?v=2","./times-engine.js":"./times-engine.js?v=2","./times-progress.js":"./times-progress.js?v=2","./five-progress.js":"./five-progress.js?v=3","./vocabulary-engine.js":"./vocabulary-engine.js?v=3"}}</script>
 <script type="module" src="./companion.js?v=3"></script>
 <script src="./math-field.js?v=1"></script>
 <link rel="stylesheet" href="./academy-secrets.css?v=2">
@@ -675,7 +675,8 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
 </main>
 <footer class="wrap site-foot"><span id="daily-status"></span><span class="sound-area"><button id="sound" type="button"></button></span></footer>
 <noscript>כדי לצאת למשימה, יש להפעיל JavaScript בדפדפן.</noscript>
-<script>
+<script type="module">
+import { flightQuestionText } from "./math-speech.js";
 (() => {
   let initialized = false;
   function startWhenVerified() {
@@ -1707,12 +1708,7 @@ html[data-crew-quiet="true"] .crew-hero p{display:none}
       if (finished && endView === 'review') text = dialog.querySelector('.flight-review-body')?.innerText;
       else if (finished && endView === 'summary') text = dialog.querySelector('.flight-totals')?.innerText;
       else if (!finished && !exitPrompt) {
-        text = solved ? 'נכון! ' + q.explanation : hintVisible ? q.hint : [
-          q.prompt, q.display, q.pairs?.map(([input, output]) => 'קלט ' + input + ' פלט ' + output).join('. '),
-          q.diagram?.bottom && 'בשורה התחתונה ' + q.diagram.bottom.join(', '),
-          q.diagram?.top && 'בשורה העליונה ' + q.diagram.top.join(', '), q.diagram?.operationLabel,
-          'האפשרויות הן ' + q.options.join('. '),
-        ].filter(Boolean).join('. ');
+        text = solved ? 'נכון! ' + q.explanation : hintVisible ? q.hint : flightQuestionText(q, exam);
       }
       let recordingId, guideId = id;
       if (q && !finished && !exitPrompt && !solved) {

@@ -97,7 +97,8 @@ export function mountFiveTrail(root, chapters, requested, setNarration) {
   root.innerHTML = '<div class="fr-road fr-map" data-fr-screen="map">' +
     '<header class="ft-title"><h1 tabindex="-1">הדרך ל־5 יחידות</h1>' +
     '<span class="ft-proof"><progress max="' + stops.length + '" value="' + completed +
-    '" aria-label="תחנות שהושלמו"></progress><b>' + completed + ' מתוך ' + stops.length + '</b> תחנות הושלמו</span></header>' +
+    '" aria-label="תחנות שהושלמו"></progress><b>' + completed + ' מתוך ' + stops.length + '</b> תחנות הושלמו</span>' +
+    '<a class="pr-entry" href="#five/practice"><span aria-hidden="true">✦</span> מגרש האימונים</a></header>' +
     '<section class="ft-atlas" aria-label="שביל התחנות">' +
     '<div class="ft-view"><div class="ft-scroll" id="ft-route">' + trailArt(chapters) + '</div>' +
     '<button type="button" class="ft-turn" data-ft-shift="-1" aria-controls="ft-route" aria-label="למשחק הקודם">›</button>' +

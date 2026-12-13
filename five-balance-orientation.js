@@ -1,3 +1,5 @@
+import {spokenChoices} from './spoken-choices.js';
+
 // A small physical experiment before the algebra. The known weights are individual
 // objects: moving a weight keeps its printed number, while adding one creates a
 // new object on the pan. None of the observations needs the closed box's mass.
@@ -21,7 +23,6 @@ const workshops = [
       'הנה המשקולת החדשה ליד ה־8. הכף הימנית ירדה כי הוספנו לה מסה. הקופסאות בשמאל נשארו כפי שהיו.',
       'עקבי אחרי הכף שמתחת לשתי המשקולות. היא נמוכה יותר עכשיו. המוט נטה ברגע שהוספנו מסה בימין.',
     ],
-    tryVoice:'נוסיף משקולת של שתי יחידות לכף הימנית בלבד. לפני שמניחות, מה לדעתך יקרה? האם הכף הימנית תרד, או ששתיהן יישארו באותו גובה?',
   },
   {
     g:{mass:3,leftBoxes:3,rightBoxes:1,leftUnits:0,rightUnits:6},
@@ -40,7 +41,6 @@ const workshops = [
       'הנה שתי הקופסאות מול המשקולת. המוט עדיין ישר. לקחנו מכל צד קופסה זהה, ולכן הורדנו מכל צד אותה מסה.',
       'המוט נשאר ישר! הורדנו קופסה זהה משני הצדדים. שתי הקופסאות שנשארו בשמאל מאזנות את המשקולת בימין.',
     ],
-    tryVoice:'ניקח קופסה אחת מכל צד. נסי לדמיין את המוט. האם הצד שיישארו בו יותר קופסאות ירד, או ששתי הכפות יישארו באותו גובה?',
   },
   {
     g:{mass:4,leftBoxes:3,rightBoxes:1,leftUnits:2,rightUnits:10},
@@ -59,7 +59,6 @@ const workshops = [
       'המשקולת עברה לצד ימין. שמאל איבד שתי יחידות וימין קיבל שתיים. הכף הימנית כבדה יותר ולכן ירדה.',
       'בכף השמאלית עדיין יש יותר קופסאות, אבל הביטי במוט. כף ימין ירדה. היא קיבלה את המשקולת הקטנה ושמאל נעשה קל יותר.',
     ],
-    tryVoice:'נעביר את המשקולת של שתי יחידות משמאל לימין. איזו כף תהיה נמוכה יותר? זו שקיבלה את המשקולת, או זו שנשארו בה יותר קופסאות?',
   },
   {
     g:{mass:3,leftBoxes:2,rightBoxes:1,leftUnits:0,rightUnits:3},
@@ -78,7 +77,6 @@ const workshops = [
       'ראי את הדיסקיות על הקופסאות. בשמאל נוספו שתיים ובימין אחת. כף שמאל ירדה. המשקולת בימין נשארה במקומה.',
       'כל קופסה קיבלה אותה דיסקית. בשמאל יש שתי קופסאות, ולכן נוספו שם שתי יחידות. בימין נוספה רק אחת. כף שמאל ירדה.',
     ],
-    tryVoice:'נניח על כל קופסה דיסקית אחת, ששוקלת יחידה אחת. באיזו כף תתווסף יותר מסה? בשמאל, שיש בה יותר קופסאות, או שבשני הצדדים תתווסף אותה מסה?',
   },
 ];
 
@@ -99,7 +97,7 @@ function voiceIds(level) {
 export const balanceFirstVoiceLines = workshops.flatMap((w,level)=>{
   const voice=voiceIds(level);
   return [
-    [voice.mission,w.question+' '+w.goal], [voice.try,w.tryVoice],
+    [voice.mission,w.question+' '+w.goal], [voice.try,w.tryQuestion.replace('2 יחידות','שתי יחידות').replace('עליה 2','עליה שתיים')+' '+spokenChoices(w.choices,'בחרי מה לדעתך יקרה')],
     ...w.legend.map(([,meaning],i)=>[voice.objects[i],spokenLabels[level][i]+'. '+meaning.replace('עליה 8','עליה שמונה')]),
     ...voice.feedback.map((id,i)=>[id,w.feedback[i]]),
   ].map(([id,text])=>({id,character:'kepler',text}));

@@ -1,3 +1,6 @@
+import {readEquation} from './math-speech.js';
+import {spokenChoices} from './spoken-choices.js';
+
 // In each story x has a stated meaning and unit. The two alternatives model a specific misreading.
 const rows = [
   ['linear',0,'יריד הספרים','בכניסה ליריד משלמים 6 שקלים, וכל ספר עולה עוד 4. נעמה שילמה 26 שקלים.','כמה ספרים, x, קנתה?','מספר הספרים שנעמה קנתה', 'ספרים', 5, '6 + 4×x = 26','4 + 6×x = 26','6×4 + x = 26','6 שקלים היו דמי הכניסה. אחרי שמחסרים אותם נשארים 20 שקלים לספרים. 20 חלקי 4 הם חמישה ספרים.'],
@@ -38,10 +41,6 @@ const rows = [
   ['growth',2,'שתי כרזות לרוחב','שתי כרזות בגובה 8 משבצות. הראשונה ריבועית, והשנייה רחבה ממנה ב־3 משבצות.','בכמה משבצות, x, גדול שטח הכרזה השנייה?','ההפרש בין שטחי שתי הכרזות במשבצות', 'משבצות',24,'x = 8×(8 + 3) − 8×8','x = (8 + 3)×(8 + 3) − 8×8','x = 8 + 3','הגובה נשאר 8 ונוספה רצועה ברוחב 3. די לכפול 8 ב־3 כדי לגלות את ההפרש בשטחים.'],
 ];
 
-const spoken = equation => equation.replace(/×/g,' כפול ').replace(/÷/g,' חלקי ').replace(/−/g,' מינוס ')
-  .replace(/\+/g,' ועוד ').replace(/=/g,' שווה ').replace(/x/g,' איקס ')
-  .replace(/\(/g,' פתח סוגריים ').replace(/\)/g,' סגור סוגריים ').replace(/\s+/g,' ').trim();
-
 export const transferProblems = rows.map(([game,level,title,setup,symbolicQuestion,unknown,unit,answer,model,other1,other2,why,story=setup], n) => {
   const index = n % 2, correct = (n + Math.floor(n/3)) % 3;
   const options = [other1,other2];
@@ -50,11 +49,11 @@ export const transferProblems = rows.map(([game,level,title,setup,symbolicQuesti
   const prompt = setup + ' ' + symbolicQuestion;
   return {game,level,index,title,prompt,story,question,unknown,unit,answer,model,options,correct,why,id:'five-transfer-'+game+'-'+(level+1)+'-'+(index+1)};
 });
-export const readEquation = spoken;
+export {readEquation};
 export const mathTransferLines = [
   ...transferProblems.flatMap(p => [
     {id:p.id+'-story',character:'kepler',text:p.title+'. '+p.story+' '+p.question},
-    {id:p.id,character:'kepler',text:p.title+'. '+p.prompt.replace(/x/g,'איקס')+' איזו משוואה מתארת את המצב? '+p.options.map(spoken).join('. ')+'.'},
+    {id:p.id,character:'kepler',text:p.title+'. '+p.prompt.replace(/x/g,'איקס')+' '+spokenChoices(p.options.map(readEquation),'בחרי את המשוואה שמתארת את הסיפור')},
     {id:p.id+'-why',character:'kepler',text:p.why},
   ]),
   {id:'five-transfer-solve',character:'kepler',text:'המשוואה בידייך. עכשיו פתרי אותה בעצמך וכתבי איזה מספר מחליף את איקס. אפשר גם להשתמש בנייר ועיפרון. כשתבדקי, נחזור לסיפור ונראה מה המספר אומר.'},

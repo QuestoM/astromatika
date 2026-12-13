@@ -2,6 +2,7 @@ import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 import { facts } from '../knowledge-bank.js';
 import { cases, timelines, knowledgeGuideLines } from '../knowledge-games.js';
+import { spokenChoices } from '../spoken-choices.js';
 import { topics } from '../knowledge-meta.js';
 import { everyday, places } from '../knowledge-everyday.js';
 import { knowledgeKey } from '../knowledge-progress.js';
@@ -151,8 +152,16 @@ export async function checkKnowledge(browser, base, device = {}) {
   }
   async function matchesSpokenOptions(guideId) {
     const spoken = knowledgeGuideLines.find(line => line.id === guideId).text;
-    const labels = await room.locator('[data-kn="answer"]').allTextContents();
-    assert.ok(labels.length > 1 && spoken.endsWith(labels.join('. ') + '.'), 'visible order matches narration for ' + guideId);
+    const labels = [];
+    const paged = await pageTurn(1).isVisible();
+    if (paged) while (await pageTurn(-1).isEnabled()) await press(pageTurn(-1));
+    for (;;) {
+      labels.push(...await room.locator('[data-kn="answer"]:enabled').allTextContents());
+      if (!paged || await pageTurn(1).isDisabled()) break;
+      await press(pageTurn(1));
+    }
+    if (paged) while (await pageTurn(-1).isEnabled()) await press(pageTurn(-1));
+    assert.ok(labels.length > 1 && spoken.endsWith(spokenChoices(labels,'')), 'visible order matches narration for ' + guideId);
   }
   async function artwork(selector) {
     const sizes = await room.locator(selector).evaluateAll(async images =>
@@ -301,6 +310,7 @@ export async function checkKnowledge(browser, base, device = {}) {
       await act(control('resume'));
       await stage('order');
       assert.ok(await choice(0).isDisabled(),'the bookmark restores the first placement before its write finishes');
+      await matchesSpokenOptions(longTime.id + '-next');
     });
     await act(control('clue'));
     await stage('clue');
@@ -341,6 +351,7 @@ export async function checkKnowledge(browser, base, device = {}) {
     const wrongTest = (longCase.correct + 1) % longCase.options.length;
     await act(choice(wrongTest));
     assert.ok(await choice(wrongTest).isDisabled());
+    await matchesSpokenOptions(longCase.id + '-remaining-' + wrongTest);
     assert.ok(await room.locator('.kn-feedback[role=status]').innerText());
     await bothSizes('case feedback ' + longCase.id);
     await act(choice(longCase.correct));

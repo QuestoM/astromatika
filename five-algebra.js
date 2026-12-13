@@ -1,3 +1,5 @@
+import { spokenChoices } from './spoken-choices.js';
+import { readEquation } from './math-speech.js';
 import { fraction } from './five-model.js';
 import { balanceAlgebraView } from './five-balance.js';
 import { substituteSides } from './five-story-models.js';
@@ -122,6 +124,19 @@ export function fiveAlgebra(p) {
 export function orderedFiveChoices(choices,seed) {
   const offset=seed%3;
   return Array.from({length:3},(_,i)=>({text:choices[(i+offset)%3],correct:(i+offset)%3===0}));
+}
+
+// The buttons, grading and device voice share exactly the same seeded order.
+// Only read the accepted equation after the student has chosen it.
+export function fiveChoiceTask(algebra,phase,seed) {
+  const equation=phase==='equation';
+  const instruction=equation?'איזו משוואה מתארת את הדגם?':algebra.goal;
+  const ordered=orderedFiveChoices(equation?algebra.equations:algebra.actions,(seed+(equation?0:13))>>>0)
+    .map(choice=>({...choice,spoken:readEquation(choice.text)}));
+  const context=equation?'הדגם נכון. '+readEquation(algebra.variable.replaceAll(' · ','. ')):
+    'המשוואה נכונה. '+readEquation(algebra.equations[0])+'.';
+  const task=equation?'בחרי את המשוואה המתאימה לדגם':readEquation(instruction)+' בחרי פעולה אחת';
+  return {instruction,ordered,text:context+' '+spokenChoices(ordered.map(choice=>choice.spoken),task)};
 }
 
 // Both the diagram and its worksheet use the first, authored equation. Expand

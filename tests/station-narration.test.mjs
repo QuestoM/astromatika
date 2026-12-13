@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { science } from '../science-tracks.js';
 import { scienceLessons } from '../science-lessons.js';
+import { scienceFieldNotes } from '../science-field-notes.js';
 import { scienceVoice } from '../science-narration.js';
 import { morseCourseVoice, morseFoundationVoice, typingVoice } from '../station-narration.js';
 
@@ -14,13 +15,21 @@ test('each station narrates the visible demonstration step and reserves answers 
         assert.equal(context.text, scienceLessons[scene.id][key]);
         assert.equal(context.speaker, area === 'physics' ? 'nitza' : 'lyra');
       }
+      const note = scienceFieldNotes[scene.id];
+      const check = scienceVoice({area, scene, lesson:{phase:'check'}});
+      const retry = scienceVoice({area, scene, lesson:{phase:'check', revisit:true}});
+      assert.ok(check.text.startsWith(note.question));
+      assert.ok(check.text.includes('בחרי'));
+      assert.ok(check.text.endsWith('אפשרות ראשונה. ' + note.choices[0] + '. אפשרות שנייה. ' + note.choices[1] + '.'));
+      assert.equal(retry.text, note.clue + ' ' + check.text);
       for (let index = 0; index < scene.challenges.length; index++) {
         const state = { area, scene, run: { phase:'predict', guided:false, index } };
         const prediction = scienceVoice(state);
         assert.equal(prediction.auto, true);
         assert.equal(prediction.id, area + '-' + scene.id + '-predict-' + index);
-        assert.ok(prediction.text.includes('האפשרויות הן'));
-        assert.equal(prediction.text.split('. או, ').length, scene.challenges[index].choices.length);
+        const ordinals = [...prediction.text.matchAll(/אפשרות (ראשונה|שנייה|שלישית)\./gu)].map(match => match[1]);
+        assert.deepEqual(ordinals, ['ראשונה','שנייה','שלישית'].slice(0, scene.challenges[index].choices.length));
+        assert.ok(prediction.text.split('אפשרות ראשונה.')[0].includes('בחרי'));
         assert.notEqual(prediction.text, scene.challenges[index].hint);
         assert.ok(scienceVoice({ ...state, overlay:'hint' }).id.includes('-hint-'));
         assert.ok(scienceVoice({ ...state, listening:true }).silent);

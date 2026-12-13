@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { research } from '../research-tracks.js';
-import { questionIndex } from '../research-engine.js';
+import { questionIndex, readResearch, startFlight, answerQuestion, nextQuestion, presented } from '../research-engine.js';
 import { createInquiry } from '../research-inquiry.js';
-import { recordedExplanation, recordedQuestion, researchRecordings } from '../research-narration.js';
+import { narrateResearch, recordedExplanation, recordedOrder, recordedQuestion, researchRecordings } from '../research-narration.js';
 import { makeContextVariant } from '../bank-context.js';
 
 test('every scored question supports an explainable concept check and a distinct same-skill transfer', async () => {
@@ -31,7 +31,7 @@ test('context inference uses the particular clue and distinct meanings of the cu
   assert.match(q.inquiry.choices[q.inquiry.answer], /נוזל/);
 });
 
-test('recorded questions preserve the displayed puzzle, independent of option order', async () => {
+test('each recording matches its displayed answers by position, including English and clock options', async () => {
   const ids = new Set();
   for (const [domain, station] of Object.entries(research)) {
     assert.ok(researchRecordings.some(line => line.id === 'research-' + domain + '-welcome'));
@@ -42,7 +42,15 @@ test('recorded questions preserve the displayed puzzle, independent of option or
       const clip = recordedQuestion(q);
       assert.match(clip.id, /^[a-z][a-z0-9-]+$/);
       assert.ok(clip.text.includes(q.prompt));
-      q.choices.forEach(option => assert.ok(clip.text.includes(option)));
+      const order = recordedOrder(q);
+      assert.ok(clip.text.includes('בחרי'));
+      assert.deepEqual(order.slice().sort(),[0,1,2,3]);
+      for (const [i, ordinal] of ['ראשונה','שנייה','שלישית','רביעית'].entries()) {
+        assert.ok(clip.text.includes('אפשרות ' + ordinal + '. ' + q.choices[order[i]]), clip.id);
+      }
+      assert.deepEqual(recordedQuestion(q,order),clip);
+      assert.equal(recordedQuestion(q,[...order].reverse()), null);
+      assert.deepEqual(recordedQuestion({...q,answer: (q.answer + 1) % 4}),clip);
       assert.equal(recordedQuestion({...q, choices:[...q.choices].reverse()}).id, clip.id);
       assert.notEqual(recordedQuestion({...q, prompt:q.prompt+'!'}).id, clip.id);
       assert.ok(!ids.has(clip.id));
@@ -101,4 +109,30 @@ test('stable post-answer recordings share only identical explanations in the sam
     }
   }
   assert.equal(clips.size, new Set([...clips.values()].map(clip => clip.speaker + '/' + clip.text)).size);
+});
+
+test('new flights display the exact recorded order and preserve it when reopened', async () => {
+  for (const domain of ['class-clock','class-measure','logic','english-radio','english-words']) {
+    const index = questionIndex({[domain]:await research[domain].load()});
+    const state = readResearch();
+    const run = startFlight(state, domain, index);
+    while (state.runs[domain]) {
+      const c = run.current, q = presented(index, c);
+      assert.deepEqual(c.order, recordedOrder(q));
+      const saved = readResearch(JSON.parse(JSON.stringify(state))).runs[domain].current;
+      assert.deepEqual(recordedQuestion(q, saved.order), recordedQuestion(q));
+      answerQuestion(state, run, index, q.answer);
+      nextQuestion(state, run, index);
+    }
+  }
+});
+
+test('dynamic puzzles and restored questions read all buttons in their actual order', () => {
+  const root = {
+    querySelector: css => css === '.rq-play' ? {dataset:{domain:'analogies'}} : null,
+    querySelectorAll: css => css === '.rq-choice' ?
+      ['לוח←טוש','אבן←קיר','מזלג←אוכל','כף←רגל'].map(textContent => ({querySelector:()=>({textContent})})) : [],
+  };
+  const result=narrateResearch(root,'expedition','flight','question','sample');
+  assert.match(result.text,/בחרי זוג.+אפשרות ראשונה\. לוח, ואז טוש\. אפשרות שנייה\. אבן, ואז קיר\. אפשרות שלישית\. מזלג, ואז אוכל\. אפשרות רביעית\. כף, ואז רגל\./);
 });

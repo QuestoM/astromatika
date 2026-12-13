@@ -47,7 +47,33 @@
     document.documentElement.dataset.voiceSpeaker = active ? asideSpeaker || current.speaker : '';
     window.dispatchEvent(new Event('academy-voice-change'));
   }
+  // Marks are measured on the final recording. Use the audio clock, so a
+  // slow download or a pause cannot move the cursor ahead of the voice.
+  let optionTimer;
+  function clearChoices() {
+    clearTimeout(optionTimer);
+    audio.ontimeupdate = null;
+    window.AstroChoiceCursor?.clear();
+  }
+  function trackOptions(clip, id, token) {
+    clearChoices();
+    const times = clip?.marks;
+    if (!Array.isArray(times) || !times.length) return;
+    let previous = -1;
+    const update = () => {
+      if (epoch !== token || !active || muted) return;
+      let i = -1;
+      while (i+1 < times.length && audio.currentTime >= times[i+1]) i++;
+      if (previous === i) return;
+      previous = i;
+      if (i === -1) window.AstroChoiceCursor?.clear();
+      else window.AstroChoiceCursor?.mark(i,times.length,id);
+    };
+    audio.ontimeupdate = update;
+    update();
+  }
   function stop() {
+    clearChoices();
     ++epoch;
     asideSpeaker = undefined;
     clearTimeout(timer);
@@ -87,11 +113,69 @@
   function finish(token, message = '') {
     if (epoch !== token) return;
     clearTimeout(stall);
+    clearChoices();
     audio.onplaying = audio.onended = audio.onerror = null;
     active = false;
     utterance = null;
     notice = message;
     changed();
+  }
+  // Use separate utterances for changing option sets. Some device voices
+  // ignore punctuation, so the space before each new choice is deliberate.
+  function readOnDevice(text, token, id, english = false, done = () => finish(token)) {
+    if (epoch !== token || muted || document.hidden) return;
+    const label = /(אפשרות (?:ראשונה|שנייה|שלישית|רביעית|חמישית|שישית|שביעית|שמינית|תשיעית|עשירית|מספר \d+)\.)/gu;
+    const parts = text.split(label);
+    const count = (parts.length - 1) / 2;
+    const turns = [];
+    for (let j=0; j<parts.length; j++) {
+      const part=parts[j].trim();
+      if (!part) continue;
+      if (j%2) {
+        turns.push({text:part,index:(j-1)/2});
+      } else {
+        const sentences=count ? part.split(/(?<=[?!.])\s+(?=[A-Za-zא-ת])/u) : [part];
+        for (const words of sentences) {
+          const en=english || (count && /[A-Za-z]/.test(words) && !/[א-ת]/.test(words));
+          turns.push({text:words,en});
+        }
+      }
+    }
+    const he=deviceVoice(), en=deviceVoice(true);
+    const advance = () => {
+      if (epoch !== token || muted || document.hidden) return;
+      if (!turns.length) { done(); return; }
+      const next = turns.shift(), voice = next.en ? en || he : he;
+      if (!voice || !window.SpeechSynthesisUtterance) {
+        finish(token,text);
+        return;
+      }
+      try {
+        if (next.index !== undefined) window.AstroChoiceCursor?.mark(next.index,count,id);
+        utterance = new SpeechSynthesisUtterance(next.text);
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+        utterance.rate = next.en ? .87 : .94;
+        utterance.onend = () => {
+          if (epoch !== token) return;
+          utterance=null;
+          if (!turns.length) done();
+          else optionTimer=setTimeout(advance,turns[0].index !== undefined ? 430 : next.index !== undefined ? 220 : 110);
+        };
+        utterance.onerror = () => finish(token,text);
+        active = true;
+        changed();
+        window.speechSynthesis.speak(utterance);
+      } catch { finish(token,text); }
+    };
+    advance();
+  }
+  function afterRecording(token, spokenAfter, id) {
+    if (epoch !== token || muted || document.hidden) return;
+    clearChoices();
+    audio.onended = audio.onerror = audio.onplaying = null;
+    if (!spokenAfter || !deviceVoice() || !window.SpeechSynthesisUtterance) return finish(token);
+    optionTimer=setTimeout(() => readOnDevice(spokenAfter,token,id),350);
   }
   // A first discovery can make one sound. Speech always has priority over it.
   function effect(id, narrateAfter = false) {
@@ -134,23 +218,24 @@
       useGuide ? (automatic ? line(context.guideId) : fallback) : null;
     if (automatic && !exact?.src && !voice && (!playable?.src || playable === lastGuide)) return;
     if (!aside) lastGuide = playable;
+    const complete = () => afterRecording(token,!guide && context.spokenAfter,context.id);
+    const continuation = !guide && !aside && context.afterId && line(context.afterId);
+    // A failed story MP3 must not silently drop its decision. The local
+    // reader follows the very same order, including an offline second clip.
+    function readContinuation() {
+      if (epoch !== token || muted || document.hidden) return;
+      clearChoices();
+      if (context.id?.startsWith('comic-')) document.documentElement.dataset.comicSpeech='choices';
+      if (!deviceVoice() || !window.SpeechSynthesisUtterance) return finish(token, continuation.text);
+      optionTimer=setTimeout(() => readOnDevice(continuation.text,token,context.afterId,false,complete),350);
+    }
     function speak() {
       if (epoch !== token || muted || utterance || document.hidden) return;
       if (!voice || !text || !window.SpeechSynthesisUtterance) {
         finish(token, text || fallback?.text || 'ההקראה אינה זמינה כרגע.');
         return;
       }
-      try {
-        utterance = new SpeechSynthesisUtterance(text);
-        utterance.voice = voice;
-        utterance.lang = voice.lang;
-        utterance.rate = 0.94;
-        utterance.onend = () => finish(token);
-        utterance.onerror = () => finish(token, text);
-        active = true;
-        changed();
-        window.speechSynthesis.speak(utterance);
-      } catch { finish(token, text); }
+      readOnDevice(text,token,context.id,english,continuation?.text ? readContinuation : complete);
     }
     if (!playable?.src) return speak();
     active = true;
@@ -158,19 +243,20 @@
     changed();
     // A comic's two options belong to the current question only. If a child
     // has already picked one, stop() has invalidated this playback token.
-    const continuation = !guide && !aside && context.afterId && line(context.afterId);
     audio.onended = () => {
       if (epoch !== token || muted || !active) return;
       if (continuation?.src && !document.hidden) {
-        audio.onended = () => finish(token);
+        clearChoices();
+        audio.onended = complete;
         startRecording(continuation.src, continuation.backupSrc, continuation.text);
-      } else finish(token);
+      } else complete();
     };
     function startRecording(src, backupSrc, extraText) {
       let handled = false;
       const started = () => {
         if (epoch !== token || handled || !active) return;
         clearTimeout(stall);
+        if (!guide) trackOptions(extraText ? continuation : playable, extraText ? context.afterId : context.id,token);
         if (!guide && !aside && context.id?.startsWith('comic-'))
           document.documentElement.dataset.comicSpeech = extraText ? 'choices' : 'story';
       };
@@ -178,12 +264,13 @@
         if (handled || epoch !== token || utterance || !active) return;
         handled = true;
         clearTimeout(stall);
+        clearChoices();
         audio.onplaying = audio.onerror = null;
         audio.pause();
         if (aside && error?.name === 'NotAllowedError') finish(token);
         else if (error?.name === 'NotAllowedError') finish(token, 'אפשר ללחוץ על הדמות כדי להתחיל להאזין.');
         else if (backupSrc) startRecording(backupSrc, undefined, extraText);
-        else if (extraText) finish(token, extraText);
+        else if (extraText) readContinuation();
         else speak();
       };
       audio.onplaying = started;
@@ -214,7 +301,7 @@
     }
     return wordBuffers.get(src);
   }
-  function playWordBuffer(buffer, start, end, token) {
+  function playWordBuffer(buffer, start, end, token, spokenAfter) {
     if (epoch !== token || muted || document.hidden) return false;
     const duration = Math.min(buffer.duration, end) - start;
     if (!(duration > 0)) return false;
@@ -224,7 +311,7 @@
     source.onended = () => {
       source.disconnect();
       if (wordSource === source) wordSource = null;
-      finish(token);
+      afterRecording(token,spokenAfter,current.id);
     };
     try { source.start(0, start, duration); } catch {
       source.disconnect();
@@ -235,7 +322,7 @@
     changed();
     return true;
   }
-  async function playLocalEnglish(text, token) {
+  async function playLocalEnglish(text, token, spokenAfter) {
     if (!wordContext || epoch !== token || muted || document.hidden) return false;
     try {
       // Only the fixed synthesis engine is fetched. A family's words stay on the device.
@@ -244,10 +331,10 @@
       const bytes = await renderPersonalPronunciation(text);
       if (epoch !== token || muted || document.hidden) return false;
       const buffer = await wordContext.decodeAudioData(bytes);
-      return playWordBuffer(buffer, 0, buffer.duration, token);
+      return playWordBuffer(buffer, 0, buffer.duration, token, spokenAfter);
     } catch { finish(token); return false; }
   }
-  async function speakPersonalWord(text, token) {
+  async function speakPersonalWord(text, token, spokenAfter) {
     if (epoch !== token || muted || document.hidden) return false;
     let voice;
     try {
@@ -259,11 +346,15 @@
         utterance.lang = voice.lang;
         utterance.voice = voice;
         utterance.rate = .85;
-        utterance.onend = () => finish(token);
+        utterance.onend = () => {
+          if (token !== epoch) return;
+          utterance = null;
+          afterRecording(token,spokenAfter,current.id);
+        };
         utterance.onerror = async () => {
           if (epoch !== token) return;
           utterance = null;
-          if (!await playLocalEnglish(text, token))
+          if (!await playLocalEnglish(text, token, spokenAfter))
             finish(token, 'ההקראה לא הצליחה. אפשר לנסות שוב או לפתוח את המילה הכתובה.');
         };
         active = true;
@@ -272,16 +363,16 @@
         return true;
       } catch { finish(token); }
     }
-    return playLocalEnglish(text, token);
+    return playLocalEnglish(text, token, spokenAfter);
   }
-  async function playEnglish(value) {
+  async function playEnglish(value, spokenAfter) {
     const text = String(value || '').trim();
     if (!text || muted || document.hidden) return false;
     stop();
     const token = epoch;
     try {
       const Context = window.AudioContext || window.webkitAudioContext;
-      if (!Context) return speakPersonalWord(text, token);
+      if (!Context) return speakPersonalWord(text, token, spokenAfter);
       wordContext ||= new Context();
       // iOS needs the resume call in the tap handler, before fetching the word.
       const [module] = await Promise.all([import('./english-pronunciations.js'), wordContext.resume()]);
@@ -290,10 +381,10 @@
       const clip = clips[module.normalizeEnglishWord(text)];
       if (clip) {
         const buffer = await getWordBuffer(clip.src);
-        if (playWordBuffer(buffer, clip.start, clip.end, token)) return true;
+        if (playWordBuffer(buffer, clip.start, clip.end, token, spokenAfter)) return true;
       }
     } catch {}
-    return speakPersonalWord(text, token);
+    return speakPersonalWord(text, token, spokenAfter);
   }
   function toggle() {
     if (active) return stop();
@@ -302,7 +393,7 @@
   }
   function refresh(allowAutoplay = true) {
     const next = [...layers.values()].at(-1) || page;
-    if (['id','text','speaker','guideId','recordingId','silent','auto','exactOnly','afterId'].every(k => next[k] === current[k])) return;
+    if (['id','text','speaker','guideId','recordingId','silent','auto','exactOnly','afterId','spokenAfter'].every(k => next[k] === current[k])) return;
     stop();
     current = next;
     changed();
