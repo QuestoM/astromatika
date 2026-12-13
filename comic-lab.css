@@ -1,0 +1,148 @@
+.cxl {
+  container: comic-lab / size;
+  color: #17263b;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  font-family: inherit;
+}
+.cxl * { box-sizing: border-box; }
+.cxl-inside {
+  --lab-ink: #17263b;
+  --lab-yellow: #ffd553;
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  height: 100%; width: 100%;
+  gap: clamp(4px,2cqh,9px);
+  padding: clamp(4px,2.5cqh,10px) clamp(6px,2cqw,13px) clamp(7px,3.8cqh,14px);
+  background: #fffaeb;
+  border-radius: 9px;
+}
+.cxl-prompt {
+  font-size: clamp(14px,min(5.05cqw,9.25cqh),24px);
+  line-height: 1.16;
+  text-align: center;
+  text-wrap: balance;
+  align-self: center;
+  font-weight: 700;
+}
+.cxl-prompt [lang=en] {
+  background: var(--lab-yellow);
+  border-radius: .21em;
+  color: var(--lab-ink);
+  padding-inline: .25em;
+  letter-spacing: .03em;
+}
+.cxl-bench {
+  display: grid;
+  grid-template-columns: 31% minmax(0,1fr);
+  gap: 2%;
+  min-height: 0;
+}
+.cxl-figure {
+  container: comic-figure / size;
+  pointer-events: none;
+  display: grid; place-items: center;
+  position: relative;
+  min-height: 0;
+  isolation: isolate;
+}
+.cxl-figure::before {
+  content: '';
+  width: 98cqmin; height: 98cqmin;
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(#ae6d253d .85px,transparent 1.1px) center / 5px 5px, #ffec96;
+}
+.cxl-turner {
+  position: relative;
+  width: 100cqmin; height: 100cqmin;
+  background-size: 1200% 100%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 2px 1px #72462956);
+}
+.cxl-screen {
+  display: block;
+  width: 100%; height: 100%; min-height: 0; min-width: 0;
+  direction: ltr;
+  background: radial-gradient(ellipse at 36% 10%, #284965, #17263b 80%);
+  border: 2px solid var(--lab-ink);
+  border-radius: 13px;
+  box-shadow: inset 0 -3px #112033;
+  font-family: inherit;
+  font-weight: 730;
+}
+.cxl-keys {
+  display: flex;
+  gap: clamp(5px,1.8cqw,10px);
+}
+.cxl-keys button {
+  appearance: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: clamp(39px,19cqh,58px);
+  min-width: 0; flex: 1;
+  gap: .27em;
+  border: 2px solid var(--lab-ink);
+  box-shadow: 0 3px 0 var(--lab-ink);
+  background: var(--lab-yellow); color: var(--lab-ink);
+  border-radius: clamp(10px,2.7cqw,16px);
+  font-family: inherit; font-size: clamp(16px,4.9cqw,23px); line-height: 1.03;
+  font-weight: 740;
+  cursor: pointer;
+  padding: 1px 3px;
+  touch-action: manipulation;
+}
+.cxl-keys span {font-family: system-ui,sans-serif; font-weight: 740; font-size: 1.3em; line-height: 1;}
+.cxl-keys small {font-size: .83em;}
+.cxl-keys button:active {box-shadow: none; transform: translateY(3px);}
+.cxl-keys button:focus-visible {outline: 3px solid #8b38a6; outline-offset: 2px;}
+.cxl[data-guide=pip] .cxl-keys button {
+  flex-direction: column; gap: 0;
+  font-size: clamp(13px,min(4.5cqw,8.4cqh),19px);
+}
+.cxl[data-guide=pip] .cxl-keys span {font-size:1.39em;}
+.cxl[data-guide=luma] .cxl-keys button {direction: rtl;}
+.cxl[data-guide=luma] .cxl-keys bdi {direction:ltr;}
+.cxl[data-state=won] .cxl-keys button {flex-direction: row; gap: 8px; background: #91efd0;}
+.cxl[data-state=won] .cxl-prompt {color:#15634f;}
+.cxl[data-state=retry] .cxl-prompt {color:#8b3a11;}
+.cxl-status {
+  position: absolute; width: 1px; height: 1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+@media (hover:hover) {
+  .cxl-keys button:hover {background:#ffed9b;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .cxl[data-state=won] .cxl-turner {animation: cxl-lift .5s ease-out;}
+  @keyframes cxl-lift {40%{transform:translateY(-4%) rotate(7deg);} 75%{transform:rotate(-4deg);}}
+}
+
+/* On phones the relic can sit beside the instruction. Keep the entire width
+   for the changing diagram and the controls, especially the Morse dots. */
+@container comic-lab (max-aspect-ratio: 8/7) and (min-height: 230px) {
+  .cxl-inside {
+    grid-template-columns: 26% minmax(0,1fr);
+    grid-template-rows: 26% minmax(0,1fr) auto;
+  }
+  .cxl-bench {display: contents;}
+  .cxl-figure {grid-area: 1/1;}
+  .cxl-prompt {grid-area: 1/2; font-size: clamp(14px,min(5.3cqw,6.2cqh),20px);}
+  .cxl-screen {grid-area: 2/1/3/-1;}
+  .cxl-keys {grid-area: 3/1/4/-1;}
+}
+/* A short landscape phone gets a full-height screen and a compact console. */
+@container comic-lab (min-aspect-ratio: 5/2) and (min-width: 462px) {
+  .cxl-inside {
+    grid-template-columns: 15% 36% minmax(0,1fr);
+    grid-template-rows: minmax(0,1fr) auto;
+  }
+  .cxl-bench {display: contents;}
+  .cxl-figure {grid-area: 1/1;}
+  .cxl-prompt {grid-area: 1/2; font-size:clamp(14px,10cqh,19px);}
+  .cxl-screen {grid-area: 1/3/-1/-1;}
+  .cxl-keys {grid-area: 2/1/3/3; gap:4px;}
+  .cxl-keys button {font-size:16px;}
+  .cxl[data-guide=pip] .cxl-keys button {font-size:13px;}
+}

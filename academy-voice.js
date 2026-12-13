@@ -43,6 +43,7 @@
   audio.preload = 'none';
   const line = (id) => Object.hasOwn(window.AstroVoiceLines || {}, id) ? window.AstroVoiceLines[id] : null;
   function changed() {
+    if (!active) delete document.documentElement.dataset.comicSpeech;
     document.documentElement.dataset.voiceSpeaker = active ? asideSpeaker || current.speaker : '';
     window.dispatchEvent(new Event('academy-voice-change'));
   }
@@ -155,11 +156,23 @@
     active = true;
     if (!guide && playable !== exact && text) notice = 'הסבר קולי על הפעילות';
     changed();
-    audio.onended = () => finish(token);
-    function startRecording(src, backupSrc) {
+    // A comic's two options belong to the current question only. If a child
+    // has already picked one, stop() has invalidated this playback token.
+    const continuation = !guide && !aside && context.afterId && line(context.afterId);
+    audio.onended = () => {
+      if (epoch !== token || muted || !active) return;
+      if (continuation?.src && !document.hidden) {
+        audio.onended = () => finish(token);
+        startRecording(continuation.src, continuation.backupSrc, continuation.text);
+      } else finish(token);
+    };
+    function startRecording(src, backupSrc, extraText) {
       let handled = false;
       const started = () => {
-        if (epoch === token && !handled) clearTimeout(stall);
+        if (epoch !== token || handled || !active) return;
+        clearTimeout(stall);
+        if (!guide && !aside && context.id?.startsWith('comic-'))
+          document.documentElement.dataset.comicSpeech = extraText ? 'choices' : 'story';
       };
       const failed = error => {
         if (handled || epoch !== token || utterance || !active) return;
@@ -169,7 +182,8 @@
         audio.pause();
         if (aside && error?.name === 'NotAllowedError') finish(token);
         else if (error?.name === 'NotAllowedError') finish(token, 'אפשר ללחוץ על הדמות כדי להתחיל להאזין.');
-        else if (backupSrc) startRecording(backupSrc);
+        else if (backupSrc) startRecording(backupSrc, undefined, extraText);
+        else if (extraText) finish(token, extraText);
         else speak();
       };
       audio.onplaying = started;
@@ -288,7 +302,7 @@
   }
   function refresh(allowAutoplay = true) {
     const next = [...layers.values()].at(-1) || page;
-    if (['id','text','speaker','guideId','recordingId','silent','auto','exactOnly'].every(k => next[k] === current[k])) return;
+    if (['id','text','speaker','guideId','recordingId','silent','auto','exactOnly','afterId'].every(k => next[k] === current[k])) return;
     stop();
     current = next;
     changed();

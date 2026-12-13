@@ -260,7 +260,7 @@ export function mountFiveRoad(root, api) {
     if (route.screen === 'map') {
       const chapters = fiveTrailState(progress);
       const chapter = route.selected || (path[0] === 'map' ? fiveGames[route.page * 3] : null);
-      disposeTrail = mountFiveTrail(root, chapters, chapter);
+      disposeTrail = mountFiveTrail(root, chapters, chapter, api.setNarration);
       speak('five-road-trail');
       return;
     }

@@ -90,7 +90,11 @@ function guideById(id) {
 export function mountKnowledge(root, api) {
   const layout = createKnowledgeLayout();
   let progress=readKnowledge(), state=null, screen='hub', feedback='', pending=false, disposed=false;
-  const history=restore(progress.resume);
+  // A placement is playable immediately, even while another tab holds the save
+  // lock. The hall must offer that same bookmark until the newest write finishes.
+  let pendingBookmark = null;
+  const bookmark = () => pendingBookmark ?? progress.resume;
+  const history=restore(bookmark());
   const [path, id]=api.path || [];
   const go = (hash, push=false) => {
     if (location.hash !== hash) window.history[push?'pushState':'replaceState'](window.history.state,'',hash);
@@ -102,7 +106,7 @@ export function mountKnowledge(root, api) {
     screen='play'; state=makeState(mode,filter,salt,first.id);
     if (firstGames[mode] && !options.some(item=>progress.proofs[item.id]?.length)) {
       // An explicit skip or a return to an active case must keep its place.
-      const previous=restore(progress.resume);
+      const previous=restore(bookmark());
       if (previous?.mode===mode && previous.stage!=='finish') state=previous;
       else state.workshop='show';
     }
@@ -226,7 +230,7 @@ export function mountKnowledge(root, api) {
     if (disposed) return;
     let body, reading;
     if (screen==='hub') {
-      const saved=unfinished(progress.resume);
+      const saved=unfinished(bookmark());
       body=hub(saved);reading=guideById(saved ? 'knowledge-return' : 'knowledge');
     }
     else if (screen==='empty') {
@@ -266,8 +270,11 @@ export function mountKnowledge(root, api) {
   }
   async function persist(change={}) {
     if (!state) return;
-    const result=await recordKnowledge(state.id,{...change,resume:{...state,picks:[...state.picks]}});
+    const resume = {...state,picks:[...state.picks]};
+    pendingBookmark = resume;
+    const result=await recordKnowledge(state.id,{...change,resume});
     progress=result;
+    if (pendingBookmark === resume) pendingBookmark = null;
     if (result.awarded) feedback=result.awarded===1?'נוסף כוכב ליומן שלך.':'נוספו '+result.awarded+' כוכבים ליומן שלך.';
   }
   async function placeTimelineEvent(number) {
@@ -310,7 +317,7 @@ export function mountKnowledge(root, api) {
   async function act(action,number,featuredId) {
     feedback='';
     if (action==='hub') {state=null;screen='hub';go('#knowledge');return;}
-    if (action==='resume') {state=restore(progress.resume); if(state){screen='play';go('#knowledge/resume',true);}return;}
+    if (action==='resume') {state=restore(bookmark()); if(state){screen='play';go('#knowledge/resume',true);}return;}
     if (['cards','case','time','favorites'].includes(action)) {
       start(action==='favorites'?'cards':action,action==='favorites'?'favorites':'all',
         action==='cards' && featuredId ? byId.get(featuredId) : null);

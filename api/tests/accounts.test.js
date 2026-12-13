@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { createHandler } from '../src/handler.js';
 import { AccountTable } from '../src/store.js';
 import { username } from '../src/accounts.js';
+import { validComicDocument } from '../src/comic-document.js';
 import { DOMAINS, MAX_DOC, encodeDoc, decodeDoc } from '../src/protocol.js';
 
 const origin='https://academy.test';
@@ -109,6 +110,51 @@ test('conditional saves, concurrent conflicts, per-user visibility and version-f
   assert.deepEqual((await f.call('progress','GET',undefined,{session:b})).jsonBody,{records:{}});
   assert.equal((await f.call('progress/browser','PUT',{base:null,value:{}},{session:a})).status,404);
   assert.equal((await f.call('progress/typing','PUT',{base:2,value:{browsingHistory:[]}},{session:a})).status,400);
+});
+test('comics accept distinct login dates and reversible choices for the signed-in account', async () => {
+  const f = fixture();
+  const first = await f.account('Comic reader one'), second = await f.account('Comic reader two');
+  const put = (session, base, value) => f.call('progress/comics', 'PUT', {base, value}, {session});
+  const days = ['2024-02-26', '2024-02-29'];
+  const before = {days, choices:{'pip-2':0}}, after = {days, choices:{'pip-2':1}};
+  assert.deepEqual((await put(first, null, before)).jsonBody, {rev:1, value:before});
+  assert.deepEqual((await put(first, 1, after)).jsonBody, {rev:2, value:after});
+  const stale = await put(first, 1, before);
+  assert.equal(stale.status, 409);
+  assert.deepEqual(stale.jsonBody.record, {rev:2, value:after});
+  assert.deepEqual((await f.call('progress','GET',undefined,{session:second})).jsonBody.records, {});
+  assert.deepEqual((await f.call('progress','GET',undefined,{session:first})).jsonBody.records.comics,
+    {rev:2,value:after});
+  const wrongScope = await f.call('progress/comics','PUT',{base:2,value:before},{session:second,expected:first.id});
+  assert.equal(wrongScope.jsonBody.error,'scope_changed');
+  for (const invalid of [
+    {days, choices:{'pip-3':0}}, {days, choices:{'pip-02':1}}, {days, choices:{'someone-1':1}},
+    {days, choices:{'pip-1':'1'}}, {days, choices:[]}, {days, choices:{}, notes:'invalid'},
+    {days:['2023-02-29'], choices:{}}, {days:['2024-2-29'], choices:{}}, {days:['9999-12-31'], choices:{}},
+    {days:[days[0],days[0]], choices:{}}, {days:[...days].reverse(), choices:{}},
+  ]) assert.equal((await put(first, 2, invalid)).status, 400);
+  const visits = Array.from({length:51}, (_, index) => new Date(Date.UTC(2024,0,index+1)).toISOString().slice(0,10));
+  const fiftyDays = visits.slice(0, 50);
+  const choices = {};
+  for (const speaker of ['kepler','luma','nitza','roni','pip','lyra'])
+    for (let page = 1; page <= 50; page++) choices[speaker + '-' + page] = page % 2;
+  const complete = {days:fiftyDays, choices};
+  assert.equal(Object.keys(choices).length, 300);
+  assert.deepEqual((await put(first, 2, complete)).jsonBody, {rev:3, value:complete});
+  assert.equal((await put(first, 3, {days:visits, choices})).status, 400);
+  assert.equal((await put(first, 3, {days:fiftyDays, choices:{'nitza-51':1}})).status, 400);
+  assert.deepEqual((await f.call('progress','GET',undefined,{session:first})).jsonBody.records.comics,
+    {rev:3, value:complete});
+});
+
+test('comic calendar turns at Jerusalem midnight in both summer and winter', () => {
+  for (const [date, midnight] of [
+    ['2024-06-02','2024-06-01T21:00:00Z'], ['2024-12-02','2024-12-01T22:00:00Z'],
+  ]) {
+    const value = {days:[date], choices:{'lyra-1':0}};
+    assert.equal(validComicDocument(value, Date.parse(midnight) - 1), false);
+    assert.equal(validComicDocument(value, Date.parse(midnight)), true);
+  }
 });
 test('compression, multi-row round trip, shrink cleanup and validated game document bounds',async()=>{
   const f=fixture(),a=await f.account();

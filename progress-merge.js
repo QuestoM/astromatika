@@ -2,6 +2,7 @@
 // snapshot, never just the last local read. This module has no storage or network side effects.
 import { progressObject as obj, progressKeys as keys, copyProgress as copy, progressSignature as signature } from './progress-snapshot.js';
 import { reviewDue, wordCounts } from './vocabulary-engine.js';
+import { mergeComicProgress } from './comic-progress.js';
 import { mergeTimesProgress } from './times-progress.js';
 import { mergeFive } from './five-progress.js';
 import { mergeKnowledge } from './knowledge-progress.js';
@@ -10,7 +11,7 @@ import { bestCorrect } from './research-score.js';
 import { foundationPhases } from './morse-intro.js';
 import { lessonPhases } from './science-engine.js?v=5';
 
-const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times'];
+const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times', 'comics'];
 export const PROGRESS_KEYS = Object.freeze(domainNames.map((name) => 'astromatika.' + name + '.v1'));
 const list = (v) => (Array.isArray(v) ? v : []);
 const n = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
@@ -739,6 +740,11 @@ function mergeKey(key, base, local, remote, guest) {
   const b = obj(base),
     l = keys(local).length ? obj(local) : b,
     r = keys(remote).length ? obj(remote) : b;
+  if (domainNames[index] === 'comics') {
+    // Comic visits belong only to a signed-in profile, including during a guest import.
+    if (guest) return keys(remote).length ? mergeComicProgress({}, {}, remote) : undefined;
+    return mergeComicProgress(b, l, r);
+  }
   // Normalize compact time evidence even on the first one-sided legacy import.
   if (domainNames[index] === 'times') return mergeTimesProgress(b, l, r);
   if (!keys(b).length && (!keys(l).length || !keys(r).length || same(l, r)))

@@ -274,3 +274,6 @@ try {
   await browser?.close();
   await fixture.close();
 }
+
+// Exercise the comic calendar with independent device clocks and cookie jars.
+await import('./comic-accounts.mjs');

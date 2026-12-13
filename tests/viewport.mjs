@@ -1,3 +1,4 @@
+import { checkComics } from './comic-play.mjs';
 import { checkHomeFeature, checkLearningDesk } from './home-feature-play.mjs';
 import { checkFlightDesign } from './flight-design-play.mjs';
 import { checkConceptHelp } from './science-concepts-play.mjs';
@@ -43,7 +44,7 @@ const types = {
 const server = createServer(withSignedInAccounts(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
   try {
-    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|vendor\/(?:fflate|ogl))\/)?)?[\w.-]+$/.test(path)) throw Error();
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|comic|vendor\/(?:fflate|ogl|anime))\/)?)?[\w.-]+$/.test(path)) throw Error();
     const content = await readFile(new URL(path, root));
     res.writeHead(200, { 'Content-Type': types[path.split('.').pop()] || 'text/plain' }).end(content);
   } catch {
@@ -73,6 +74,8 @@ try {
   const routes = [
     ['#home', '.st-grid'],
     ['#games', '[data-library-area]'],
+    ['#comics', '.cb-library'],
+    ['#comics/nitza/1', '.cb-reader'],
     ['#games/english', '[data-library-area]'],
     ['#knowledge', '.kn-hall'],
     ['#five', '[data-fr-screen="map"]'],
@@ -249,7 +252,10 @@ try {
   await checkLearningDesk(browser,base);
   await checkFlightDesign(browser,base);
   await checkConceptHelp(browser, base);
-  if (!process.env.ACADEMY_URL) await checkPassportArt(browser,base);
+  if (!process.env.ACADEMY_URL) {
+    await checkComics(browser, base);
+    await checkPassportArt(browser,base);
+  }
   await checkScienceJourneys(browser, base);
   await checkScience(browser, base);
   await checkThermalChamber(browser, base);

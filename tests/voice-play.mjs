@@ -127,6 +127,62 @@ export async function checkVoice(browser, base) {
   } finally { await page.close(); }
 }
 
+async function checkComicContinuation(page, go, waitFor) {
+  const main = 'comic-nitza-1', options = main + '-pick';
+  const button = id => page.locator('[data-cb="'+id+'"]');
+  const mute = page.locator('academy-header .av-mute');
+  // Re-deliver the native handler saved from a previous clip. A late completion
+  // must not start old options or clear the currently playing reply.
+  const rememberEnd = () => page.evaluate(() => {
+    if (typeof window.currentReader.onended !== 'function') throw Error('No completion handler for this recording');
+    window.previousComicEnd = window.currentReader.onended;
+  });
+  async function checkLateEnd() {
+    const unchanged = await page.evaluate(() => {
+      const reader = window.currentReader;
+      const before = [reader.src, reader.paused, AstroVoice.active, reader.onended];
+      window.previousComicEnd.call(reader, new Event('ended'));
+      const after = [reader.src, reader.paused, AstroVoice.active, reader.onended];
+      return before.every((value, i) => value === after[i]);
+    });
+    assert.equal(unchanged, true, 'A late comic recording changed the current voice or player');
+  }
+
+  await go('comics/nitza/1');
+  await page.locator('.cb-reader[data-stage="read"]').waitFor();
+  await waitFor(main);
+  const spokenOptions = await page.evaluate(id => AstroVoiceLines[id].text, options);
+  for (const id of ['a','b']) assert.ok(spokenOptions.includes((await button(id).innerText()).trim()));
+
+  // Use the real end of the recording; do not rely on a seek or a simulated event.
+  await waitFor(options, 25000);
+  await rememberEnd();
+  await button('a').click();
+  await waitFor(main + '-a');
+  await checkLateEnd();
+
+  await button('retry').click();
+  await waitFor(main);
+  await rememberEnd();
+  await button('b').click();
+  await waitFor(main + '-b');
+  await checkLateEnd();
+
+  await button('retry').click();
+  await waitFor(main);
+  await rememberEnd();
+  await mute.click();
+  assert.equal(await page.evaluate(() => AstroVoice.muted && window.currentReader.paused), true);
+  await checkLateEnd();
+
+  await mute.click();
+  await waitFor(main);
+  await rememberEnd();
+  await page.locator('.cb-mast a[href="#comics"]').click();
+  await waitFor('comic-library');
+  await checkLateEnd();
+}
+
 // Verify the persistent option through real playback, including a transition
 // within a game and cancellation of delayed work when the child moves on.
 export async function checkFollow(browser, base) {
@@ -148,17 +204,43 @@ export async function checkFollow(browser, base) {
     const header = page.locator('academy-header');
     const follow = header.locator('.av-follow');
     const mute = header.locator('.av-mute');
-    const waitFor = async id => {
+    const waitFor = async (id, timeout = 8000) => {
       await page.waitForFunction(key => {
         const src = new URL(window.AstroVoiceLines[key].src, location.href).href;
         return window.heard.at(-1) === src && !window.currentReader.paused;
-      }, id, {timeout:8000});
+      }, id, {timeout});
     };
     const go = route => page.evaluate(hash => { window.heard = []; location.hash = hash; }, route);
     await page.goto(base+'#area/english');
     await follow.click();
     await waitFor('area-english');
     assert.equal(await follow.getAttribute('aria-checked'), 'true');
+
+    // Crossing a landmark leaves the area welcome alone. Dwelling or moving
+    // between pins with the keyboard reads the description actually on screen.
+    const vocabulary = page.locator('[data-pin-cue="map-pin-english-vocabulary"]');
+    await page.evaluate(() => { window.heard = []; });
+    await vocabulary.hover();
+    await page.mouse.move(0,0);
+    await page.waitForTimeout(700);
+    assert.deepEqual(await page.evaluate(() => window.heard), []);
+    await vocabulary.hover();
+    await waitFor('map-pin-english-vocabulary');
+    await vocabulary.focus();
+    await vocabulary.press('ArrowLeft');
+    await waitFor('map-pin-english-instructions');
+    if (['localhost','127.0.0.1','[::1]'].includes(new URL(base).hostname))
+      await checkComicContinuation(page, go, waitFor);
+    await go('area/classroom');
+    await waitFor('area-classroom');
+    const measurement = page.locator('[data-pin-cue="map-pin-classroom-measurement"]');
+    await measurement.hover();
+    await go('area/skills');
+    await waitFor('area-skills');
+    await page.waitForTimeout(700);
+    assert.equal(await page.evaluate(() => window.heard.length), 1, 'Leaving the map cancels a pending landmark');
+    await page.mouse.move(0,0);
+
     for (const [route,id] of [
       ['physics/map/trail','voyage-physics-trail'], ['physics/thermal-particles','tour-thermal-particles-intro'],
       ['astronomy/map/trail','voyage-astronomy-trail'], ['five','five-road-trail'], ['five/balance','five-levels'],
@@ -167,6 +249,15 @@ export async function checkFollow(browser, base) {
       await go(route);
       await waitFor(id);
       assert.equal(await page.evaluate(()=>window.heard.length),1, route);
+      if (route === 'five') {
+        const second = page.locator('[data-ft-stop="2"]');
+        await second.click();
+        await waitFor('five-pin-linear-1');
+        await second.press('ArrowLeft');
+        await waitFor('five-pin-linear-2');
+        const text = await page.locator('.ft-brief p').textContent();
+        assert.equal(text, await page.evaluate(() => window.AstroVoiceLines['five-pin-linear-2'].text));
+      }
     }
     await page.evaluate(() => {
       const voice = window.AstroVoice;
