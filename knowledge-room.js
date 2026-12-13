@@ -89,6 +89,29 @@ function guideById(id) {
   return line ? {id:line.id,speaker:line.character,text:line.text} : undefined;
 }
 
+// Saved picks also determine what to read after a reload or a visit to the
+// hint. Only announce a *new* placement when it was made on this screen.
+export function gameNarration(item, {stage, mode, picks}, attempt) {
+  const speaker=topicSpeakers[item.topic];
+  if (stage==='finish') {
+    const result=guideById(item.id+'-result');
+    return mode==='time' ? replyBefore(speaker,'ordered',result) : result;
+  }
+  if (stage==='order') {
+    if (picks.length===2) return replyBefore(speaker,'third');
+    const prompt=guideById(item.id+(picks.length ? '-next' : ''));
+    return attempt ? replyBefore(speaker,attempt.status==='retry'?'later':'second',prompt) : prompt;
+  }
+  if (stage==='interpret') return guideById(item.id+(picks.includes(1)?'-overreach':'-interpret'));
+  const last=picks.at(-1);
+  if (!caseReasons[item.id].tries[last]) return guideById(item.id);
+  const hint=guideById(item.id+'-retry-'+last);
+  // With only one button left, playing its text would give away the answer.
+  if (picks.length!==1) return hint;
+  const pair=guideById(item.id+'-remaining-'+last);
+  return {...hint, text:hint.text+' '+pair.text, afterId:pair.id};
+}
+
 export function mountKnowledge(root, api) {
   const layout = createKnowledgeLayout();
   let progress=readKnowledge(), state=null, screen='hub', feedback='', pending=false, disposed=false;
@@ -212,16 +235,14 @@ export function mountKnowledge(root, api) {
     if (state.clue) return {title:'רמז ל'+modeNames[state.mode],copy:gameClues[item.id],
       actions:button('clue-back','בחזרה לחידה','kn-primary')+button('demo-again','לשחק בדוגמה','kn-quiet'),narration:guideById(item.id+'-clue')};
     const end=state.stage==='finish';
-    const speaker=topicSpeakers[item.topic];
     let title=item.title, copy='', play='', actions='', lead='';
-    let narration=guideById(item.id+(end?'-result':state.stage==='interpret'?'-interpret':''));
+    const narration=gameNarration(item,state,attempt);
     const investigating=state.stage==='investigate';
     const timeline=state.mode==='time';
     const reason=caseReasons[item.id];
     if (end) {
       title=timeline?'נכון! כל האירועים במקום':'נכון! המסקנה מתאימה לראיות';
       if (timeline) {
-        narration=replyBefore(speaker,'ordered',narration);
         copy=item.why;
       } else {
         play='<div class="kn-result-answer">'+escape(item.inference)+'</div><p>'+escape(reason.whyClaim)+'</p>'+
@@ -232,12 +253,10 @@ export function mountKnowledge(root, api) {
       copy=item.prompt;
       play='<p class="kn-prompt">'+['מה קרה קודם? בחרי את האירוע הראשון.','מה קרה מיד אחר כך?','מה קרה בסוף?'][state.picks.length]+'</p>'+
         choices(gameOptions(item,'order'),state.picks);
-      if(attempt) narration=replyBefore(speaker,attempt.status==='retry'?'later':state.picks.length===1?'second':'third');
     } else {
       const last = state.picks.at(-1);
       const retry = investigating ? reason.tries[last] : last===1 ? reason.overreach : null;
       if(retry) {
-        narration=guideById(item.id+(investigating?'-retry-'+last:'-overreach'));
         feedback='עוד לא. '+retry+' נסי שוב.';
         attempt={status:'retry',index:last};
       }

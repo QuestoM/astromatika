@@ -1,3 +1,5 @@
+import { spokenChoices } from './spoken-choices.js';
+
 // The hands-on model and guided check come before independent cases. Each saved
 // proof names a fixed case so retries and parallel devices cannot add it twice.
 const puzzle = (prompt, choices, answer, why) => ({ prompt, choices, answer, why });
@@ -108,6 +110,6 @@ export function unitVoice(topic, phase, sample = 0) {
   if (!lesson) return null;
   const guided = phase.startsWith('guide'), task = guided ? lesson.guided : lesson.cases[sample];
   const text = phase === 'intro' ? lesson.intro : phase.endsWith('result') ? task.why :
-    task.prompt + ' האפשרויות הן ' + task.choices.join('. ') + '.';
+    task.prompt + ' ' + spokenChoices(task.choices, 'בחרי את התשובה שמתאימה למדידה');
   return { id: ['unit',topic,phase,...(guided || phase === 'intro' ? [] : [sample])].join('-'), speaker: 'luma', text };
 }

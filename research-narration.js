@@ -1,3 +1,16 @@
+import { spokenChoices } from './spoken-choices.js';
+
+const instructions = {
+  analogies: 'בחרי זוג עם אותו קשר ובאותו כיוון',
+  context: 'בחרי את המשפט המתאים למברק',
+  quant: 'חשבי ובחרי את התשובה המתאימה',
+  logic: 'בחרי את התשובה שמתאימה לכל הרמזים',
+  'english-words': 'בחרי את התשובה שמתאימה לתיאור',
+  'english-radio': 'בחרי את התשובה שמתאימה להודעה',
+  'class-clock': 'בדקי את הזמנים ובחרי תשובה',
+  'class-measure': 'שימי לב ליחידות המידה ובחרי תשובה',
+};
+
 export const researchRecordings = [
   { id: 'research-analogies-welcome', speaker: 'kepler', text: 'במצפה הקשרים נשווה בין זוגות מילים. נתחיל במשפט קטן שמחבר את שתי המילים, ונחפש זוג אחר שבו אותו משפט עובד.' },
   { id: 'research-context-welcome', speaker: 'kepler', text: 'לארכיון הגיעו מילים שאף אחת מאיתנו לא מכירה. נקרא את הסיפור כמו בלשיות. איזה פרט בו מגלה מה המילה יכולה לומר?' },
@@ -29,19 +42,27 @@ export function narrateResearch(root, mode, view, phase, itemId) {
   const title = root.querySelector('.rq-document h2, .rq-launch h2, .rq-head h1');
   if (title) parts.push(title.textContent);
   const template = root.querySelector('.rq-reader template');
-  if (template) {
+  if (phase === 'unit-map' && template) {
+    const units = Array.from(template.content.querySelectorAll('[data-rq^="unit-open-"]'), button =>
+      button.textContent.split(' · ')[0]);
+    if (units.length) parts.push(spokenChoices(units, 'בחרי נושא למדידה'));
+  } else if (template) {
     for (const block of template.content.children) {
       const caption = block.querySelector('.rq-caption');
       const phrase = caption ? caption.textContent + '. ' + block.textContent.slice(caption.textContent.length).trim() : block.textContent;
       parts.push(block.getAttribute('aria-label') || phrase);
     }
   }
-  const choices = root.querySelectorAll('.rq-choice');
-  for (const button of choices) {
-    const text = button.querySelector('span')?.textContent.replaceAll('←', ', ואז ');
-    parts.push('אפשרות ' + button.getAttribute('aria-keyshortcuts') + '. ' + text);
+  const choices = Array.from(root.querySelectorAll('.rq-choice'), button =>
+    button.querySelector('span')?.textContent.replaceAll('←', ', ואז '));
+  if (choices.length) {
+    const domain = root.querySelector('.rq-play')?.dataset.domain || mode;
+    parts.push(spokenChoices(choices, phase === 'reason' ? 'בחרי את ההסבר המתאים' : instructions[domain]));
   }
-  if (phase === 'choose') parts.push('אפשר לבדוק את הרעיון, לנסות אותו במקרה חדש, או לחזור לסיבוב.');
+  if (phase === 'choose') {
+    const paths = Array.from(root.querySelectorAll('.rq-actions [data-rq^="inquiry-"]'), b => b.textContent);
+    if (paths.length) parts.push(spokenChoices(paths, 'בחרי מה לחקור הפעם'));
+  }
   if (view === 'result' && !phase) parts.push(root.querySelector('.rq-launch p')?.textContent);
   const text = parts.filter(Boolean).join('. ').replace(/([.!?])\s*\./g, '$1').trim();
   const hash = Array.from(text).reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 0);
@@ -52,21 +73,31 @@ export function narrateResearch(root, mode, view, phase, itemId) {
 const recordedStations = new Set(['logic', 'english-words', 'english-radio', 'class-clock', 'class-measure']);
 const checksum = text => Array.from(text).reduce((n, ch) => Math.imul(n, 31) + ch.charCodeAt(0) | 0, 0) >>> 0;
 
-// This same function supplies the production recording manifest and the lookup at play time.
-// Read option texts by name without assigning them positions in the shuffled on-screen list.
-export function recordedQuestion(q) {
-  if (!q || !recordedStations.has(q.domain) || !q.id) return null;
+// A clip containing ordinal numbers needs the very same permutation on the
+// buttons. Derive it from the item id, never from the correct answer.
+export function recordedOrder(q) {
+  if (!q?.id || !recordedStations.has(q.domain)) return null;
+  const order = q.choices.map((_,i) => i).sort((a,b) =>
+    q.choices[a] < q.choices[b] ? -1 : q.choices[a] > q.choices[b] ? 1 : 0);
+  const shift = checksum(q.id) % order.length;
+  return [...order.slice(shift), ...order.slice(0, shift)];
+}
+
+// A saved flight may still carry a different permutation. Keep it intact and
+// read that card from its buttons instead of playing an incompatible clip.
+export function recordedQuestion(q, displayedOrder) {
+  const order = recordedOrder(q);
+  if (!order || (displayedOrder && order.some((n,i) => displayedOrder[i] !== n))) return null;
   let dial = '';
   if (Number.isInteger(q.dial)) {
     const h = Math.floor(q.dial / 60) % 12, minute = q.dial % 60;
     dial = ' המחוג הקצר ' + (minute ? 'בין ' + (h || 12) + ' ל־' + (h + 1) : 'על ' + (h || 12)) +
         ', והמחוג הארוך על ' + (minute / 5 || 12) + '. ';
   }
-  const choices = [...q.choices].sort((a,b) => a < b ? -1 : a > b ? 1 : 0);
-  // Vary the first spoken alternative independently of which option is correct.
-  const shift = checksum(q.id) % choices.length;
-  const text = [q.context, dial, q.prompt, 'האפשרויות הן: ' + [...choices.slice(shift), ...choices.slice(0, shift)].join('. ') + '.']
-    .filter(Boolean).join(' ');
+  const choices = order.map(index => q.choices[index]);
+  const context = q.context?.trim();
+  const text = [context && !/[.!?…][״"׳”»)]?$/u.test(context) ? context + '.' : context,
+    dial.trim(), q.prompt, spokenChoices(choices, instructions[q.domain])].filter(Boolean).join(' ');
   return { id: 'research-' + q.domain + '-' + q.id.replace(/\s+/g, '-') + '-' + checksum(text).toString(36),
     speaker: researchRecordings.find(line => line.id === 'research-' + q.domain + '-welcome').speaker, text };
 }

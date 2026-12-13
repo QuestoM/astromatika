@@ -88,3 +88,36 @@ test('open alphabet work is preceded by repeated discrimination and production o
     ),
   );
 });
+
+test('only a deliberate request reads untimed Morse choices in their displayed order', async () => {
+  const { morseCourseVoice, morseFoundationVoice } = await import('../station-narration.js');
+  const { foundationPhases } = await import('../morse-intro.js');
+  const heard = new Set();
+  for (let station=0;station<6;station++) {
+    for (const q of makeStationQueue(station).filter(q=>q.kind==='choice')) {
+      for (const choices of [q.choices,[...q.choices].reverse().join('')]) {
+        const options = {page:'task',kind:'choice',choices};
+        assert.equal(morseCourseVoice({...options,signal:true}).silent,true);
+        const line = morseCourseVoice(options);
+        assert.equal(line.auto,false);
+        assert.match(line.text,/^בחרי .+\. אפשרות ראשונה\. האות .+\. אפשרות שנייה\. האות .+\.$/);
+        const reversed = morseCourseVoice({...options, choices:[...choices].reverse().join('')});
+        const labels = script => script.text.split(/אפשרות (?:ראשונה|שנייה)\. /).slice(1).map(s=>s.trim());
+        assert.deepEqual(labels(line),labels(reversed).reverse());
+        heard.add(line.id);
+      }
+    }
+  }
+  assert.equal(heard.size,22);
+  for (const phase of foundationPhases) {
+    const options = {screen:'task',phase,mode:'answer'};
+    assert.equal(morseFoundationVoice({...options,mode:'playing'}).silent,true);
+    assert.equal(morseFoundationVoice({...options,sending:true}).silent,true);
+    const line = morseFoundationVoice(options);
+    if (phase.kind!=='receive') assert.equal(line.silent,true);
+    else {
+      assert.equal(line.auto,false);
+      assert.equal(line.text.match(/אפשרות /g).length,phase.patterns.length);
+    }
+  }
+});

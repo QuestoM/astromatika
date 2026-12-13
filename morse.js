@@ -255,6 +255,12 @@ export function makeStationQueue(index, evidence = {}, delivered = []) {
   return queue;
 }
 
+// Older saved trials may not have a shuffled order. Use a stable order
+// independent of which button is correct for both reading and display.
+function visiblePair(q) {
+  return q.choices || [q.target,q.peer].sort().join('');
+}
+
 export function mountMorse(root, api) {
   root.classList.add('ms-host');
   const raw = api.load() || {};
@@ -1154,7 +1160,7 @@ export function mountMorse(root, api) {
           '<div class="ms-pair" ' +
           (played ? '' : 'hidden') +
           '>' +
-          [...(q.choices || q.target + q.peer)]
+          [...visiblePair(q)]
             .map((l) =>
               button('pick', l, 'ms-pick', 'data-letter="' + l + '" ' + (played ? '' : 'disabled')),
             )
@@ -1362,8 +1368,10 @@ export function mountMorse(root, api) {
     status(keyMethod() === 'key' ? rhythmError() : '');
   }
   function publishVoice(auto = true) {
-    const line = morseCourseVoice({ page, tool, kind: current()?.kind, checking: selected === 6,
-      feedback, signal: playing || downAt !== null || (!tool && page === 'task' && !feedback && (played || !!entry)) });
+    const task = current();
+    const choices = played && task?.kind === 'choice' ? visiblePair(task) : null;
+    const line = morseCourseVoice({ page, tool, kind: task?.kind, checking: selected === 6, choices,
+      feedback, signal: playing || downAt !== null || (!tool && page === 'task' && !feedback && ((played && !choices) || !!entry)) });
     api.setNarration?.(auto ? line : { ...line, auto: false });
   }
   function render() {

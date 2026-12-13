@@ -1,3 +1,4 @@
+import { practiceMastered } from './practice-memory.js';
 // Academy stars use durable learning milestones. Replaying a flight or syncing a
 // second device changes the total only when a new, distinct achievement is proved.
 import { science } from './science-tracks.js';
@@ -122,7 +123,8 @@ function fiveGroup(s) {
   const achieved = fiveMasteredCount(s);
   return {title:'הדרך ל־5 יחידות', href:'#five', rules:[
     rule('רמת אימון חדשה שבה פתרת לפחות שתיים משלוש המשימות בניסיון הראשון', 3, achieved),
-    rule('בעיית העברה חדשה שבה התאמת משוואה ומצאת פתרון', fiveTransferPoints, fiveTransferCount(s))
+    rule('בעיית העברה חדשה שבה התאמת משוואה ומצאת פתרון', fiveTransferPoints, fiveTransferCount(s)),
+    rule('נושא שפתרת לבד בשלושה סיפורים ובשני ימים לפחות', 2, practiceMastered(s))
   ], goal:achieved < fiveLevelCount && goal('בחרי מעבדה ורמת אימון שעוד לא סיימת. אפשר לנסות תחילה בחקירה החופשית.', '#five')};
 }
 function timesGroup(doc) {

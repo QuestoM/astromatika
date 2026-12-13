@@ -747,6 +747,8 @@ function mergeKey(key, base, local, remote, guest) {
   }
   // Normalize compact time evidence even on the first one-sided legacy import.
   if (domainNames[index] === 'times') return mergeTimesProgress(b, l, r);
+  if (domainNames[index] === 'five' && [b,l,r].some(doc => Object.hasOwn(doc,'practice')))
+    return mergeFive(b, l, r);
   if (!keys(b).length && (!keys(l).length || !keys(r).length || same(l, r)))
     return copy(keys(r).length ? r : l);
   if (same(b, l) && same(b, r)) return copy(b);

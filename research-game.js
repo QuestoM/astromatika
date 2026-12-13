@@ -1,8 +1,9 @@
+import { spokenChoices } from './spoken-choices.js';
 import { clockFace, mountClockDial } from './clock-dial.js';
 import { replyBefore } from './answer-voices.js';
 import { secretSlot } from './secrets-catalog.js';
 import { createInquiry } from './research-inquiry.js';
-import { narrateResearch, recordedExplanation, recordedQuestion, researchTopicRecordings, researchWorkshopRecordings } from './research-narration.js';
+import { narrateResearch, recordedExplanation, recordedOrder, recordedQuestion, researchTopicRecordings, researchWorkshopRecordings } from './research-narration.js';
 import { correctCount } from './research-score.js';
 import { research } from './research-tracks.js';
 import {
@@ -260,7 +261,7 @@ export function mountResearch(root, api, mode, banks) {
     if (q.pair) return pairHTML(q.pair) + prompt;
     return evidence(q) + clockFace(q.dial) + prompt;
   }
-  function question(q, c) {
+  function question(q, order) {
     return (
       '<div class="rq-play" data-domain="' +
       q.domain +
@@ -273,7 +274,7 @@ export function mountResearch(root, api, mode, banks) {
       button('prompt', '→ בחזרה לחידה') + para(q.pair ? q.prompt : ask(q), q, 'rq-reminder') +
       '</div>' +
       '<div class="rq-answer-space"><div class="rq-answer-grid">' +
-      c.order
+      order
         .map(
           (value, i) =>
             '<button type="button" class="rq-choice" data-choice="' +
@@ -572,8 +573,9 @@ export function mountResearch(root, api, mode, banks) {
           body = documentView(domain, verdict(right), feedbackBlocks(bonus, record.choice),
             button('inquiry-choose', 'לכיוון חקירה אחר', 'rq-primary'), outcome(right));
         } else {
-          body = question(bonus, c);
-          if (c.inquiry === 'transfer') recording = recordedQuestion(bonus);
+          const order = recordedOrder(bonus) || c.order;
+          body = question(bonus, order);
+          if (c.inquiry === 'transfer') recording = recordedQuestion(bonus, order);
         }
       }
     } else if (run && current) {
@@ -607,8 +609,8 @@ export function mountResearch(root, api, mode, banks) {
           outcome(c.correct),
         );
       } else {
-        body = question(current, c);
-        recording = recordedQuestion(current);
+        body = question(current, c.order);
+        recording = recordedQuestion(current, c.order);
       }
     }
     root.innerHTML =
@@ -635,7 +637,11 @@ export function mountResearch(root, api, mode, banks) {
     const narration = recording && (localWorkshop || tool === 'topics') ? recording :
       narrateResearch(root, mode, view, localWorkshop ? 'unit-map' : tool || c?.inquiry || c?.phase, current?.id);
     const outcomePanel = qsel('.rq-document:is(.rq-good,.rq-again)');
-    if (recording && outcomePanel) {
+    if (tool === 'topics' && recording && !localWorkshop) {
+      const labels = Array.from(root.querySelectorAll('.rq-topic strong'), el => el.textContent);
+      const spokenAfter = spokenChoices(labels, mode === 'expedition' ? 'בחרי מסלול' : 'בחרי נושא בעמוד הזה');
+      api.setNarration?.({ ...recording, id: recording.id + '/' + mode + '/' + topicPage, recordingId: recording.id, spokenAfter });
+    } else if (recording && outcomePanel) {
       const result = outcomePanel.classList.contains('rq-good') ? 'right' : 'miss';
       const cue = replyBefore(recording.speaker, result, recording);
       api.setNarration?.({ ...cue, id: narration.id + '/' + result, recordingId: cue.id });
@@ -914,7 +920,7 @@ export function mountResearch(root, api, mode, banks) {
         return;
       }
       if (!/^[1-4]$/.test(e.key) || tool || !qsel('.rq-play')) return;
-      const b = qsel('.rq-choice[data-choice="' + run.current.order[Number(e.key) - 1] + '"]');
+      const b = qsel('.rq-choice[aria-keyshortcuts="' + e.key + '"]');
       if (b && !b.hidden && b.getClientRects().length) {
         e.preventDefault();
         b.click();

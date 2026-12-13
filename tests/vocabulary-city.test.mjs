@@ -109,3 +109,34 @@ test('hinted or mistaken spelling must be retrieved again before the city awards
     validateDoc('vocabulary',merged);
   }
 });
+
+test('each city encounter reads its alternatives without announcing the correct translation or revealing a missing word', async () => {
+  const { vocabularyChoiceReader } = await import('../vocabulary-narration.js');
+  const read = vocabularyChoiceReader(vocabulary);
+  for (const stop of cityStops) {
+    const state = vocabularyState();
+    startAt(state, stop);
+    while (state.run) {
+      const run = state.run, w = currentWord(run), c = run.current;
+      const spoken = read(run);
+      if (c.options) {
+        assert.ok(spoken.includes('בחרי'));
+        assert.ok(!spoken.includes(w.clue));
+        assert.ok(!spoken.includes(w.dialogueHe));
+        assert.ok(!spoken.includes(w.exampleHe));
+        if (c.mode === 'listen') {
+          assert.ok(!spoken.includes('אפשרות רביעית'));
+          assert.ok(!spoken.includes(w.dialogue));
+        } else {
+          assert.ok(spoken.includes(cityPhrases[w.en].gap.replaceAll('____', 'blank')));
+          assert.ok(!spoken.includes(w.example));
+        }
+        for (const [index,option] of c.options.entries()) {
+          const ordinal = ['ראשונה','שנייה','שלישית','רביעית'][index];
+          assert.ok(spoken.includes('אפשרות ' + ordinal + '. ' + option));
+        }
+      } else assert.equal(spoken,undefined);
+      step(state);
+    }
+  }
+});

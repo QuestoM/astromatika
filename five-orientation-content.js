@@ -1,3 +1,5 @@
+import {spokenChoices} from './spoken-choices.js';
+
 // The same words appear on the four first-visit screens and in the recordings.
 export const orientationContent = {};
 
@@ -275,6 +277,6 @@ story('growth-free',
 export const orientationVoiceLines = Object.values(orientationContent).flatMap(s => [
   [s.voice.mission, s.question + ' ' + s.goal],
   ...s.legend.map(item => [item.voiceId, item.name + '. ' + item.meaning]),
-  [s.voice.try, s.tryQuestion + ' ' + s.choices[0] + ', או ' + s.choices[1] + '?'],
+  [s.voice.try, s.tryQuestion + ' ' + spokenChoices(s.choices,'בחרי מה לדעתך יקרה')],
   ...s.feedback.map((line, i) => [s.voice.feedback[i], line]),
 ].map(([id,text])=>({id,character:'kepler',text})));

@@ -1,3 +1,4 @@
+import { spokenChoices } from './spoken-choices.js';
 import { energyObservations } from './physics-observations-energy.js';
 import { motionObservations } from './physics-observations-motion.js';
 import { waveObservations } from './physics-observations-waves.js';
@@ -6,7 +7,12 @@ export const physicsObservations = { ...motionObservations, ...waveObservations,
 
 export function observationNarration(sceneId, kind) {
   const task = physicsObservations[sceneId];
-  const text = kind === 'question' ? task.prompt + ' ' + task.choices.join('. ') + '.' : task[kind];
+  let text = task[kind];
+  if (kind === 'question' || kind === 'clue') {
+    const options = spokenChoices(task.choices, 'הסתכלי במכשיר ובחרי את התיאור שמתאים למה שאת רואה');
+    const clue = kind === 'clue' ? task.clue + ' ' : '';
+    text = clue + task.prompt + ' ' + options;
+  }
   return { id: 'physics-observe-' + sceneId + '-' + kind, speaker: 'nitza', text };
 }
 

@@ -1,3 +1,4 @@
+import { recordedOrder } from './research-narration.js';
 import { recordAttempt, reviewPriority } from './mastery.js';
 import { bestCorrect, correctCount } from './research-score.js';
 import { domains } from './research-tracks.js';
@@ -203,7 +204,7 @@ function drawQuestion(s, run, banks, random) {
   run.current = {
     key: q.key,
     variant: s.revisits[q.key] || 0,
-    order: shuffled([0, 1, 2, 3], random),
+    order: recordedOrder(q) || shuffled([0, 1, 2, 3], random),
     phase: 'question',
     hinted: false,
   };

@@ -1,3 +1,4 @@
+import { spokenChoices } from './spoken-choices.js';
 import { science } from './science-tracks.js';
 import { settings } from './science-engine.js';
 
@@ -314,7 +315,7 @@ export function everydayNarration(id, reveal) {
   const entry = everydayScience[id];
   const text = reveal
     ? entry.why
-    : entry.question + ' ' + entry.choices[0] + ', או ' + entry.choices[1] + '?';
+    : entry.question + ' ' + spokenChoices(entry.choices, 'היעזרי בניסוי ובחרי איזו תשובה מתאימה למקרה הזה');
   return {
     id: 'fieldcase-' + id + (reveal ? '-why' : '-ask'),
     speaker: astronomy.has(id) ? 'lyra' : 'nitza',

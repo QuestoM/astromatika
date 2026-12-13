@@ -123,7 +123,7 @@ test('practical answers occupy different buttons while stored predictions keep t
     positions[order.indexOf(challenge.answer)]++;
     const prompt = scienceVoice({area:'physics', scene, run:{index, phase:'predict'}});
     const options = order.map(i => challenge.choices[i]);
-    const spoken = prompt.text.split('האפשרויות הן: ')[1].replace(/\.$/, '').split('. או, ');
+    const spoken = prompt.text.split(/אפשרות (?:ראשונה|שנייה|שלישית)\. /u).slice(1).map(label => label.trim().replace(/\.$/u, ''));
     if (instrumentData[scene.id].predictions?.[index]?.type === 'comparison') {
       assert.deepEqual(spoken, options);
     } else {

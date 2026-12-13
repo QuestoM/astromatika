@@ -20,6 +20,11 @@ test('every physics station has an identifiable reading on its actual instrument
     assert.ok(w > 0 && h > 0 && vw < 800 && vw === 2 * vh, id);
     assert.ok(vx >= 0 && vy >= 0 && vx + vw <= 800 && vy + vh <= 400, id);
     assert.ok(vx <= x && vy <= y && vx + vw >= x + w && vy + vh >= y + h, id);
+    const ask = observationNarration(id, 'question').text;
+    assert.ok(ask.startsWith(prompt));
+    assert.ok(ask.endsWith('אפשרות ראשונה. ' + choices[0] + '. אפשרות שנייה. ' + choices[1] + '. אפשרות שלישית. ' + choices[2] + '.'));
+    assert.equal(observationNarration(id, 'clue').text, clue + ' ' + ask);
+    assert.equal(observationNarration(id, 'explain').text, explain);
     for (const [lesson, kind] of [[{phase:'reading'}, 'question'], [{phase:'reading', readingClue:true}, 'clue'], [{phase:'readback'}, 'explain']]) {
       const voice = scienceVoice({ area:'physics', scene:{ id }, lesson });
       assert.deepEqual(voice, { ...observationNarration(id, kind), auto:true });

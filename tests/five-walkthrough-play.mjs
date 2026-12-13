@@ -429,7 +429,9 @@ export async function checkFiveWalkthrough(browser, base, profile={}) {
         assert.equal(await mass.inputValue(),'3','return from example restores my unsolved experiment');
         for(let i=3;i<7;i++)await mass.press('ArrowRight');
         await tap(act('check'));
-        await tap(page.getByRole('button',{name:'3x + 2 = 23',exact:true}));
+        const equation=page.getByRole('button',{name:'3x + 2 = 23',exact:true});
+        assert.equal(await equation.getAttribute('aria-description'),'3 כפול איקס ועוד 2 שווה 23');
+        await tap(equation);
         await tap(page.getByRole('button',{name:'להחסיר 2 משני האגפים',exact:true}));
         const answer=page.locator('[data-five-answer]');
         assert.equal(await answer.inputValue(),'');

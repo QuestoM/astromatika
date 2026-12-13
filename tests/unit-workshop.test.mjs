@@ -21,7 +21,14 @@ test('Luma has a packaged recording for every model, question and explanation', 
       const clip = catalog[expected.id];
       assert.equal(clip?.text, expected.text, expected.id);
       assert.equal(clip.speaker, 'luma', expected.id);
-      assert.equal(clip.src, './assets/voices/' + expected.id + '.mp3');
+      if (phase === 'guide' || phase === 'try') {
+        assert.match(clip.src, new RegExp('^\\./assets/guides/' + expected.id + '\\.[a-f0-9]{16}\\.mp3$'));
+        const task = phase === 'guide' ? lesson.guided : lesson.cases[sample];
+        assert.ok(clip.text.includes(task.prompt));
+        for (const [i, ordinal] of ['ראשונה','שנייה','שלישית'].entries()) {
+          assert.ok(clip.text.includes('אפשרות ' + ordinal + '. ' + task.choices[i]), expected.id);
+        }
+      } else assert.equal(clip.src, './assets/voices/' + expected.id + '.mp3');
       assert.ok((await stat(new URL('../' + clip.src, import.meta.url))).size > 0);
       assert.ok(!ids.has(expected.id), expected.id);
       ids.add(expected.id);

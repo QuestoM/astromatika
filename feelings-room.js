@@ -118,7 +118,12 @@ export function mountFeelings(root, api) {
       '<div class="fl-actions">' + content + '</div></div></article></div>' +
       '<footer class="fl-nav">' + controls + '</footer></section>';
     const voice = recordings.get('feelings-' + cue);
-    api.setNarration?.({ id: voice.id, speaker: voice.character, text: voice.text });
+    const replay = cue === 'observe-again' && recordings.get('feelings-observe-' + story.id);
+    api.setNarration?.({
+      id: voice.id, speaker: voice.character,
+      text: replay ? voice.text + ' ' + replay.text : voice.text,
+      afterId: replay?.id,
+    });
     if (focus) root.querySelector('h1').focus({ preventScroll: true });
   }
   async function handle(event) {

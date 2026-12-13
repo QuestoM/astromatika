@@ -1,4 +1,6 @@
 import { caseReasons } from './knowledge-reasons.js';
+import { spokenChoices } from './spoken-choices.js';
+import { topicSpeakers } from './knowledge-narration.js';
 
 // Each sequence has an explicit starting point and a single defensible order.
 export const timelines = [
@@ -51,9 +53,13 @@ export function gameOptions(item, stage) {
   const layouts = orders[stage];
   return layouts[(hash >>> 0) % layouts.length].map(i => ({ i, label: labels[i] }));
 }
-const spokenOptions = (item, stage) => gameOptions(item, stage).map(option => option.label).join('. ');
-
-const crew = {life:'luma',earth:'nitza',ocean:'lyra',space:'lyra',invention:'roni',patterns:'kepler',people:'luma',culture:'pip',heritage:'kepler'};
+// Number only the buttons that can still be pressed, in the order shown.
+// An option's semantic index never changes when the others are disabled.
+function spokenOptions(item, stage, instruction, omit) {
+  const labels = gameOptions(item, stage).filter(({i}) => i !== omit).map(({label}) => label);
+  return spokenChoices(labels, instruction);
+}
+const heading = title => /[.!?…]$/.test(title) ? title : title + '.';
 const guides = [
   ['knowledge','kepler','ברוכה הבאה לבית הסקרנות! פתחי את התגלית שעל הכריכה. בחדר החקירות אפשר לסדר אירועים בזמן או לפענח ראיות. בחדר הסיפורים פוגשים חברות ובוחרים מה יקרה בהמשך.'],
   ['knowledge-return','kepler','השארתי לך סימנייה במקום שעצרת. לחצי על המשך המשחק, ונחזור ישר לשם. אפשר גם לבחור חקירה או סיפור אחר.'],
@@ -66,18 +72,26 @@ const guides = [
 export const knowledgeGuideLines = [
   ...guides.map(([id,character,text]) => ({id,character,text})),
   ...timelines.flatMap(t=>[
-    {id:t.id,character:crew[t.topic],text:t.title+'. '+t.prompt+' התחנות לבחירה הן: '+spokenOptions(t,'order')+'.'},
-    {id:t.id+'-result',character:crew[t.topic],text:t.why}
+    {id:t.id,character:topicSpeakers[t.topic],text:heading(t.title)+' '+t.prompt+' '+
+      spokenOptions(t,'order','סדרי את האירועים לפי הזמן. התחילי בלחיצה על מה שקרה ראשון')},
+    {id:t.id+'-next',character:topicSpeakers[t.topic],text:
+      spokenOptions(t,'order','מבין שני האירועים שנשארו, בחרי את המוקדם יותר',0)},
+    {id:t.id+'-result',character:topicSpeakers[t.topic],text:t.why}
   ]),
   ...cases.flatMap(c=>{
     const {whyTest,tries,whyClaim,overreach}=caseReasons[c.id];
-    const cue = (suffix,text) => ({id:c.id+suffix,character:crew[c.topic],text});
+    const cue = (suffix,text) => ({id:c.id+suffix,character:topicSpeakers[c.topic],text});
     return [
-      cue('',c.title+'. '+c.story+' '+c.question+' '+spokenOptions(c,'investigate')+'.'),
-      cue('-interpret','בחרת בדיקה מתאימה! '+whyTest+' ביומן נכתב, ״'+c.observation+'״ מה אפשר להסיק ממה שראינו? '+spokenOptions(c,'interpret')+'.'),
+      cue('',heading(c.title)+' '+c.story+' '+c.question+' '+
+        spokenOptions(c,'investigate','בחרי את הבדיקה שתעזור לך לפתור את התעלומה')),
+      cue('-interpret','בחרת בדיקה מתאימה! '+whyTest+' ביומן נכתב, ״'+c.observation+'״ מה אפשר להסיק ממה שראינו? '+
+        spokenOptions(c,'interpret','בחרי את המסקנה שמתאימה למה שכתוב ביומן')),
       cue('-result','נכון! '+c.inference+'. '+whyClaim+' '+c.why),
       cue('-overreach','עוד לא. '+overreach+' נסי שוב.'),
-      ...tries.flatMap((reason,i)=>reason?[cue('-retry-'+i,'עוד לא. '+reason+' נסי שוב.')]:[])
+      ...tries.flatMap((reason,i)=>reason?[
+        cue('-retry-'+i,'עוד לא. '+reason+' נסי שוב.'),
+        cue('-remaining-'+i,spokenOptions(c,'investigate','בחרי מבין שתי הבדיקות שנשארו',i)),
+      ]:[])
     ];
   })
 ];

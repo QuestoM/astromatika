@@ -1,3 +1,5 @@
+import { spokenChoices } from './spoken-choices.js';
+
 // Keep story and voice identifiers stable for shared links and downloaded audio.
 // Readers browse by setting. The six original cast groups select the narrator.
 const narrators = {notice:'luma',consent:'roni',space:'kepler',perspective:'pip',repair:'nitza',boundaries:'lyra'};
@@ -32,14 +34,15 @@ function addCards(lens, stories) {
     middotCards.push(card);
     const [a,b] = card.choices;
     const lines = [
-      ['scene', [card.title, card.scene, card.question, a.label, b.label]],
+      ['scene', [card.title, card.scene, card.question]],
       ['a', [a.label, a.response]],
       ['b', [b.label, b.response]],
       ['ask', [card.ask, card.reply]],
       ['try', [card.reflection, card.tryIt]],
     ];
     for (const [phase, parts] of lines) {
-      const text = parts.map(part => /[.!?…]$/.test(part) ? part : part + '.').join(' ');
+      let text = parts.map(part => /[.!?…]$/.test(part) ? part : part + '.').join(' ');
+      if (phase === 'scene') text += ' ' + spokenChoices([a.label, b.label], 'בחרי מה יקרה עכשיו.');
       middotVoiceLines.push({id:card.id + '-' + phase, character, text});
     }
   }

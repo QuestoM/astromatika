@@ -57,7 +57,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    const version = {research:10, science:21, times:9, vocabulary:12, knowledge:14, 'five-road':15, typing:9, morse:9}[id] || 8;
+    const version = {research:10, science:21, times:9, vocabulary:12, knowledge:14, 'five-road':16, typing:9, morse:9}[id] || 8;
     link.href = './' + id + '.css?v=' + version;
     styles.set(id, ready);
     document.head.append(link);
@@ -151,7 +151,7 @@ async function render() {
         setNarration: (context) => {
           if (serial === generation) voice.setNarration({ guideId, ...context });
         },
-        playEnglish: text => serial === generation ? voice.playEnglish(text) : Promise.resolve(false),
+        playEnglish: (text,spokenAfter) => serial === generation ? voice.playEnglish(text,spokenAfter) : Promise.resolve(false),
         stopNarration: () => { if (serial === generation) voice.stop(); },
         setHeaderActions: (actions) => {
           if (serial === generation)

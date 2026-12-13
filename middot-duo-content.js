@@ -1,3 +1,5 @@
+import { spokenChoices } from './spoken-choices.js';
+
 // Partners share this screen. The two map pins, stamps and lines of a fictional
 // broadcast only exist for the current game.
 export const duoActivities = [
@@ -21,7 +23,7 @@ export const duoSpeech = {
   'odd-look-same':['kepler','פתחנו את שתי המעטפות ובשתיהן אותה חותמת. מה תפס לכן את העין?'],
   'odd-inspect':['kepler','החותמות עכשיו מקרוב. אפשר לגעת בחותמת כדי לשמוע מה רואים בה.'],
   'radio-first':['pip','רדיו החצר עולה לשידור. העורכת הראשונה בוחרת איזה רגע מהחצר יפתח את המבזק.'],
-  'radio-second':['pip','הפתיח על השולחן. עכשיו העורכת השנייה בוחרת איזה קול או פרט ייכנס אחריו לשידור.'],
+  'radio-second':['pip','איזה פרט תוסיף העורכת השנייה?'],
   'radio-look':['pip','המבזק שלכן מוכן. ליד כל שורה יש כפתור האזנה. אפשר גם לקריין אותו בעצמכן, כאן בחדר.']
 };
 
@@ -46,10 +48,10 @@ export const twists = [
 ];
 
 export const oddShapes = [
-  {name:'משולש', css:'triangle', why:'לחותמת הזאת יש שלוש פינות. לקווים של האחרות אין פינות בכלל.'},
-  {name:'עיגול כחול', css:'blue', why:'קווי המתאר דומים לאלה של עוד עיגולים במגירה. רק הדיו כאן כחול.'},
-  {name:'עיגול חלול', css:'ring', why:'באמצע הטבעת מציץ צבע הנייר. שאר החותמות ממלאות גם את האמצע.'},
-  {name:'עיגול גדול', css:'large', why:'העיגול הזה תופס יותר מקום. גם מרחוק הוא בולט בין שלוש החותמות הקטנות.'}
+  {name:'משולש', label:'משולש אדום קטן מלא', css:'triangle', why:'לחותמת הזאת יש שלוש פינות. לקווים של האחרות אין פינות בכלל.'},
+  {name:'עיגול כחול', label:'עיגול כחול קטן מלא', css:'blue', why:'קווי המתאר דומים לאלה של עוד עיגולים במגירה. רק הדיו כאן כחול.'},
+  {name:'עיגול חלול', label:'עיגול אדום קטן חלול', css:'ring', why:'באמצע הטבעת מציץ צבע הנייר. שאר החותמות ממלאות גם את האמצע.'},
+  {name:'עיגול גדול', label:'עיגול אדום גדול מלא', css:'large', why:'העיגול הזה תופס יותר מקום. גם מרחוק הוא בולט בין שלוש החותמות הקטנות.'}
 ];
 
 export function radioLine(opening, twist) {
@@ -67,8 +69,35 @@ export function duoResultCue(kind, original, picks) {
   return 'map-look-apart';
 }
 
+export function duoPrompt(scene, opening = 0) {
+  const prompt = duoSpeech[scene][1];
+  return scene === 'radio-second' ? openings[opening] + ' ' + prompt : prompt;
+}
+
+// In the second turn only offer continuations for the opening just chosen.
+// Keep the short on-screen prompts separate from the complete spoken menu.
+export function duoNarration(scene, opening = 0) {
+  const [voice] = duoSpeech[scene];
+  const prompt = duoPrompt(scene, opening);
+  const id = 'middot-duo-' + scene;
+  if (scene === 'radio-second') {
+    return {
+      id: opening === 0 ? id : id + '-' + (opening + 1),
+      voice,
+      text: spokenChoices(twists[opening], prompt),
+    };
+  }
+  if (scene === 'radio-first') return {id, voice, text:spokenChoices(openings, prompt)};
+  if (scene === 'odd-first' || scene === 'odd-second') {
+    return {id, voice, text:spokenChoices(oddShapes.map(s => s.label), prompt)};
+  }
+  return {id, voice, text:prompt};
+}
+
 export const duoVoiceLines = [
-  ...Object.entries(duoSpeech).map(([key,[voice,text]])=>({id:'middot-duo-'+key,voice,text})),
+  ...Object.keys(duoSpeech).flatMap(key => key === 'radio-second'
+    ? openings.map((_, i) => duoNarration(key, i))
+    : [duoNarration(key)]),
   ...openings.map((_,i)=>radioLine(i)),
   ...twists.flatMap((options,opening)=>options.map((_,i)=>radioLine(opening,i))),
   ...oddShapes.map((shape,i)=>({id:'middot-duo-odd-detail-'+(i+1),voice:'kepler',text:shape.why}))
