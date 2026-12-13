@@ -30,6 +30,7 @@ export async function checkFiveTransfer(browser, base, options = {}) {
     const p=transferProblems.find(p => p.id==='five-transfer-linear-1-1');
     assert.equal(await room.locator('.ft-question').innerText(),'כמה ספרים קנתה?');
     assert.equal(await room.locator('.ft-prompt').innerText(),p.story);
+    assert.deepEqual(await room.locator('.ft-report dt').allTextContents(), ['מה ידוע?','מה מבררות?']);
     assert.doesNotMatch(await room.innerText(),/[x=]/);
     await click('inspect'); await stage('instrument'); await fits();
     const dial=room.locator('#ft-dial');
@@ -44,9 +45,17 @@ export async function checkFiveTransfer(browser, base, options = {}) {
     await click('brief'); await stage('brief');
     await click('resume'); await stage('equation');
     const choices=room.locator('[data-ft=pick]');
-    await choices.nth((p.correct+1)%3).click();
-    await fits();
+    const retry = choices.nth((p.correct+1)%3);
+    await retry.click();
+    assert.equal(await retry.getAttribute('aria-describedby'),'ft-feedback');
+    assert.equal(await room.locator('h1').innerText(),'המשוואה לא מתאימה לסיפור');
+    assert.match(await room.locator('.ft-feedback').innerText(),/6 שקלים פעם אחת.*4 שקלים.*נסי משוואה אחרת/);
+    for (const viewport of [{width:568,height:320},{width:320,height:480}]) {
+      await page.setViewportSize(viewport); await fits();
+    }
     await choices.nth(p.correct).click(); await stage('answer'); await fits();
+    assert.match(await room.locator('.ft-match').innerText(),/המשוואה מתאימה/);
+    assert.match(await room.locator('.ft-feedback').innerText(),/דמי הכניסה/);
     await page.reload(); await stage('answer');
     await room.locator('input').fill('12');
     await page.reload(); await stage('answer');
@@ -57,7 +66,7 @@ export async function checkFiveTransfer(browser, base, options = {}) {
     assert.equal(await room.locator('h1').innerText(),p.question);
     await room.locator('input').fill('26'); await room.locator('form button').click();
     await fits();
-    assert.match(await room.locator('.ft-feedback').innerText(),/110.*26/);
+    assert.match(await room.locator('.ft-feedback').innerText(),/^המספר לא מתאים\..*110.*26.*נסי/);
     await room.locator('input').focus();
     for (const height of [240,150]) {
       await page.evaluate(height => {
@@ -67,7 +76,7 @@ export async function checkFiveTransfer(browser, base, options = {}) {
       await room.locator('[data-ft=dismiss]').waitFor();
       await fits();
       assert.equal(await room.locator('input').inputValue(),'26');
-      assert.ok((await room.locator('.ft-feedback').innerText()).length > 0);
+      assert.match(await room.locator('.ft-feedback').innerText(),/^המספר לא מתאים\./);
     }
     await click('dismiss');
     await page.evaluate(() => { delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize')); });
@@ -75,6 +84,9 @@ export async function checkFiveTransfer(browser, base, options = {}) {
     await fits();
     await room.locator('input').fill(String(p.answer)); await room.locator('form button').click();
     await stage('done'); await fits(); assert.match(await room.innerText(),/נוספו 2 כוכבים/);
+    assert.match(await room.locator('h1').innerText(),/נכון/);
+    assert.equal(await room.locator('.ft-prompt').innerText(),p.why);
+    assert.match(await room.locator('.ft-equation').innerText(),/6.*4.*5.*26/);
     const state = await page.evaluate(k=>window.AstroAccounts.load(k),key);
     assert.deepEqual(state.transfers,['linear/0/0']);
     assert.deepEqual(state.completed || {},{});

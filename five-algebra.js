@@ -1,5 +1,6 @@
 import { fraction } from './five-model.js';
 import { balanceAlgebraView } from './five-balance.js';
+import { substituteSides } from './five-story-models.js';
 
 const mult=(k,x='x')=>k===1?x:k+x;
 const add=(a,b)=>b<0?a+' − '+Math.abs(b):a+' + '+b;
@@ -15,7 +16,7 @@ export function fiveAlgebra(p) {
     case 'linear':
       if(lv===0){
         target=g.dist;const total=g.base+g.rate*target;
-        variable='x הוא מספר הקילומטרים. המחיר הסופי '+total+' ₪.';
+        variable='x הוא המרחק בק״מ. משלמות '+g.base+' ₪ בפתיחה ועוד '+g.rate+' ₪ לק״מ. החשבון הגיע ל־'+total+' ₪.';
         equations=opts(add(mult(g.rate),g.base)+' = '+total,mult(g.base)+' + '+g.rate+' = '+total,mult(g.rate)+' − '+g.base+' = '+total);
         // With equal coefficients, use a different incorrect expression.
         if(g.base===g.rate)equations[1]='('+g.base+' + '+g.rate+')·x = '+total;
@@ -23,7 +24,7 @@ export function fiveAlgebra(p) {
         verify=g.rate+' × '+target+' + '+g.base+' = '+total+' ₪';
       } else if(lv===1){
         target=g.dist;const head=g.otherBase,a=g.otherRate,b=g.rate;
-        variable='x הוא הזמן בשניות. המשוואה צריכה לתאר את הרגע שבו שתי הרצות באותו מקום.';
+        variable='x הוא הזמן בשניות עד המפגש. הסגולה מתחילה במטר '+head+' ורצה '+a+' מ׳ בשנייה. הכתומה מתחילה באפס ורצה '+b+' מ׳ בשנייה.';
         equations=opts(head+' + '+mult(a)+' = '+mult(b),head+' + '+mult(b)+' = '+mult(a),head+' + '+a+' = '+mult(b));
         operation('איזו פעולה תבטל את מרחק הריצה '+mult(a)+' באגף השמאלי?','להחסיר '+mult(a)+' משני האגפים','להוסיף '+mult(a)+' לשני האגפים','להחסיר '+head+' משני האגפים',head+' = ('+b+' − '+a+')·x');
         verify=head+' + '+a+' × '+target+' = '+b+' × '+target+' = '+b*target+' מ׳';
@@ -37,7 +38,7 @@ export function fiveAlgebra(p) {
       break;
     case 'balance': {
       const l=expr(g.leftBoxes,g.leftUnits),r=expr(g.rightBoxes,g.rightUnits);
-      variable='x מייצג את המסה של קופסה אחת. כל הקופסאות זהות. על המשקולות כתובה המסה שלהן ביחידות.';
+      variable='x הוא מסת קופסה. '+(lv===2?'בכפות המקוריות, ':'')+balanceAlgebraView(p,'equation').reading+'.';
       equations=opts(l+' = '+r,expr(g.leftBoxes,-g.leftUnits)+' = '+r,l+' = '+expr(g.rightBoxes,g.rightUnits+1));
       const gap=g.leftBoxes-g.rightBoxes;
       if(g.rightBoxes){
@@ -84,7 +85,8 @@ export function fiveAlgebra(p) {
       const den=lv===2?g.aN*g.bN:lv===1?g.total:g.n;
       const a=lv===2?g.a:1,stars=lv===2?g.b:p.solution.star;
       const good=a*stars,prob=fraction(good,den);
-      variable='x הוא מספר הכוכבים '+(lv===2?'בשק ב׳':'בשק שלך')+'. הסיכוי המבוקש '+prob+'.';
+      variable=lv===2?'בשק א׳ '+a+' מתוך '+g.aN+' אסימונים הם כוכבים. בשק ב׳ '+g.bN+' אסימונים, מהם x כוכבים. הסיכוי לשני כוכבים הוא '+prob+'.':
+        'בשק '+den+' אסימונים, מהם x כוכבים. הסיכוי לשלוף כוכב הוא '+prob+'.';
       const left=(a===1?'x':'('+mult(a)+')')+' / '+den;
       equations=opts(left+' = '+prob,den+' / '+(a===1?'x':'('+mult(a)+')')+' = '+prob,add(mult(a),den)+' = '+prob);
       operation('איזו פעולה תבטל את המכנה '+den+'?', 'לכפול את שני האגפים ב־'+den,'לחלק את שני האגפים ב־'+den,'להוסיף '+den+' לשני האגפים',mult(a)+' = ('+prob+') × '+den);
@@ -95,17 +97,19 @@ export function fiveAlgebra(p) {
       target=g.n;variable='x הוא מספר השלב, מספר שלם וחיובי.';
       if(lv===0){
         const total=g.start+(target-1)*g.step;
+        variable+=' בשלב 1 היו '+g.start+' אריחים. בכל מעבר נוספו '+g.step+', עד שהתקבלו '+total+' אריחים.';
         equations=opts(g.start+' + '+g.step+'·(x − 1) = '+total,g.start+' + '+mult(g.step)+' = '+total,g.start+' + (x − 1) = '+total);
         operation('איך מסירים את אריחי שלב 1 מהחשבון?', 'להחסיר '+g.start+' משני האגפים','להוסיף '+g.start+' לשני האגפים','להחסיר '+g.step+' רק מימין',g.step+'·(x − 1) = '+(total-g.start));
         verify=g.start+' + '+g.step+' × ('+target+' − 1) = '+total;
       }else if(lv===1){
         const side=target+g.offset,added=2*side-1, len=g.offset?add('x',g.offset):'x';
-        variable+=' אורך הצלע הנוכחית הוא '+len+'.';
+        variable+=' אורך הצלע כעת '+len+'. במעבר לשלב הזה נוספו '+added+' אריחים.';
         equations=opts('('+len+') + ('+len+' − 1) = '+added,'2·('+len+') = '+added,'('+len+')² = '+added);
         operation('איך מאחדים את האיברים בלי לספור את הפינה פעמיים?', 'לחבר x ועוד x ולחבר בנפרד את המספרים','להכפיל את שני האיברים שמכילים x','לבטל את שני ה־x כאילו היו בחיסור',add('2·x',2*g.offset-1)+' = '+added);
         verify=side+' + ('+side+' − 1) = '+added;
       }else{
         const total=target*(target+g.extra);
+        variable+=' יש x שורות. בכל שורה יש '+g.extra+' אריחים יותר ממספר השורות, ובסך הכול '+total+' אריחים.';
         equations=opts('x·(x + '+g.extra+') = '+total,'2·x + '+g.extra+' = '+total,'x² + '+g.extra+' = '+total);
         operation('איך פותחים את הסוגריים בלי לשנות את השטח?', 'להכפיל את x בשני האיברים שבסוגריים','להכפיל רק את x הראשון ולהשאיר את התוספת','לחבר את שתי הצלעות במקום לכפול אותן','x² + '+mult(g.extra)+' = '+total);
         verify=target+' × ('+target+' + '+g.extra+') = '+total;
@@ -118,4 +122,12 @@ export function fiveAlgebra(p) {
 export function orderedFiveChoices(choices,seed) {
   const offset=seed%3;
   return Array.from({length:3},(_,i)=>({text:choices[(i+offset)%3],correct:(i+offset)%3===0}));
+}
+
+// Both the diagram and its worksheet use the first, authored equation. Expand
+// the worksheet's compact notation for the story lab's arithmetic evaluator.
+export function fiveSubstitution(equation, value) {
+  const expanded=equation.replace(/(\d)(?=x)/g,'$1 × ').replaceAll('x²','(x × x)')
+    .replaceAll('·','×').replaceAll('/','÷').replaceAll('-','−');
+  return substituteSides(expanded,value);
 }

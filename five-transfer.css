@@ -106,3 +106,20 @@ body:has(.ft-page[data-ft-keyboard]) .station-footer { display:none; }
 }
 
 .ft-step { margin-top:12px; }
+.ft-report { margin:0; }
+.ft-report > div + div { margin-top:.55em; }
+.ft-report dt { color:#635027;font-size:.83rem;font-weight:700; }
+.ft-report dd { margin:0; }
+.ft-work .ft-report .ft-question { margin:0; }
+.ft-report > div + div { border-inline-start:3px solid #c78b42;padding-inline-start:.55em; }
+.ft-options [data-ft-retry] { border:2px dashed #94612d;background:#fff4de; }
+.ft-match { display:inline-block;margin-inline-end:.7em;font-size:.82em;font-weight:700;color:#276455; }
+@media(max-height:540px) {
+  /* A wrapped inline definition can leave the centre of its bounding box
+     between two text fragments in WebKit. Give the story its own column. */
+  .ft-report > div { display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:baseline; gap:.4em; }
+  .ft-report dt { font-size:.78rem; }
+  .ft-report > div + div { margin-top:.35em; }
+}
+/* Keep the equation on a single line above the open phone keyboard. */
+.ft-page[data-ft-keyboard] .ft-match { display:none; }

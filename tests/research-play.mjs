@@ -13,6 +13,19 @@ export async function checkResearch(browser, base) {
   p.on('pageerror', (e) => errors.push(e.message));
   const read = () => p.evaluate((key) => AstroAccounts.load(key), researchKey);
   const act = (name) => p.locator('[data-rq="' + name + '"]');
+  async function checkOutcome(right) {
+    const result = p.locator(right ? '.rq-good' : '.rq-again');
+    await result.locator('h2').waitFor();
+    assert.match(await result.locator('h2').innerText(), right ? /^תשובה נכונה/ : /^התשובה לא נכונה/);
+    const receipt = await result.locator('template').evaluate(el => ({
+      missed: !!el.content.querySelector('.rq-miss'),
+      correct: el.content.querySelector('.rq-correct')?.textContent,
+      reason: el.content.querySelector('.rq-reason')?.textContent,
+    }));
+    assert.equal(receipt.missed, !right);
+    assert.match(receipt.correct, right ? /^בחרת/ : /^התשובה הנכונה/);
+    assert.match(receipt.reason, /^למה\? .+/);
+  }
   async function openAnswer(value) {
     if (await act('choices').isVisible()) await act('choices').click();
     const button = p.locator('[data-choice="' + value + '"]');
@@ -37,6 +50,12 @@ export async function checkResearch(browser, base) {
       await p.locator('[data-route="' + skill + '"]').click();
       await p.locator('.rq-play').waitFor();
       assert.deepEqual((await read()).runs[station].focus, [skill]);
+      assert.ok(await p.locator('.rq-visible .rq-context .rq-caption').isVisible());
+      assert.ok(await p.locator('.rq-visible .rq-prompt .rq-caption').isVisible());
+      if (station === 'english-radio') {
+        assert.equal(await p.locator('.rq-visible .rq-context [lang="en"]').count(), 1);
+        assert.equal(await p.locator('.rq-choice bdi[lang="en"][dir="ltr"]').count(), 4);
+      }
     }
     await p.goto(base + '#home');
     await p.locator('.st-card[href="#area/thinking"]').click();
@@ -49,6 +68,18 @@ export async function checkResearch(browser, base) {
     await p.goto(base + '#context');
     await act('start').click();
     await p.locator('.rq-play').waitFor();
+    assert.equal(await p.locator('.rq-visible .rq-evidence').count(), 0, 'Independent reading does not flag the clue');
+    const message = presented(index, (await read()).runs.context.current);
+    await (await openAnswer(message.answer)).click();
+    await checkOutcome(true);
+    await act('inquiry-choose').click();
+    await act('inquiry-reason').click();
+    await p.locator('.rq-visible .rq-evidence').waitFor();
+    assert.ok((await p.locator('.rq-visible .rq-evidence').textContent()).includes(message.clue));
+    await (await openAnswer((message.inquiry.answer + 1) % 4)).click();
+    await checkOutcome(false);
+    await act('inquiry-close').click();
+    await checkOutcome(true);
     await p.goto(base + '#analogies');
     await p.locator('.rq-play').waitFor();
     assert.deepEqual((await read()).runs.analogies.current, initial);
@@ -57,6 +88,7 @@ export async function checkResearch(browser, base) {
     await act('next').waitFor();
     await p.reload();
     await act('next').waitFor();
+    await checkOutcome(false);
     assert.equal((await read()).runs.analogies.results.length, 1);
     await act('next').click();
 
@@ -109,6 +141,7 @@ export async function checkResearch(browser, base) {
         await act('next').waitFor();
         const saved = (await read()).runs.expedition.current;
         assert.equal(saved.correct, chosen === q.answer);
+        await checkOutcome(saved.correct);
         assert.equal(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0);
         await act('next').click();
       }

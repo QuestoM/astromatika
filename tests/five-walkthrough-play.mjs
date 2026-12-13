@@ -279,6 +279,7 @@ async function checkFirstVisit(page,id,level,tap,hasTouch) {
     await guess.waitFor();
     if (hasTouch) await tap(guess);else await goByKeyboard(guess);
     await stage('feedback').waitFor();
+    assert.match(await page.locator('#fl-orient-title').innerText(),index===model.correct?/התחזית שלך התאימה/:/התחזית לא התאימה/);
     await expectDrawing(page,id,model.after);
     const response=await page.locator('[data-five-orientation-response]').innerText();
     assert.ok(response.length>20 && (await reading.innerText()).length>4,'prediction gets a visible explanation and resulting observation');

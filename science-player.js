@@ -1,5 +1,6 @@
 import { secretSlot } from './secrets-catalog.js';
 import { scienceVoice } from './science-narration.js';
+import { replyBefore } from './answer-voices.js';
 import { diagramLabels } from './space-art.js';
 import { writeUnitReading, markUnitText, unitReadingParts, diagramReadingsVoice } from './science-unit-readings.js';
 import { scienceUnits } from './science-units.js';
@@ -63,6 +64,18 @@ const link = (href, txt, primary = false) =>
 const p = (content) => '<p>' + esc(content) + '</p>';
 const measured = (text) =>
   String(text).replace(/[-−+]?\d+(?:[.,:/]\d+)*(?:\s*°C|%|°)?/g, (n) => '\u2066' + n + '\u2069');
+// The visible order can be shuffled. Quote the saved, canonical choice only
+// after answering, and distinguish it from the conclusion and its evidence.
+const responseLine = (label, choice, missed = false) =>
+  '<p class="sc-response ' + (missed ? 'sc-chosen' : 'sc-confirmed') + '"><strong>' +
+  esc(label) + '</strong> <bdi>״' + esc(measured(choice)) + '״</bdi></p>';
+// An older cached recording list may have only the explanation. Never trade
+// it for a verdict on its own, or preface a requested hint with "try again".
+function withVerdict(cue, verdict) {
+  if (!verdict || !window.AstroVoiceLines?.[cue.id]?.src) return cue;
+  const response = replyBefore(cue.speaker, verdict, cue);
+  return window.AstroVoiceLines[response.id]?.src ? { ...cue, ...response } : cue;
+}
 export function mountScience(root, api, area, scenes) {
   const meta = science[area],
     byId = new Map(scenes.map((s) => [s.id, s]));
@@ -773,7 +786,7 @@ export function mountScience(root, api, area, scenes) {
       n.dataset.expand = '';
       previous.hidden = true;
       status.hidden = true;
-      next.textContent = tpl.content.querySelector('.sc-result-pair') ? 'להשוואת שתי המדידות ←' :
+      next.textContent = tpl.content.querySelector('.sc-result-pair') ? 'להסבר ולהשוואה ←' :
         tpl.content.querySelector('[data-param]') ? 'להנחיות ולכיוון ←' : 'לכל ההנחיות ←';
     } else if (move === 'trial-result') {
       // A phone in landscape can put the result on the next sheet. Bring it
@@ -804,6 +817,12 @@ export function mountScience(root, api, area, scenes) {
     status.textContent = readPage + 1 + ' / ' + list.length;
     previous.disabled = !taskReading && readPage === 0;
     next.disabled = !condensed && readPage >= list.length - 1;
+    if (!condensed && !next.disabled) {
+      const upcoming = list[readPage + 1][0];
+      if (upcoming?.matches('.sc-reason')) next.textContent = 'למה? ←';
+      if (upcoming?.matches('.sc-result-pair')) next.textContent = 'למדידות ←';
+      if (upcoming?.matches('.sc-confirmed')) next.textContent = 'מה קרה? ←';
+    }
     if (scene && !overlay && !book) {
       const values = teaching() ? rec.lesson.params : mission ? rec.run.params : freeParams;
       for (const c of scene.controls) syncControl(c, values[c.id]);
@@ -1144,13 +1163,14 @@ export function mountScience(root, api, area, scenes) {
     if (phase === 'reading' && observation) {
       const help = rec.lesson.readingClue ? '<p class="sc-field-clue" role="status">' + esc(observation.clue) + '</p>'
         : btn('reading-clue', 'איפה להסתכל?', false, 'class="sc-reading-help"');
-      return panel('קוראות את המכשיר', p(observation.prompt) + help,
+      return panel(Number.isInteger(rec.lesson.readingMiss) ? 'עוד לא, בדקי שוב' : 'קוראות את המכשיר', p(observation.prompt) + help,
         (observation.displayChoices || observation.choices).map((choice, index) => btn('reading-answer', measured(choice), false,
           'data-choice="' + index + '"' + (observation.displayChoices ? ' aria-label="' + esc(observation.choices[index]) + '"' : '') +
-          (index === rec.lesson.readingMiss ? ' disabled' : ''))).join(''));
+          (index === rec.lesson.readingMiss ? ' disabled data-missed' : ''))).join(''));
     }
     if (phase === 'readback' && observation)
-      return panel('כך רואים את זה', p(observation.explain), btn('reading-next', 'לשנות ולמדוד שוב', true));
+      return panel('קראת נכון!', responseLine('במכשיר ראית', (observation.displayChoices || observation.choices)[observation.answer]) +
+        p(observation.explain), btn('reading-next', 'לשנות ולמדוד שוב', true));
     if (phase === 'change')
       return panel('כווני למדידה השנייה', p(change) + changed.map((c) => controlMarkup(c, rec.lesson.params[c.id], b[c.id])).join(''),
         btn('lesson-run', lessonRunLabel(), true));
@@ -1158,12 +1178,13 @@ export function mountScience(root, api, area, scenes) {
       return panel('הניסוי אחרי השינוי', p('עקבי שוב אחרי אותה מדידה. מה השתנה מאז ההפעלה הראשונה?'), btn('play', playing ? 'השהיה' : 'המשיכי את המדידה', true));
     if (phase === 'check') {
       const revisit = rec.lesson.revisit;
-      return panel(revisit ? 'במה להתבונן?' : fieldNote.question,
-        revisit ? '<p class="sc-field-clue" role="status">' + esc(fieldNote.clue) + '</p>' + p(fieldNote.question)
+      return panel(fieldNote.question,
+        revisit ? '<p class="sc-field-clue" role="status"><strong>עוד לא. </strong>' + esc(fieldNote.clue) + '</p>'
           : p('השווי במכשיר בין ״לפני השינוי״ ל״אחרי השינוי״. בחרי מה ראית.'),
-        fieldNote.choices.map((choice, index) => btn('lesson-answer', choice, false, 'data-choice="' + index + '"')).join(''));
+        fieldNote.choices.map((choice, index) => btn('lesson-answer', choice, false, 'data-choice="' + index + '"' +
+          (revisit && fieldNote.choices.length === 2 && index !== fieldNote.answer ? ' data-missed' : ''))).join(''));
     }
-    return panel('מה גילינו?', p(explain) +
+    return panel('השווית נכון!', responseLine('זיהית', fieldNote.choices[fieldNote.answer]) + p(explain) +
       p('לפני השינוי · ' + measured(scene.readout(a, scene.duration))) +
       p('אחרי השינוי · ' + measured(scene.readout(b, scene.duration))),
       btn('lesson-finish', rec.run && !rec.run.scored ? 'בחזרה לחקירה שלי' : 'למשימת חקר', true));
@@ -1173,7 +1194,7 @@ export function mountScience(root, api, area, scenes) {
       { challenge: c, a, b, changed } = scenario(scene, r);
     if (r.phase === 'observe')
       return panel(
-        r.guided ? 'ניסוי עם ' + meta.host : c.kind === 'mystery' ? 'תעלומת המדידה' : 'חיזוי עצמאי',
+        r.guided ? 'ניסוי עם ' + meta.host : c.kind === 'mystery' ? 'איך כיוונו את המכשיר?' : 'מה ננסה לחזות?',
         p(c.kind === 'mystery' ? c.task : c.predict) +
           p('במדידה הראשונה · ' + (c.kind === 'mystery' ? measured(c.referenceLabel)
             : changed.map(v => v.label + ' ' + labelValue(v, a[v.id])).join(' · '))),
@@ -1181,8 +1202,8 @@ export function mountScience(root, api, area, scenes) {
       );
     if (r.phase === 'tune')
       return panel(
-        'שינוי אחד בניסוי',
-        p(c.task) + p('מדידה א׳ נשארת על המסך. את מדידה ב׳ נראה אחרי התחזית שלך.') +
+        'מכינות את מדידה ב׳',
+        p(c.task) + p('על המסך עדיין רואים את מדידה א׳. אחרי הכיוון תחזי מה יקרה במדידה ב׳, ואז נבדוק יחד.') +
           changed.map((v) => controlMarkup(v, r.params[v.id], b[v.id])).join(''),
         btn('predict', predictionLabel(r), true),
       );
@@ -1195,7 +1216,7 @@ export function mountScience(root, api, area, scenes) {
       // Keep the question and all of its answers together. The reference is
       // evidence; the learner can request coaching separately if she wants it.
       const context = c.kind === 'mystery'
-        ? p('המדידה המסתורית · ' + measured(c.observation)) + p('במדידה א׳ · ' + measured(c.referenceLabel))
+        ? '<p class="sc-evidence"><strong>המדידה המסתורית</strong> · ' + esc(measured(c.observation)) + '</p>' + p('להשוואה, במדידה א׳ · ' + measured(c.referenceLabel))
         : c.kind === 'transfer' ? '' : changed.map(control =>
             '<p class="sc-prediction-setting"><strong>' + esc(control.label) + '</strong> · ' +
             'א׳ ' + settingValue(control, a[control.id]) + ' · ב׳ ' + settingValue(control, b[control.id]) + '</p>').join('');
@@ -1223,8 +1244,17 @@ export function mountScience(root, api, area, scenes) {
     const nextStation = rec.mastered && (newlyOpened?.ids.find(id => byId.has(id) && !store.scenes[id]?.mastered) ||
       [...orderedStations.slice(position + 1), ...orderedStations.slice(0, position)]
         .find((id) => allowed(id) && !store.scenes[id]?.mastered));
+    const verdict = correct ? (c.kind === 'mystery' ? 'פענחת את המדידה!' : 'התחזית התאימה!')
+      : c.kind === 'mystery' ? 'הפענוח לא התאים' : 'התחזית לא התאימה';
+    const guidance = rec.needsCoach
+      ? 'בחקירה הבאה ' + meta.host + ' תלווה אותך.' + (rec.clean.length && !rec.mastered ? ' ההצלחה העצמאית שלך נשמרה.' : '')
+      : rec.clean.length ? 'הצלחה עצמאית אחת כבר נרשמה. עוד אחת בחקירה שונה ותזכי בחותם.'
+        : 'עכשיו נסי לחזות בעצמך. שתי הצלחות עצמאיות בחקירות שונות יזכו אותך בחותם.';
     return panel(
-      correct ? (c.kind === 'mystery' ? 'פענחת את המדידה!' : 'התחזית התאימה!') : 'מה הראו המדידות?',
+      verdict,
+      (correct ? '' : responseLine('בחרת', c.choices[r.answer], true)) +
+      responseLine(correct ? 'זיהית נכון' : 'לפי המדידה', c.choices[c.answer]) +
+      '<p class="sc-reason">' + esc(c.why) + '</p>' +
       '<div class="sc-result-pair" role="group" aria-label="מדידה א׳ לפני השינוי ומדידה ב׳ אחריו" data-keep-together>' +
       '<div class="sc-compare">' +
         btn('side-a', 'א׳', false, 'aria-label="להציג מדידה א" aria-pressed="' + (side === 'a') + '"') +
@@ -1237,13 +1267,11 @@ export function mountScience(root, api, area, scenes) {
         esc(measured(instrumentReading(b, scene.duration))) +
         '</span></div></div>' +
         btn('compare', 'השוואה בתנועה') +
-        p(c.why) +
-        (rec.mastered ? '<p class="sc-earned">✦ חותם חקר הושג בתחנה</p>' :
-          p(rec.clean.length ? 'תחזית עצמאית אחת נרשמה. עוד פענוח עצמאי אחד לחותם.' :
-            rec.guidedDone && !rec.needsCoach ? 'עכשיו נסי חיזוי עצמאי בדרך לחותם.' : 'בחקירה הבאה תקבלי ליווי.')) +
+        (rec.mastered ? '<p class="sc-earned">✦ חותם חקר הושג בתחנה</p>' : '') +
+        (!rec.mastered || rec.needsCoach ? p(guidance) : '') +
         (invitation?.outerHTML || '') +
         (nextStation && !unlockReceipt ? link(route(nextStation, true), 'לתחנה הבאה · ' + byId.get(nextStation).title) : ''),
-      unlockReceipt + btn('next', 'חקירה חדשה', !unlockReceipt) + btn('fact', 'תגלית מהעולם') +
+      unlockReceipt + btn('next', rec.needsCoach ? 'לתרגול עם ' + meta.host : 'לחקירה עצמאית', !unlockReceipt) + btn('fact', 'תגלית מהעולם') +
         (correct ? '<middot-invitation data-mid-slot="' + area + '" data-mid-context="' + (r.guided ? 'after-help' : 'after-round') + '" data-mid-return="#' + area + '/notebook"></middot-invitation>' : ''),
     );
   }
@@ -1369,8 +1397,10 @@ export function mountScience(root, api, area, scenes) {
       if (record.mastered && extra) content += '<h3>' + esc(extra.title) + '</h3>' + p(extra.text);
       content += relatedExperiment(which.id);
     } else if (answered) {
-      const feedback = caseChoice === item.answer ? 'בדיוק כך' : 'מה קורה בפועל?';
-      content = '<p class="sc-case-answer"><small>' + feedback + '</small><strong>' +
+      const correct = caseChoice === item.answer;
+      const feedback = correct ? 'בחרת נכון!' : 'הבחירה לא התאימה. כך זה קורה בפועל';
+      content = (correct ? '' : responseLine('בחרת', item.choices[caseChoice], true)) +
+        '<p class="sc-case-answer"><small>' + feedback + '</small><strong>' +
         esc(item.choices[item.answer]) + '</strong></p>' + p(item.why);
     } else {
       content = '<p class="sc-case-question">' + esc(item.question) + '</p>' +
@@ -1516,7 +1546,9 @@ export function mountScience(root, api, area, scenes) {
       return;
     }
     if ((book || overlay === 'book' || overlay === 'fact') && noteView === 'case') {
-      api.setNarration?.({ ...everydayNarration(noteScene().id, caseChoice !== null), auto:true });
+      const id = noteScene().id;
+      const verdict = caseChoice === null ? '' : caseChoice === everydayScience[id].answer ? 'right' : 'miss';
+      api.setNarration?.({ ...withVerdict(everydayNarration(id, caseChoice !== null), verdict), auto:true });
       return;
     }
     if (overlay === 'diagram-readings') {
@@ -1534,12 +1566,22 @@ export function mountScience(root, api, area, scenes) {
       api.setNarration?.({...cue, auto:cue.id.endsWith('-ready')});
       return;
     }
-    api.setNarration?.(scienceVoice({
+    const lesson = teaching() ? rec.lesson : null, run = active();
+    const cue = scienceVoice({
       area, scene, book, overlay, locked: !!(requestedScene && !scene),
       notebookScene: book || overlay === 'book' ? byId.get(orderedStations[bookIndex]) : null,
-      lesson: teaching() ? rec.lesson : null, run: active(),
+      lesson, run,
       listening: !!(playing && sound && scene?.audioArrival && !window.AstroVoice?.muted),
-    }));
+    });
+    let verdict;
+    if (!overlay && !book && scene) {
+      if (lesson?.phase === 'readback' || lesson?.phase === 'explain') verdict = 'right';
+      else if ((lesson?.phase === 'reading' && Number.isInteger(lesson.readingMiss)) ||
+        (lesson?.phase === 'check' && lesson.revisit)) verdict = 'again';
+      else if (!lesson && run?.phase === 'result')
+        verdict = run.answer === scene.challenges[run.index].answer ? 'right' : 'miss';
+    }
+    api.setNarration?.(withVerdict(cue, verdict));
   }
   function render(focus = false) {
     if (disposed) return;

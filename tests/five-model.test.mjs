@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fiveGames } from '../five-curriculum.js';
 import { makeFiveProblem, cleanSettings, initialSettings, readFive, sampleBag, seedsForFlight, problemSignature } from '../five-model.js';
-import { fiveAlgebra, orderedFiveChoices } from '../five-algebra.js';
+import { fiveAlgebra, fiveSubstitution, orderedFiveChoices } from '../five-algebra.js';
 
 function evaluateExpression(expr,x) {
   // Only trusted expressions produced by our numerical model are accepted.
@@ -28,6 +28,10 @@ for(const game of fiveGames){
       }
       assert.equal(new Set(a.equations).size,3);assert.equal(new Set(a.actions).size,3);
       assert.ok(satisfies(a.equations[0],a.target),JSON.stringify(a));
+      for(const trial of [a.target,0,-9]) {
+        const sides=a.equations[0].split('=').map(side=>evaluateExpression(side,trial));
+        assert.deepEqual(fiveSubstitution(a.equations[0],trial),sides);
+      }
       for(const distractor of a.equations.slice(1)) assert.ok(!satisfies(distractor,a.target),JSON.stringify({seed,equation:distractor,target:a.target}));
       for(const eq of a.reduced.split('⇒'))assert.ok(satisfies(eq,a.target),eq+' for '+a.target);
       assert.ok(orderedFiveChoices(a.equations,seed).filter(c=>c.correct).length===1);

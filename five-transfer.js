@@ -14,6 +14,58 @@ const fieldHints = {
   chance:'חפשי את כל האפשרויות השוות, ואז את אלה שמתאימות לשאלה. איזה חלק מהשלם הן תופסות?',
   growth:'בכל שינוי חפשי את החלק שנשאר ואת החלק שנוסף. בציור אפשר ממש להפריד ביניהם.',
 };
+// The relationship that distinguishes the story's model from its distractors.
+// Explain the evidence without doing the child's arithmetic.
+const modelReasons = {
+  linear:[
+    'דמי הכניסה הם 6 שקלים פעם אחת. על כל ספר נוספים 4 שקלים.',
+    '9 דקות כבר רשומות ביומן. כל סיבוב מוסיף עוד 3 דקות.',
+    'נועה מתחילה ביתרון של 6 מטרים. בזמן המפגש שתי הרצות באותו מקום.',
+    'לכל קופה סכום התחלתי ותוספת משלה. אחרי אותו מספר סיבובים הסכומים משתווים.',
+    'דמי ההזמנה זהים בשתי הקבלות. הפרש המחירים שייך רק לתמונות הנוספות.',
+    'הצמיחה בין המדידות שווה למספר הימים שחלפו כפול התוספת ליום.',
+  ],
+  balance:[
+    'בכל מעטפה אותו מספר מדבקות. את שתי המדבקות שלידן מוסיפים רק פעם אחת.',
+    'על המשקל נמצאים גם הבקבוק הריק וגם המים שבתוכו.',
+    'לשירה שלוש שקיות ועוד שני חרוזים. לגל שקית ועוד שישה עשר. הכמויות שוות.',
+    'לכל מגדל בסיס משלו. סופרים את הבסיס פעם אחת ואת כל הקוביות שמעליו.',
+    'בכל מגירה יש קופסה ושלושה עפרונות בודדים. יחד סופרים שתי מגירות שלמות.',
+    'שני החרוזים הנוספים שייכים לכל אחד משלושת הצמידים.',
+  ],
+  graph:[
+    'מתחילות בכתובת 3 ומתקדמות חמישה צעדים בכיוון המספרים הגדולים.',
+    'המעלית מתחילה בקומה 2. בירידה מספר הקומה קטן.',
+    'נקודת ההתחלה היא מינוס שלוש. מוסיפים לה את השינוי כדי להגיע לארבע.',
+    'השינוי כולל את הכיוון. כשמוסיפים אותו לכתובת 4 מגיעים למינוס אחת.',
+    'הספסל באמצע הדרך. הכתובת שלו היא הממוצע של שתי כתובות הקצה.',
+    'הכתובת 1 היא הממוצע של שתי כתובות הפנסים. אחת הכתובות היא מינוס ארבע.',
+  ],
+  scale:[
+    'מגדילות פי שלושה. כל סנטימטר בשלט הקטן הופך לשלושה סנטימטרים.',
+    'כל אחד מששת הסנטימטרים במפה מייצג 200 מטר בשכונה.',
+    'הסרט עובר לאורך שתי צלעות ארוכות ושתי צלעות קצרות.',
+    'הגדר מקיפה את ארבע הצלעות. אחרי ההגדלה כל אחת מהן ארוכה פי שניים.',
+    'בהדפס המוגדל כל משבצת גדלה גם לאורך וגם לרוחב.',
+    'מגדילים פי שלושה בשני כיוונים. דמייני כמה שורות וכמה עמודות יחליפו משבצת.',
+  ],
+  chance:[
+    'סופרים את הטושים הירוקים מתוך כל הטושים שאפשר לשלוף.',
+    'שישה מתוך שמונה חלקים שווים מסומנים בכוכב.',
+    'כדי לשמור על הסיכוי, החלק של האסימונים הכחולים צריך להישאר זהה.',
+    'משווים את חלקם של הפתקים המאוירים מכלל הפתקים בשתי החבילות.',
+    'לכל תוצאה בהטלה הראשונה מצרפים כל תוצאה אפשרית בהטלה השנייה.',
+    'סמני חצי מהאפשרויות בכחול. מתוך החצי הזה רק חמישית מתאימה גם לצהוב.',
+  ],
+  growth:[
+    'ביום הראשון השולחנות כבר שם. התוספת חוזרת בכל מעבר ליום הבא.',
+    'הדגם הראשון כבר מכיל שבע חוליות. מספר המעברים קטן באחד ממספר הדגם.',
+    'יש ריבוע של שורות ועמודות. מדבקת החתימה מתווספת רק פעם אחת.',
+    'השביל הוא החלק שמסביב לחלקה. אריחי החלקה עצמה נשארים בפנים.',
+    'השורה והעמודה החדשות נפגשות בפינה. את הכיסא שבפינה סופרים פעם אחת.',
+    'גובה שתי הכרזות זהה. השינוי בשטח מגיע מהרצועה שנוספה לרוחב.',
+  ],
+};
 const clean = text => String(text).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const model = text => '<bdi dir="ltr" class="ft-math">' + clean(text) + '</bdi>';
 const action = (name, label, primary=false) => '<button type="button" data-ft="' + name + '" class="' + (primary?'ft-primary':'ft-quiet') + '">' + clean(label) + '</button>';
@@ -21,7 +73,7 @@ const action = (name, label, primary=false) => '<button type="button" data-ft="'
 export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
   if (!document.querySelector('link[data-ft-style]')) {
     const css = document.createElement('link');
-    css.rel='stylesheet'; css.href=new URL('./five-transfer.css?v=3',import.meta.url); css.dataset.ftStyle='';
+    css.rel='stylesheet'; css.href=new URL('./five-transfer.css?v=4',import.meta.url); css.dataset.ftStyle='';
     document.head.append(css);
   }
   const cards = transferProblems.filter(p => p.game === gameId && p.level === level);
@@ -56,6 +108,11 @@ export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
   function speak(id) {
     const {text,character} = narrations.get(id);
     api.setNarration({id,text,speaker:character});
+  }
+  function storyReport(p) {
+    return '<h1 tabindex="-1">'+clean(p.title)+'</h1><dl class="ft-report">'+
+      '<div><dt>מה ידוע?</dt><dd class="ft-prompt">'+clean(p.story)+'</dd></div>'+
+      '<div><dt>מה מבררות?</dt><dd class="ft-question">'+clean(p.question)+'</dd></div></dl>';
   }
   function instrument(interactive) {
     const guide='<button type="button" class="ft-hint" data-ft="guide" aria-label="רמז מקפלר לדגם" aria-expanded="'+hintOpen+'">רמז מקפלר</button>';
@@ -136,11 +193,10 @@ export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
       work='<h1 tabindex="-1">צעד ראשון בפתרון</h1><p class="ft-prompt">'+clean(move)+'</p><div class="ft-equation ft-step">'+model(expr)+'</div>';
       controls=action('back-answer','בחזרה לתשובה שלי',true);
     } else if(screen==='instrument') {
-      work='<h1 tabindex="-1">'+clean(p.title)+'</h1><p class="ft-prompt">'+clean(p.story)+'</p><p class="ft-question">'+clean(p.question)+'</p>';
+      work=storyReport(p);
       controls=action('uninspect','חזרה '+(algebraView?'לרמז':reviewingStory||phase==='brief'?'לסיפור':phase==='equation'?'למשוואות':phase==='answer'?'לתשובה שלי':'לפתרון'),true);
     } else if (screen==='brief') {
-      work = '<h1 tabindex="-1">'+clean(p.title)+'</h1><p class="ft-prompt">'+clean(p.story)+'</p>'+
-        '<p class="ft-question">'+clean(p.question)+'</p>';
+      work = storyReport(p);
       controls = reviewingStory ? action('resume',phase==='answer'?'בחזרה לתשובה שלי':'בחזרה למשוואות',true) :
         action('models','להפוך את הסיפור למשוואה',true) + action('next','לחידה האחרת');
     } else if (screen==='equation') {
@@ -149,7 +205,7 @@ export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
         p.options.map((eq,i) => '<button type="button" data-ft="pick" data-index="'+i+'" aria-label="'+clean(readEquation(eq))+'">'+model(eq)+'</button>').join('')+'</div>';
       controls = action('brief','חזרה לסיפור');
     } else if (screen==='answer') {
-      work = '<h1 tabindex="-1">'+clean(p.question)+'</h1><div class="ft-equation">'+model(p.model)+'</div>'+
+      work = '<h1 tabindex="-1">'+clean(p.question)+'</h1><div class="ft-equation"><span class="ft-match">המשוואה מתאימה ✓</span>'+model(p.model)+'</div>'+
         '<button type="button" class="ft-dismiss" data-ft="dismiss">סגירת מקלדת</button>' +
         '<form class="ft-form"><label for="ft-answer"><span>התשובה שלך · </span>'+clean(p.unit)+'</label>'+
         '<div><input type="text" id="ft-answer" autocomplete="off" dir="ltr" maxlength="14" value="'+clean(writtenAnswer)+'" inputmode="'+(p.answer<0?'text':'numeric')+'">'+
@@ -157,15 +213,16 @@ export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
       controls = action('clue','צעד ראשון בפתרון') + action('brief','חזרה לסיפור');
     } else {
       const checked = p.model.replaceAll('x',p.answer < 0 ? '('+String(p.answer).replace('-','−')+')' : String(p.answer));
-      work = '<h1 tabindex="-1">'+clean(p.title)+'</h1><div class="ft-equation">'+model(checked)+'</div><p class="ft-prompt">'+clean(p.why)+'</p>';
+      work = '<h1 tabindex="-1">נכון! בדקנו בהצבה</h1><div class="ft-equation">'+model(checked)+'</div><p class="ft-prompt">'+clean(p.why)+'</p>';
       controls = action('next','לחידה האחרת',true);
     }
-    const stage = {brief:'הסיפור',equation:'בונות משוואה',answer:'פותרות',done:'בודקות בסיפור',instrument:'ניסוי בדגם',clue:'רמז לפי בחירה'}[screen];
+    const stage = {brief:'מגלות איך לתרגם סיפור למשוואה',equation:'בונות משוואה',answer:'מוצאות את המספר החסר',done:'בודקות בסיפור',instrument:'ניסוי בדגם',clue:'רמז לפי בחירה'}[screen];
     stopClock();observer?.disconnect();
     root.innerHTML = '<section class="ft-page" data-ft-phase="'+screen+'" data-transfer-id="'+p.id+'" aria-label="אתגר מהחיים">'+
       '<header class="ft-nav">'+action('exit','→ לשלבי המשחק')+'<span>אתגר מהחיים · '+(index+1)+' מתוך 2</span>'+(instrumentView?'':'<button type="button" class="ft-inspect" data-ft="inspect">לניסוי בדגם</button>')+'</header>'+
       '<article class="ft-sheet">'+instrument(screen==='brief'||instrumentView)+
-      '<div class="ft-work"><small>'+stage+'</small>'+work+'<div class="ft-feedback" role="status">'+clean(feedback)+'</div></div></article>'+
+      '<div class="ft-work"><small>'+stage+'</small>'+work+'<div class="ft-feedback" id="ft-feedback" role="status">'+
+      clean(feedback || (screen==='answer' ? modelReasons[gameId][level*2+index] : ''))+'</div></div></article>'+
       '<footer class="ft-actions">'+controls+(phase==='done'?'<small>★ '+(fresh?'נוספו 2 כוכבים':'ההישג כבר ביומן')+'</small>':'')+'</footer></section>';
     const canvas=root.querySelector('.ft-field canvas');
     observer=new ResizeObserver(()=>paintStory(canvas,lab,dial));
@@ -236,7 +293,15 @@ export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
       if (name==='resume') reviewingStory=false;
       if (name==='models') {phase='equation'; await checkpoint();}
       if (name==='pick' && phase==='equation') {
-        if (Number(target.dataset.index)!==p.correct) return mistake('בדקי מה כל מספר בסיפור מייצג. אפשר לבחור שוב.');
+        if (Number(target.dataset.index)!==p.correct) {
+          root.querySelector('.ft-work h1').textContent='המשוואה לא מתאימה לסיפור';
+          const previous=root.querySelector('[data-ft-retry]');
+          previous?.removeAttribute('data-ft-retry');
+          previous?.removeAttribute('aria-describedby');
+          target.setAttribute('data-ft-retry','');
+          target.setAttribute('aria-describedby','ft-feedback');
+          return mistake(modelReasons[gameId][level*2+index]+' נסי משוואה אחרת.');
+        }
         phase='answer';
         await checkpoint();
       }
@@ -248,7 +313,7 @@ export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
           field.select();
           const format=new Intl.NumberFormat('he-IL',{maximumFractionDigits:6});
           const [left,right]=substituteSides(p.model,Number(normalized)).map(v=>format.format(v));
-          return mistake('בהצבה הזאת צד שמאל שווה '+left+' וצד ימין שווה '+right+'. איזה מספר יאזן ביניהם?');
+          return mistake('המספר לא מתאים. משמאל '+left+' ומימין '+right+'. נסי לאזן.');
         }
         fresh = await write(async () => {
           const awarded = await recordFiveTransfer(gameId,level,index,attempt);

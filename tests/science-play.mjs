@@ -163,6 +163,8 @@ export async function checkScience(browser, base) {
     await (await visibleScienceChoice(page, 'lesson-answer', 1 - observation.answer)).click();
     await visibleScienceChoice(page, 'lesson-answer', observation.answer);
     await page.locator('.sc-visible .sc-field-clue').waitFor();
+    assert.equal(await page.locator('.sc-panel h2').textContent(), observation.question, 'a retry keeps the original question');
+    assert.equal(await page.locator('[data-sc="lesson-answer"][data-missed]').getAttribute('data-choice'), String(1 - observation.answer));
     await fits();
     const pager = page.locator('.sc-pages span:visible');
     const totalPages = await pager.count() ? (await pager.textContent()).split('/')[1] : 1;
@@ -374,6 +376,16 @@ export async function checkScience(browser, base) {
       await action('next').waitFor();
       entry = await record('astronomy', moon.id);
       assert.equal(entry.run.phase, 'result');
+      const feedback = await page.locator('template[data-content]').evaluate(t => ({
+        previous: t.content.querySelector('.sc-chosen bdi')?.textContent || '',
+        answer: t.content.querySelector('.sc-confirmed bdi')?.textContent,
+        why: t.content.querySelector('.sc-confirmed + p')?.textContent,
+      }));
+      const c = model.challenge;
+      assert.equal(unisolate(feedback.previous), step === 'wrong' ? '״' + c.choices[answer] + '״' : '');
+      assert.equal(unisolate(feedback.answer), '״' + c.choices[c.answer] + '״');
+      assert.equal(unisolate(feedback.why), c.why);
+      assert.equal(await action('next').innerText(), entry.needsCoach ? 'לתרגול עם לירה' : 'לחקירה עצמאית');
       assert.equal(entry.discoveries, i + 1);
       assert.equal(entry.history.at(-1).correct, step !== 'wrong');
       assert.equal(entry.history.at(-1).assisted, !['wrong', 'clean'].includes(step));
