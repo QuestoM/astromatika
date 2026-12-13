@@ -1,11 +1,12 @@
 // Only the Azure account site's build calls this module. Spelling cues are
 // stored in assets/english and share timing tables, so only visit assets/voices.
 import { execFile } from 'node:child_process';
-import { readdir, rename, rm, stat } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { routeCloudGuides } from './cloud-library-guides.mjs';
+import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 const run = promisify(execFile);
-const byteLimit = 245_000_000;
+const byteLimit = 240_000_000;
 
 async function filesIn(directory) {
   const files = [];
@@ -46,23 +47,42 @@ async function compactGuide({ path, bytes }) {
   }
 }
 
-export async function fitCloudAudio(out) {
+export async function fitCloudAudio(out, revision, limit = byteLimit) {
+  const registryPath = join(out, 'voice-lines.js');
+  const localRegistry = await readFile(registryPath, 'utf8');
+  const localRegistryBytes = Buffer.byteLength(localRegistry);
+  const compatibilityFiles = new Set();
+  let registry = routeCloudGuides(localRegistry, revision, compatibilityFiles);
+  let registryBytes = Buffer.byteLength(registry);
   const files = await filesIn(out);
   const size = files.reduce((total, file) => total + file.bytes, 0);
-  let bytes = size;
+  let mediaSavings = 0;
+  const outputBytes = () => size - mediaSavings + registryBytes - localRegistryBytes;
   const voices = join(out, 'assets', 'voices');
   const guides = files.filter(f => dirname(f.path) === voices && f.path.endsWith('.mp3'))
     .sort((a, b) => b.bytes - a.bytes || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  let count = 0;
-  // Work down from the longest recordings. The short interaction cues and
-  // remaining guides retain their source encoding once the site fits.
-  for (let i = 0; i < guides.length && bytes >= byteLimit; i += 4) {
-    const savings = await Promise.all(guides.slice(i, i + 4).map(compactGuide));
-    for (const saved of savings) {
-      bytes -= saved;
-      if (saved > 0) count++;
+
+  // Keep compact compatibility copies at the same URLs for previously loaded
+  // players. The newly published registry always points to an original.
+  for (let i = 0; i < guides.length && outputBytes() >= limit; i += 4) {
+    const batch = guides.slice(i, i + 4);
+    const savings = await Promise.all(batch.map(compactGuide));
+    savings.forEach((saved, index) => {
+      if (saved > 0) {
+        mediaSavings += saved;
+        compatibilityFiles.add('assets/voices/' + basename(batch[index].path));
+      }
+    });
+    // As we approach the limit, measure the exact registry growth including
+    // aliases before deciding whether another batch is necessary.
+    if (outputBytes() < limit || i + batch.length === guides.length) {
+      registry = routeCloudGuides(localRegistry, revision, compatibilityFiles);
+      registryBytes = Buffer.byteLength(registry);
     }
   }
-  if (bytes >= byteLimit) throw new Error('Azure build is still ' + bytes + ' bytes; budget is below ' + byteLimit + '.');
-  console.log('Azure site: ' + bytes + ' bytes (' + count + ' guide recordings compacted, ' + (size - bytes) + ' bytes saved).');
+  const bytes = outputBytes();
+  if (bytes >= limit) throw new Error('Azure build is still ' + bytes + ' bytes; budget is below ' + limit + '.');
+  await writeFile(registryPath, registry);
+  console.log('Azure site: ' + bytes + ' bytes (' + compatibilityFiles.size + ' legacy compatibility copies; current players receive source audio).');
+  return { bytes, compatibilityFiles, registry };
 }

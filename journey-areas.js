@@ -1,3 +1,4 @@
+import { cityStops } from './vocabulary-city.js';
 // The painted landmarks are keyed by curriculum route, never by an array index.
 // Percentages use the uncropped illustration as their coordinate system.
 import { catalogDestination, tracks } from './catalog.js';
@@ -31,7 +32,7 @@ const landmarks = {
     measurement: [23, 58, 'מידות ויחידות', 'יש ליטר מיץ וכוסות קטנות. לכמה חברות הוא יספיק? נסי למדוד ולחלק.'],
   },
   english: {
-    atlas: [76, 70, 'העיר של פיפ', 'מה מבקשים ממך בשער בית הספר? הקשיבי למשפט באנגלית ובחרי מה לעשות. בעיר מחכות לך 12 תחנות.'],
+    atlas: [76, 70, 'העיר של פיפ', 'מה מבקשים ממך בשער בית הספר? הקשיבי למשפט באנגלית ובחרי מה לעשות. בעיר מחכות לך ' + cityStops.length + ' תחנות.'],
     vocabulary: [49, 32, 'מילים באנגלית', 'מה אורזים בתיק לבית הספר? התאימי מילים לחפצים, ואז חפשי אותן במשפטים.'],
     instructions: [22, 73, 'שיחות והוראות', 'חברה מבקשת לשאול עט באנגלית. מה תעני לה? הקשיבי ובחרי את התגובה המתאימה.'],
   },

@@ -439,3 +439,25 @@ test('recorded reasoning, English and classroom questions match the actual optio
     }
   }
 });
+
+test('guide prompts keep the six characters distinct and English acting directions out of the spoken text', async () => {
+  const { voiceProfiles, recordingPlan } = await import('../scripts/voice-profiles.mjs');
+  const { trailVoices } = await import('../science-trail.js');
+  assert.deepEqual(new Set(Object.keys(voiceProfiles)), speakers);
+  const ids = new Set();
+  for (const [speaker, [id, cue, description]] of Object.entries(voiceProfiles)) {
+    ids.add(id);
+    const line = {speaker, text:'לאיזו תחנה נמשיך?'};
+    const plan = recordingPlan(line);
+    assert.doesNotMatch(description, /[א-ת]/);
+    assert.equal(plan.description, description);
+    assert.deepEqual(plan.synthesis, {voice_id:id, model_id:'eleven_v4', prompt:'[' + cue + '] ' + line.text});
+    assert.throws(() => recordingPlan(line, 'לקרוא לאט'));
+  }
+  assert.equal(ids.size, speakers.size);
+  for (const clip of Object.values(trailVoices)) assertRecording(clip);
+  for (const id of ['journey-math','journey-verbal','five-road-trail','typing-guide-1','typing-guide-2','typing-guide-3','typing-guide-4','typing-guide-5']) {
+    assert.equal(lines[id].speaker, id.startsWith('typing-') ? 'roni' : 'kepler');
+    assert.match(lines[id].src,/assets\/guides\//);
+  }
+});

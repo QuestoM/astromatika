@@ -930,9 +930,9 @@ export function mountTyping(root, api) {
       page === 'flight' && screen === 'result' ? resultPlan().voice :
       page === 'flight' && screen === 'active' && run.focusKey ? 'typing-repair' : null;
     if (newCue && window.AstroVoiceLines?.[newCue]) {
-      api.setNarration?.({ id:newCue, text:window.AstroVoiceLines[newCue].text, speaker:'roni', auto:screen === 'result' && page === 'flight' });
+      api.setNarration?.({ id:newCue, text:window.AstroVoiceLines[newCue].text, speaker:'roni', auto:screen !== 'active' || page !== 'flight' });
     } else if (page === 'guide' && guidePage > 0) {
-      api.setNarration?.({ id: 'typing-guide-' + guidePage, text: guide[guidePage - 1][1], speaker: 'roni', auto: false });
+      api.setNarration?.({ id: 'typing-guide-' + guidePage, text: guide[guidePage - 1][1], speaker: 'roni' });
     } else {
       api.setNarration?.(typingVoice({ page, screen, stage: selected, mode: run?.mode }));
     }

@@ -57,7 +57,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    const version = {research:9, science:19, times:9, vocabulary:11, knowledge:13, 'five-road':13, typing:9, morse:9}[id] || 8;
+    const version = {research:9, science:20, times:9, vocabulary:12, knowledge:13, 'five-road':14, typing:9, morse:9}[id] || 8;
     link.href = './' + id + '.css?v=' + version;
     styles.set(id, ready);
     document.head.append(link);
@@ -122,6 +122,7 @@ async function render() {
   const guide = window.AstroVoiceLines?.[guideId];
   voice.setNarration({
     id: area?.subject ? hash : guideId,
+    recordingId: area?.subject ? 'journey-' + area.subject.id : undefined,
     speaker: guide?.speaker || voice.speakerFor(areaId),
     guideId,
     text: area?.subject ? [area.node.title, area.node.description].filter(Boolean).join('. ') : guide?.text,

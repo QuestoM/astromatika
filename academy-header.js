@@ -170,7 +170,7 @@
       if (open && preference && globalThis.AstroCrew)
         preference.setAttribute('aria-checked', String(!globalThis.AstroCrew.quietMode()));
       const follow = this.menu.querySelector('#voice-follow');
-      if (open && follow) follow.setAttribute('aria-checked', String(window.AstroVoice.follow));
+      if (open && follow) follow.setAttribute('aria-checked', String(window.AstroVoice.follow && !window.AstroVoice.muted));
       this.menu.hidden = !open;
       this.trigger.setAttribute('aria-expanded', String(open));
     }
@@ -245,7 +245,7 @@
       if (globalThis.AstroCrew && ['home', 'log'].includes(context))
         actions.push(button('בדיחות וביקורי אורחים', 'crew-visits'));
       actions.push(link('יומן הכוכבים שלי', this.local + '#log/stars'));
-      actions.push(button('ליווי קולי אוטומטי במעבר בין מסכים', 'voice-follow'));
+      actions.push(button('ליווי קולי · הקראת כל מסך חדש', 'voice-follow'));
       this.menu.querySelector('h2').textContent = title;
       const menuItems = this.menu.querySelector('.ac-common-actions');
       menuItems.replaceChildren(
@@ -260,10 +260,10 @@
           entry.textContent = action.label;
           if (action.id === 'voice-follow') {
             entry.setAttribute('role', 'switch');
-            entry.setAttribute('aria-checked', String(window.AstroVoice.follow));
+            entry.setAttribute('aria-checked', String(window.AstroVoice.follow && !window.AstroVoice.muted));
             entry.addEventListener('click', () => {
-              window.AstroVoice.setFollow(!window.AstroVoice.follow);
-              entry.setAttribute('aria-checked', String(window.AstroVoice.follow));
+              window.AstroVoice.setFollow(!window.AstroVoice.follow || window.AstroVoice.muted);
+              entry.setAttribute('aria-checked', String(window.AstroVoice.follow && !window.AstroVoice.muted));
             });
           }
           if (action.id === 'crew-visits') {

@@ -1512,7 +1512,6 @@ export function mountScience(root, api, area, scenes) {
       const which = noteScene();
       api.setNarration?.({
         ...scienceVoice({ area, scene:which, lesson:{phase:'landmark'} }),
-        auto:false,
       });
       return;
     }
@@ -1521,15 +1520,18 @@ export function mountScience(root, api, area, scenes) {
       return;
     }
     if (overlay === 'diagram-readings') {
-      api.setNarration?.({...diagramReadingsVoice, auto:false, exactOnly:true});
+      api.setNarration?.({...diagramReadingsVoice, exactOnly:true});
       return;
     }
     if (mapVoice && !scene && !requestedScene && !book && !overlay) {
-      api.setNarration?.({...mapVoice, auto:false});
+      api.setNarration?.(mapVoice);
       return;
     }
     if (scene?.freeTrial && !teaching() && !mission && !overlay && !book) {
-      api.setNarration?.(trialCue());
+      // Announce the task on arrival. Dragging the weight is one continuous
+      // interaction, so later position updates remain available on demand.
+      const cue = trialCue();
+      api.setNarration?.({...cue, auto:cue.id.endsWith('-ready')});
       return;
     }
     api.setNarration?.(scienceVoice({

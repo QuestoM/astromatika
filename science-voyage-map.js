@@ -5,6 +5,7 @@ import { scienceVoyages, scienceVoyageVoiceLines } from './science-voyages.js';
 import { voyagePrompts, stationMapCue } from './science-voyage-prompts.js';
 import { icon } from './icons.js';
 import { stationLine } from './station-narration.js';
+import { paintTrail, trailLink, trailView, trailVoices } from './science-trail.js';
 import { secretSlot } from './secrets-catalog.js';
 
 const escape = text => String(text).replace(/[&<>"']/g, ch => ({
@@ -101,8 +102,21 @@ export function scienceMapView(area, path, meta, byId, store, access) {
   const cue = voiceLines.get(cueId);
 
   const journal = '<a href="' + base + '/notebook">' + icon('book') + 'יומן התגליות</a>';
-  const footer = '<footer class="voy-tools"><a href="' + base + '/topics">' +
-    icon('orbit') + 'חיפוש לפי נושא</a>' + journal + '</footer>';
+  if (path[0] === 'map' && path[1] === 'trail') {
+    const home = resumeInstruments(store, chapters[recommended].ids, allowed) ||
+      resumeInstruments(store, [...stationNumbers.keys()], allowed);
+    const focus = stationNumbers.has(path[2]) ? path[2] : home;
+    const stops = chapters.flatMap((chapter, i) => chapter.ids.map(id => {
+      const record = store.scenes[id];
+      const target = allowed(id) ? launchStation(area,id,store) : null;
+      const state = target ? stationProgress(record,true) : 'עוד ' + sealGoal(chapter.threshold - totalSeals) + ' לפתיחה';
+      return {id, title:byId.get(id).title, chapter:i, target, state, earned:!!record?.mastered};
+    }));
+    return {
+      html:trailView({area,chapters,stops,home,selected:focus,starred,escape}),
+      voice:trailVoices[area],
+    };
+  }
 
   if (topics || stations) {
     const inTopic = topic >= 0;
@@ -148,6 +162,10 @@ export function scienceMapView(area, path, meta, byId, store, access) {
   const open = !physics || access.seals >= chapter.threshold;
   const requested = path[0] === 'map' && chapter.ids.includes(path[2]) && allowed(path[2]) ? path[2] : null;
   const nextId = requested || resumeInstruments(store, chapter.ids, allowed);
+  const choice = path[0] === 'map' && path[1] ? nextId || chapter.ids[0] : null;
+  const footer = '<footer class="voy-tools voy-places">' + trailLink(base, stationNumbers.size, choice) +
+    '<a href="' + base + '/topics" aria-label="חיפוש לפי נושא">' + icon('orbit') +
+    '<span class="voy-wide">חיפוש לפי נושא</span><span class="voy-small">נושאים</span></a>' + journal + '</footer>';
   const nextChapter = physics && access.next ? physicsLevels.indexOf(access.next) : -1;
   const spread = atlasSpread(area, selected, chapters.length);
   const trail = chapters.slice(spread.start, spread.end).map((destination, slot) => {
@@ -260,6 +278,11 @@ export function paintStationPreview(canvas, scene, animate = false, params, stil
 }
 
 export function paintScienceMap(root, requestedPage, pageDelta = 0, byId) {
+  const trail = root.querySelector('.tr-map');
+  if (trail) {
+    paintTrail(trail, byId);
+    return 0;
+  }
   const line = root.querySelector('.voy-path');
   if (line) {
     const preview = root.querySelector('[data-preview-id]');

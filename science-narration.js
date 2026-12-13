@@ -36,7 +36,7 @@ export function scienceVoice({ area, scene, book, notebookScene, overlay, lesson
   const stationId = area + '-' + scene.id;
   if (overlay === 'model') return authored(stationId + '-model', spokenMeasurement(ideas[scene.id] + ' ' + scene.modelNote));
   if (overlay === 'fact') return authored(stationId + '-fact', scene.fact.text);
-  if (overlay === 'first-reading') return line('measurement-review', false);
+  if (overlay === 'first-reading') return line('measurement-review');
   if (overlay === 'compare') return line('compare');
   const challenge = run && scene.challenges[run.index];
   if (overlay === 'hint' && challenge) {
@@ -53,13 +53,13 @@ export function scienceVoice({ area, scene, book, notebookScene, overlay, lesson
       const field = fieldLines.get('field-' + scene.id + '-' + part);
       return authored(field.id, field.text);
     }
-    if (lesson.phase === 'repeat') return line('repeat', false);
+    if (lesson.phase === 'repeat') return line('repeat');
     const step = lesson.phase === 'observe' ? 'look' : lesson.phase;
     return authored('tour-' + scene.id + '-' + step, scienceLessons[scene.id][step]);
   }
   if (!run) return line('free');
-  if (run.phase === 'reveal') return line('repeat', false);
-  if (run.phase === 'tune') return authored(stationId + '-adjust-' + run.index, spokenMeasurement(challenge.task), run.guided, 'tune');
+  if (run.phase === 'reveal') return line('repeat');
+  if (run.phase === 'tune') return authored(stationId + '-adjust-' + run.index, spokenMeasurement(challenge.task), true, 'tune');
   if (run.phase === 'predict') {
     const clue = challenge.observation ? 'המדידה המסתורית. ' + challenge.observation + '. ' : '';
     // Every option is spoken in display order. Correctness and help text are unavailable to this line.
@@ -67,5 +67,5 @@ export function scienceVoice({ area, scene, book, notebookScene, overlay, lesson
     return authored(stationId + '-predict-' + run.index, spokenMeasurement(prompt), true, challenge.kind === 'mystery' ? 'mystery' : 'predict');
   }
   if (run.phase === 'result') return authored(stationId + '-explain-' + run.index, spokenMeasurement(challenge.why), true, 'result');
-  return line(run.phase, run.guided || run.phase === 'result');
+  return line(run.phase);
 }

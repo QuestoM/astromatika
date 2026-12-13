@@ -55,7 +55,7 @@ export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
   }
   function speak(id) {
     const {text,character} = narrations.get(id);
-    api.setNarration({id,text,speaker:character,auto:false});
+    api.setNarration({id,text,speaker:character});
   }
   function instrument(interactive) {
     const guide='<button type="button" class="ft-hint" data-ft="guide" aria-label="רמז מקפלר לדגם" aria-expanded="'+hintOpen+'">רמז מקפלר</button>';
@@ -171,8 +171,8 @@ export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
     observer=new ResizeObserver(()=>paintStory(canvas,lab,dial));
     observer.observe(canvas);
     updateInstrument();
-    if(instrumentView) api.setNarration({id:'five-field-'+gameId,speaker:'kepler',text:fieldHints[gameId],auto:false});
-    else if(screen==='clue') api.setNarration({id:p.id+'-move',speaker:'kepler',text:algebraHint(p)[0],exactOnly:true,auto:false});
+    if(instrumentView) api.setNarration({id:'five-field-'+gameId,speaker:'kepler',text:fieldHints[gameId]});
+    else if(screen==='clue') api.setNarration({id:p.id+'-move',speaker:'kepler',text:algebraHint(p)[0],exactOnly:true});
     else speak(screen==='brief' ? p.id+'-story' : screen==='done' ? p.id+'-why' : screen==='answer' ? 'five-transfer-solve' : p.id);
     fitKeyboard();
     if (focus) (instrumentView ? root.querySelector('#ft-dial') : root.querySelector('h1'))?.focus({preventScroll:true});

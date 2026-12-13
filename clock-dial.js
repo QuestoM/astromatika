@@ -90,7 +90,7 @@ export function mountClockDial(root, api) {
       '<footer class="cd-controls">' + controls() + '</footer></section>';
 
     const id = 'clock-dial-' + (clue ? phase : stop.id + '-' + phase);
-    api.setNarration?.({...clockDialVoices.find(line => line.id === id), auto: false});
+    api.setNarration?.({...clockDialVoices.find(line => line.id === id)});
     if (focus) {
       const control = root.querySelector('[data-dial="' + focus + '"]:not(:disabled)');
       if (control) control.setAttribute('aria-description', root.querySelector('.rq-dial').getAttribute('aria-label'));
