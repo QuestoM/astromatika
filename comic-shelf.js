@@ -1,0 +1,73 @@
+import nitza from './comic-nitza.js';
+import nitzaEcho from './comic-echo-nitza.js';
+import pip from './comic-pip.js';
+import pipEcho from './comic-echo-pip.js';
+import kepler from './comic-kepler.js';
+import keplerEcho from './comic-echo-kepler.js';
+import lyra from './comic-lyra.js';
+import lyraEcho from './comic-echo-lyra.js';
+import luma from './comic-luma.js';
+import lumaEcho from './comic-echo-luma.js';
+import roni from './comic-roni.js';
+import roniEcho from './comic-echo-roni.js';
+export const stories = {
+  nitza: {book:nitza, echo:nitzaEcho, name:'ניצה', tint:'#107272', prop:'גלגל השיניים של ניצה'},
+  pip: {book:pip, echo:pipEcho, name:'פיפ', tint:'#21558b', prop:'המטוס של פיפ'},
+  kepler: {book:kepler, echo:keplerEcho, name:'קפלר', tint:'#5b4482', prop:'מצפן הכוכבים של קפלר'},
+  lyra: {book:lyra, echo:lyraEcho, name:'לירה', tint:'#264d79', prop:'כוכב הלכת של לירה'},
+  roni: {book:roni, echo:roniEcho, name:'רוני', tint:'#79375e', prop:'הרדיו של רוני'},
+  luma: {book:luma, echo:lumaEcho, name:'לומה', tint:'#3e7457', prop:'שעון החול של לומה'},
+};
+export function routeFor(parts,days) {
+  if (!Object.hasOwn(stories,parts[0])) return {};
+  const [id,number='1']=parts;
+  const page=Number(number);
+  return {id,page,locked:!Number.isInteger(page) || String(page)!==number || page<1 || page>Math.min(50,days)};
+}
+export function nextRead(id,{days,choices}) {
+  let first, done=0;
+  const limit=Math.min(days.length,50);
+  for (let i=1;i<=limit;i++) {
+    if (choices[id+'-'+i]===undefined) first??=i;
+    else done++;
+  }
+  return {page:first || limit,done};
+}
+export function chapterEnd(id,n,{choices}) {
+  let count=0;
+  for (let i=n*5-4;i<=n*5;i++) {
+    const answer=choices[id+'-'+i];
+    if(answer!==0 && answer!==1) return null;
+    count+=answer;
+  }
+  const variant=count>=3?1:0;
+  return {variant,text:stories[id].echo[n-1][variant]};
+}
+// Link to the real map, so a story cannot bypass a locked experiment.
+const destinations={
+  trial:['#physics/map/trail','לניסויים של ניצה'],
+  sky:['#astronomy/map/trail','למצפה של לירה'],
+  math:['#five','לדרך ל־5 יחידות'],
+  cl:['#class-clock','לאתגרי השעון'],
+  measure:['#class-measure','למשחקי מדידה'],
+  words:['#english-vocabulary','לעיר האנגלית'],
+  radio:['#english-radio','להאזנה באנגלית'],
+  code:['#morse','לפצח מורס'],
+  typing:['#typing','לתא ההקלדה'],
+  think:['#logic','לחידות היגיון'],
+  numbers:['#times','ללוח הכפל'],
+  general:['#knowledge','לבית הסקרנות'],
+};
+const journeys={
+  nitza:'trial trial measure trial trial trial cl trial trial trial',
+  lyra:'sky sky sky trial trial sky sky code sky sky',
+  kepler:'think math math numbers math math math math sky general',
+  pip:'words words radio words numbers words radio radio words words',
+  roni:'code code typing trial code code typing code code code',
+  luma:'cl measure measure cl cl measure general trial cl cl',
+};
+export function experience(id,n) {return destinations[journeys[id].split(' ')[n-1]];}
+export function textRun(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/\d{1,2}:\d\d|(?:\d*x|\d+)(?:\s*[+=−-]\s*(?:\d*x|\d+))+|\d+x|[a-zA-Z]+(?: [a-zA-Z]+)*/g,m=>'<bdi dir="ltr">'+m+'</bdi>');
+}

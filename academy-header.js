@@ -244,6 +244,13 @@
       }
       if (globalThis.AstroCrew && ['home', 'log'].includes(context))
         actions.push(button('בדיחות וביקורי אורחים', 'crew-visits'));
+      if (context !== 'comics') {
+        let bookmark;
+        try { bookmark = JSON.parse(sessionStorage.getItem('mishchuk.bookmark')); } catch {}
+        const valid = bookmark && bookmark.scope === window.AstroAccounts?.scope() &&
+          /^#comics\/(nitza|kepler|lyra|pip|luma|roni)\/([1-9]|[1-4]\d|50)$/.test(bookmark.href);
+        actions.unshift(link(valid ? 'לחזור לעמוד בקומיקס' : 'ספריית הקומיקס', this.local + (valid ? bookmark.href : '#comics')));
+      }
       actions.push(link('יומן הכוכבים שלי', this.local + '#log/stars'));
       actions.push(button('ליווי קולי · הקראת כל מסך חדש', 'voice-follow'));
       this.menu.querySelector('h2').textContent = title;

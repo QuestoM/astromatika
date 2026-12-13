@@ -88,7 +88,7 @@ function gameLink({game, art, href, stops}, current) {
     '</small></a>';
 }
 
-export function mountFiveTrail(root, chapters, requested) {
+export function mountFiveTrail(root, chapters, requested, setNarration) {
   const stops = chapters.flatMap(chapter => chapter.stops);
   const home = stops.find(stop => stop.recommended);
   const completed = stops.filter(stop => stop.done).length;
@@ -130,6 +130,7 @@ export function mountFiveTrail(root, chapters, requested) {
 
   function describe(stop) {
     if (selected === stop) return;
+    const changedStop = selected !== undefined;
     selected = stop;
     index = chapters.findIndex(chapter => chapter.game === stop.game);
     const freshPage = Math.floor(index / pageSize);
@@ -164,6 +165,10 @@ export function mountFiveTrail(root, chapters, requested) {
     play.href = stop.href;
     play.setAttribute('aria-label', action + ' · ' + name + (stop.locked ? ' · לפתיחת תחנה ' + stop.number : ''));
     play.innerHTML = '<i aria-hidden="true" class="fr-play-icon"></i>' + action;
+    if (changedStop && road.isConnected && !document.querySelector('dialog[open]')) {
+      const cue = stop.mode === 'free' || stop.mode === 'transfer' ? stop.mode : stop.game.id + '-' + stop.level;
+      setNarration?.({id:'five-pin-' + cue, speaker:'kepler', text:question});
+    }
   }
   // Off-screen buttons must never receive keyboard focus. Arrow navigation
   // reveals the next chapter before focusing its selected stop.

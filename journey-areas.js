@@ -54,13 +54,13 @@ export function areaJourney({ area, subject, node, back, clue, lastId }) {
     const resume = status?.resume;
     const target = resume ? track.resumeHref?.(saved) || track.href : href;
     const progress = status?.done || resume ? status.label : '';
-    return {x,y,name,description,href,target,progress,idx:i,
+    return {x,y,name,description,href,target,progress,idx:i, cue:'map-pin-' + key + '-' + entry.id,
       track:entry.games && game.track, playing:resume && game.track === lastId,
       nextTrack: resume ? game.track : entry.games && game.track, resume};
   });
   const choice = stops.find(s=>s.playing) || stops.find(s=>s.resume) || stops[0];
   const markers = stops.map(stop => `<a class="st-card ja-pin" href="${stop.href}" ${stop.track ? 'data-track="'+stop.track+'"' : ''}
-    style="--x:${stop.x}%;--y:${stop.y}%" data-pin="${stop.idx}" aria-describedby="ja-note-${stop.idx}">
+    style="--x:${stop.x}%;--y:${stop.y}%" data-pin="${stop.idx}" data-pin-cue="${stop.cue}" aria-describedby="ja-note-${stop.idx}">
     <span aria-hidden="true">${stop.idx+1}</span><b>${stop.name}</b></a>`).join('');
   const cards = stops.map(stop => `<section class="ja-brief" data-brief="${stop.idx}">
     <small>${stop.progress || (branches && stop.idx < 2 ? 'לבחירת משחק' : 'תחנה ' + (stop.idx + 1) + ' מתוך ' + stops.length)}</small>
@@ -96,12 +96,46 @@ export function mountAreaJourney(view) {
       cards[i].hidden = i !== index;
     });
   }
+  // A pointer may already be above a pin when the map appears. Wait for
+  // movement inside it and a short dwell before changing the page reading.
+  let timer, hoverPin, pendingPin;
+  function cancelReading() {
+    clearTimeout(timer);
+    pendingPin = undefined;
+  }
+  function readAfter(index, delay) {
+    cancelReading();
+    const pin = pins[index];
+    pendingPin = pin;
+    timer = setTimeout(() => {
+      pendingPin = undefined;
+      if (!view.isConnected || document.hidden || document.querySelector('dialog[open]') || cards[index].hidden) return;
+      const voice = window.AstroVoice;
+      voice?.setNarration({id:pin.dataset.pinCue, speaker:voice.speakerFor(view.dataset.area),
+        text:cards[index].querySelector('p').textContent});
+    }, delay);
+  }
   preview(Number(view.dataset.default));
   pins.forEach((pin,i) => {
     pin.addEventListener('pointerenter',e => {
       if (e.pointerType === 'mouse' && !view.querySelector('.ja-play:focus-visible')) preview(i);
     });
-    pin.addEventListener('focus',() => preview(i));
+    pin.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' || hoverPin === pin || view.querySelector('.ja-play:focus-visible')) return;
+      hoverPin = pin;
+      readAfter(i, 450);
+    });
+    pin.addEventListener('pointerleave', () => {
+      if (hoverPin === pin) hoverPin = undefined;
+      if (pendingPin === pin && document.activeElement !== pin) cancelReading();
+    });
+    pin.addEventListener('focus', () => {
+      preview(i);
+      readAfter(i, 160);
+    });
+    pin.addEventListener('blur', () => {
+      if (pendingPin === pin) cancelReading();
+    });
     pin.addEventListener('keydown',event => {
       const step = {ArrowLeft:1,ArrowDown:1,ArrowRight:-1,ArrowUp:-1}[event.key];
       if (!step || event.metaKey || event.altKey || event.ctrlKey) return;
@@ -109,4 +143,5 @@ export function mountAreaJourney(view) {
       pins[(i + step + pins.length) % pins.length].focus();
     });
   });
+  return cancelReading;
 }

@@ -10,7 +10,7 @@
     location.origin === CLOUD ||
     (['localhost', '127.0.0.1'].includes(location.hostname) &&
       window.__astroLocalAccounts === true);
-  const domains = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times'];
+  const domains = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times', 'comics'];
   const gated = document.documentElement.hasAttribute('data-academy-entry');
   let verifiedId = null;
   let checkingSession = onCloud;
@@ -298,7 +298,7 @@
   }
   let mergeModule;
   const merger = () =>
-    (mergeModule ??= import('./progress-merge.js?v=10').catch((err) => {
+    (mergeModule ??= import('./progress-merge.js?v=11').catch((err) => {
       mergeModule = null;
       throw err;
     }));
@@ -446,7 +446,7 @@
   }
   const guestSnapshot = () =>
     Object.fromEntries(
-      keys.map((k) => [k, json(read(k, {}))]).filter(([, v]) => Object.keys(v).length),
+      keys.filter(k => k !== keyFor('comics')).map((k) => [k, json(read(k, {}))]).filter(([, v]) => Object.keys(v).length),
     );
   function transferredGuest() {
     try {
@@ -458,7 +458,7 @@
   const stagedGuest = () => transferredGuest() ?? guestSnapshot();
   const hasGameData = (g) =>
     Object.keys(g).some(
-      (k) => allowed.has(k) && k !== keyFor('station') && Object.keys(json(g[k])).length > 0,
+      (k) => allowed.has(k) && k !== keyFor('station') && k !== keyFor('comics') && Object.keys(json(g[k])).length > 0,
     );
   function clearArrival() {
     try {
@@ -670,6 +670,8 @@
     status,
     canPlay,
     readyToPlay,
+    // Remote receipts remain valid when another device's calendar runs behind.
+    confirmedProgress: key => canPlay() && allowed.has(key) ? json(envelope(user.id, key).base) : null,
     load,
     save,
     available: () => durable,

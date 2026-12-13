@@ -85,6 +85,17 @@ export async function checkKnowledge(browser, base, device = {}) {
   const choice = n => room.locator('[data-kn=answer][data-n="' + n + '"]');
   const pageTurn = dir => room.locator('[data-kn-page="' + dir + '"]');
   const raw = () => page.evaluate(key => window.AstroAccounts.load(key), knowledgeKey);
+  async function withCheckpointLockHeld(actWhileLocked) {
+    await page.evaluate(key => new Promise(ready => {
+      navigator.locks.request(key + ':' + AstroAccounts.scope(), () =>
+        new Promise(release => { window.releaseTimelineTestWrite = release; ready(); }));
+    }), knowledgeKey);
+    try {
+      await actWhileLocked();
+    } finally {
+      await page.evaluate(() => window.releaseTimelineTestWrite());
+    }
+  }
   async function press(el) {
     if (touch) await el.tap();
     else await el.press('Enter');
@@ -279,13 +290,16 @@ export async function checkKnowledge(browser, base, device = {}) {
     assert.ok(await room.locator('.kn-feedback[role=status]').innerText());
     assert.ok(!(await raw()).proofs[longTime.id]);
     await bothSizes('wrong timeline order ' + longTime.id);
-    await act(choice(0));
-    await act(control('hub'));
-    assert.equal(await room.locator('.kn-cover').getAttribute('data-cover-id'),longTime.id);
-    assert.equal(await room.locator('#kn-cover-title').innerText(),longTime.title);
-    await act(control('resume'));
-    await stage('order');
-    assert.ok(await choice(0).isDisabled(),'the bookmark restores the unfinished investigation with its first placement');
+    await withCheckpointLockHeld(async () => {
+      await act(choice(0));
+      assert.deepEqual((await raw()).checkpoint.value.picks, [], 'the placement is still queued');
+      await act(control('hub'));
+      assert.equal(await room.locator('.kn-cover').getAttribute('data-cover-id'),longTime.id);
+      assert.equal(await room.locator('#kn-cover-title').innerText(),longTime.title);
+      await act(control('resume'));
+      await stage('order');
+      assert.ok(await choice(0).isDisabled(),'the bookmark restores the first placement before its write finishes');
+    });
     await act(control('clue'));
     await stage('clue');
     await page.reload();
@@ -297,19 +311,13 @@ export async function checkKnowledge(browser, base, device = {}) {
     assert.equal(await choice(0).getAttribute('data-kn-position'),'1');
     // A second tab can hold this account's write lock. The next two real
     // choices must still be accepted while neither checkpoint can be saved.
-    await page.evaluate(key=>new Promise(ready=>{
-      navigator.locks.request(key+':'+AstroAccounts.scope(),()=>
-        new Promise(release=>{window.releaseTimelineTestWrite=release;ready();}));
-    }),knowledgeKey);
-    try {
+    await withCheckpointLockHeld(async () => {
       for (const n of [1,2]) {
         await revealChoicePage(choice(n));
         await press(choice(n));
       }
       assert.ok(!(await raw()).proofs[longTime.id]);
-    } finally {
-      await page.evaluate(()=>window.releaseTimelineTestWrite());
-    }
+    });
     await stage('finish');
     assert.deepEqual((await raw()).proofs[longTime.id], ['timeline']);
     const trailToggle = control('view-trail');

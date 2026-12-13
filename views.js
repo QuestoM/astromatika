@@ -132,6 +132,7 @@ export function home() {
   const lastId = load(lastKey).track, selected = lastWorld(lastId) || areas[0];
   const more = '<nav class="st-map-links" aria-label="עוד דרכים לשחק">' +
     '<a class="st-knowledge-link" href="#knowledge">' + icon('book') + 'בית הסקרנות</a>' +
+    '<a class="comic-ticket" href="#comics" aria-label="קומיקס יומי"><svg viewBox="0 0 28 20" width="24" height="18" aria-hidden="true"><path fill="#fffdf2" stroke="currentColor" stroke-width="2" d="M14 5Q10 1 2 2v14q8-1 12 2 4-3 12-2V2Q18 1 14 5v13Z"/><path fill="currentColor" d="M6 5l6 1-4 3 3 1-5 3 1-3-3-1Z"/></svg>קומיקס<span> יומי</span></a>' +
     '<button type="button" popovertarget="st-more-routes">עוד באקדמיה <span aria-hidden="true">⋯</span></button>' +
     '<div id="st-more-routes" class="st-route-popover" popover="auto" role="navigation" aria-label="עוד באקדמיה">' +
     '<header><strong>עוד באקדמיה</strong><button type="button" popovertarget="st-more-routes" popovertargetaction="hide" aria-label="סגירה">×</button></header>' +

@@ -1,0 +1,15 @@
+/* Let the whole illustration be the same pointer target as a painted panel. */
+.cb-diagram {
+  aspect-ratio: 5/3;
+  isolation: isolate;
+  overflow: hidden;
+}
+.cb-diagram * { pointer-events: none; }
+.cb-diagram text {
+  font: 850 25px system-ui,sans-serif;
+  direction: ltr;
+  fill: #451f21;
+  text-anchor: middle;
+}
+.cb-diagram .cb-signal-letter { fill: #ffe9ab; }
+.cb-diagram .cb-measure { fill: #172131; }

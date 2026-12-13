@@ -126,7 +126,7 @@ async function render() {
     speaker: guide?.speaker || voice.speakerFor(areaId),
     guideId,
     text: area?.subject ? [area.node.title, area.node.description].filter(Boolean).join('. ') : guide?.text,
-    auto: !track,
+    auto: !track && id !== 'comics',
   });
   main.removeAttribute('aria-busy');
   if (track && window.AstroAccounts?.status().restoring) {
@@ -188,6 +188,18 @@ async function render() {
         '<div class="st-loading"><h2>המשחק לא נטען</h2><p>בדקי את החיבור ונסי שוב.</p><button type="button" data-retry>טעינה מחדש</button></div>';
     }
     main.removeAttribute('aria-busy');
+  } else if (id === 'comics') {
+    main.setAttribute('aria-busy','true');
+    try {
+      const [{ mountComics }] = await Promise.all([import('./comic-room.js'),styleFor('comic'),styleFor('comic-lab')]);
+      if (serial !== generation) return;
+      dispose = mountComics(main, hash.split('/').slice(1));
+    } catch (error) {
+      if (serial !== generation) return;
+      console.error('Could not load comics', error);
+      main.innerHTML = '<div class="st-loading"><h1>הספרייה לא נטענה</h1><button data-retry>לנסות שוב</button><a href="#home">למפה</a></div>';
+    }
+    main.removeAttribute('aria-busy');
   } else if (atlasRoute) {
     main.setAttribute('aria-busy', 'true');
     try {
@@ -207,7 +219,7 @@ async function render() {
   else
     main.innerHTML =
       '<div class="st-empty"><h1>הכתובת הזאת לא נמצאה במפה</h1><a href="#home">בחזרה למפת האקדמיה</a></div>';
-  if (!track) {
+  if (!track && id !== 'comics') {
     const passportId = main.querySelector('[data-passport-voice]')?.dataset.passportVoice;
     if (passportId) {
       if (passportId === 'academy-stars') document.title = 'משחוק · יומן הכוכבים שלי';
@@ -282,6 +294,10 @@ window.addEventListener('academy-account-checkpoint', () => {
   }
 });
 window.addEventListener('academy-progress-updated', (e) => {
+  if (current.split('/')[0] === 'comics') {
+    if (e.detail.keys.includes('astromatika.comics.v1')) dispose?.refreshProgress?.();
+    return;
+  }
   const active = tracks[current.split('/')[0]];
   if (!active) {
     if (e.detail.keys.every(k => k === secretKey) && !['home', 'map', 'content', 'passport', 'passport/pocket', 'log', 'log/stars'].includes(current)) return;
