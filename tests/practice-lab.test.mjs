@@ -21,6 +21,10 @@ test('the optional workshop models use the solved data and always have a reachab
       const lab=practiceLab(item,q);
       if(!lab) continue;
       models.set(item.skill,1+(models.get(item.skill)||0));
+      if(item.skill==='a-meet'){
+        assert.equal(lab.at(1).amount,['שנייה אחת','סיבוב אחד','דקה אחת','שבוע אחד','דקה אחת','סבב אחד'][context]);
+        assert.equal(lab.at(2).amount,'2 '+q.unit);
+      }
       const original=JSON.stringify(q);
       assert.ok(lab.min<=lab.start && lab.start<=lab.max);
       assert.notEqual(lab.min,lab.max);

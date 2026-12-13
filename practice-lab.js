@@ -13,6 +13,7 @@ export function practiceLab({skill,context,variant},q) {
   if (skill==='a-meet') {
     const {lead,slow,fast}=q.lab;
     const max=q.answer+2;
+    const one={שניות:'שנייה אחת',סיבובים:'סיבוב אחד',דקות:'דקה אחת',שבועות:'שבוע אחד',סבבים:'סבב אחד'};
     const [top,bottom,name]=[
       ['נועה','את','מרחק'],['גילי','את','קלפים'],['מכל א','מכל ב','כמות המים'],
       ['שירה','את','חיסכון'],['מדפסת א','מדפסת ב','דפים'],['כחולים','אדומים','נקודות'],
@@ -28,7 +29,7 @@ export function practiceLab({skill,context,variant},q) {
             rect(left+offset*scale-2,y-10,4,20,color,2)+
             `<circle cx="${x}" cy="${y}" r="9" stroke="#fff" stroke-width="2" fill="${color}"/>`+badge(296,y,n,color);
         }
-        return {ok:a===b, amount:t+' '+q.unit,
+        return {ok:a===b, amount:t===1?one[q.unit]:t+' '+q.unit,
           art:lane(35,a,honey,lead)+lane(80,b,mint,0)+(a===b?line(left+a*scale,43,left+b*scale,72,pale,2):'')+
             text(140,17,lead+' + '+slow+'x',honey)+text(140,109,fast+'x',mint)+
             text(279,15,top,honey,13)+text(279,109,bottom,mint,13),
