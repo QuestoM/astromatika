@@ -174,6 +174,30 @@
   border-inline-start: 3px solid #967130;
   padding-inline-start: .6em;
 }
+.sc-sheet .sc-response,
+.sc-sheet .sc-evidence {
+  padding: .22em .6em;
+  border-radius: .45em;
+  border-inline-start: .22em solid #267769;
+  color: #164e46;
+  background: #e0f3e9;
+}
+.sc-sheet .sc-response strong { margin-inline-end: .24em; }
+.sc-sheet .sc-response + .sc-response { margin-top: .24em; }
+.sc-sheet .sc-evidence {
+  border-color: #56668a;
+  background: #e9edf8;
+  color: #2a385d;
+}
+.sc-sheet .sc-chosen,
+.sc-app .sc-actions button[data-missed] {
+  background: #ffedd5;
+  color: #723815;
+  border-color: #c57736;
+  opacity: 1;
+}
+.sc-app .sc-actions button[data-missed]::before { content: '↺ '; }
+.sc-app[data-phase='result'] .sc-sheet > * + * { margin-top: .45em; }
 .sc-app .sc-enlarge {
   position: absolute;
   top: 5px;

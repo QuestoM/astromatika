@@ -61,6 +61,21 @@ export async function checkFiveRoad(browser, base, profile = {}) {
     await stage('model');
     const d=await waitForDraft(key,'model',index);
     const model=makeFiveProblem('balance',level,d.seeds[index]), algebra=fiveAlgebra(model);
+    const retry=mode==='practice' && index===0;
+    async function checkRetry(observed) {
+      await page.locator('[data-five-verdict="retry"]').waitFor();
+      const evidence=page.locator('.fl-observation');
+      assert.ok((await evidence.innerText()).includes(observed));
+      const action=page.locator('[data-five-act="close-help"]');
+      const usable=await action.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
+      assert.equal(usable,true);
+      await activate(action);
+    }
+    if(retry){
+      const reading=await page.locator('[data-five-reading]').innerText();
+      await act('check');
+      await checkRetry(reading);
+    }
     for (const ctrl of model.controls) {
       const slider=page.locator('[data-five-knob="'+ctrl.key+'"]');
       const target=model.solution[ctrl.key];
@@ -71,6 +86,7 @@ export async function checkFiveRoad(browser, base, profile = {}) {
       assert.equal(await slider.inputValue(),String(target));
     }
     await act('check'); await stage('equation');
+    assert.match(await page.locator('[data-five-verdict=correct]').innerText(),/הדגם נכון/);
     if (reload) {
       await waitForDraft(key,'equation',index);
       await page.goto(base+'#five');
@@ -78,14 +94,30 @@ export async function checkFiveRoad(browser, base, profile = {}) {
       await stage('equation');
       assert.equal((await waitForDraft(key,'equation',index)).attemptId,d.attemptId);
     }
+    if(retry){
+      await activate(page.getByRole('button',{name:algebra.equations[1],exact:true}));
+      await checkRetry(algebra.equations[1]);
+    }
     await activate(page.getByRole('button',{name:algebra.equations[0],exact:true}));
     await stage('operation');
+    assert.match(await page.locator('[data-five-verdict=correct]').innerText(),/המשוואה נכונה/);
+    if(retry){
+      await activate(page.getByRole('button',{name:algebra.actions[1],exact:true}));
+      await checkRetry(algebra.actions[1]);
+    }
     await activate(page.getByRole('button',{name:algebra.actions[0],exact:true}));
     await stage('value');
+    if(retry){
+      await page.locator('[data-five-answer]').fill('0');
+      await act('answer');
+      assert.match(await page.locator('.fl-help .fl-note p').innerText(),/באגף השמאלי.*בימני/);
+      await checkRetry('0');
+    }
     await page.locator('[data-five-answer]').fill(String(algebra.target));
     if(profile.hasTouch && mode==='placement' && index===0) await checkAnswerKeyboard(algebra);
     await act('answer');
     await stage('proof');
+    assert.equal(await page.locator('[data-five-verdict=correct]').innerText(),'התשובה נכונה');
     await act('next');
   }
   try {

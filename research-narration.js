@@ -29,8 +29,13 @@ export function narrateResearch(root, mode, view, phase, itemId) {
   const title = root.querySelector('.rq-document h2, .rq-launch h2, .rq-head h1');
   if (title) parts.push(title.textContent);
   const template = root.querySelector('.rq-reader template');
-  if (template)
-    for (const block of template.content.children) parts.push(block.getAttribute('aria-label') || block.textContent);
+  if (template) {
+    for (const block of template.content.children) {
+      const caption = block.querySelector('.rq-caption');
+      const phrase = caption ? caption.textContent + '. ' + block.textContent.slice(caption.textContent.length).trim() : block.textContent;
+      parts.push(block.getAttribute('aria-label') || phrase);
+    }
+  }
   const choices = root.querySelectorAll('.rq-choice');
   for (const button of choices) {
     const text = button.querySelector('span')?.textContent.replaceAll('←', ', ואז ');
@@ -38,7 +43,7 @@ export function narrateResearch(root, mode, view, phase, itemId) {
   }
   if (phase === 'choose') parts.push('אפשר לבדוק את הרעיון, לנסות אותו במקרה חדש, או לחזור לסיבוב.');
   if (view === 'result' && !phase) parts.push(root.querySelector('.rq-launch p')?.textContent);
-  const text = parts.filter(Boolean).join('. ').replace(/\.\s*\./g, '.').trim();
+  const text = parts.filter(Boolean).join('. ').replace(/([.!?])\s*\./g, '$1').trim();
   const hash = Array.from(text).reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 0);
   return { id: ['research', mode, itemId || view, phase || view, hash.toString(36)].join('/'),
     speaker: welcome?.speaker || 'kepler', guideId: 'research-' + mode + '-welcome', text };

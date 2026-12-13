@@ -57,7 +57,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    const version = {research:9, science:20, times:9, vocabulary:12, knowledge:13, 'five-road':14, typing:9, morse:9}[id] || 8;
+    const version = {research:10, science:21, times:9, vocabulary:12, knowledge:14, 'five-road':15, typing:9, morse:9}[id] || 8;
     link.href = './' + id + '.css?v=' + version;
     styles.set(id, ready);
     document.head.append(link);

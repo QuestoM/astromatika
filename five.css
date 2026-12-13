@@ -83,6 +83,10 @@
 }
 .fl-note {display:grid;gap:4px;min-width:0;}
 .fl-note>span {color:#76567e;}
+.fl-note [data-five-verdict=correct] {color:#225e4d;font-weight:750;}
+.fl-note [data-five-verdict=retry] {color:#813e2e;}
+.fl-observation {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px;margin-block:3px;padding:5px 9px;background:#f1e9dd;border-inline-start:3px solid #936e4e;font-size:clamp(14px,1.9cqw,19px);}
+.fl-note p strong {color:#4c5364;font-size:.87em;}
 .fl-note h2 {font-size:clamp(19px,min(3.6cqw,5.5cqh),34px);line-height:1.16;letter-spacing:-.035em;}
 .fl-note p,.fl-proof>p {font-size:clamp(14px,min(2cqw,3.3cqh),20px);line-height:1.4;}
 .fl-expression {

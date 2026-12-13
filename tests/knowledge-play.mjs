@@ -265,6 +265,8 @@ export async function checkKnowledge(browser, base, device = {}) {
     await act(control('quiz'));
     await act(choice((firstFact.correct + 1) % firstFact.answers.length));
     await stage('learn');
+    assert.ok((await reading('.kn-compared')).includes(firstFact.answers[(firstFact.correct+1)%firstFact.answers.length]));
+    assert.ok((await reading('.kn-result-answer')).includes(firstFact.answers[firstFact.correct]));
     assert.equal(await reading('.kn-passage p'), firstFact.why);
     assert.equal((await raw()).solved.length, 0, 'reading the solution earns no independent-answer credit');
     await act(control('next')); // The one-card shelf cycles back to its cover.
@@ -344,13 +346,18 @@ export async function checkKnowledge(browser, base, device = {}) {
     await act(choice(longCase.correct));
     await stage('interpret');
     await matchesSpokenOptions(longCase.id + '-interpret');
-    assert.equal(await reading('.kn-passage p'), longCase.observation);
+    assert.equal(await reading('.kn-evidence p'), '״'+longCase.observation+'״');
+    assert.match(await reading('.kn-test-receipt'),/בחרת בדיקה מתאימה/);
+    assert.equal(await reading('.kn-passage h1'),'מה אפשר להסיק ממה שראינו?');
     await act(choice(1));
     assert.ok(!(await raw()).proofs[longCase.id]);
+    assert.equal(await room.locator('.kn-feedback').getAttribute('data-tone'),'retry');
+    const specificHint = await room.locator('.kn-feedback').innerText();
     await bothSizes('inference feedback ' + longCase.id);
     await page.reload();
     await stage('interpret');
     assert.ok(await choice(1).isDisabled(), 'a rejected inference remains marked after refresh');
+    assert.equal(await room.locator('.kn-feedback').innerText(),specificHint);
     await act(choice(0));
     await stage('finish');
     assert.deepEqual((await raw()).proofs[longCase.id], ['case']);
@@ -358,6 +365,28 @@ export async function checkKnowledge(browser, base, device = {}) {
     const journal = page.locator('.as-journal');
     await journal.waitFor();
     assert.equal(await journal.getAttribute('data-star-total'), '9', 'one exploration, one solution and two different proofs');
+
+    // A common portrait phone should keep the actual experimental evidence
+    // and both claims together. Cloning a painted canvas can silently erase it.
+    await page.setViewportSize({width:390, height:844});
+    const shade = cases.find(item=>item.id === 'case-shade');
+    await page.goto(base + '#knowledge/case/' + shade.id);
+    await stage('investigate');
+    await act(choice(shade.correct));
+    await stage('interpret');
+    await readable(room, 'shaded plants · on-page evidence');
+    const sample = room.locator('.kn-specimen:not([hidden]) kn-trail-drawing[data-subject="shade"][data-frame="1"] canvas');
+    await sample.waitFor();
+    assert.ok(await sample.evaluate(c => {
+      const pixels = c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      return new Set(new Uint32Array(pixels.buffer)).size > 6;
+    }), 'the evidence drawing has been painted');
+    assert.equal(await room.locator('blockquote.kn-evidence p').innerText(),'״'+shade.observation+'״');
+    assert.equal(await room.locator('.kn-answer:visible').count(),2);
+    await act(choice(1));
+    await readable(room, 'shaded plants · rejected conclusion');
+    assert.equal(await room.locator('blockquote.kn-evidence p').innerText(),'״'+shade.observation+'״');
+    assert.equal(await room.locator('.kn-feedback').getAttribute('data-tone'),'retry');
 
     // Dedicated long-layout checks are independent of the scored journey above.
     await goCard(quizFact);

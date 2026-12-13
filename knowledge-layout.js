@@ -42,6 +42,8 @@ export function createKnowledgeLayout() {
     const wasPaged = !pager.hidden;
     if (wasPaged) passage.replaceChildren(...source.map(block => block.cloneNode(true)));
     const paper = windowBox.parentElement;
+    const specimen = paper.querySelector('.kn-specimen');
+    if (specimen) specimen.hidden = true;
     const style = getComputedStyle(paper);
     const gap = parseFloat(style.rowGap) || 0;
     const siblings = [...paper.children].filter(child => child !== windowBox && child !== pager && child.getClientRects().length);
@@ -102,6 +104,11 @@ export function createKnowledgeLayout() {
       pager.hidden = true;
       index = 0;
       pages = [];
+      if (specimen && room.clientWidth <= 650 && window.innerHeight >= 610) {
+        const space = available - passage.getBoundingClientRect().height - gap - 3;
+        specimen.hidden = false;
+        if (specimen.getBoundingClientRect().height > space) specimen.hidden = true;
+      }
     }
     geometry = dimensions();
     if (restore && !active.isConnected) {
