@@ -36,6 +36,16 @@ const remember = (page, id) => page.evaluate(async id =>
   (await import('./secret-progress.js')).rememberSecret(id), id);
 const discoveries = page => page.evaluate(async () =>
   [...(await import('./secret-progress.js')).loadFound()].sort());
+const club = (page, actions = []) => page.evaluate(async actions => {
+  const {levelState,updateLevel} = await import('./mind-progress.js');
+  const {academyStars} = await import('./academy-stars.js');
+  for (const action of actions) {
+    const {seed} = levelState('fold',1);
+    await updateLevel('fold',1,action,seed,'fold-' + seed);
+  }
+  return {fold:levelState('fold',1), turn:levelState('turn',12),
+    stars:academyStars(AstroAccounts.load).areas.find(a=>a.id==='mind').stars};
+}, actions);
 const dialogue = (page, lang, id, panel) => page.evaluate(async ([lang, id, panel]) => {
   const {getBookmark, markPage, togglePhrase} = await import('./dialogue-progress.js');
   if (panel) {
@@ -84,6 +94,7 @@ try {
   await a.evaluate(id=>{
     const seed=(key,doc)=>localStorage.setItem('astromatika.'+key+'.v1',JSON.stringify(doc));
     seed('secrets',{found:['first-discovery']});
+    seed('mind',{slots:{'turn/12':{seed:2,at:1,assisted:true,solved:false,proofs:[]}}});
     seed('knowledge',{explored:['first-fact'],marks:{'first-fact':{at:1,on:true}}});
     seed('dialogue', {books: {
       'it-midnight': {page: 5, at: 1, seen: [5], marks: {}},
@@ -92,12 +103,17 @@ try {
     seed('five',{slots:{'linear/0/practice':{id,at:1,rev:1,draft:{index:1,settings:{position:5}}}}});
   }, sharedFive);
   assert.equal(await a.evaluate(() => AstroAccounts.hasGuest()), true);
+  assert.equal((await club(a,['enter','demo'])).fold.demo,true,'a guest cannot play');
   assert.deepEqual(await dialogue(a, 'it', 'midnight', 12), {page: 1, seen: [], saved: []});
   assert.deepEqual(await dialogue(a, 'en', 'radio', 47), {page: 1, seen: [], saved: []});
   await a.evaluate(([n, p]) => AstroAccounts.authenticate('register', n, p, true), credentials);
   await b.evaluate(([n, p]) => AstroAccounts.authenticate('login', n, p, false), credentials);
   for(const p of [a,b]) { await p.reload(); await p.waitForFunction(()=>AstroAccounts.readyToPlay()); }
   assert.deepEqual(await discoveries(b), ['first-discovery']);
+  assert.equal((await club(b)).turn.assisted,true,'the optional guest import kept the hint');
+  const guided = await club(a,['enter','demo','correct','next']);
+  assert.equal(guided.fold.hits,0,'copied examples earn no star');
+  assert.equal(guided.fold.seed,2);
   assert.deepEqual(await dialogue(b, 'it', 'midnight'), {page: 5, seen: [5], saved: []});
   assert.deepEqual(await dialogue(b, 'en', 'radio'), {page: 48, seen: [48], saved: [48]});
   await b.goto(fixture.base + '/math.html');
@@ -141,6 +157,7 @@ try {
   await b.waitForFunction(() => AstroAccounts.canPlay());
   await dialogue(a, 'it', 'midnight');
   await a.context().setOffline(true);
+  assert.equal((await club(a,['correct'])).fold.hits,1);
   await dialogue(a, 'it', 'midnight', 18);
   await dialogue(a, 'en', 'radio', 24);
   await dialogue(a, 'it', 'balloon', 48);
@@ -154,6 +171,9 @@ try {
   await a.evaluate(() => AstroAccounts.sync().catch(() => {}));
   assert.equal(await a.evaluate(() => AstroAccounts.status().sync), 'offline');
   await dialogue(b, 'it', 'midnight', 2);
+  // Both devices worked on seed 2. Device A solved it independently.
+  // B requested help but solved seed 3 independently after that.
+  assert.equal((await club(b,['hint','correct','next','correct'])).fold.hits,1);
   await dialogue(b, 'en', 'radio', 48); // Remove the imported favorite while A still has it.
   await dialogue(b, 'it', 'radio', 47);
   await dialogue(b, 'en', 'balloon', 19);
@@ -180,6 +200,11 @@ try {
     await page.waitForFunction(() => AstroAccounts.status().sync === 'saved');
     const doc = await page.evaluate((key) => AstroAccounts.load(key), key);
     assert.deepEqual(await discoveries(page), ['first-discovery', 'math-discovery', 'offline-discovery']);
+    const joined = await club(page);
+    assert.equal(joined.stars,1,'independent proofs on two devices give a single level star');
+    assert.equal(joined.fold.hits,2);
+    assert.equal(joined.fold.seed,3);
+    assert.equal(joined.fold.solved,true);
     assert.deepEqual(await dialogue(page, 'it', 'midnight'), {page: 2, seen: [2, 5, 18], saved: [2, 18]});
     assert.deepEqual(await dialogue(page, 'en', 'radio'), {page: 48, seen: [24, 48], saved: [24]});
     assert.deepEqual(await dialogue(page, 'it', 'radio'), {page: 47, seen: [47], saved: [47]});

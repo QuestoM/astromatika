@@ -39,7 +39,7 @@ test('a legitimate resume follows the latest played game without exposing privat
   const math = worlds.flatMap((w) => w.games).find((g) => g.id === 'math');
   assert.deepEqual(
     [math.done, math.total, math.resume, math.href],
-    [1, 24, true, './math.html?mode=resume']
+    [1, 48, true, './math.html?mode=resume']
   );
   const markup = flightAtlas(areas, entries, 'morse');
   assert.doesNotMatch(markup, /account-private-fixture|hiddenTestMarker/);

@@ -4,6 +4,7 @@ import { progressObject as obj, progressKeys as keys, copyProgress as copy, prog
 import { reviewDue, wordCounts } from './vocabulary-engine.js';
 import { mergeComicProgress } from './comic-progress.js';
 import { mergeDialogueProgress } from './dialogue-progress.js';
+import { mergeMind } from './mind-progress.js';
 import { mergeTimesProgress } from './times-progress.js';
 import { mergeFive } from './five-progress.js';
 import { mergeKnowledge } from './knowledge-progress.js';
@@ -12,7 +13,7 @@ import { bestCorrect } from './research-score.js';
 import { foundationPhases } from './morse-intro.js';
 import { lessonPhases } from './science-engine.js?v=5';
 
-const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times', 'comics', 'dialogue'];
+const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times', 'comics', 'dialogue', 'mind'];
 export const PROGRESS_KEYS = Object.freeze(domainNames.map((name) => 'astromatika.' + name + '.v1'));
 const list = (v) => (Array.isArray(v) ? v : []);
 const n = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
@@ -109,7 +110,7 @@ function mergeMath(b, l, r, guest) {
   const levels = new Set();
   for (const s of [l, r]) {
     const successful = Object.keys(obj(s.completed)).filter(
-      (k) => /^[0-3]-[0-2](?:-field)?$/.test(k) && s.completed[k] === true,
+      (k) => /^[0-3]-[0-5](?:-field)?$/.test(k) && s.completed[k] === true,
     );
     if (covered.has(undefined) || n(s.xp) < successful.length * 50 || n(s.missions) < successful.length)
       continue;
@@ -131,7 +132,7 @@ function mergeMath(b, l, r, guest) {
       .sort()
       .at(-1) || '';
   for (const a of Object.values(awards)) {
-    if (a.mode === 'practice' && /^[0-3]-[0-2](?:-field)?$/.test(a.levelKey)) out.completed[a.levelKey] = true;
+    if (a.mode === 'practice' && /^[0-3]-[0-5](?:-field)?$/.test(a.levelKey)) out.completed[a.levelKey] = true;
     if (a.mode === 'daily' && typeof a.day === 'string' && a.day > out.dailyDate) out.dailyDate = a.day;
   }
   out.drafts = maps(b.drafts, l.drafts, r.drafts, (bv, lv, rv, k) => {
@@ -747,6 +748,7 @@ function mergeKey(key, base, local, remote, guest) {
     return mergeComicProgress(b, l, r);
   }
   if (domainNames[index] === 'dialogue') return mergeDialogueProgress(b, l, r);
+  if (domainNames[index] === 'mind') return mergeMind(b, l, r);
   // Normalize compact time evidence even on the first one-sided legacy import.
   if (domainNames[index] === 'times') return mergeTimesProgress(b, l, r);
   if (domainNames[index] === 'five' && [b,l,r].some(doc => Object.hasOwn(doc,'practice')))

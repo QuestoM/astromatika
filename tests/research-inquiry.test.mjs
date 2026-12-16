@@ -62,7 +62,7 @@ test('each recording matches its displayed answers by position, including Englis
 test('visible clues entail a unique ordering or elimination answer', async () => {
   const { items } = await research.logic.load();
   const permutations = arr => arr.length ? arr.flatMap(x => permutations(arr.filter(y => x !== y)).map(rest => [x,...rest])) : [[]];
-  for (const q of items.filter(q => q.family !== 'rule')) {
+  for (const q of items.filter(q => ['order','eliminate'].includes(q.family))) {
     const [a,b,c,d] = q.choices;
     const mentioned = pair => q.context.includes(pair);
     if (q.family === 'eliminate') {
@@ -98,7 +98,7 @@ test('stable post-answer recordings share only identical explanations in the sam
     const bank = await station.load();
     for (const item of bank.items) {
       const q = { ...item, domain }, clip = recordedExplanation(q);
-      if (!recordable) { assert.equal(clip, null); continue; }
+      if (!recordable && !q.instruction) { assert.equal(clip, null); continue; }
       assert.equal(clip.text, q.explanation.trim());
       assert.notEqual(recordedQuestion(q).id, clip.id);
       assert.deepEqual(recordedExplanation({ ...q, correct: false, choice: 1 }), clip);

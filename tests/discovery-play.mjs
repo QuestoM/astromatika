@@ -99,6 +99,12 @@ async function courses(page, base, touch, landscape) {
   if (await panel.locator('details.ap-example[open]').isVisible()) {
     await activate(panel.locator('.ap-example summary'), touch);
   }
+  await activate(panel.locator('[data-band="1"]'), touch);
+  assert.deepEqual(await stages.evaluateAll(levels => levels.map(level => level.dataset.level)), ['3','4','5']);
+  await activate(panel.locator('.ap-example summary'), touch);
+  await activate(panel.locator('[data-demo="5"]'), touch);
+  assert.ok((await example.innerText()).includes('62'));
+  await activate(panel.locator('.ap-example summary'), touch);
   if (landscape) {
     const portrait = page.viewportSize();
     await page.setViewportSize(landscape);
@@ -120,13 +126,14 @@ async function courses(page, base, touch, landscape) {
     await page.keyboard.press('Space');
   }
   await activate(chapters, touch);
+  await activate(panel.locator('[data-band="1"]'), touch);
   await activate(stages.last(), touch);
   const choice = page.locator('.flight-dialog [data-choice="1"]');
   await activate(choice, touch);
   await page.goto(base + 'math.html?world=1');
   await checkBoth();
   assert.ok(await radio('field').isChecked(), 'remember the route with the latest draft');
-  assert.equal(await panel.locator('[data-recommended]').getAttribute('data-level'), '2', 'continue the chosen advanced stage');
+  assert.equal(await panel.locator('[data-recommended]').getAttribute('data-level'), '5', 'continue the chosen advanced stage');
   await activate(panel.locator('[data-recommended]'), touch);
   assert.equal(await choice.getAttribute('aria-pressed'), 'true', 'resume the right stage and selected answer');
 }

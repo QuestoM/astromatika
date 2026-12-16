@@ -26,8 +26,10 @@ export async function performances(type, ids) {
     const names = ids.length ? ids : library.filter(b=>type==='hot'||b.mode==='mixed').map(b=>b.id);
     for(const id of names) {
       const book = type==='mix' ? (await import('../dialogue-'+id+'.js')).default : null;
-      const scenes = book ? book.pages : actors[id] ? (await import('../dialogue-'+id+'-secrets.js')).default :
-        (await import('../dialogue-secrets.js')).default[id];
+      let scenes;
+      if (book) scenes = book.pages;
+      else if (actors[id] || id === 'frame') scenes = (await import('../dialogue-'+id+'-secrets.js')).default;
+      else scenes = (await import('../dialogue-secrets.js')).default[id];
       const size = actors[id] ? 16 : 18;
       if (scenes.length !== library.find(entry=>entry.id===id)?.pages) throw Error('Missing panels for '+id);
       for(const lang of Object.keys(labels)) {

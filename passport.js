@@ -1,4 +1,5 @@
 import { timesPeaks } from './times-engine.js';
+import { mindKey, summary as mindSummary } from './mind-progress.js';
 // Postcards are a reading reward. Every destination can also be reached freely on the academy map.
 import { areas, gamesIn, tracks } from './catalog.js';
 import { science } from './science-tracks.js';
@@ -116,7 +117,7 @@ export function passportProgress(area, read) {
   const museum = knowledgeSummary(read(knowledgeKey));
   const challenges = Object.entries(museum.proofs).filter(([id, proofs]) =>
     !id.startsWith('feel-') && (proofs.includes('case') || proofs.includes('timeline'))).length;
-  return rounds + Math.max(natural(math.missions), tracks.math.summary(math).done) +
+  return rounds + mindSummary(read(mindKey)).done + Math.max(natural(math.missions), tracks.math.summary(math).done) +
     timesPeaks(read('astromatika.times.v1')).retained + fiveMasteredCount(road) + fiveTransferCount(road) + museum.solved.length + challenges;
 }
 

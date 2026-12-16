@@ -16,15 +16,17 @@ export function readEquation(value) {
 }
 
 const reading = value => readEquation(String(value).replace(/\[([^\]]+)\]/g,'בסוגריים $1').replace(/\?/g,' סימן שאלה '));
-export function flightQuestionText(q, exam) {
+export function flightQuestionText(q, exam, mistakes = []) {
   const {display, pairs, diagram, options} = q;
   const data = [
-    display && display.split('\n').map(reading).join('. '),
+    display && (q.advanced ? display.replaceAll(' · ', ', ') : display).split('\n').map(reading).join('. '),
     pairs?.map(([input, output]) => 'קלט ' + reading(input) + ' פלט ' + reading(output)).join('. '),
     diagram?.bottom && 'בשורה התחתונה ' + diagram.bottom.map(reading).join(', '),
-    diagram?.top && 'בשורה העליונה ' + diagram.top.map(reading).join(', '),
+    diagram?.top && 'בשורה העליונה ' + diagram.top.map(value => value === '…' ? 'חץ חסר' : reading(value)).join(', '),
     diagram?.operationLabel,
   ].filter(Boolean).join('. ').replace(/\.$/,'');
   const task = exam ? 'בחרי תשובה אחת' : 'בחרי תשובה אחת ולחצי על בדיקה';
-  return [q.prompt, data && data+'.', spokenChoices(options.map(reading),task)].filter(Boolean).join(' ');
+  const retry = mistakes.length ? ['נסי תשובה אחרת.', q.retry].filter(Boolean).join(' ') : '';
+  const available = options.filter((_,i)=>!mistakes.includes(i));
+  return [retry, q.prompt, data && data+'.', spokenChoices(available.map(reading),task)].filter(Boolean).join(' ');
 }

@@ -13,9 +13,9 @@ const flight = (id, score, mode = 'practice', levelKey = '0-0') => ({
   [id]: { score, mode, day: '2026-12-01', ...(mode === 'practice' ? { levelKey } : {}) },
 });
 
-test('only the fourteen progress documents cross the boundary and snapshots are independent JSON values', () => {
-  assert.equal(PROGRESS_KEYS.length, 14);
-  assert.equal(new Set(PROGRESS_KEYS).size, 14);
+test('only registered progress documents cross the boundary and snapshots are independent JSON values', () => {
+  assert.ok(PROGRESS_KEYS.includes(key('mind')));
+  assert.equal(new Set(PROGRESS_KEYS).size, PROGRESS_KEYS.length);
   const p = {
     [key('typing')]: { passed: [0], run: null },
     'unrelated.preferences': { name: 'example' },

@@ -4,13 +4,14 @@ import scoop from './dialogue-scoop-en.js';
 import runwayIT from './dialogue-runway-it.js';
 import midnightIT from './dialogue-midnight-it.js';
 import scoopIT from './dialogue-scoop-it.js';
+import {frame, frameIT} from './dialogue-frame.js';
 import radio from './dialogue-radio.js';
 import balloon from './dialogue-balloon.js';
 
-export const books = {en:{runway,midnight,scoop},it:{runway:runwayIT,midnight:midnightIT,scoop:scoopIT}};
+export const books = {en:{frame,runway,midnight,scoop},it:{frame:frameIT,runway:runwayIT,midnight:midnightIT,scoop:scoopIT}};
 import { labels } from './dialogue-catalog.js';
 export { labels, image } from './dialogue-catalog.js';
-export const covers = {runway:[3,4,'קומדיה'],midnight:[2,1,'תעלומה'],scoop:[8,1,'הרפתקה']};
+export const covers = {frame:[3,9,'פנטזיה'],runway:[3,4,'קומדיה'],midnight:[2,1,'תעלומה'],scoop:[8,1,'הרפתקה']};
 export const address = (lang,id,page) => ['#dialogue',lang,id,page].filter(Boolean).join('/');
 export const tokens = /[A-Za-zÀ-ÖØ-öø-ÿ]+(?:['’][A-Za-zÀ-ÖØ-öø-ÿ]+)*/g;
 

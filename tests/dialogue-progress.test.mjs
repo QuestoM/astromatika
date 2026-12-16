@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dialogueKey, getBookmark, markPage, togglePhrase } from '../dialogue-progress.js';
+import { library } from '../dialogue-catalog.js';
 import { importGuestProgress, mergeProgressKey } from '../progress-merge.js';
 import { validateDoc } from '../api/src/protocol.js';
 
 const empty = {page: 1, seen: [], saved: []};
 const merge = (base, left, right) => mergeProgressKey(dialogueKey, base, left, right);
-const lengths = {runway: 18, midnight: 18, scoop: 18, radio: 48, balloon: 48};
+const lengths = Object.fromEntries(library.map(({id, pages}) => [id, pages]));
 
 function accounts(t) {
   const previous = globalThis.window;
@@ -173,7 +174,7 @@ test('import strips invalid panel numbers independently for each story length', 
   }});
 });
 
-test('all 300 panels and phrase edits fit in a single account save', t => {
+test('all panels and phrase edits in both languages fit in a single account save', t => {
   const d = accounts(t);
   for (const lang of ['en', 'it']) {
     for (const [id, length] of Object.entries(lengths)) {
@@ -185,6 +186,6 @@ test('all 300 panels and phrase edits fit in a single account save', t => {
       assert.deepEqual(getBookmark(lang, id), {page: length, seen: pages, saved: pages});
     }
   }
-  assert.equal(Object.keys(d.read().books).length, 10);
+  assert.equal(Object.keys(d.read().books).length, library.length * 2);
   assert.ok(Buffer.byteLength(JSON.stringify(d.read())) < 55000);
 });

@@ -38,6 +38,7 @@ const relations = {
 };
 
 function reasoning(q, guide) {
+  if (q.inquiry) return q.inquiry;
   if (q.domain === 'analogies') {
     const relation = relations[q.family];
     const foils = Object.values(relations).filter(rule => rule !== relation);
@@ -46,11 +47,15 @@ function reasoning(q, guide) {
       'איזה כלל מחבר את שני הזוגות באותו כיוון?', relation,
       [0, 4, 7].map(offset => foils[(start + offset) % foils.length]), q.explanation);
   }
-  return q.inquiry || guide.inquiry || reasoningCards[q.family];
+  return guide.inquiry || reasoningCards[q.family];
 }
 
 export function createInquiry(index, anchor, guide, path, saved) {
-  if (path === 'reason') return { ...reasoning(anchor, guide), domain: anchor.domain, key: anchor.key };
+  if (path === 'reason') {
+    const prompt = reasoning(anchor, guide);
+    return { ...prompt, ...(anchor.label && {label:anchor.label, family:anchor.family}),
+      domain:anchor.domain, key:anchor.key };
+  }
   if (path !== 'transfer') return null;
   if (saved?.key) return index.byId.get(saved.key) || null;
   const family = index.byDomain[anchor.domain].filter(q => q.skill === anchor.skill && q.key !== anchor.key);

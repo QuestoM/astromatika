@@ -6,6 +6,7 @@ import { research } from './research-tracks.js';
 import { bestCorrect, correctCount } from './research-score.js';
 import { knowledgeTotal } from './knowledge-meta.js';
 import { timesPeaks } from './times-engine.js';
+import { mindTotal, summary as mindSummary, resumeHref as mindResume } from './mind-progress.js';
 import { fiveLevelCount, fiveMasteredCount, fiveTransferCount, fiveTransferPoints } from './five-progress.js';
 import { feelingProofs, knowledgeRates, knowledgeSummary } from './knowledge-progress.js';
 import { unitLessons } from './unit-workshop.js';
@@ -30,7 +31,7 @@ export const constellations = [
 ];
 
 function mathGroup(s) {
-  const completed = new Set(Object.keys(s.completed || {}).filter(id => /^[0-3]-[0-2](-field)?$/.test(id) && s.completed[id] === true));
+  const completed = new Set(Object.keys(s.completed || {}).filter(id => /^[0-3]-[0-5](-field)?$/.test(id) && s.completed[id] === true));
   let exam = false;
   // The original daily flight set this marker only after all five puzzles were
   // solved. A legacy exam counter, on the other hand, can include zero scores.
@@ -41,7 +42,7 @@ function mathGroup(s) {
   }
   for (const reward of Object.values(s.awards || {})) {
     if (!reward || !count(reward.score)) continue;
-    if (reward.mode === 'practice' && /^[0-3]-[0-2](-field)?$/.test(reward.levelKey)) completed.add(reward.levelKey);
+    if (reward.mode === 'practice' && /^[0-3]-[0-5](-field)?$/.test(reward.levelKey)) completed.add(reward.levelKey);
     if (reward.mode === 'exam') exam = true;
     if (reward.mode === 'daily') daily = true;
   }
@@ -52,7 +53,7 @@ function mathGroup(s) {
     rule('הצלחה ראשונה בטיסה מתמטית', 1, Number(firstFlight)),
     rule('שלב מתמטיקה שהושלם', 3, completed.size),
     rule('הצלחה ראשונה בסימולציה או באתגר היומי, אחת מכל סוג', 2, Number(exam) + Number(daily))
-  ], goal: completed.size < 24 && goal('השלימי שלב מתמטיקה שעוד לא סומן במפה.', href) };
+  ], goal: completed.size < 48 && goal('השלימי שלב מתמטיקה שעוד לא סומן במפה.', href) };
 }
 
 function morseGroup(s) {
@@ -127,6 +128,12 @@ function fiveGroup(s) {
     rule('נושא שפתרת לבד בשלושה סיפורים ובשני ימים לפחות', 2, practiceMastered(s))
   ], goal:achieved < fiveLevelCount && goal('בחרי מעבדה ורמת אימון שעוד לא סיימת. אפשר לנסות תחילה בחקירה החופשית.', '#five')};
 }
+function mindGroup(doc) {
+  const {done} = mindSummary(doc);
+  return {title:'מועדון החידות', href:'#mind', rules:[
+    rule('שלב שבו פתרת שתי חידות שונות בניסיון הראשון בלי רמז', 1, done)
+  ], goal:done < mindTotal && goal('בחרי שלב בלי כוכב ופתרי בו שתי חידות שונות בלי רמז.', mindResume(doc))};
+}
 function timesGroup(doc) {
   const {known,fast,retained} = timesPeaks(doc);
   return {title:'מעבדת לוח הכפל', href:'#times', rules:[
@@ -152,7 +159,7 @@ function secretGroup(s) {
 // Reading the station remembers where to suggest an activity; navigation itself earns nothing.
 const groups = {
   knowledge: knowledgeGroup, feelings: feelingsGroup, progress: mathGroup, five: fiveGroup, times: timesGroup, research: researchGroup,
-  physics: s => scienceGroup(s, 'physics'), astronomy: s => scienceGroup(s, 'astronomy'),
+  mind: mindGroup, physics: s => scienceGroup(s, 'physics'), astronomy: s => scienceGroup(s, 'astronomy'),
   morse: morseGroup, typing: typingGroup, vocabulary: vocabularyGroup, secrets: secretGroup,
 };
 export function academyStars(read) {

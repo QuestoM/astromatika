@@ -1,0 +1,104 @@
+/* The action stays on one uncut square so the kitten can break the gutters.
+   Keep the words on the paper margins and point each tail into its panel. */
+.dt [data-book=frame],.dt[data-book=frame]{--back:#b9e9e4;--ink:#19385d;--glow:#ffd756}
+.dt-reader[data-book=frame]{grid-template-rows:auto minmax(0,1fr) auto;
+  background:radial-gradient(#20183b16 1px,transparent 1.3px) 0 0/6px 6px,linear-gradient(123deg,#81d8d2,#fdf4dd 48%,#ffcd95)}
+.df-paper{container:strip/size}
+.df-page{height:100%;display:grid;isolation:isolate;place-items:center;position:relative;grid-template:100%/100%}
+.df-page>*{grid-area:1/1;--side:min(99cqh,57cqw);--margin:calc((100cqw - var(--side)) / 2)}
+.df-print{position:relative;width:var(--side);aspect-ratio:1}
+.df-print .dt-frame{background:#fffdf0;border-radius:3px;box-shadow:4px 5px 0 var(--navy),0 8px 16px #11112c40;box-sizing:border-box}
+.df-print .dt-frame:before{display:none}
+.df-print .dt-square{width:100%}
+.df-print .dt-square:after{content:'';position:absolute;z-index:0;inset:0 0 auto;height:33.33%;opacity:0;
+  pointer-events:none;box-shadow:inset 0 0 0 clamp(3px,.8cqw,6px) #ffe57d,0 0 0 100cqmin #10112547}
+[data-panel=first] .df-print .dt-square:after{opacity:1}
+[data-panel=beat] .df-print .dt-square:after{opacity:1;transform:translateY(100%)}
+[data-panel=last] .df-print .dt-square:after{opacity:1;transform:translateY(200%)}
+.df-print .dt-lens{z-index:4}
+.df-page .dt-bubble{--sticker:#ff8772;--tail:clamp(16px,2.5cqw,40px);min-width:0;
+  justify-self:start;align-self:start;max-width:440px;width:calc(var(--margin) + 2cqw);margin-top:4cqh;z-index:1;
+  padding:clamp(8px,1.7cqh,23px) clamp(10px,1.4cqw,23px);border:3px solid var(--navy);border-radius:44px 29px 40px 27px;direction:rtl}
+.df-page .dt-bubble[data-actor="1"]{--sticker:#ffdb52}
+.df-page .dt-bubble[data-slot="1"]{align-self:end;justify-self:end;margin:0 0 5cqh;border-radius:28px 46px 30px 46px}
+.df-page .dt-bubble:before,.df-page .dt-bubble:after{content:'';display:block;position:absolute;left:auto;right:calc(3px - var(--tail));top:45%;border:none;
+  width:var(--tail);height:calc(var(--tail)*.86);background:var(--navy);transform:none;clip-path:polygon(0 0,100% 88%,0 88%)}
+.df-page .dt-bubble:after{background:inherit;transform-origin:left center;transform:scale(.73,.68) translateX(-2px)}
+.df-page [data-slot="1"]:before,.df-page [data-slot="1"]:after{left:calc(3px - var(--tail));right:auto;scale:-1 1}
+.df-page [data-slot="1"]:after{transform-origin:center;transform:translateX(-20%) scale(.73,.68)}
+.df-page .dt-speaker{margin:0 0 .2em .5em}
+.df-unit{white-space:nowrap}
+.df-page .dt-words{font-size:clamp(18px,min(2.48cqw,5.4cqh),36px);font-weight:800;line-height:1.17;letter-spacing:-.016em;text-wrap:balance}
+.df-talk{align-self:end;justify-self:start;width:calc(var(--margin) - 1.2cqw);margin-bottom:5cqh;display:grid;gap:2cqh}
+.df-talk .dt-hint{font-size:clamp(14px,1.35cqw,19px);text-wrap:balance}
+.df-talk .dt-practice{flex-wrap:wrap}
+.df-talk .dt-phrase{max-width:100%;flex-wrap:wrap;gap:.2em}
+.df-lettering{pointer-events:none;position:absolute;top:32%;left:101%;transform:translate(-15%,-50%) rotate(-10deg) skew(-10deg);z-index:2;
+  white-space:nowrap;line-height:1;font-size:min(5cqw,10cqh);font-weight:1000;letter-spacing:-.065em;color:#ffdc52;
+  -webkit-text-stroke:.12em var(--navy);paint-order:stroke fill;filter:drop-shadow(.06em .07em 0 #ee5132) drop-shadow(.04em .04em 0 #151631)}
+.df-trail{justify-self:end;width:calc(var(--margin) - 2cqw);display:flex;justify-content:center;gap:5%;rotate:14deg;color:#1b254bd9;
+  transform:translateY(20%);pointer-events:none}
+.df-trail svg{width:min(16%,7cqh);rotate:85deg}
+.df-trail svg:nth-child(even){translate:0 44%}
+.df-trail svg:nth-child(1){opacity:.38}
+.df-trail svg:nth-child(2){opacity:.58}
+.df-trail svg:nth-child(3){opacity:.82}
+@media (prefers-reduced-motion:no-preference){
+  .df-print .dt-square:after{transition:opacity .2s ease-out}
+  .df-page .dt-bubble{animation:df-pop .25s ease-out both}
+  .df-page [data-slot="1"]{animation-delay:.14s}
+  .df-lettering{animation:df-pop .34s .08s cubic-bezier(.21,1.65,.43,.92) both}
+  [data-panel=beat] .df-lettering,.df-print:has(.dt-found) .df-lettering{animation:df-snap .48s ease-out}
+  .df-trail svg{animation:df-track .28s backwards}
+  .df-trail svg:nth-child(2){animation-delay:.1s}
+  .df-trail svg:nth-child(3){animation-delay:.2s}
+  .df-trail svg:nth-child(4){animation-delay:.3s}
+  @keyframes df-pop{from{opacity:0;scale:.85}to{opacity:1;scale:1}}
+  @keyframes df-snap{35%{scale:1.09;rotate:6deg}}
+  @keyframes df-track{from{scale:1.6;opacity:0}}
+}
+@container strip (max-width:960px) or (max-height:430px){
+  .df-page .dt-bubble{border-radius:23px;padding:8px 10px}
+  .df-page [data-slot="1"].dt-bubble{border-radius:23px}
+  .df-page .dt-speaker{min-height:24px;font-size:14px;padding:2px 6px!important}
+  .df-talk .dt-phrase{font-size:15px;padding:4px 8px!important}
+  .df-talk .dt-phrase>span,.df-talk [data-studio] span{display:none}
+  .df-talk .dt-hint{display:none}
+}
+@container strip (min-aspect-ratio:6/5) and (max-width:720px), strip (max-height:260px){
+  .df-page>*{--side:min(98cqh,47cqw)}
+  .df-page .dt-bubble{font-size:14px;padding:5px 8px;border-radius:17px;border-width:2px}
+  .df-page .dt-words{font-size:16px}
+  .df-page .dt-speaker{font-size:12px;min-height:21px}
+  .df-talk{margin-bottom:1.5cqh}
+  .df-trail{display:none}
+  .df-lettering{font-size:min(6cqw,13cqh)}
+  .df-talk .dt-phrase>.dt-icon:last-child{display:none}
+}
+/* On a phone the balloons read vertically, leaving the whole page visible. */
+@container strip (aspect-ratio < 6/5) and (height > 260px){
+  .df-page{grid-template-rows:auto minmax(0,100cqw) auto auto;align-content:center;gap:clamp(5px,1.4cqh,16px)}
+  .df-print{grid-row:2;width:100%;height:100%;container-type:size;display:grid;place-items:center}
+  .df-page .df-print .dt-frame{width:min(100cqw,100cqh);height:min(100cqw,100cqh)}
+  .df-page .dt-bubble,.df-page .dt-bubble[data-slot="1"]{grid-row:1;align-self:center;justify-self:start;max-width:none;
+    margin:0;width:97%;padding:5px 10px;border-radius:19px;border-width:2px;display:flow-root}
+  .df-page .dt-bubble[data-slot="1"]{grid-row:3;justify-self:end}
+  .df-page .dt-bubble:before,.df-page .dt-bubble:after{top:calc(100% - 2px);left:28%;right:auto;
+    width:22px;height:17px;clip-path:polygon(0 0,100% 0,80% 100%);transform:none}
+  .df-page .dt-bubble:after{transform:translate(3px,-1px) scale(.7,.7);transform-origin:top left}
+  .df-page .dt-bubble[data-slot="1"]:before,.df-page .dt-bubble[data-slot="1"]:after{top:auto;bottom:calc(100% - 2px);left:74%;scale:-1 -1}
+  .df-page .dt-bubble[data-slot="1"]:after{bottom:calc(100% - 6px);transform-origin:center;transform:scale(.7,.7)}
+  .df-page .dt-words{font-size:clamp(16px,min(5.3cqw,3.2cqh),28px);line-height:1.14}
+  .df-lettering{left:calc(50% - 49cqmin);top:calc(50% - 17cqmin);font-size:9cqmin;transform:translateY(-50%) rotate(-8deg) skew(-10deg)}
+  .df-talk{grid-row:4;align-self:end;width:100%;margin-bottom:1px}
+  .df-talk .dt-practice{flex-wrap:nowrap}
+  .df-talk .dt-hint,.df-trail{display:none}
+}
+@container strip (aspect-ratio < 6/5) and (height > 565px){
+  .df-page{gap:clamp(10px,2cqh,24px)}
+  .df-page .dt-bubble,.df-page .dt-bubble[data-slot="1"]{padding:9px 14px}
+}
+@container strip (aspect-ratio < 6/5) and (max-height:400px){
+  .df-page{gap:6px}
+  .df-page .dt-bubble,.df-page .dt-bubble[data-slot="1"]{padding:4px 7px;width:100%;box-shadow:0 2px var(--navy)}
+}

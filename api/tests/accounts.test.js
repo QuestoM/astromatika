@@ -147,6 +147,30 @@ test('comics accept distinct login dates and reversible choices for the signed-i
     {rev:3, value:complete});
 });
 
+test('mind accepts bounded level evidence only for the signed-in learner',async()=>{
+  const f=fixture(), session=await f.account('Mind player'), other=await f.account('Mind sibling');
+  const put=(base,value,options={session})=>f.call('progress/mind','PUT',{base,value},options);
+  const one=[2,'a'.repeat(64)], two=[4,'b'.repeat(64)];
+  const slot={seed:4,at:2,assisted:false,solved:true,proofs:[one,two]};
+  const initial={slots:{'turn/1':slot}}, more={slots:{...initial.slots,'rails/12':slot}};
+  assert.equal((await put(null,initial,{})).status,401);
+  assert.equal((await put(null,initial,{session,expected:other.id})).status,409);
+  assert.deepEqual((await put(null,initial)).jsonBody,{rev:1,value:initial});
+  assert.equal((await put(null,more)).status,409);
+  assert.deepEqual((await put(1,more)).jsonBody,{rev:2,value:more});
+  for(const bad of [
+    {answers:[]},{slots:[]},
+    ...['unknown/1','fold/0','safe/02','orbit/13','cargo/1/1'].map(id=>({slots:{[id]:slot}})),
+    ...[{text:'drawing'},{assisted:true},{solved:false},{seed:-1},{at:0},{seed:4.5},{proofs:[null]},
+      {proofs:[two,one]},{proofs:[one,[2,two[1]]]},{proofs:[one,[3,one[1]]]},{proofs:[one,two,two]},
+      {proofs:[[1,one[1]]]},{proofs:[[5,one[1]]]},{proofs:[[2,'choice-B']]},
+      {proofs:[],seed:1,assisted:false},{proofs:[],seed:0,solved:true}
+    ].map(changes=>({slots:{'turn/1':{...slot,...changes}}})),
+  ]) assert.equal((await put(2,bad)).status,400);
+  assert.deepEqual((await f.call('progress','GET',undefined,{session})).jsonBody.records.mind,{rev:2,value:more});
+  assert.deepEqual((await f.call('progress','GET',undefined,{session:other})).jsonBody.records,{});
+});
+
 test('dialogue accepts direct jumps, validates book and phrase IDs, and scopes revisions to the account', async () => {
   const f = fixture();
   const session = await f.account('Dialogue reader'), sibling = await f.account('Dialogue sibling');

@@ -221,7 +221,7 @@ function mountHome(view) {
 }
 
 export function gamePath(id) {
-  if (tracks[id]?.style === 'science' || id === 'knowledge' || id === 'five') return '';
+  if (tracks[id]?.style === 'science' || id === 'knowledge' || id === 'five' || id === 'mind') return '';
   if (tracks[id]?.style === 'research') {
     const area = areas.find(a => a.id === tracks[id].area);
     const subject = area.subjects.find(s => s.topics.some(t => t.games.some(g => g.track === id)));

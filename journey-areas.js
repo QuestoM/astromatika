@@ -1,4 +1,5 @@
 import { cityStops } from './vocabulary-city.js';
+import { club } from './mind-prompts.js';
 // The painted landmarks are keyed by curriculum route, never by an array index.
 // Percentages use the uncropped illustration as their coordinate system.
 import { catalogDestination, tracks } from './catalog.js';
@@ -12,7 +13,8 @@ const landmarks = {
   thinking: {
     math: [77, 48, 'מתמטיקה', 'איזה מספר חסר בשורה? תגלי חוק, תזיזי משקולות ותפצחי גם משוואות.'],
     verbal: [22, 57, 'חשיבה מילולית', 'מילה אחת נעלמה מהסיפור. אספי רמזים וגלי מה היא יכולה להיות.'],
-    expedition: [50, 70, 'מסע משולב', 'כבר ניסית את שני האיים? צאי למסע של 20 חידות עם מספרים, מילים ורמזים.'],
+    visual: [50, 22, 'מועדון החידות', club['map-pin-thinking-visual']],
+    expedition: [50, 78, 'מסע משולב', club['map-pin-thinking-expedition']],
   },
   math: {
     reasoning: [80, 35, 'חשיבה מתמטית', 'ארבעה כוכבים של חידות. גלי מה חוזר בכל סדרה ומה תעשה מכונת המספרים.'],

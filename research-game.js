@@ -3,7 +3,7 @@ import { clockFace, mountClockDial } from './clock-dial.js';
 import { replyBefore } from './answer-voices.js';
 import { secretSlot } from './secrets-catalog.js';
 import { createInquiry } from './research-inquiry.js';
-import { narrateResearch, recordedExplanation, recordedOrder, recordedQuestion, researchTopicRecordings, researchWorkshopRecordings } from './research-narration.js';
+import { narrateResearch, stableOrder, recordedExplanation, recordedOrder, recordedQuestion, researchTopicRecordings, researchWorkshopRecordings } from './research-narration.js';
 import { correctCount } from './research-score.js';
 import { research } from './research-tracks.js';
 import {
@@ -113,6 +113,7 @@ const introductions = {
   'class-measure': 'איך משווים כמויות ביחידות שונות? נסי עם לומה, או בחרי נושא לחמש חידות מדידה.',
 };
 function sourceLabel(q) {
+  if (q.label) return q.label;
   if (q.domain === 'english-radio' && !/[א-ת]/.test(q.context))
     return q.family === 'conversation' ? 'הודעה מחברה' : 'מה שקלטנו';
   if (q.domain === 'english-words')
@@ -127,11 +128,11 @@ function evidence(q) {
   // Only the follow-up supplies this exact excerpt. Never extract or mark
   // the clue in the independent reading task.
   const [story, quote] = q.domain === 'context' ? q.context.split(' הרמז שנבדוק: ') : [q.context];
-  const content = q.domain === 'logic'
+  const content = q.domain === 'logic' || q.family === 'intent'
     ? story.split(/(״[^״]+״)/u).map((part,i) => i % 2 ? '<em>' + ink(part,q) + '</em>' : ink(part,q)).join('')
     : ink(story, q);
   return '<p class="rq-context">' + caption(sourceLabel(q)) + content + '</p>' +
-    (quote ? '<blockquote class="rq-evidence">' + caption('ציטוט מתוך המברק') + ink(quote,q) + '</blockquote>' : '');
+    (quote ? '<blockquote class="rq-evidence">' + caption(q.label ? 'ציטוט מההודעה' : 'ציטוט מתוך המברק') + '״' + ink(quote,q) + '״' + '</blockquote>' : '');
 }
 function ask(q) {
   if (q.pair) return 'באיזה זוג אחר הקשר בין המילים זהה ובאותו כיוון?';
@@ -184,7 +185,6 @@ export function mountResearch(root, api, mode, banks) {
   let readPage = 0,
     choicePage = 0,
     pane = 'prompt',
-    splitKey = '',
     disposed = false,
     changing = false;
   const qsel = (s) => root.querySelector(s);
@@ -263,7 +263,7 @@ export function mountResearch(root, api, mode, banks) {
   }
   function question(q, order) {
     return (
-      '<div class="rq-play" data-domain="' +
+      '<div class="rq-play" ' + (q.instruction ? 'data-instruction="' + escape(q.instruction) + '" ' : '') + 'data-domain="' +
       q.domain +
       '"><article class="rq-source">' +
       sheet(promptBlocks(q)) +
@@ -322,7 +322,7 @@ export function mountResearch(root, api, mode, banks) {
     'english-radio': ['conversation', 'לענות לחברה'],
     'class-clock': ['overlap', 'מתי ניפגש?'],
     'class-measure': ['fill', 'למזוג לכוסות'],
-  }[mode];
+  }[mode] || (banks[mode]?.featured && [banks[mode].featured]);
   function welcomeAction() {
     if (meta.area === 'english' && featured)
       return button('start', featured[1], 'rq-primary', mode + '/' + featured[0]);
@@ -339,6 +339,13 @@ export function mountResearch(root, api, mode, banks) {
     }
     return button('start', mode === 'expedition' ? 'למסע · 20 חידות' : 'שחקי · 5 חידות', 'rq-primary');
   }
+  function levels(counts) {
+    if (!counts) return '';
+    return '<span class="rq-levels" aria-hidden="true">' + [1, 2, 3].map(level => {
+      const score = Math.min(counts[level] || 0, 2);
+      return '<i data-proof="' + score + '">' + (score === 2 ? '✓' : level) + '</i>';
+    }).join('') + '</span>';
+  }
   function topicView() {
     const routes = mode === 'expedition' ? [
       {title:'בקצב שלי', detail:'הקושי משתנה לפי מה שכבר פיצחת', value:''},
@@ -354,15 +361,15 @@ export function mountResearch(root, api, mode, banks) {
         const counts = state.skills[value]?.counts || {};
         const earned = [1, 2, 3].filter(level => counts[level] >= 2).length;
         const level = [1, 2, 3].find(level => !(counts[level] >= 2)) || 3;
-        return {value, title:guide.title, detail:earned === 3 ? 'כל שלוש הרמות הושלמו' :
+        return {value, title:guide.title, counts, spotlight:id === banks[mode].featured, detail:earned === 3 ? 'כל שלוש הרמות הושלמו' :
           'רמה ' + level + (earned ? ' · הושלמו ' + earned + ' מתוך 3' : '')};
       })
     ];
     const pages = Math.ceil(routes.length / 3);
     const cards = routes.slice(topicPage * 3, topicPage * 3 + 3).map(route =>
-      '<button type="button" class="rq-topic" data-rq="' + (route.action || 'start') + '"' +
+      '<button type="button" class="rq-topic" ' + (route.spotlight ? 'data-spotlight ' : '') + 'data-rq="' + (route.action || 'start') + '"' +
       (route.action ? '' : ' data-route="' + escape(route.value) + '"') + '><span><strong>' + escape(route.title) +
-      '</strong><small>' + escape(route.detail) + '</small></span><b aria-hidden="true">←</b></button>'
+      '</strong><small>' + escape(route.detail) + '</small></span>' + levels(route.counts) + '<b aria-hidden="true">←</b></button>'
     ).join('');
     const pager = pages > 1 ? '<nav class="rq-topic-pager" aria-label="דפדוף בנושאים">' +
       '<button type="button" data-rq="topics-prev" aria-label="לעמוד הקודם"' + (topicPage === 0 ? ' disabled' : '') + '>→</button>' +
@@ -570,10 +577,13 @@ export function mountResearch(root, api, mode, banks) {
         } else if (Number.isInteger(record.choice)) {
           if (c.inquiry === 'transfer') recording = recordedExplanation(bonus);
           const right = record.choice === bonus.answer;
-          body = documentView(domain, verdict(right), feedbackBlocks(bonus, record.choice),
+          body = documentView(domain, verdict(right), feedbackBlocks(bonus, record.choice) +
+            (current.instruction ? evidence(bonus) : ''),
             button('inquiry-choose', 'לכיוון חקירה אחר', 'rq-primary'), outcome(right));
         } else {
-          const order = recordedOrder(bonus) || c.order;
+          // Give the method check its own stable order. Reusing the main
+          // question's permutation can place both solutions on the same key.
+          const order = recordedOrder(bonus) || stableOrder({ ...bonus, id: current.id + '-reason' });
           body = question(bonus, order);
           if (c.inquiry === 'transfer') recording = recordedQuestion(bonus, order);
         }
@@ -582,7 +592,7 @@ export function mountResearch(root, api, mode, banks) {
       const g = current.lesson || banks[domain].guides[current.family];
       head = progressHeader(
         domain,
-        mode === 'expedition' ? research[domain].subject : meta.title,
+        current.instruction ? g.title + ' · רמה ' + current.level : mode === 'expedition' ? research[domain].subject : meta.title,
         'חידה ' +
           (run.index + 1) +
           ' מתוך ' +
@@ -593,6 +603,7 @@ export function mountResearch(root, api, mode, banks) {
         recording = recordedExplanation(current);
         const eventTitle = verdict(c.correct) + (c.correct && (c.hinted || c.guided) ? ' פתרנו יחד.' : '');
         const blocks = feedbackBlocks(current, c.choice) +
+          (current.instruction ? evidence(current) : '') +
           (c.correct && !c.guided && !c.hinted
             ? para(g.title + ' · רמה ' + current.level + ' · ' +
                 (state.skills[current.skill]?.counts[current.level] >= 2
@@ -719,7 +730,7 @@ export function mountResearch(root, api, mode, banks) {
     nav.lastElementChild.disabled = (choicePage + 1) * capacity >= buttons.length;
     return capacity;
   }
-  function layout() {
+  function layout(togglePane = false) {
     if (disposed) return;
     const play = qsel('.rq-play');
     if (!play) {
@@ -727,31 +738,40 @@ export function mountResearch(root, api, mode, banks) {
       return;
     }
     const narrow = play.clientWidth < 650;
-    const key = [run.current.key, run.current.inquiry, window.innerWidth, window.innerHeight].join('/');
     play.dataset.pane = pane;
-    // Keep a short message and its replies together, even on small phones.
-    // Fall back to two panes only after measuring the actual card and choices.
-    if (narrow && splitKey === key) {
-      play.dataset.layout = 'split';
+    // Rotation can pass through a half-height layout while the browser bars
+    // settle. Only reuse a split if the reader explicitly switches panes.
+    if (togglePane === true && play.dataset.layout === 'split') {
       layoutReader();
       layoutChoices();
       return;
     }
+    play.style.removeProperty('grid-template-rows');
     play.dataset.layout = narrow ? 'stacked' : 'wide';
-    const count = layoutReader(),
-      cap = layoutChoices();
-    if (narrow && (count > 1 || cap < 4)) {
-      splitKey = key;
-      play.dataset.layout = 'split';
-      layoutReader();
-      layoutChoices();
+    let count = layoutReader(), cap = layoutChoices();
+    if (!narrow || (count === 1 && cap === 4)) return;
+    // A long source with short answers (or the reverse) can still fit on
+    // one screen. Reserve only the space the four actual buttons need.
+    if (qsel('.rq-answers').clientWidth > play.clientWidth * .8) {
+      const grid = qsel('.rq-answer-grid');
+      for (const option of grid.children) option.hidden = false;
+      const height = grid.scrollHeight + 3;
+      if (height < play.clientHeight - 120) {
+        play.style.gridTemplateRows = 'minmax(0,1fr) ' + height + 'px';
+        count = layoutReader();
+        cap = layoutChoices();
+        if (count === 1 && cap === 4) return;
+        play.style.removeProperty('grid-template-rows');
+      }
     }
+    play.dataset.layout = 'split';
+    layoutReader();
+    layoutChoices();
   }
   function resetPanels() {
     readPage = 0;
     choicePage = 0;
     pane = 'prompt';
-    splitKey = '';
   }
   async function change(operation) {
     if (changing || disposed) return;
@@ -875,7 +895,7 @@ export function mountResearch(root, api, mode, banks) {
         case 'choices':
         case 'prompt':
           pane = b.dataset.rq === 'choices' ? 'choices' : 'prompt';
-          layout();
+          layout(true);
           (pane === 'choices' ? qsel('.rq-choice:not([hidden])') : qsel('[data-rq="choices"]'))?.focus();
           break;
         case 'page-prev':

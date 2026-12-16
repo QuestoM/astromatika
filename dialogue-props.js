@@ -16,6 +16,37 @@ const glint = (x, y, color = gold) =>
   `<path fill="${color}" stroke-width="2.8" d="M${x} ${y - 9}q2 7 9 9-7 2-9 9-2-7-9-9 7-2 9-9Z"/>`;
 const eye = (x,y) => dot(ink,x,y,4.1) + dot(white,x-1,y-1.3,1.4);
 const art = {
+  kitten: turn(-9,
+    piece(ink,'M20 37L18 10L39 24Q49 21 61 24L82 10L80 38Q97 72 50 78Q4 73 20 37Z') +
+    shade(rose,'M24 20L35 28L26 33ZM76 20L74 33L65 28Z') +
+    oval(gold,35,46,10,12) + oval(gold,65,46,10,12) +
+    oval(ink,36,47,3,6) + oval(ink,64,47,3,6) +
+    dot(white,33,42,3) + dot(white,61,42,3) +
+    shade(rose,'M45 55Q50 52 55 55L50 60Z') +
+    line('M43 61Q46 65 50 60Q54 65 57 61',white,2) +
+    line('M6 53L21 56M7 66L22 62M79 56L94 53M78 62L93 66',ink,3) +
+    piece(white,'M50 65L55 73L65 75L58 82L59 92L50 87L41 92L42 82L35 75L45 73Z')),
+
+  pencil: turn(38,
+    piece(cream,'M36 65H64L50 93Z') +
+    piece(ink,'M46 84H54L50 93Z') +
+    piece(gold,'M36 24H64V67L57 63L50 67L43 63L36 67Z') +
+    shade(orange,'M56 26H62V63L56 60Z') +
+    piece(red,'M36 26V17Q36 7 45 7H55Q64 7 64 17V26Z') +
+    piece(mint,'M34 23H66V33H34Z') +
+    line('M44 42V57',white,4) + glint(18,41) + glint(82,57,blue)),
+
+  mustache: turn(-8,
+    piece(ink,'M50 44C30 22 20 74 10 48C6 74 38 77 50 60C62 77 94 74 90 48C80 74 70 22 50 44Z') +
+    line('M23 63Q30 62 38 51M61 49L68 55',lilac,3) + glint(22,32) + glint(78,28,rose)),
+
+  door:
+    piece(mint,'M16 89V11H76V89Z') +
+    piece(violet,'M27 88V23H66V88Z') +
+    piece(gold,'M66 22L88 10V91L66 86Z') +
+    oval(red,74,58,4,5) +
+    glint(37,40,cream) + glint(54,64,gold) + line('M8 89H65'),
+
   hat: turn(-12,
     oval(lilac,50,64,43,14) +
     shade(violet,'M13 65Q42 75 89 62Q87 76 50 76Q22 76 13 65') +

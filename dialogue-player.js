@@ -1,3 +1,5 @@
+import frameTimes from './dialogue-frame-times.js';
+import frameWords from './dialogue-frame-words.js';
 import timings from './dialogue-times.js';
 import vocabulary from './dialogue-words.js';
 import moreTimes from './dialogue-mixed-times.js';
@@ -10,7 +12,7 @@ export const clip = (lang,id,page,slot) => './assets/dialogue/'+id+'/'+lang+'/'+
 export function dialogueTrack({lang, id, page, slots, role, pace, stage, complete}) {
   return (audio, done) => {
     const key = lang + '-' + id;
-    const beats = (timings[key] || moreTimes[key])[page - 1];
+    const beats = (timings[key] || moreTimes[key] || frameTimes[key])[page - 1];
     let frame, pause, watchdog, cancelled = false;
     let index = 0;
     function fail(err) {
@@ -34,12 +36,21 @@ export function dialogueTrack({lang, id, page, slots, role, pace, stage, complet
         stage(slot, -1, advance);
         return;
       }
-      let previous = -2;
+      let previous = -2, painted = -1;
       function follow() {
         if (cancelled) return;
         const t = audio.currentTime;
         const word = beats[slot].findIndex(([a,b]) => t >= a && t < b);
+        if (id === 'frame' && word === painted + 2 && t - beats[slot][painted + 1][1] < .16) {
+          // A busy frame may span an entire short article. Give it one
+          // paint without shifting the audio clock or replaying on seek.
+          previous = ++painted;
+          stage(slot, previous);
+          frame = requestAnimationFrame(follow);
+          return;
+        }
         if (word !== previous) stage(slot, word);
+        if (word >= 0) painted = word;
         previous = word;
         frame = requestAnimationFrame(follow);
       }
@@ -50,8 +61,10 @@ export function dialogueTrack({lang, id, page, slots, role, pace, stage, complet
       };
       audio.onended = () => {
         cancelAnimationFrame(frame);
-        stage(-1);
-        pause = setTimeout(advance, index < slots.length ? 360 : 0);
+        // A little silence to read the middle panel before the punchline.
+        const panel = id==='frame' && index < slots.length;
+        stage(panel ? -2 : -1);
+        pause = setTimeout(advance, panel ? 900/pace : index < slots.length ? 360 : 0);
       };
       audio.onerror = fail;
       audio.src = clip(lang,id,page,slot);
@@ -76,7 +89,7 @@ export function dialogueTrack({lang, id, page, slots, role, pace, stage, complet
 
 export function segment(lang, word) {
   const key = word.toLowerCase().replaceAll('’',"'");
-  const [pack, start, end] = vocabulary[lang][key] || moreWords[lang][key];
+  const [pack, start, end] = vocabulary[lang][key] || moreWords[lang][key] || frameWords[lang][key];
   return ['./assets/dialogue/words/' + pack + '.mp3', start, end];
 }
 export function pronounce(lang, word) {

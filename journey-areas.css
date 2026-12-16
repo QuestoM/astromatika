@@ -140,7 +140,7 @@
 @container (max-height:210px) {
  [data-map=thinking] .ja-pin[data-pin="1"] {top:41%}
  [data-map=thinking] .ja-pin[data-pin="0"] {top:35%}
- [data-map=thinking] .ja-pin[data-pin="2"] {top:74%}
+ [data-map=thinking] .ja-pin[data-pin="3"] {top:74%}
  .ja-pin>span {width:29px;font-size:16px;border-width:2px}
  .ja-pin>b {font-size:12px}
 }

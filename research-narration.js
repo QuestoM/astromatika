@@ -56,8 +56,8 @@ export function narrateResearch(root, mode, view, phase, itemId) {
   const choices = Array.from(root.querySelectorAll('.rq-choice'), button =>
     button.querySelector('span')?.textContent.replaceAll('←', ', ואז '));
   if (choices.length) {
-    const domain = root.querySelector('.rq-play')?.dataset.domain || mode;
-    parts.push(spokenChoices(choices, phase === 'reason' ? 'בחרי את ההסבר המתאים' : instructions[domain]));
+    const {domain = mode, instruction} = root.querySelector('.rq-play')?.dataset || {};
+    parts.push(spokenChoices(choices, phase === 'reason' ? 'בחרי את ההסבר המתאים' : instruction || instructions[domain]));
   }
   if (phase === 'choose') {
     const paths = Array.from(root.querySelectorAll('.rq-actions [data-rq^="inquiry-"]'), b => b.textContent);
@@ -76,7 +76,11 @@ const checksum = text => Array.from(text).reduce((n, ch) => Math.imul(n, 31) + c
 // A clip containing ordinal numbers needs the very same permutation on the
 // buttons. Derive it from the item id, never from the correct answer.
 export function recordedOrder(q) {
-  if (!q?.id || !recordedStations.has(q.domain)) return null;
+  if (!q?.id || !(q.instruction || recordedStations.has(q.domain))) return null;
+  return stableOrder(q);
+}
+
+export function stableOrder(q) {
   const order = q.choices.map((_,i) => i).sort((a,b) =>
     q.choices[a] < q.choices[b] ? -1 : q.choices[a] > q.choices[b] ? 1 : 0);
   const shift = checksum(q.id) % order.length;
@@ -97,14 +101,14 @@ export function recordedQuestion(q, displayedOrder) {
   const choices = order.map(index => q.choices[index]);
   const context = q.context?.trim();
   const text = [context && !/[.!?…][״"׳”»)]?$/u.test(context) ? context + '.' : context,
-    dial.trim(), q.prompt, spokenChoices(choices, instructions[q.domain])].filter(Boolean).join(' ');
+    dial.trim(), q.prompt, spokenChoices(choices, q.instruction || instructions[q.domain])].filter(Boolean).join(' ');
   return { id: 'research-' + q.domain + '-' + q.id.replace(/\s+/g, '-') + '-' + checksum(text).toString(36),
     speaker: researchRecordings.find(line => line.id === 'research-' + q.domain + '-welcome').speaker, text };
 }
 
 // Only call from the post-answer feedback screen. Equal explanations share one clip per character.
 export function recordedExplanation(q) {
-  if (!q || !recordedStations.has(q.domain) || !q.explanation) return null;
+  if (!q || !(q.instruction || recordedStations.has(q.domain)) || !q.explanation) return null;
   const speaker = researchRecordings.find(line => line.id === 'research-' + q.domain + '-welcome').speaker;
   const text = q.explanation.trim();
   return { id: 'research-explain-' + speaker + '-' + checksum(text).toString(36), speaker, text };

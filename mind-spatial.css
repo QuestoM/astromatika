@@ -1,0 +1,38 @@
+/* A single pass through the worked diagram. Without animation the SVG
+   already shows the final solution. Every drawing has its own SVG origin. */
+@media (prefers-reduced-motion: no-preference) {
+  .mc-task .ms-turn, .mc-task .ms-gear {
+    transform-box: view-box;
+    transform-origin: 0 0;
+    animation: ms-spin 360ms ease-in-out var(--ms-wait) backwards;
+  }
+  .mc-task .ms-gear {
+    animation-duration: var(--ms-duration);
+    animation-timing-function: cubic-bezier(.24, .16, .76, .84);
+  }
+  .mc-task .ms-mark {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ms-highlight 410ms ease-out var(--ms-wait) backwards;
+  }
+  .mc-task .ms-unfold { animation: ms-unfold 580ms ease-in-out var(--ms-wait) backwards; }
+  .mc-task .ms-rise { animation: ms-rise 290ms ease-out var(--ms-wait) backwards; }
+  .mc-task .ms-land { animation: ms-land 460ms ease-out var(--ms-wait) backwards; }
+  @keyframes ms-spin {
+    from { transform: rotate(var(--ms-a)); }
+    to { transform: rotate(0deg); }
+  }
+  @keyframes ms-highlight {
+    from { opacity: .58; }
+    48% { opacity: 1; transform: scale(1.12); }
+  }
+  @keyframes ms-unfold {
+    from { transform: translate(var(--ms-x), var(--ms-y)); opacity: 0; }
+    22% { opacity: 1; }
+  }
+  @keyframes ms-rise { from { transform: translateY(6px); opacity: .12; } }
+  @keyframes ms-land {
+    from { transform: translateY(-55px); opacity: 0; }
+    75% { transform: translateY(3px); opacity: 1; }
+  }
+}

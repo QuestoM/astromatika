@@ -70,7 +70,7 @@ export function questionIndex(banks) {
 }
 export function presented(index, record) {
   const q = index.byId.get(record?.key);
-  const vary = q && index.variants[q.domain];
+  const vary = q && !q.instruction && index.variants[q.domain];
   return vary && record.variant ? { ...q, ...vary(q.id, record.variant) } : q;
 }
 function pairKeys(q) {
@@ -179,6 +179,9 @@ function drawQuestion(s, run, banks, random) {
     pool = prefer(pool, (q) => q.level <= levelFor(s, q.skill));
     pool = prefer(pool, (q) => !s.due[q.skill] || s.due[q.skill].after <= s.answers);
   }
+  // In a chosen topic, don't fall back to the easiest level merely
+  // because its questions have never been played. Reviews still take priority.
+  if (selectedSkill && !review) pool = prefer(pool, q => q.level === levelFor(s, selectedSkill));
   // Different IDs protect a round, and shared exposure spans both short flights and the mixed challenge.
   const preceding = new Set((s.last[run.mode]?.results || []).map((r) => r.key));
   pool = prefer(pool, (q) => !preceding.has(q.key));
@@ -197,7 +200,7 @@ function drawQuestion(s, run, banks, random) {
   pool = prefer(pool, (q) => q.level === (mixed && !run.adaptive ? desiredMixed : levelFor(s, q.skill)));
   // Distinct narrative frames precede mere numerical variations. Old frames return least recently first.
   if (domain === 'analogies')
-    pool = least(pool, (q) => Math.max(...pairKeys(q).map((key) => s.pairs[key] || 0)));
+    pool = least(pool, (q) => Math.max(0, ...pairKeys(q).map((key) => s.pairs[key] || 0)));
   pool = least(pool, (q) => s.scenes[q.group] || 0);
   pool = least(pool, (q) => s.draws[q.key] || 0);
   const q = pick(pool, random);
