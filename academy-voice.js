@@ -72,7 +72,11 @@
     audio.ontimeupdate = update;
     update();
   }
+  // A voiced conversation uses the same player and interruption rules as a guide.
+  let cancelPerformance;
   function stop() {
+    cancelPerformance?.();
+    cancelPerformance = undefined;
     clearChoices();
     ++epoch;
     asideSpeaker = undefined;
@@ -202,6 +206,18 @@
     const context = aside || current;
     asideSpeaker = aside?.speaker;
     const token = epoch;
+    if (context.perform && !guide) {
+      active = true;
+      changed();
+      const done = message => {
+        if (epoch !== token) return;
+        cancelPerformance?.();
+        cancelPerformance = undefined;
+        finish(token, message);
+      };
+      cancelPerformance = context.perform(audio, done);
+      return;
+    }
     const exact = line(context.recordingId) || line(context.id);
     const base = Object.keys(areas).find(k => areas[k] === context.speaker);
     const fallback = line(context.guideId) || line('area-' + base);
@@ -365,6 +381,22 @@
     }
     return playLocalEnglish(text, token, spokenAfter);
   }
+  async function playExcerpt(src, start, end) {
+    if (muted || document.hidden) return;
+    stop();
+    const token = epoch;
+    active = true;
+    changed();
+    try {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      wordContext ||= new Context();
+      await wordContext.resume();
+      if (epoch !== token) return;
+      const buffer = await getWordBuffer(src);
+      if (playWordBuffer(buffer, start, end, token)) return;
+    } catch {}
+    finish(token, 'המילה לא נטענה. אפשר לנסות שוב או להקשיב למשפט.');
+  }
   async function playEnglish(value, spokenAfter) {
     const text = String(value || '').trim();
     if (!text || muted || document.hidden) return false;
@@ -393,7 +425,7 @@
   }
   function refresh(allowAutoplay = true) {
     const next = [...layers.values()].at(-1) || page;
-    if (['id','text','speaker','guideId','recordingId','silent','auto','exactOnly','afterId','spokenAfter'].every(k => next[k] === current[k])) return;
+    if (['id','text','speaker','guideId','recordingId','silent','auto','exactOnly','afterId','spokenAfter','perform'].every(k => next[k] === current[k])) return;
     stop();
     current = next;
     changed();
@@ -514,7 +546,7 @@
   }
   customElements.define('academy-voice', VoiceControls);
   window.AstroVoice = Object.freeze({
-    setNarration, clearLayer, stop, play, tryAside, effect, playEnglish, setFollow, speakerFor: area => areas[area] || 'kepler',
+    setNarration, clearLayer, stop, play, tryAside, effect, playEnglish, playExcerpt, enableSound: () => mute(false), setFollow, speakerFor: area => areas[area] || 'kepler',
     get muted() { return muted; }, get follow() { return follow; },
     get active() { return active; }, get notice() { return notice; },
   });

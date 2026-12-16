@@ -36,6 +36,14 @@ const remember = (page, id) => page.evaluate(async id =>
   (await import('./secret-progress.js')).rememberSecret(id), id);
 const discoveries = page => page.evaluate(async () =>
   [...(await import('./secret-progress.js')).loadFound()].sort());
+const dialogue = (page, panel) => page.evaluate(async panel => {
+  const {getBookmark, markPage, togglePhrase} = await import('./dialogue-progress.js');
+  if (panel) {
+    markPage('it', 'midnight', panel);
+    togglePhrase('it', 'midnight', panel);
+  }
+  return getBookmark('it', 'midnight');
+}, panel);
 
 const learn = (page, id, change) => page.evaluate(async ([id, change]) =>
   (await import('./knowledge-progress.js')).recordKnowledge(id, change), [id, change]);
@@ -77,13 +85,16 @@ try {
     const seed=(key,doc)=>localStorage.setItem('astromatika.'+key+'.v1',JSON.stringify(doc));
     seed('secrets',{found:['first-discovery']});
     seed('knowledge',{explored:['first-fact'],marks:{'first-fact':{at:1,on:true}}});
+    seed('dialogue', {books: {'it-midnight': {page: 5, at: 1, seen: [5], marks: {}}}});
     seed('five',{slots:{'linear/0/practice':{id,at:1,rev:1,draft:{index:1,settings:{position:5}}}}});
   }, sharedFive);
   assert.equal(await a.evaluate(() => AstroAccounts.hasGuest()), true);
+  assert.deepEqual(await dialogue(a, 12), {page: 1, seen: [], saved: []});
   await a.evaluate(([n, p]) => AstroAccounts.authenticate('register', n, p, true), credentials);
   await b.evaluate(([n, p]) => AstroAccounts.authenticate('login', n, p, false), credentials);
   for(const p of [a,b]) { await p.reload(); await p.waitForFunction(()=>AstroAccounts.readyToPlay()); }
   assert.deepEqual(await discoveries(b), ['first-discovery']);
+  assert.deepEqual(await dialogue(b), {page: 5, seen: [5], saved: []});
   await b.goto(fixture.base + '/math.html');
   assert.deepEqual(await discoveries(b), ['first-discovery']);
   assert.deepEqual((await learning(b)).card.favorites, ['first-fact']);
@@ -122,7 +133,10 @@ try {
   await a.waitForFunction(()=>AstroAccounts.readyToPlay());
   await a.evaluate(()=>AstroAccounts.sync());
   await b.evaluate(()=>AstroAccounts.sync());
+  await b.waitForFunction(() => AstroAccounts.canPlay());
+  await dialogue(a);
   await a.context().setOffline(true);
+  await dialogue(a, 18);
   const timesA=await tableTurn(a,'7x8',t0+day,'times-offline');
   assert.equal((await learn(a, 'first-fact', {solved:true, favorite:false})).awarded, 2);
   assert.equal((await learn(a, 'case-a', {proof:'case'})).awarded, 3);
@@ -132,6 +146,7 @@ try {
   await completeFlight(a, 'first', 50, '0-0');
   await a.evaluate(() => AstroAccounts.sync().catch(() => {}));
   assert.equal(await a.evaluate(() => AstroAccounts.status().sync), 'offline');
+  await dialogue(b, 2);
   assert.equal(await remember(b, 'math-discovery'), true);
   await five(b,'save','linear',0,'practice',sharedFive,8);
   const placement=await five(b,'save','chance',1,'placement',null,12);
@@ -155,6 +170,7 @@ try {
     await page.waitForFunction(() => AstroAccounts.status().sync === 'saved');
     const doc = await page.evaluate((key) => AstroAccounts.load(key), key);
     assert.deepEqual(await discoveries(page), ['first-discovery', 'math-discovery', 'offline-discovery']);
+    assert.deepEqual(await dialogue(page), {page: 2, seen: [2, 5, 18], saved: [2, 18]});
     const {card,stars} = await learning(page);
     assert.deepEqual(card.explored, ['first-fact','second-fact']);
     assert.deepEqual(card.solved, ['first-fact']);

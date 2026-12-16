@@ -69,7 +69,7 @@ export function areaJourney({ area, subject, node, back, clue, lastId }) {
     <a class="ja-play" href="${stop.target}" ${stop.nextTrack ? 'data-track="'+stop.nextTrack+'"' : ''}>${stop.resume ? 'להמשיך ב' + tracks[stop.nextTrack].title : branches && stop.idx < 2 ? 'למפת המשחקים' : 'למשחק'}${icon('left')}</a>
     </section>`).join('');
   return `<div class="journey-area" data-area="${area.id}" data-map="${key}" data-default="${choice.idx}">
-    <header><h1>${node.title}</h1>${back}</header>
+    <header><h1>${node.title}</h1>${key === 'english' ? '<a class="ja-dialogue" href="#dialogue/en">קומיקס מדבר <span aria-hidden="true">←</span></a>' : ''}${back}</header>
     <div class="ja-layout">
       <div class="ja-scene">
         <img alt="" src="./assets/journeys/area-${key}.webp" decoding="async" fetchpriority="high">

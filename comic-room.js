@@ -38,10 +38,10 @@ function library(state, available) {
       (done === 50 ? 'לקריאה חוזרת' : done === available ? 'חזרה לעמוד ' + page : page === 1 ? 'לפתוח את הספר' : 'להמשיך לעמוד ' + page) +
       '<b aria-hidden="true">←</b></span></div></a>';
   }).join('');
-  return '<div class="cb-library"><header><div><h1>ספריית הקומיקס</h1><p>' +
+  return '<div class="cb-library"><header><div><h1>קומיקס יומי</h1><p>' +
     (available < 50 ? 'בכל יום שתיכנסי ייפתח עמוד נוסף בכל ספר.' : 'כל העמודים פתוחים. אפשר לחזור ולבחור סוף אחר.') +
-    '</p></div><strong class="cb-count">' + (available === 1 ? 'עמוד ראשון פתוח' : available + ' עמודים פתוחים') +
-    '</strong></header><div class="cb-shelves">' + cards + '</div></div>';
+    '</p></div><a class="cb-control cb-gold cb-talk" href="#dialogue"><span>קומיקס מדבר</span><small>אנגלית ואיטלקית ←</small></a>' +
+    '</header><div class="cb-shelves">' + cards + '</div></div>';
 }
 
 function indexView(id, state, chapter, current) {

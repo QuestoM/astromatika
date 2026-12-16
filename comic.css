@@ -293,3 +293,6 @@ dialog.cb-large .cb-art {position:static; width:100%; height:100%; object-fit:co
   .cb-precise .cb-zoom {top:auto; bottom:5px; left:auto; right:48px;}
   .cb-precise:has(.cb-strip) .cb-zoom {top:4px; left:4px; right:auto;}
 }
+
+.cb-library .cb-talk {display:grid;gap:0;line-height:1.15;flex:none;}
+.cb-talk small {font-size: .86em; font-weight:500;}
