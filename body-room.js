@@ -1,12 +1,14 @@
 import { mountModel } from './body-model.js';
 import { motion } from './body-motion.js';
 import { senses } from './body-senses.js';
+import { care } from './body-care.js';
+import { daily } from './body-daily.js';
 import { tours } from './body-tours.js';
-import { bodyLines, names, layerIdeas } from './body-prompts.js';
+import { bodyLines, names, layerIdeas, tourPairs, sectionsOfBody } from './body-prompts.js';
 import { summary, stateFor, resumeHref, advance } from './body-progress.js';
 import { icon } from './icons.js';
 
-const scenes = {...motion,...senses};
+const scenes = {...motion,...senses,...care,...daily};
 const groups = [['skin','teeth','nose','belly'],['brain','heart','muscle','knee'],['ear','eye','lungs','hand']];
 const layers = [
   ['body','מבחוץ','#ffbd88','M5 20v-5a7 5 0 0 1 14 0v5M12 9a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7'],
@@ -18,6 +20,18 @@ const layers = [
 const layerFor = id => ({teeth:'bones',muscle:'organs',heart:'organs',belly:'organs',brain:'nerves',lungs:'organs',knee:'bones',hand:'nerves'})[id] || 'body';
 const svg = d => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const find = id => tours.find(t => t.id === id);
+// Link a familiar sensation to a different cause, or the same mechanism
+// elsewhere. A completed question is never forced as the next stop.
+const connections={
+  itch:'dry',dry:'cream',cream:'sun',sun:'sweat',sweat:'flake',goose:'chill',
+  pressure:'stuffy',stuffy:'runny',runny:'tears',tears:'blink',wax:'volume',
+  pins:'elbow',elbow:'touch',wrinkle:'touch',chill:'effort',effort:'pulse',
+  loose:'brush',brush:'sugar',voice:'breath',growl:'hunger',freeze:'pupil',
+};
+function relatedTour(current,stored) {
+  const related=[find(connections[current.id]), ...tours.filter(t=>t.anchor===current.anchor && t!==current)].filter(Boolean);
+  return [...related,...tours].find(t=>t!==current && !stored(t.id).solved) || related[0] || tours[0];
+}
 const fraction = (n,d) => `<bdi dir="ltr">${n} / ${d}</bdi>`;
 const nav = (type,dir,label) => `<button type="button" data-${type}="${dir}" aria-label="${label}">${icon(dir<0?'right':'left')}</button>`;
 const controls=[
@@ -32,6 +46,7 @@ export function mountBody(panel,api) {
   const $ = selector => panel.querySelector(selector);
   const stored = id => stateFor(id,api.load());
   let page=0, group=0, layer='body', focus=null, tour, step=0, result='', earned=false;
+  let pair=0;
   let mode, model, time=0, frame=0, busy=false, inspecting=false;
   panel.classList.add('ba');
   panel.innerHTML=`<section class="ba-shell">
@@ -97,7 +112,7 @@ export function mountBody(panel,api) {
     $('.ba-lab').hidden=true;
     model ??= mountModel($('.ba-space'),{select(id){
       if (tour || id===focus) {model.reset(); return;}
-      focus=id;layer=layerFor(id);
+      focus=id;layer=layerFor(id);pair=0;
       overview();
     }});
     for (const b of panel.querySelectorAll('[data-layer]')) b.setAttribute('aria-pressed',String(layer===b.dataset.layer));
@@ -109,16 +124,24 @@ export function mountBody(panel,api) {
       <span>${lead || t.title}${saved.solved?' · ✓':''}</span>
       <strong>${t.question}</strong>${icon('left')}</button>`;
   }
+  function questions(dir) {
+    const pages=tourPairs(focus);
+    pair=(pair+dir+pages.length)%pages.length;
+    const {choices,id}=pages[pair];
+    const flip=pages.length>1?
+      `<div class="ba-flip">${nav('pair',-1,'לשאלות הקודמות')}<b>עוד שאלות · ${fraction(pair+1,pages.length)}</b>${nav('pair',1,'לשאלות הבאות')}</div>`:'';
+    book.innerHTML=`<div class="ba-kicker"><span>מסע מקרוב · ${names[focus]}</span>${flip}</div>
+      <h2>מה מסקרן אותך?</h2><div class="ba-pair" aria-live="polite">${choices.map(t=>ticket(t)).join('')}</div>
+      <button class="ba-secondary" data-back>לבחירת איבר אחר ${icon('left')}</button>`;
+    speak(id);
+    if(dir)book.querySelector('[data-pair="'+dir+'"]').focus({preventScroll:true});
+  }
   function overview() {
     tour=null;inspecting=false;
     show(focus?'organ':'start');
     camera();
     if(focus) {
-      const options=tours.filter(t=>t.anchor===focus);
-      book.innerHTML=`<div class="ba-kicker">מסע מקרוב · ${names[focus]}</div>
-        <h2>מה מסקרן אותך?</h2>${options.map(t=>ticket(t)).join('')}
-        <button class="ba-secondary" data-back>לבחירת איבר אחר ${icon('left')}</button>`;
-      speak('body-tour-pin-'+focus);
+      questions(0);
     } else {
       const recent=find(resumeHref(api.load()).split('/')[1]);
       const options=groups[group].flatMap(id=>tours.filter(t=>t.anchor===id));
@@ -131,12 +154,29 @@ export function mountBody(panel,api) {
     }
     titleFocus();
   }
+  function topics() {
+    show('list');
+    const unvisited=tours.filter(t=>!stored(t.id).solved);
+    const pool=unvisited.length?unvisited:tours;
+    const surprise=pool[Math.floor(Math.random()*pool.length)];
+    directory.innerHTML=`<div class="ba-list-head">
+      <h2>על מה תרצי לשאול?</h2>
+      <button data-collapse>חזרה</button></div>
+      <div class="ba-grid ba-topics">
+        ${sectionsOfBody.map(({rows,title},i)=>`<button data-topic="${i}" ${page===i?'aria-current="page"':''}>
+          <img alt="" src="data:image/svg+xml,${encodeURIComponent(scenes[rows[0].id](.6,1))}">
+          <span><strong>${title}</strong><small>✦ ${fraction(rows.filter(t=>stored(t.id).solved).length,rows.length)}</small></span></button>`).join('')}
+        <button class="ba-surprise" data-tour="${surprise.id}"><b aria-hidden="true">?</b><strong>סיור בהפתעה</strong></button>
+      </div>`;
+    titleFocus();
+    speak('body-tour-topics');
+  }
   function index() {
     show('list');
-    const perPage=6,pages=Math.ceil(tours.length/perPage);
+    const pages=sectionsOfBody.length;
     page=(page+pages)%pages;
-    const rows=tours.slice(page*perPage,(page+1)*perPage);
-    directory.innerHTML=`<div class="ba-list-head"><h2>כל הסיורים</h2>
+    const {rows,title,cue}=sectionsOfBody[page];
+    directory.innerHTML=`<div class="ba-list-head"><h2><button data-topics aria-label="נושא נוכחי · ${title}. מעבר לכל הנושאים">${title} ${svg('M6 9l6 6 6-6')}</button></h2>
       <div class="ba-flip">${nav('page',-1,'לעמוד הקודם')}${fraction(page+1,pages)}${nav('page',1,'לעמוד הבא')}</div></div>
       <div class="ba-grid">${rows.map(t=>{
         const chip=stored(t.id);
@@ -146,8 +186,7 @@ export function mountBody(panel,api) {
           <strong>${t.title}</strong><span>${t.question}</span></span></button>`;
       }).join('')}</div>`;
     titleFocus();
-    api.setNarration({id:'body-list-'+page,recordingId:'body-list',text:bodyLines['body-list'],
-      spokenAfter:rows.map(t=>t.question).join(' '),speaker:'nitza',auto:true,exactOnly:true});
+    speak(cue);
   }
   function paint(t) {
     time=t;
@@ -197,8 +236,7 @@ export function mountBody(panel,api) {
     const crumb=`<div class="ba-kicker"><span><b class="ba-mark">${fraction(step+1,4)} · </b>${names[t.anchor]} · ${t.title}</span>${swap}</div>`;
     const prev=`<button class="ba-secondary" data-prev>${icon('right')}${check?'להסבר':'הקודם'}</button>`;
     if(solved){
-      const other=tours.find(o=>o.anchor===t.anchor && o!==t);
-      const next=stored(other.id).solved?tours.find(o=>!stored(o.id).solved)||other:other;
+      const next=relatedTour(t,stored);
       book.innerHTML=`${crumb}<h2>${earned?'תגלית חדשה! ✦':'נכון!'}</h2>
         <p class="ba-why">${q.why}</p>
         <strong class="ba-win">${earned?'נוסף כוכב ליומן שלך':'הכוכב הזה כבר ביומן שלך'}</strong>
@@ -238,7 +276,7 @@ export function mountBody(panel,api) {
   }
   function back(){
     if(book.hidden)return enlarge(false);
-    if(mode==='list') return tour?lesson():overview();
+    if(mode==='list') return $('.ba-topics')?index():tour?lesson():overview();
     if(mode==='start') return api.home();
     history.replaceState(history.state,'','#body');
     focus=null;layer='body';overview();
@@ -248,9 +286,17 @@ export function mountBody(panel,api) {
     if(!b||busy)return;
     const d=b.dataset;
     if('enlarge' in d)return enlarge(!book.hidden);
-    if('directory' in d) {page=tour?Math.floor(tours.indexOf(tour)/6):0;return index();}
+    if('directory' in d) {
+      const active=tour?.id || (focus && tourPairs(focus)[pair].choices[0].id);
+      if(active) page=sectionsOfBody.findIndex(s=>s.rows.some(t=>t.id===active));
+      return index();
+    }
+    if('topics' in d)return topics();
+    if('collapse' in d)return index();
+    if('topic' in d){page=Number(d.topic);return index();}
     if('back' in d) return back();
     if(d.page) {page+=Number(d.page);return index();}
+    if(d.pair)return questions(Number(d.pair));
     if(d.tour) return enter(find(d.tour));
     if(d.layer) {
       layer=d.layer;

@@ -10,9 +10,9 @@ const merge = (...docs) => mergeProgressKey(bodyKey,...docs);
 const chart = doc => academyStars(key =>
   key === bodyKey ? doc : key === 'astromatika.station.v1' ? {track:'body'} : {});
 
-function fixture(t) {
+function fixture(t,initial = {}) {
   const previous = globalThis.window;
-  const records = new Map();
+  const records = new Map([['learner',initial]]);
   let owner = 'learner', writes = 0;
   const read = () => structuredClone(records.get(owner) || {});
   const write = doc => {
@@ -90,6 +90,37 @@ test('device conflicts, duplicate guest imports, and stale clocks preserve the f
   const invalid = {tours:{a:4,pulse:75,sleep:'4',blink:[],itch:1.5},last:{id:'unknown',at:1}};
   assert.equal(chart(invalid).stars,0);
   assert.deepEqual(merge({},invalid,combined),combined);
+});
+
+test('a finished 24-tour atlas keeps every discovery when a learner starts the expanded atlas',async t=>{
+  // This is the v1 roster as it shipped, independent of the current content list.
+  const original = [
+    'itch','sweat','sleep','memory','volume','balance','sugar','brush',
+    'pupil','blink','smell','sneeze','breath','hiccup','pulse','blood',
+    'digestion','hunger','elbow','effort','joint','reflex','touch','cut',
+  ];
+  const legacy = {tours:Object.fromEntries(original.map(id=>[id,4])),last:{id:'cut',at:1}};
+  assert.equal(bodyKey,'astromatika.body.v1');
+  assert.deepEqual(bodyIds.slice(0,original.length),original);
+  validateDoc('body',legacy);
+  const {read,act} = fixture(t,legacy);
+  assert.equal(summary(read()).done,24);
+  assert.equal(chart(read()).stars,24);
+  assert.equal(chart(read()).goal.href,'#body');
+  assert.equal(stateFor('dry').solved,false);
+  await act('enter','dry');
+  await act('step1','dry');
+  assert.equal(resumeHref(read()),'#body/dry');
+  for (const action of ['step2','check','correct']) await act(action,'dry');
+  assert.deepEqual(read().tours,{...legacy.tours,dry:4});
+  assert.equal(chart(read()).stars,25);
+  const remote = {tours:{itch:2,freeze:3},last:{id:'freeze',at:read().last.at+1}};
+  const joined = merge(legacy,read(),remote);
+  assert.deepEqual(joined.tours,{...legacy.tours,dry:4,freeze:3});
+  assert.equal(resumeHref(joined),'#body/freeze');
+  assert.deepEqual(merge(legacy,joined,legacy),joined);
+  assert.deepEqual(importGuestProgress({[bodyKey]:legacy},{[bodyKey]:joined})[bodyKey],joined);
+  validateDoc('body',joined);
 });
 
 test('the browser and account server agree on all tour IDs, completion steps and the star limit',async t=>{

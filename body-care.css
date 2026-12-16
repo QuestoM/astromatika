@@ -1,0 +1,5 @@
+/* Keep the airflow, skin layers and nerve signals visible in high contrast.
+   Text and controls outside the illustration follow the system palette. */
+@media (forced-colors: active) {
+  .ba-sim .bs-lens { forced-color-adjust: none; }
+}

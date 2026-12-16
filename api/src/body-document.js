@@ -3,6 +3,8 @@ const ids = new Set([
   'itch','sweat','sleep','memory','volume','balance','sugar','brush',
   'pupil','blink','smell','sneeze','breath','hiccup','pulse','blood',
   'digestion','hunger','elbow','effort','joint','reflex','touch','cut',
+  'dry','flake','cream','sun','wax','pressure','runny','stuffy','pins',
+  'chill','goose','wrinkle','voice','tears','focus','loose','growl','freeze',
 ]);
 const object = value => !!value && typeof value === 'object' && !Array.isArray(value);
 

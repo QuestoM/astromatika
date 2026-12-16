@@ -1,8 +1,10 @@
 // Keep ids independent of titles. They also identify the drawings, saved
 // discoveries and recording scripts. Evidence and model limits: BODY_SOURCES.md.
+import { careTours } from './body-care-tours.js';
+import { dailyTours } from './body-daily-tours.js';
 export const tours = [
   {
-    id: 'itch', anchor: 'skin', title: 'העקיצה שלא ויתרה',
+    id: 'itch', anchor: 'skin', title: 'עקיצת היתושה',
     question: 'היתושה כבר עפה. למה עדיין מתגרד לי הקרסול?',
     action: 'הזיזי את המחוון ועקבי אחרי האות מהעור.',
     from: 'עור רגוע', to: 'אות למוח',
@@ -433,4 +435,6 @@ export const tours = [
     },
     takeaway:'קריש עוזר לעצור דימום עוד לפני שהעור מסיים להחלים.',
   },
+  ...careTours,
+  ...dailyTours,
 ];

@@ -89,6 +89,32 @@ export async function checkBody(page, base, landscape, fits) {
   await room.locator('.ba-win').waitFor();
   assert.equal(await stars(), 1);
   await tap('.ba-next[data-back]');
+
+  const questions = () => room.locator('.ba-book [data-tour]:visible').evaluateAll(items => items.map(b => b.dataset.tour));
+  await tap('[data-pin=skin]');
+  assert.equal(await room.getAttribute('data-mode'), 'organ');
+  for (const keyboard of [false, true]) {
+    for (const direction of [1, -1]) {
+      const arrow = room.locator('[data-pair="' + direction + '"]');
+      if (keyboard) {
+        await arrow.press('Enter');
+        assert.ok(await arrow.evaluate(button => button === document.activeElement));
+      } else await arrow.tap();
+      assert.deepEqual(await questions(), direction === 1 ? ['dry', 'flake'] : ['itch', 'sweat']);
+    }
+  }
+  await tap('[data-pair="1"]');
+  await checkFit('more skin questions');
+  await tap('[data-tour=dry]');
+  await step(1);
+  assert.equal(new URL(page.url()).hash, '#body/dry');
+  assert.equal(await slider.getAttribute('aria-label'), tours.find(t => t.id === 'dry').action);
+  await checkFit('skin tour');
+  await tap('header [data-back]');
+  await room.locator('[data-pin=skin]').waitFor();
+  assert.equal(new URL(page.url()).hash, '#body');
+  assert.equal(await stars(), 1);
+
   await tap('[data-directory]');
   const firstTour = room.locator('.ba-grid [data-tour]').first();
   const initial = await firstTour.getAttribute('data-tour');

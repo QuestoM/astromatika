@@ -15,10 +15,42 @@ export const bodyLines = {
   'body-start':'בחרי איבר על הגוף. בלחיצה על השכבות תראי מה מסתתר מתחת לעור. אפשר גם לבחור סיור לפי שאלה שמסקרנת אותך.',
   'body-list':'כל סיור מתחיל בשאלה מהחיים. בחרי שאלה, והזיזי את המחוון כדי לגלות מה קורה בפנים.',
 };
+// Group the directory by a child's question. Saved progress uses only tour
+// IDs, so changing a shelf never changes the learner's discoveries.
+const sections=[
+  ['skin','עור ושיער','itch dry flake cream sun sweat'],
+  ['ear','אף ואוזן','runny stuffy sneeze wax pressure volume'],
+  ['senses','החושים','pupil blink focus tears smell balance'],
+  ['food','מהפה לבטן','sugar brush loose hunger digestion growl'],
+  ['move','לב ונשימה','breath hiccup voice pulse blood effort'],
+  ['limb','ידיים ורגליים','pins elbow joint touch cut wrinkle'],
+  ['brain','מוח ותחושה','sleep memory reflex freeze chill goose'],
+];
+export const sectionsOfBody=sections.flatMap(([id,title,order])=>{
+  const ids=order.split(' ');
+  return Array.from({length:Math.ceil(ids.length/6)},(_,i)=>{
+    const rows=ids.slice(i*6,i*6+6).map(key=>tours.find(t=>t.id===key));
+    const cue='body-tour-shelf-'+id+(i?'-'+(i+1):'');
+    bodyLines[cue]=title+'. '+spokenChoices(rows.map(t=>t.title),'בחרי סיור');
+    return {title,rows,cue};
+  });
+});
+bodyLines['body-tour-topics']=spokenChoices([...sectionsOfBody.map(s=>s.title),'סיור בהפתעה'],'על מה תרצי לשאול?');
 for(const [layer,idea] of Object.entries(layerIdeas))bodyLines['body-tour-layer-'+layer]=idea;
+// Assemble buttons and recordings from the same page of questions. Adding a
+// tour doesn't change the voice IDs of any full pages that precede it.
+export function tourPairs(anchor) {
+  const options=tours.filter(t=>t.anchor===anchor);
+  return Array.from({length:Math.ceil(options.length/2)},(_,i)=>({
+    id:'body-tour-pin-'+anchor+(i?'-'+(i+1):''),
+    choices:options.slice(i*2,i*2+2),
+  }));
+}
 for(const [anchor,name] of Object.entries(names)){
-  const questions=tours.filter(t=>t.anchor===anchor).map(t=>t.question);
-  bodyLines['body-tour-pin-'+anchor]=name+'. מה מסקרן אותך? '+spokenChoices(questions,'בחרי שאלה לסיור');
+  for(const {id,choices} of tourPairs(anchor)) {
+    const questions=choices.map(t=>t.question);
+    bodyLines[id]=name+'. מה מסקרן אותך? '+(questions.length===1?questions[0]:spokenChoices(questions,'בחרי שאלה לסיור'));
+  }
 }
 for (const tour of tours) {
   const key = 'body-tour-' + tour.id + '-';
