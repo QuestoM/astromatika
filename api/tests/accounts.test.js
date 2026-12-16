@@ -171,6 +171,26 @@ test('mind accepts bounded level evidence only for the signed-in learner',async(
   assert.deepEqual((await f.call('progress','GET',undefined,{session:other})).jsonBody.records,{});
 });
 
+test('body tours accept only lesson steps and a bounded bookmark scoped to the signed-in account', async()=>{
+  const f=fixture(), session=await f.account('Body learner'), other=await f.account('Body sibling');
+  const put=(base,value,options={session})=>f.call('progress/body','PUT',{base,value},options);
+  const partial={tours:{itch:2},last:{id:'itch',at:2}};
+  const complete={tours:{itch:4,cut:3},last:{id:'cut',at:5}};
+  assert.equal((await put(null,partial,{})).status,401);
+  assert.equal((await put(null,partial,{session,expected:other.id})).status,409);
+  assert.deepEqual((await put(null,partial)).jsonBody,{rev:1,value:partial});
+  assert.equal((await put(null,complete)).status,409);
+  assert.deepEqual((await put(1,complete)).jsonBody,{rev:2,value:complete});
+  for (const invalid of [
+    {answers:[]},{notes:'text'},{tours:[]},{tours:{unknown:4}},
+    ...[-1,1.1,5,70,'4',null,false,[],{text:'entry'}].map(value=>({tours:{pulse:value}})),
+    ...[null,{},[],{id:'cut',at:1},{id:'itch',at:0},{id:'itch',at:1.5},{id:'itch',at:2,answer:1}]
+      .map(last=>({tours:{itch:2},last})),
+  ]) assert.equal((await put(2,invalid)).status,400);
+  assert.deepEqual((await f.call('progress','GET',undefined,{session})).jsonBody.records.body,{rev:2,value:complete});
+  assert.deepEqual((await f.call('progress','GET',undefined,{session:other})).jsonBody.records,{});
+});
+
 test('dialogue accepts direct jumps, validates book and phrase IDs, and scopes revisions to the account', async () => {
   const f = fixture();
   const session = await f.account('Dialogue reader'), sibling = await f.account('Dialogue sibling');

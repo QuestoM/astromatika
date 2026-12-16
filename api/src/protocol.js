@@ -1,13 +1,14 @@
 import { validComicDocument } from './comic-document.js';
 import { validDialogueDocument } from './dialogue-document.js';
 import { validMindDocument } from './mind-document.js';
+import { validBodyDocument } from './body-document.js';
 import { validTimesDocument } from './times-document.js';
 import { validPracticeDocument } from './practice-document.js';
 import { gzip, gunzip } from 'node:zlib';
 import { promisify } from 'node:util';
 
 export const CLOUD_ORIGIN='https://agreeable-stone-0f5f9ac0f.8.azurestaticapps.net';
-export const DOMAINS=['progress','morse','typing','research','physics','astronomy','vocabulary','station','secrets','knowledge','five','times','comics','dialogue','mind'];
+export const DOMAINS=['progress','morse','typing','research','physics','astronomy','vocabulary','station','secrets','knowledge','five','times','comics','dialogue','mind','body'];
 export const MAX_DOC=2*1024*1024;
 // The atlas can contain 5,000 scheduled words as well as the learner’s own study lists.
 export const docLimit=domain=>domain==='vocabulary'?3*1024*1024:domain==='times'?256*1024:MAX_DOC;
@@ -32,6 +33,7 @@ const topFields={
   comics:'days choices',
   dialogue:'books',
   mind:'slots',
+  body:'tours last',
 };
 export function validateDoc(domain,value) {
   if (!DOMAINS.includes(domain) || !plain(value)) fail(400,'invalid_progress');
@@ -40,6 +42,7 @@ export function validateDoc(domain,value) {
   if (domain === 'comics' && !validComicDocument(value)) fail(400,'invalid_progress');
   if (domain === 'dialogue' && !validDialogueDocument(value)) fail(400,'invalid_progress');
   if (domain === 'mind' && !validMindDocument(value)) fail(400,'invalid_progress');
+  if (domain === 'body' && !validBodyDocument(value)) fail(400,'invalid_progress');
   if (domain === 'times' && !validTimesDocument(value)) fail(400,'invalid_progress');
   if (domain === 'five' && value.practice !== undefined && !validPracticeDocument(value.practice)) fail(400,'invalid_progress');
   // Keep the JSON envelope compatible with all game versions while disallowing

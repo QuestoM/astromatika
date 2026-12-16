@@ -5,7 +5,7 @@ import { physicsAccess, physicsLevels, sealGoal } from './physics-progression.js
 import { scienceVoyages } from './science-voyages.js';
 
 const startingTrack = {
-  thinking: 'math', physics: 'physics', skills: 'morse',
+  thinking: 'math', physics: 'physics', skills: 'morse', body:'body',
   astronomy: 'astronomy', classroom: 'class-clock', english: 'english-vocabulary',
 };
 const areaFor = id => tracks[id].area || (id === 'math' ? 'thinking' : 'skills');

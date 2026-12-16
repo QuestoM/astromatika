@@ -1,5 +1,6 @@
 import { knowledgeTrack } from './knowledge-track.js';
 import { mindKey, mindTotal, summary as mindSummary, resumeHref as mindResume } from './mind-progress.js';
+import { bodyKey, bodyCount, summary as bodySummary, resumeHref as bodyResume } from './body-progress.js';
 import { fiveTrack } from './five-track.js';
 import { timesTrack } from './times-track.js';
 import { scienceAreas, scienceTracks } from './science-tracks.js';
@@ -170,6 +171,14 @@ export const areas = [
       researchTopic('instructions', 'english-radio'),
     ] }],
   },
+  {
+    id:'body', title:'גוף האדם', art:'area-body.webp', tint:'#13766d', pale:'#d8f5ec',
+    description:'מסעות מהעור אל המוח, מהאוזן אל הצליל ומפעימה אחת אל כל הגוף.',
+    subjects:[{id:'human', title:'בתוך הגוף', topics:[{
+      id:'tours',title:'סיורים בגוף',games:[{id:'body',track:'body',title:'מסע בגוף האדם',
+        art:'area-body.webp',description:'סובבי את הגוף, בחרי איבר וגלי איך הוא עובד מבפנים.'}],
+    }]}],
+  },
 ];
 
 const count = (value, max) => (Number.isInteger(value) ? Math.max(0, Math.min(value, max)) : 0);
@@ -180,6 +189,11 @@ export const tracks = {
   ...researchTracks(),
   'english-vocabulary': vocabularyTrack,
   ...scienceTracks,
+  body: {
+    title:'מסע בגוף האדם', href:'#body', area:'body', storage:bodyKey, total:bodyCount,
+    summary:bodySummary, resumeHref:bodyResume, style:'body', art:'area-body.webp',
+    loader:()=>import('./body-room.js').then(module=>module.mountBody),
+  },
   mind: {
     title:'מועדון החידות', href:'#mind', area:'thinking', storage:mindKey, total:mindTotal,
     summary:mindSummary, resumeHref:mindResume, style:'mind', art:'journeys/mind-spatial.webp',

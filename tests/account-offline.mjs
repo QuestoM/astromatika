@@ -36,6 +36,13 @@ const remember = (page, id) => page.evaluate(async id =>
   (await import('./secret-progress.js')).rememberSecret(id), id);
 const discoveries = page => page.evaluate(async () =>
   [...(await import('./secret-progress.js')).loadFound()].sort());
+const bodyTours = (page, id, actions = []) => page.evaluate(async ([id,actions]) => {
+  const {advance,bodyKey} = await import('./body-progress.js');
+  const {academyStars} = await import('./academy-stars.js');
+  for (const action of actions) await advance(id,action);
+  return {tours:AstroAccounts.load(bodyKey).tours,
+    stars:academyStars(AstroAccounts.load).areas.find(a=>a.id==='body').stars};
+}, [id,actions]);
 const club = (page, actions = []) => page.evaluate(async actions => {
   const {levelState,updateLevel} = await import('./mind-progress.js');
   const {academyStars} = await import('./academy-stars.js');
@@ -95,6 +102,7 @@ try {
     const seed=(key,doc)=>localStorage.setItem('astromatika.'+key+'.v1',JSON.stringify(doc));
     seed('secrets',{found:['first-discovery']});
     seed('mind',{slots:{'turn/12':{seed:2,at:1,assisted:true,solved:false,proofs:[]}}});
+    seed('body',{tours:{itch:2},last:{id:'itch',at:1}});
     seed('knowledge',{explored:['first-fact'],marks:{'first-fact':{at:1,on:true}}});
     seed('dialogue', {books: {
       'it-midnight': {page: 5, at: 1, seen: [5], marks: {}},
@@ -104,6 +112,7 @@ try {
   }, sharedFive);
   assert.equal(await a.evaluate(() => AstroAccounts.hasGuest()), true);
   assert.equal((await club(a,['enter','demo'])).fold.demo,true,'a guest cannot play');
+  assert.equal((await bodyTours(a,'itch',['check','correct'])).stars,0,'a guest cannot credit a tour');
   assert.deepEqual(await dialogue(a, 'it', 'midnight', 12), {page: 1, seen: [], saved: []});
   assert.deepEqual(await dialogue(a, 'en', 'radio', 47), {page: 1, seen: [], saved: []});
   await a.evaluate(([n, p]) => AstroAccounts.authenticate('register', n, p, true), credentials);
@@ -111,6 +120,7 @@ try {
   for(const p of [a,b]) { await p.reload(); await p.waitForFunction(()=>AstroAccounts.readyToPlay()); }
   assert.deepEqual(await discoveries(b), ['first-discovery']);
   assert.equal((await club(b)).turn.assisted,true,'the optional guest import kept the hint');
+  assert.deepEqual((await bodyTours(b)).tours,{itch:2},'the optional guest import kept the last tour step');
   const guided = await club(a,['enter','demo','correct','next']);
   assert.equal(guided.fold.hits,0,'copied examples earn no star');
   assert.equal(guided.fold.seed,2);
@@ -158,6 +168,8 @@ try {
   await dialogue(a, 'it', 'midnight');
   await a.context().setOffline(true);
   assert.equal((await club(a,['correct'])).fold.hits,1);
+  assert.equal((await bodyTours(a,'itch',['check','retry','correct'])).stars,1);
+  await bodyTours(a,'blink',['enter','step1']);
   await dialogue(a, 'it', 'midnight', 18);
   await dialogue(a, 'en', 'radio', 24);
   await dialogue(a, 'it', 'balloon', 48);
@@ -174,6 +186,8 @@ try {
   // Both devices worked on seed 2. Device A solved it independently.
   // B requested help but solved seed 3 independently after that.
   assert.equal((await club(b,['hint','correct','next','correct'])).fold.hits,1);
+  assert.equal((await bodyTours(b,'itch',['check','correct'])).stars,1);
+  await bodyTours(b,'cut',['enter','step1','step2','check','correct']);
   await dialogue(b, 'en', 'radio', 48); // Remove the imported favorite while A still has it.
   await dialogue(b, 'it', 'radio', 47);
   await dialogue(b, 'en', 'balloon', 19);
@@ -205,6 +219,8 @@ try {
     assert.equal(joined.fold.hits,2);
     assert.equal(joined.fold.seed,3);
     assert.equal(joined.fold.solved,true);
+    assert.deepEqual(await bodyTours(page),{stars:2,tours:{itch:4,blink:1,cut:4}},
+      'the shared tour counts once, the distinct tour and unfinished bookmark both survive');
     assert.deepEqual(await dialogue(page, 'it', 'midnight'), {page: 2, seen: [2, 5, 18], saved: [2, 18]});
     assert.deepEqual(await dialogue(page, 'en', 'radio'), {page: 48, seen: [24, 48], saved: [24]});
     assert.deepEqual(await dialogue(page, 'it', 'radio'), {page: 47, seen: [47], saved: [47]});

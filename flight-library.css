@@ -53,6 +53,7 @@
 .flight-library .st-filter,.flight-modes {gap:6px;color:var(--flight-sub);font-size:clamp(12px,1.24cqw,16px);font-weight:580;white-space:nowrap;}
 .flight-library .st-filter {display:flex;align-items:center;}
 .flight-library .st-filter select {
+  color-scheme:dark;
   max-width:16ch;border-radius:7px;border:1px solid #7e8982;background:#263b43;color:#f5edd9;min-height:37px;padding:4px 7px;font:inherit;font-weight:650;
 }
 .flight-library .browse-modes {display:flex;align-items:stretch;gap:3px;border:1px solid #75817a80;border-radius:8px;background:#172a32;padding:3px;}
@@ -198,7 +199,7 @@ dialog.flight-subject-sheet {
   color:#fff4d7;background:#23373f;border-radius:50%;font:500 25px/1 Arial,sans-serif;
 }
 .flight-subject-sheet .av-label {display:none;}
-.flight-subject-sheet nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
+.flight-subject-sheet nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
 .flight-subject-sheet nav a {
   min-width:0;position:relative;display:grid;grid-template-rows:86px auto 1.3em;align-content:start;gap:3px;
   padding:5px 6px 9px;color:#edecda;text-decoration:none;background:#233a42;
@@ -213,7 +214,9 @@ dialog.flight-subject-sheet {
 .flight-subject-sheet nav small {color:#cbd6ca;font-size:13px;}
 .flight-subject-face {display:block;overflow:hidden;border-radius:6px;background:radial-gradient(ellipse at 50% 100%,#5d7770,transparent 70%),#20353d;}
 .flight-subject-face img {width:100%;height:100%;object-fit:contain;object-position:center bottom;}
-.flight-subject-sheet :is([data-flight-subject=""],[data-flight-subject="knowledge"]) img {object-fit:cover;}
+.flight-subject-sheet :is([data-flight-subject=""],[data-flight-subject="knowledge"],[data-flight-subject="body"]) img {object-fit:cover;}
+.flight-subject-sheet [data-flight-subject="body"] img {object-position:50% 42%;}
+.flight-subject-sheet [data-flight-subject="knowledge"] img {object-position:50% 20%;}
 .flight-subject-sheet a:focus-visible,.flight-subject-sheet button:focus-visible {outline:3px solid #f1ce86;outline-offset:1px;}
 @media (max-width:520px) {
   .flight-subject-sheet nav {grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -224,4 +227,43 @@ dialog.flight-subject-sheet {
   .flight-subject-sheet nav a {grid-template-rows:minmax(30px,12dvh) auto;}
   .flight-subject-sheet nav small {display:none;}
   .flight-subject-sheet[open] {gap:7px;}
+}
+/* A single result has one cover. Keep the tile link and the separate resume action. */
+.flight-library .flight-library-shell:has(.flight-tile:only-child) {
+  grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);
+  grid-template-rows:auto auto minmax(0,1fr);
+}
+.flight-library-shell:has(.flight-tile:only-child) :is(.flight-library-head,.flight-library-tools) {grid-column:1/-1;}
+.flight-library-shell:has(.flight-tile:only-child) .flight-library-tools {grid-row:2;}
+.flight-library-shell:has(.flight-tile:only-child) .flight-shelf {grid-area:3/2;}
+.flight-shelf .flight-tile:only-child {grid-column:1/-1;grid-row:1/-1;}
+.flight-library-shell:has(.flight-tile:only-child) .flight-spot {
+  display:grid;grid-area:3/1;grid-template-columns:minmax(0,1fr);border:0;background:none;
+}
+.flight-library-shell:has(.flight-tile:only-child) .flight-spot-picture {display:none;}
+.flight-library-shell:has(.flight-tile:only-child) .flight-spot-copy {position:static;max-width:none;align-self:center;}
+.flight-library-shell:has(.flight-tile:only-child) .flight-spot-description {display:block;}
+@container flight-library (max-width:510px) and (min-height:320px) {
+  .flight-library .flight-library-shell:has(.flight-tile:only-child) {
+    grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;
+  }
+  .flight-library-shell:has(.flight-tile:only-child) .flight-shelf {grid-area:3/1;}
+  .flight-shelf .flight-tile:only-child h3 {font-size:clamp(18px,5.5cqw,24px);}
+  .flight-library-shell:has(.flight-tile:only-child) .flight-spot {grid-area:4/1;grid-template-rows:auto;}
+  .flight-library-shell:has(.flight-tile:only-child) .flight-spot-copy {padding:4px;pointer-events:auto;}
+  .flight-library-shell:has(.flight-tile:only-child) :is(.flight-spot-meta,h2) {display:none;}
+}
+@container flight-library (max-height:319px) {
+  .flight-library-shell:has(.flight-tile:only-child) :is(.flight-spot-meta,h2,.flight-tile-copy small) {display:none;}
+  .flight-library-shell:has(.flight-tile:only-child) .flight-spot-copy {padding:2px;gap:4px;}
+  .flight-library-shell:has(.flight-tile:only-child) .flight-feature-play {min-height:30px;padding:4px 10px;}
+  .flight-library-shell:has(.flight-tile:only-child) .flight-spot-description {font-size:13px;line-height:1.25;}
+}
+@container flight-library (min-width:511px) and (min-height:320px) {
+  /* The title is already shown beside the cover. Retain its accessible link name. */
+  .flight-shelf .flight-tile:only-child .flight-tile-copy {padding:0;}
+  .flight-shelf .flight-tile:only-child :is(small,h3) {
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+  .flight-shelf .flight-tile:only-child .flight-tile-note {padding:.7em 1em;}
 }

@@ -2,7 +2,7 @@ import { phraseSlot, tokens, speakerAt } from './dialogue-books.js';
 import { icon } from './dialogue-view.js';
 import { segment, clip } from './dialogue-player.js';
 import { compareVoice } from './dialogue-signal.js';
-import { compareWords } from './dialogue-match.js';
+import { wordCheck, packSize } from './dialogue-word-check.js';
 import { startCapture } from './dialogue-capture.js';
 
 const rate = 16000;
@@ -14,7 +14,6 @@ const messages = {
   permission:'אין גישה למיקרופון. אפשר להמשיך להקשיב או לאפשר גישה בדפדפן.',
   unsupported:'בדפדפן הזה אפשר להקשיב לדוגמה ולתרגל בלי הקלטה.',
   error:'ההקלטה נקטעה. אפשר לנסות שוב או להקשיב לדוגמה.',
-  unavailable:'זיהוי מילים לא זמין כרגע. עדיין אפשר לשמוע ולהשוות קצב.',
   example:'הדוגמה לא נטענה. אפשר לחזור לסיפור ולנסות שוב.',
 };
 
@@ -30,12 +29,13 @@ async function example([src,start=0,end],signal) {
 
 // Never pass a learner's recording or transcript to the page reader, the DOM,
 // storage or analytics. The transport only receives play/stop callbacks.
-export function practice(sheet,{book,lang,id,page},word,quiet,change,selectedSlot,checkWords=false) {
+export function practice(sheet,{book,lang,id,page},word,quiet,change,selectedSlot) {
   const scene = book.pages[page-1];
   const slot = selectedSlot ?? phraseSlot(scene);
   const target = word || (book.mixed ? scene.targets[slot][0] : scene.lines[slot][0]);
   const other = 1-slot;
   const next = word ? slot : other;
+  const actor = book.names[speakerAt(scene,slot)];
   const nextLabel = word ? (book.mixed?'לכל הביטוי':'לכל המשפט') : 'לתור של '+book.names[speakerAt(scene,other)];
   const canSwitch = word || !book.mixed || scene.targets[other];
   const recording = word || book.mixed ? segment(lang,target) : [clip(lang,id,page,slot)];
@@ -44,118 +44,126 @@ export function practice(sheet,{book,lang,id,page},word,quiet,change,selectedSlo
   const {signal} = ctrl;
   const body = sheet.querySelector('section');
   const $ = selector => body.querySelector(selector);
-  let reference, attempt, recorder, player, worker, timer;
-  let checking = false, status, result, acoustic;
+  let reference, attempt, recorder, player, status, acoustic, error;
+  const checker = wordCheck(lang,target,progress => progress ? updateMeter() : render(),signal);
+  const check = checker.state;
+  const eligible = () => acoustic?.quality === 'ok' ? attempt : null;
+  const busy = () => ['checking','loading'].includes(check.phase);
   const quote = () => {
     let i = 0;
-    return target.replace(tokens,t=>`<span class="${result?.hits[i++]?'dt-heard':''}">${t}</span>`);
-  };
-  const bars = a => `<span class="dt-bars" aria-hidden="true">${a.map(y=>`<i style="height:${Math.max(6,100*y)}%"></i>`).join('')}</span>`;
-  const pace = () => {
-    if (acoustic.speed==='faster') return 'סיימת מהר יותר מהדוגמה. נסי לתת לכל צליל רגע.';
-    if (acoustic.speed==='slower') return 'לקחת קצת יותר זמן מהדוגמה. אפשר לשמוע אותה לאט.';
-    return acoustic.match==='close'?'הקצב והצליל דומים לדוגמה.':'זמן הדיבור שלך דומה לזמן של הדוגמה.';
+    return target.replace(tokens,t=>`<span class="${check.result?.hits[i++]?'dt-heard':''}">${t}</span>`);
   };
   function feedback() {
+    if (error) return messages[error];
+    if (voice.muted) return 'כדי לשמוע ולדבר, הפעילי קול למעלה.';
     if (!reference) return 'מכינים את הדוגמה…';
-    if (checking) return 'מזהים מילים במכשיר שלך…';
-    if (!attempt) return 'שמעי את הדוגמה ונסי לומר אותה בקול שלך.';
-    if (acoustic.quality!=='ok') return messages[acoustic.quality];
-    if (!result) return pace();
-    if (result.status==='all') return 'המכשיר זיהה את כל המילים! '+pace();
-    if (result.status==='some') return 'סימנו מה שהמכשיר זיהה. יכול להיות שאמרת עוד מילים והוא פספס אותן.';
-    return 'המכשיר לא בטוח מה שמע. הקשיבי לשני הקולות ונסי שוב אם תרצי.';
+    if (status==='request') return 'אשרי גישה למיקרופון וחכי לסימן האדום.';
+    if (status==='recording') return 'עכשיו דברי! נעצור לבד כשתסיימי.';
+    if (status==='finishing') return 'משווים את הקצב…';
+    if (check.phase==='checking') return 'בודקים את המילים במכשיר שלך…';
+    if (check.phase==='loading') return check.cached ? 'מכינים את בדיקת המילים…' : 'ההורדה מתבצעת כאן. אין צורך לפתוח קובץ.';
+    if (!attempt) return 'הקשיבי לדוגמה. לחצי על המיקרופון וחזרי בקול.';
+    if (!eligible()) return messages[acoustic.quality];
+    const result = check.result;
+    if (result?.status==='some') return 'בירוק המילים שהמכשיר זיהה. אולי פספס חלק. נסי שוב אחרי הדוגמה האיטית.';
+    if (result?.status==='uncertain') return 'המכשיר לא בטוח מה שמע. אפשר להשוות לדוגמה ולנסות שוב.';
+    if (result?.status==='all') return 'כל המילים זוהו! '+ (acoustic.speed==='similar'?'גם הקצב דומה לדוגמה.':'רוצה להקשיב לקצב שלך?');
+    if (acoustic.speed==='faster') return 'סיימת מהר יותר מהדוגמה. נסי שוב עם ״לאט״.';
+    if (acoustic.speed==='slower') return 'לקחת עוד רגע. הקשיבי לדוגמה לאט ונסי בקצב שלך.';
+    return acoustic.match==='close'?'הקצב והצליל דומים לדוגמה!':'משך הדיבור שלך דומה לדוגמה. השווי בין שני הקולות.';
   }
-  function render(text,focus) {
+  function updateMeter() {
+    const meter = $('progress');
+    if (!meter) return;
+    meter.max = check.total;
+    meter.value = check.loaded;
+    $('[data-bytes]').textContent = (check.loaded/1e6).toFixed(1)+' מתוך '+(check.total/1e6).toFixed(1)+' מ״ב';
+  }
+  function verification() {
+    if (busy()) return `<div class="dt-progress">
+      ${check.phase==='loading'&&!check.cached?`<progress aria-label="הורדת בדיקת מילים"></progress><small data-bytes></small>`:''}
+      <button data-act="check">להמשיך בלי בדיקה</button></div>`;
+    const failure = check.phase==='failed';
+    const title = failure ? 'לנסות שוב את הבדיקה' : check.enabled ? '✓ בדיקת מילים פעילה' :
+      check.cached ? 'להפעיל בדיקת מילים' : 'להוריד בדיקת מילים';
+    const hint = failure ? 'אפשר להמשיך בלי בדיקה. נסי שוב כשהחיבור יציב.' :
+      check.enabled ? (check.cached?'מוכנה במכשיר לשתי השפות.':'פעילה עד סגירת החלון. אין מקום לשמירה קבועה.') :
+      check.cached ? 'החבילה כבר במכשיר.' : 'לא חובה · כ־'+packSize+' מ״ב לשתי השפות, פעם אחת';
+    return `<div class="dt-pack">
+      <button data-act="check" data-install="${!check.cached}" aria-pressed="${check.enabled}">${title}</button>
+      <small>${hint}</small></div>`;
+  }
+  function render(focus) {
     if (signal.aborted) return;
-    const phase = status || 'idle';
-    const live = phase==='recording';
-    const active = live || phase==='request' || phase==='finishing';
-    const disabled = voice.muted || !reference || active;
-    body.dataset.phase = phase;
-    body.innerHTML = `<div class="dt-studio-line" lang="${lang}" dir="ltr">${quote()}</div>
-      <p role="status">${text || feedback()}</p>
-      ${active?`<div class="dt-actions"><button data-act="finish" ${live?'':'disabled'}>${icon('stop')} סיום</button>
-        <button data-act="cancel">ביטול</button></div>`:`
-        <div class="dt-actions">
-          <button data-act="model" ${disabled?'disabled':''}>${icon('speaker')} ${book.mixed||word?'דוגמה':book.names[speakerAt(scene,slot)]}${acoustic?bars(acoustic.referenceBars):''}</button>
-          <button data-act="slow" ${disabled?'disabled':''}>${icon('play')} לאט</button>
-          ${attempt?`<button data-act="take" ${disabled?'disabled':''}>${icon('voice')} אני ${bars(acoustic.attemptBars)}</button>`:''}
-        </div>
-        <div class="dt-actions"><button data-act="record" ${disabled||checking?'disabled':''}>${icon('mic')} ${attempt?'לנסות שוב':'להתחיל להקליט'}</button>
-        <button data-act="guide" aria-label="הסבר קולי מפיפ" ${voice.muted?'disabled':''}>${icon('speaker')} פיפ</button></div>
-        ${voice.muted?'<p>כדי לשמוע ולתרגל, הפעילי קול למעלה.</p>':''}
-        <button data-act="check" aria-pressed="${useRecognition}" ${checking||!reference?'disabled':''}>
-          ${useRecognition?'✓ זיהוי מילים במכשיר':'זיהוי מילים במכשיר · כ־32 מ״ב בהורדה ראשונה'}</button>
-        <small>הזיהוי יכול לטעות. ההקלטה נמשכת עד 8 שניות, נשארת במכשיר ונמחקת בסגירה.</small>
-        <div class="dt-studio-links">${canSwitch?`<button data-act="switch">${nextLabel}</button>`:''}<button data-act="quiet">בלי דיבור בביקור הזה</button></div>`}`;
-    if (focus) $('[data-act="'+focus+'"]')?.focus({preventScroll:true});
+    const live = status==='recording';
+    const disabled = voice.muted || !reference;
+    const from = document.activeElement?.dataset.act;
+    const matched = check.result?.status === 'all';
+    body.dataset.phase = status || check.phase;
+    body.dataset.result = check.result?.status || '';
+    body.dataset.success = String(matched || (!check.result && !!eligible() && acoustic.speed==='similar'));
+    body.innerHTML = `<div class="dt-prompt">
+      <div class="dt-part"><strong>${word?'מילה אחת':book.mixed?'הביטוי של '+actor:'בתפקיד '+actor}</strong>
+        ${canSwitch&&!status&&!busy()?`<button data-act="switch">${nextLabel} ${icon('left')}</button>`:''}</div>
+      <div class="dt-studio-line" lang="${lang}" dir="ltr">${quote()}</div>
+      ${!status?`<div class="dt-replay">
+        <button data-act="model" ${disabled?'disabled':''}>${icon('speaker')} דוגמה</button>
+        <button data-act="slow" ${disabled?'disabled':''}>${icon('play')} לאט</button>
+        ${attempt?`<button data-act="take" ${disabled?'disabled':''}>${icon('voice')} הקול שלי</button>`:''}
+      </div>`:''}
+      <p role="status">${feedback()}</p></div>
+      <div class="dt-turn">${status?`
+        ${live?'<div class="dt-meter-live" aria-hidden="true">'+Array.from({length:15},()=>'<i></i>').join('')+'</div><button class="dt-action" data-act="finish">'+icon('stop')+' סיום</button>':''}
+        <button data-act="cancel">ביטול</button>`:
+        `${busy()?'':error==='example'?'<button class="dt-action" data-act="reload">לטעון את הדוגמה שוב</button>':
+          `<div class="dt-go"><button data-act="record" class="dt-action" ${disabled?'disabled':''}>${icon('mic')} ${attempt?'לנסות שוב':'לחצי ודברי'}</button>
+          ${attempt?'<button data-close class="dt-action">לסיפור '+icon('left')+'</button>':''}</div>`}
+        <small>ההקלטה נשארת במכשיר ונמחקת בסגירה.</small>
+        ${verification()}
+        <button data-act="quiet">בלי דיבור בביקור הזה</button>`}</div>`;
+    updateMeter();
+    const restore = focus || from;
+    if (restore) $('[data-act="'+restore+'"]')?.focus({preventScroll:true});
   }
-
-  let useRecognition = checkWords;
-
-  function cancelWorker() {
-    clearTimeout(timer);
-    worker?.terminate();
-    worker = null;
-    checking = false;
-  }
-  function recognize() {
-    if (!attempt || acoustic.quality!=='ok' || !useRecognition) return render();
-    checking = true;
-    render();
-    const fail = () => {
-      cancelWorker();
-      useRecognition = false;
-      render(messages.unavailable);
-    };
-    try {
-      worker = new Worker(new URL('./dialogue-local-worker.js',import.meta.url));
-      timer = setTimeout(fail,45000);
-      worker.onerror = fail;
-      worker.onmessage = ({data})=>{
-        if (!checking || signal.aborted) return;
-        if (data.type==='ready') {
-          const copy = attempt.slice();
-          worker.postMessage({samples:copy,lang},[copy.buffer]);
-        } else if (data.type==='result') {
-          result = compareWords(lang,target,data.text);
-          cancelWorker();
-          render();
-        } else fail();
-      };
-      worker.postMessage({type:'load'});
-    } catch { fail(); }
-  }
-
   function clearAttempt() {
     recorder?.cancel();
     recorder = null;
-    cancelWorker();
     attempt?.fill(0);
-    attempt = result = acoustic = status = null;
+    attempt = error = acoustic = status = check.result = null;
   }
   function record() {
-    if (voice.muted || !reference || checking || recorder) return;
-    clearAttempt();
+    if (voice.muted || !reference || busy() || recorder) return;
     voice.stop();
+    clearAttempt();
     status = 'request';
-    render('מחכים לאישור המיקרופון. התחילי כשהסימן האדום יופיע.','cancel');
+    render('cancel');
     recorder = startCapture({
       onStart() {
         status = 'recording';
-        render('מקשיבים לך עכשיו. כשתסיימי, לחצי על סיום.','finish');
+        render('finish');
+      },
+      onLevel(value) {
+        const graph = $('.dt-meter-live');
+        if (!graph) return;
+        const bar = graph.firstElementChild;
+        bar.style.height = Math.max(8,100*value)+'%';
+        graph.append(bar);
       },
       onFinish(samples) {
         if (signal.aborted) return samples.fill(0);
         status = recorder = null;
         attempt = samples;
         acoustic = compareVoice(reference,samples);
-        recognize();
+        if (eligible()) {
+          attempt = samples.slice(acoustic.from, acoustic.to);
+          samples.fill(0);
+        }
+        checker.check(eligible());
       },
       onFailure(reason) {
         status = recorder = null;
-        render(messages[reason] || messages.error,'model');
+        error = reason;
+        render('record');
       },
     });
   }
@@ -221,40 +229,50 @@ export function practice(sheet,{book,lang,id,page},word,quiet,change,selectedSlo
   body.addEventListener('click',e=>{
     const action = e.target.closest('button')?.dataset.act;
     if (action==='quiet') return quiet();
-    if (action==='switch') return change(next,useRecognition);
-    if (action==='guide') voice.play(false,{speaker:'pip',id:attempt?'dialogue-repeat':'dialogue-studio'});
+    if (action==='switch') return change(next);
     if (action==='model') hear(reference);
     if (action==='slow') slowExample();
     if (action==='take') hear(attempt);
     if (action==='record') record();
+    if (action==='reload') load();
     if (action==='finish' && recorder && status==='recording') {
       status = 'finishing';
-      render('משווים את שני הקולות…');
+      render();
       recorder.finish();
     }
-    if (action==='cancel') {clearAttempt(); render(null,'record');}
-    if (action==='check') {
-      useRecognition = !useRecognition;
-      result = null;
-      if (attempt) recognize();
-      else render(useRecognition?'נזהה את המילים אחרי ההקלטה. ההורדה הראשונה יכולה לקחת רגע.':null,'check');
-    }
+    if (action==='cancel') {clearAttempt(); render('record');}
+    if (action==='check') checker.toggle(eligible());
   },{signal});
   function suspend() {
-    clearAttempt();
+    checker.stop();
     voice.stop();
-    render('התרגול נעצר. אפשר להתחיל שוב כשתרצי.');
+    clearAttempt();
+    render();
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden) suspend();},{signal});
   window.addEventListener('pagehide',suspend,{signal});
   window.addEventListener('academy-audio-mute',()=>voice.muted?suspend():render(),{signal});
-  render();
-  example(recording,signal).then(samples=>{
-    if (!signal.aborted) {
+  function load() {
+    error = null;
+    render();
+    // Unlock playback during the tap that opened the sheet. There is no
+    // capture here. Permission is requested only by the microphone button.
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (Audio && !voice.muted) {
+      try {
+        player ||= new Audio();
+        player.resume().catch(()=>{});
+      } catch {}
+    }
+    const allowPlayback = !voice.muted;
+    example(recording,signal).then(samples=>{
+      if (signal.aborted) return;
       reference = samples;
       render();
-    }
-  }).catch(()=>render(messages.example));
+      if (allowPlayback && !document.hidden && !voice.muted) hear(reference);
+    }).catch(()=>{ error = 'example'; render(); });
+  }
+  load();
   return () => {
     ctrl.abort();
     voice.stop();

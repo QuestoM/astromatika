@@ -7,6 +7,7 @@ import { bestCorrect, correctCount } from './research-score.js';
 import { knowledgeTotal } from './knowledge-meta.js';
 import { timesPeaks } from './times-engine.js';
 import { mindTotal, summary as mindSummary, resumeHref as mindResume } from './mind-progress.js';
+import { bodyCount, summary as bodySummary, resumeHref as bodyResume } from './body-progress.js';
 import { fiveLevelCount, fiveMasteredCount, fiveTransferCount, fiveTransferPoints } from './five-progress.js';
 import { feelingProofs, knowledgeRates, knowledgeSummary } from './knowledge-progress.js';
 import { unitLessons } from './unit-workshop.js';
@@ -134,6 +135,12 @@ function mindGroup(doc) {
     rule('שלב שבו פתרת שתי חידות שונות בניסיון הראשון בלי רמז', 1, done)
   ], goal:done < mindTotal && goal('בחרי שלב בלי כוכב ופתרי בו שתי חידות שונות בלי רמז.', mindResume(doc))};
 }
+function bodyGroup(doc) {
+  const {done} = bodySummary(doc);
+  return {title:'מסע בגוף האדם', href:'#body', rules:[
+    rule('סיור שסיימת בשאלת גילוי, גם אחרי ניסיון נוסף', 1, done)
+  ], goal:done < bodyCount && goal('חקרי תופעה בגוף ועני על שאלת הגילוי בסוף הסיור.', bodyResume(doc))};
+}
 function timesGroup(doc) {
   const {known,fast,retained} = timesPeaks(doc);
   return {title:'מעבדת לוח הכפל', href:'#times', rules:[
@@ -159,7 +166,7 @@ function secretGroup(s) {
 // Reading the station remembers where to suggest an activity; navigation itself earns nothing.
 const groups = {
   knowledge: knowledgeGroup, feelings: feelingsGroup, progress: mathGroup, five: fiveGroup, times: timesGroup, research: researchGroup,
-  mind: mindGroup, physics: s => scienceGroup(s, 'physics'), astronomy: s => scienceGroup(s, 'astronomy'),
+  mind: mindGroup, body: bodyGroup, physics: s => scienceGroup(s, 'physics'), astronomy: s => scienceGroup(s, 'astronomy'),
   morse: morseGroup, typing: typingGroup, vocabulary: vocabularyGroup, secrets: secretGroup,
 };
 export function academyStars(read) {

@@ -7,7 +7,7 @@
   --lean: rotate(7deg); --reply: translateY(-2px) rotate(4deg);
   --turn: 480ms; --pivot: 65% 76%; /* Roni turns an ear toward the signal. */
 }
-:is([data-speaker=nitza], img[data-voice-speaker=nitza], [data-crew-area=physics]) {
+:is([data-speaker=nitza], img[data-voice-speaker=nitza], [data-crew-area=physics], [data-crew-area=body]) {
   --lean: translateX(-4px) rotate(-2deg); --reply: translateX(4px) rotate(2deg);
   --turn: 640ms; --pivot: 50% 88%; /* Nitza compares two readings. */
 }

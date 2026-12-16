@@ -100,7 +100,7 @@ export function reader(info) {
   const end = page === book.pages.length;
   const practice = `<div class="dt-practice">
           <button data-phrase class="dt-phrase">${icon('chat')}<span>בשיחה</span> ${foreign(lang,scene.phrase[0])} ${icon('left')}</button>
-          <button data-studio aria-label="לנסות לומר בקול" aria-haspopup="dialog">${icon('mic')}<span>תורי</span></button>
+          <button data-studio aria-label="לשמוע ולתרגל בקול" aria-haspopup="dialog">${icon('mic')}<span>לדבר</span></button>
         </div>`;
   return `<header class="dt-head">
       <a data-back href="${back}" aria-label="לכל הסיפורים">${icon('right')} <span>לסיפורים</span></a>
@@ -146,7 +146,7 @@ export function wordSheet(lang, entry, line) {
     ${cue?`<p class="dt-cue">${mixed(lang,cue)}</p>`:''}
     ${line[1]?`<details class="dt-in-context"><summary>מה אומר כל המשפט?</summary>${mixed(lang,line[1])}</details>`:''}
     <div class="dt-actions"><button data-isolated>${icon('voice')} רק המילה</button><button data-sample>${icon('speaker')} במשפט</button>
-      <button data-studio="word">${icon('mic')} לנסות</button></div>`;
+      <button data-studio="word">${icon('mic')} לדבר</button></div>`;
 }
 
 export function phraseSheet({book,page,id,lang}) {
@@ -154,7 +154,7 @@ export function phraseSheet({book,page,id,lang}) {
   const saved = getBookmark(lang,id).saved.includes(page);
   return `<h3>${foreign(lang,phrase)}</h3><p>${mixed(lang,hint)}</p>
     <div class="dt-actions"><button data-sample>${icon('speaker')} במשפט</button>
-    <button data-studio>${icon('mic')} לנסות</button>
+    <button data-studio>${icon('mic')} לדבר</button>
     <button data-save aria-pressed="${saved}">${icon('heart')} ${saved?'שמור':'לשמור'}</button></div>`;
 }
 
@@ -171,10 +171,11 @@ export function savedSheet({book,lang,id}, list, position) {
 export function settingsSheet({book,lang}, {quiet,slow,role,continuous}) {
   const control = (key,on,label) => `<button data-option="${key}" aria-pressed="${on}">${label}</button>`;
   return `<div class="dt-settings">
-    <div>${control('slow',slow,'האזנה איטית')}${control('continuous',continuous,'ניגון רצוף')}</div>
-    <div>${control('quiet',quiet,'בלי תרגול דיבור בביקור הזה')}</div>
-    <h3>את מי תרצי לשחק?</h3>
-    <div>${[...book.names,'רק להקשיב'].map((n,i)=>control('role-'+i, role===i,n)).join('')}</div>
-    <p>${role===2?(lang==='en'?'אנגלית אמריקאית':'איטלקית')+'. בניגון רצוף הסיפור מתקדם בעצמו עד שתעצרי.':'בתור שלך הניגון יחכה. אמרי את השורה בקול ולחצי להמשך. אין הקלטה.'}</p>
-    <div class="dt-actions"><button data-apply>${icon('play')} ${role===2?'לשמוע עכשיו':'להתחיל לשחק'}</button><button data-coach>${icon('speaker')} סודות באיור</button></div></div>`;
+    <h3>${quiet ? 'האזנה בלי דיבור' : 'איזה תפקיד תרצי?'}</h3>
+    ${quiet?'':`<div class="dt-roles">${[...book.names,'רק להקשיב'].map((n,i)=>control('role-'+i, role===i,n)).join('')}</div>`}
+    <p>${role===2?'שתי הדמויות ידברו ב'+(book.mixed?'עברית וב':'')+(lang==='en'?'אנגלית':'איטלקית')+'.':'נעצור בתור של '+book.names[role]+'. אמרי את השורה ולחצי להמשך. בלי הקלטה.'}</p>
+    <div>${control('slow',slow,'לאט')}${control('continuous',continuous,'דפדוף אוטומטי')}</div>
+    <div class="dt-actions"><button data-apply>${icon('play')} ${role===2?'להאזין עכשיו':'לשחק בתפקיד '+book.names[role]}</button></div>
+    <div class="dt-preferences"><button data-option="quiet" aria-pressed="${quiet}">${quiet?'להחזיר תרגול דיבור':'בלי דיבור בביקור הזה'}</button>
+      <button data-coach>${icon('speaker')} סודות באיור</button></div></div>`;
 }

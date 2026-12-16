@@ -15,6 +15,7 @@ const flight = (id, score, mode = 'practice', levelKey = '0-0') => ({
 
 test('only registered progress documents cross the boundary and snapshots are independent JSON values', () => {
   assert.ok(PROGRESS_KEYS.includes(key('mind')));
+  assert.ok(PROGRESS_KEYS.includes(key('body')));
   assert.equal(new Set(PROGRESS_KEYS).size, PROGRESS_KEYS.length);
   const p = {
     [key('typing')]: { passed: [0], run: null },

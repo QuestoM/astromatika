@@ -182,4 +182,26 @@ test('the worklet posts a bounded take once and keeps its output silent', async 
   node.port.onmessage({data:'finish'});
   assert.deepEqual(received, ['started', new Float32Array(128000).fill(.25)]);
   assert.ok(!output.some(Boolean));
+
+  // Trigger automatic stop only after sustained speech and a full pause.
+  received.length = 0;
+  const live = new Mic({processorOptions:{seconds:8,autoStop:true}});
+  const quiet = new Float32Array(320).fill(.07); // DC is not speech
+  const voiced = quiet.map((v,i)=>v+.06*Math.sin(i*.11));
+  const send = (block,n) => {
+    for (let i=0;i<n;i++) assert.equal(live.process([[block]]),true);
+  };
+  send(quiet,70);
+  send(voiced,1);
+  send(quiet,55);
+  send(voiced,25);
+  send(quiet,35); // a short hesitation
+  send(voiced,25);
+  send(quiet,51);
+  assert.equal(live.process([[quiet]]),false);
+  assert.equal(live.process([[voiced]]),false);
+  live.port.onmessage({data:'finish'});
+  assert.equal(received.filter(item=>item instanceof Float32Array).length,1);
+  assert.equal(received.at(-1).length,320*263);
+  assert.ok(received.some(item=>typeof item==='number' && item>.4 && item<=1));
 });

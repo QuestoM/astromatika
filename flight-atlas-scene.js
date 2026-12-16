@@ -16,6 +16,7 @@ const tint = {
   thinking: '#9c81bd',
   skills: '#61aa9f',
   physics: '#73b49c',
+  body: '#e98178',
   astronomy: '#8396d3',
   classroom: '#739db1',
   english: '#d8a76a'
@@ -235,6 +236,17 @@ function landmark(m, id) {
     tube([0, 21.6, 0], [1.15, 22.2, -0.23], 4.65, 4.7, c.brass);
     tube([-5, 22, -3], [3.1, 26.4, -4.6], 0.9, 1.4, c.ink, 10);
     tube([11, 27.5, -2.2], [11.22, 27.61, -2.24], 3.3, 3.3, '#467895', 20);
+  } else if (id === 'body') {
+    // A brass pulse monitor, visible from either side of the orbit.
+    box(0,5,0,26,3,17,c.brass);
+    box(0,17,0,32,22,7,c.mint);
+    for (const z of [-1,1]) {
+      box(0,17,z*3.5,28,18,1,c.ink);
+      const trace=[[-12,16],[-7,16],[-4,19],[-2,11],[1,24],[4,16],[12,16]];
+      for (let i=1;i<trace.length;i++)
+        tube([...trace[i-1],z*4.3],[...trace[i],z*4.3],.8,.8,c.gold,8);
+    }
+    globe(10,29,0,2.1,tint.body);
   } else if (id === 'classroom') {
     box(0, 5, -0.5, 28, 2.4, 20, c.teal);
     box(0, 6.1, -0.5, 25.8, 1.6, 18.8, c.ivory);

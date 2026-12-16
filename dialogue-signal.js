@@ -135,6 +135,10 @@ export function compareVoice(reference, attempt, rate = 16000) {
   const result = {
     quality:mic.quality, speed:'similar', ratio:1, match:'uncertain',
     referenceBars:ref.bars, attemptBars:mic.bars,
+    // Keep 150 ms for softer consonants, but remove the long waits for
+    // the microphone to open and the automatic stop to trigger.
+    from:Math.max(0, mic.start - 15) * hop,
+    to:Math.min(attempt.length, (mic.start + mic.length + 15) * hop),
   };
   if (ref.quality !== 'ok' || mic.quality !== 'ok') return result;
   result.ratio = mic.length / ref.length;

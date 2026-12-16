@@ -215,6 +215,7 @@ export function mountComics(root,parts) {
     } else if ('sample' in data) speak(sample);
     else if ('studio' in data && !prefs.quiet) {
       const word = data.studio==='word' ? selectedWord : null;
+      const useSample = !!word || !!button.closest('.dt-note');
       show(selected || button,'תורי לדבר','','dt-studio');
       function stayQuiet() {
         prefs.quiet = preference(scope,true);
@@ -224,11 +225,12 @@ export function mountComics(root,parts) {
         $('[data-config]').focus({preventScroll:true});
         if (!voice.muted) voice.play(false,{speaker:'pip',id:'dialogue-quiet'});
       }
-      function change(slot,check) {
+      function change(slot) {
         endPractice?.();
-        endPractice = practice(sheet,info,null,stayQuiet,change,slot,check);
+        endPractice = practice(sheet,info,null,stayQuiet,change,slot);
       }
-      endPractice = practice(sheet,info,word,stayQuiet,change,word?sample:undefined);
+      const part = [0,1].find(i=>speakerAt(scene,i)===prefs.role && (!book.mixed || scene.targets[i]));
+      endPractice = practice(sheet,info,word,stayQuiet,change,useSample?sample:part);
     }
     else if ('pages' in data) show(selected || button,'עמודים וביטויים',indexSheet(info,chapter),'dt-directory');
     else if ('chapter' in data) {

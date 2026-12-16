@@ -1,5 +1,6 @@
-import { cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { resolve, join, dirname, basename } from 'node:path';
+import { academyGuide, routeCloudGuides } from './cloud-library-guides.mjs';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -12,9 +13,10 @@ for (const f of await readdir(root, { withFileTypes: true })) {
     await cp(join(root, f.name), join(out, f.name));
 }
 const library = join(root, 'assets', 'guides');
+await rm(join(out, 'assets', 'guides'), { recursive:true, force:true });
 await cp(join(root, 'assets'), join(out, 'assets'), {
   recursive: true,
-  filter: source => pages || source !== library,
+  filter: source => dirname(source) !== library || academyGuide(basename(source)) !== pages,
 });
 await mkdir(join(out, 'original'), { recursive:true });
 await cp(join(root, 'scripts/legacy-entry.html'), join(out, 'original/AstroMatika.html'));
@@ -26,9 +28,9 @@ for (const doc of [
   'AGENTS.md',
 ])
   await cp(join(root, doc), join(out, doc));
+const revision = process.env.GITHUB_SHA || (await promisify(execFile)('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
+if (!/^[0-9a-f]{40}$/i.test(revision)) throw new Error('Expected a full Git commit for public audio fallbacks.');
 if (!pages) {
-  // An existing output directory may have been used for a Pages build.
-  await rm(join(out, 'assets', 'guides'), { recursive: true, force: true });
   await writeFile(
     join(out, 'staticwebapp.config.json'),
     JSON.stringify(
@@ -54,9 +56,9 @@ if (!pages) {
     ),
   );
   const { fitCloudAudio } = await import('./cloud-guide-audio.mjs');
-  const revision = process.env.GITHUB_SHA || (await promisify(execFile)('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-  if (!/^[0-9a-f]{40}$/i.test(revision)) throw new Error('Expected a full Git commit for public audio fallbacks.');
   await fitCloudAudio(out, revision);
 } else {
   await rm(join(out, 'staticwebapp.config.json'), { force: true });
+  const registryPath = join(out,'voice-lines.js');
+  await writeFile(registryPath,routeCloudGuides(await readFile(registryPath,'utf8'), revision, new Set(), true));
 }

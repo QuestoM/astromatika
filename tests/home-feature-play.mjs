@@ -45,7 +45,8 @@ export async function checkLearningDesk(browser, base) {
       await Promise.all(images.map(image => image.decode()));
       return images.map(image => image.currentSrc);
     });
-    assert.equal(new Set(illustrations).size, 8);
+    assert.equal(new Set(illustrations).size, 9);
+    assert.equal(await picker.locator('[data-flight-subject="body"] img').count(), 1);
     await picker.locator('[data-flight-subject="' + id + '"]').click();
   };
   try {

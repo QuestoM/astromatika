@@ -977,7 +977,7 @@ body.playing:not(.temporary-store) .station-footer {
   border-color: #d8bd72; background: #fffaf0; box-shadow: none;
 }
 .st-grid.home-worlds {
-  display: grid; grid-template: auto / repeat(6,minmax(0,1fr)); justify-content: stretch;
+  display: grid; grid-template: auto / repeat(7,minmax(0,1fr)); justify-content: stretch;
   gap: clamp(3px, 1.2vw, 17px); margin-block-start: 4px;
 }
 .home-worlds .home-world {
