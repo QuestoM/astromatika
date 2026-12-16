@@ -11,6 +11,16 @@ const revision = 'a'.repeat(40);
 const pages = 'https://questom.github.io/astromatika/';
 const pinned = 'https://raw.githubusercontent.com/QuestoM/astromatika/' + revision + '/';
 
+test('the long-form body tours stay on the academy origin and use the same commit fallback from either site',()=>{
+  const name = 'assets/guides/body-tour-itch-0.0123456789abcdef.mp3';
+  const local = JSON.stringify({src:'./'+name});
+  assert.deepEqual(JSON.parse(routeCloudGuides(local,revision)),{src:'./'+name,backupSrc:pinned+name});
+  assert.deepEqual(JSON.parse(routeCloudGuides(local,revision,new Set(),true)),{
+    src:'https://agreeable-stone-0f5f9ac0f.8.azurestaticapps.net/'+name,backupSrc:pinned+name});
+  const other = JSON.stringify({src:'./assets/guides/other.0123456789abcdef.mp3'});
+  assert.equal(routeCloudGuides(other,revision,new Set(),true),other);
+});
+
 test('hashed guides and compatibility recordings use source audio and an immutable deployment fallback', () => {
   const guide = 'assets/guides/know-example.0123456789abcdef.mp3';
   const legacy = 'assets/voices/old-lesson.mp3';

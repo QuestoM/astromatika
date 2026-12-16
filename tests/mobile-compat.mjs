@@ -1,5 +1,6 @@
 import { checkHomeFeature } from './home-feature-play.mjs';
 import { checkMind } from './mind-play.mjs';
+import { checkBody } from './body-play.mjs';
 import { checkDialogue } from './dialogue-play.mjs';
 import { checkPhoneObservation } from './physics-observations-play.mjs';
 import { checkConceptHelp } from './science-concepts-play.mjs';
@@ -162,7 +163,8 @@ async function inspectHome(page, base) {
   await afterLayout(page);
   const primary = page.locator('.st-home-view .st-hero .st-jump');
   assert.equal(await primary.count(), 1, 'one starting suggestion');
-  assert.equal(await page.locator('.st-home-view .st-card:visible').count(), 6, 'all worlds visible together');
+  const worlds = ['#area/skills', '#physics', '#astronomy', '#body', '#area/thinking', '#area/classroom', '#area/english'];
+  assert.equal(await page.locator('.st-home-view .st-card:visible').count(), worlds.length, 'all worlds visible together');
   if (!await page.evaluate(() => window.AstroAccounts.load('astromatika.station.v1').track))
     assert.equal(await primary.getAttribute('href'), './math.html?world=0');
   await checkHomeFeature(page, true);
@@ -181,14 +183,7 @@ async function inspectHome(page, base) {
     if (!(await next.isVisible()) || (await next.getAttribute('aria-disabled')) === 'true') break;
     await next.tap();
   }
-  for (const area of [
-    '#area/skills',
-    '#physics',
-    '#astronomy',
-    '#area/thinking',
-    '#area/classroom',
-    '#area/english',
-  ])
+  for (const area of worlds)
     assert.ok(seen.has(area), area + ' missing from map');
   const visibleAreas = () => page.locator('.st-card:visible').evaluateAll(cards => cards.map(card => card.getAttribute('href')));
   const lastPage = await visibleAreas();
@@ -554,7 +549,10 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
     page.on('pageerror', (e) => errors.push(e.message));
     const flows = {
       home: () => inspectHome(page, base),
-      ...(process.env.ACADEMY_URL ? {} : {mind: () => checkMind(page, base)}),
+      ...(process.env.ACADEMY_URL ? {} : {
+        mind: () => checkMind(page, base),
+        body: () => checkBody(page, base, landscape, fits),
+      }),
       discoveries: () => checkDiscoveries(browser, base, { ...descriptor, viewport: portrait, screen: portrait }, landscape),
       times: () => checkTimesRoom(browser, base, { ...descriptor, viewport: portrait, screen: portrait }, landscape),
       fiveTransfer: () => checkFiveTransfer(browser, base, { ...descriptor, viewport: landscape, screen: landscape }),

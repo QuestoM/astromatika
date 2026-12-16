@@ -1,4 +1,4 @@
-@import url('./crew-motion.css?v=1');
+@import url('./crew-motion.css?v=2');
 /* Geometry belongs to the header. Page layout and game styles do not set its dimensions. */
 academy-header {
   --ac-height: 54px;

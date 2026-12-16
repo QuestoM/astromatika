@@ -28,7 +28,7 @@ export const playModes = [
 ];
 
 export function playMode(track) {
-  if (['physics','astronomy','class-measure','knowledge'].includes(track)) return 'explore';
+  if (['physics','astronomy','class-measure','knowledge','body'].includes(track)) return 'explore';
   if (['times','morse','typing','english-vocabulary','english-words','english-radio','class-clock'].includes(track)) return 'practice';
   return 'puzzle';
 }

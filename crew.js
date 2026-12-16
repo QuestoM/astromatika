@@ -56,6 +56,7 @@
       cameo: ['הצעיף שלי נחת פה במקרה?', 'Hello! חיפשתי את המגפון שלי.'],
     },
   };
+  Object.defineProperty(members, 'body', {value: members.physics});
   const sessionKey = 'astromatika.crew.visits.v1';
   const quietKey = 'astromatika.crew.quiet.v1';
   const safeMoments = new Set(['welcome', 'complete']);

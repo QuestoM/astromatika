@@ -13,6 +13,7 @@ const cast = {
   pip: { area: 'english', name: 'פיפ', story: 'סיפור מהדרך', glyph: 'Aa' },
 };
 const speakerByArea = Object.fromEntries(Object.entries(cast).map(([id, member]) => [member.area, id]));
+speakerByArea.body = 'nitza';
 const routeTopics = {
   'class-clock': 'time', 'class-measure': 'units', analogies: 'verbal', context: 'verbal', logic: 'verbal',
   'english-words': 'english', 'english-radio': 'english', 'orbital-periods': 'orbit',

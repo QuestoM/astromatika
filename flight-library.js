@@ -30,6 +30,7 @@ function tile(game) {
 }
 
 const subjectArt = {
+  body:'area-body.webp',
   '':'field-atlas/cabinet-night.webp', thinking:'crew-kepler.webp', skills:'crew-roni.webp', english:'crew-pip.webp',
   classroom:'crew-luma.webp', physics:'crew-nitza.webp', astronomy:'crew-lyra.webp', knowledge:'knowledge/gecko-cover.webp',
 };

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { areas, tracks } from '../catalog.js';
 import { collections, passportProgress, passportRoute } from '../passport.js';
 import { science } from '../science-tracks.js';
+import { tours } from '../body-tours.js';
 
 const docs = values => key => values[key] || {};
 test('every area has two distinct postcards and reachable destinations', () => {
@@ -18,7 +19,8 @@ test('every area has two distinct postcards and reachable destinations', () => {
       else {
         const [game, scene] = link.slice(1).split('/');
         assert.ok(tracks[game]);
-        if (scene) assert.ok(science[game].groups.some(g => g.ids.includes(scene)));
+        if (game === 'body') assert.ok(tours.some(t => t.id === scene));
+        else if (scene) assert.ok(science[game].groups.some(g => g.ids.includes(scene)));
       }
     }
   }

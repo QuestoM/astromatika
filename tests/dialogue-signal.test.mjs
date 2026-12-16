@@ -27,6 +27,7 @@ test('ignore leading and trailing silence, isolated taps, gain and DC offset', (
   const result = compareVoice(reference, take);
   assert.deepEqual(take, original);
   assert.equal(result.quality, 'ok');
+  assert.ok(result.from > 16000 && result.to < take.length - 16000);
   assert.equal(result.speed, 'similar');
   assert.ok(Math.abs(result.ratio - 1) < .04);
   assert.equal(result.match, 'close');

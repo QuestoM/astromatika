@@ -30,6 +30,17 @@ export const collections = {
         discovery: 'במקלדות פיזיות רבות יש בליטות קטנות במקשי כ ו־ח. הניחי עליהן את האצבעות המורות, הרימי יד אחת ונסי לחזור לפי המגע.', link: '#typing', action: 'לתרגל בתא הטייס' }
     ]
   },
+  body: {
+    covers:{resume:'passport/body-resume.webp',explore:'passport/body-explore.webp'},
+    guide:'ניצה',
+    goals:['סיימי סיור אחד בגוף ופתרי את החידה שלו.', 'אספי תגליות בשלושה סיורים שונים בגוף.'],
+    cards:[
+      {title:'שליחות בלב הזרם',art:'area-body.webp',prompt:'הדם שלך עבר עכשיו בריאות. איזו מתנה הוא לוקח משם לשרירי הרגליים?',
+        discovery:'בתאי הדם האדומים יש חלבון שנקשר לחמצן. במקום שבו השריר עובד קשה, יותר חמצן משתחרר אליו.',link:'#body/blood',action:'לעקוב אחרי טיפה'},
+      {title:'פסנתר בצורת שבלול',art:'body-ear.webp',prompt:'חליל ותוף מגיעים לאותה אוזן. איך יודעים איזה צליל גבוה יותר?',
+        discovery:'בשבלול שבאוזן, צלילים גבוהים מרעידים במיוחד אזור קרוב לכניסה וצלילים נמוכים אזור עמוק יותר. המוח מקבל אותות ממקומות שונים.',link:'#body/volume',action:'להציץ בשבלול'},
+    ],
+  },
   physics: {
     covers: {resume: 'passport/physics-resume.webp', explore: 'passport/physics-explore.webp'},
     exploreFocalPoint: '50% 8%',
@@ -88,6 +99,7 @@ function gamesFor(area) {
 }
 
 export function passportProgress(area, read) {
+  if (area === 'body') return tracks.body.summary(read(tracks.body.storage)).done;
   if (area === 'physics' || area === 'astronomy') {
     const records = read(tracks[area].storage).scenes || {};
     return science[area].groups.flatMap(group => group.ids).filter(id => {

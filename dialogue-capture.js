@@ -26,7 +26,7 @@ async function resample(samples, rate) {
   }
 }
 
-export function startCapture({onStart, onFinish, onFailure}) {
+export function startCapture({onStart, onFinish, onFailure, onLevel}) {
   let state = 'requesting', timer, context, stream, source, mic;
   function deadline(ms, action) {
     clearTimeout(timer);
@@ -73,6 +73,10 @@ export function startCapture({onStart, onFinish, onFailure}) {
     releaseTracks();
   }
   async function receive({data}) {
+    if (typeof data === 'number') {
+      if (state === 'recording') onLevel?.(data);
+      return;
+    }
     if (data === 'started') {
       if (state !== 'requesting') return;
       state = 'recording';
@@ -114,7 +118,7 @@ export function startCapture({onStart, onFinish, onFailure}) {
     deadline(35000, () => fail('permission'));
     await Promise.all([
       context.resume(),
-      context.audioWorklet.addModule(new URL('./dialogue-mic-worklet.js', import.meta.url)),
+      context.audioWorklet.addModule(new URL('./dialogue-mic-worklet.js?v=2', import.meta.url)),
       devices.getUserMedia({
         audio:{channelCount:{ideal:1}, echoCancellation:true, noiseSuppression:true, autoGainControl:true},
         video:false,
@@ -129,7 +133,7 @@ export function startCapture({onStart, onFinish, onFailure}) {
     if (state === 'closed') return;
     source = context.createMediaStreamSource(stream);
     mic = new AudioWorkletNode(context, 'dialogue-mic', {
-      channelCount:1, channelCountMode:'explicit', outputChannelCount:[1], processorOptions:{seconds},
+      channelCount:1, channelCountMode:'explicit', outputChannelCount:[1], processorOptions:{seconds, autoStop:true},
     });
     mic.onprocessorerror = failed;
     mic.port.onmessage = receive;

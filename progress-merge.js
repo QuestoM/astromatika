@@ -5,6 +5,7 @@ import { reviewDue, wordCounts } from './vocabulary-engine.js';
 import { mergeComicProgress } from './comic-progress.js';
 import { mergeDialogueProgress } from './dialogue-progress.js';
 import { mergeMind } from './mind-progress.js';
+import { mergeBody } from './body-progress.js';
 import { mergeTimesProgress } from './times-progress.js';
 import { mergeFive } from './five-progress.js';
 import { mergeKnowledge } from './knowledge-progress.js';
@@ -13,7 +14,7 @@ import { bestCorrect } from './research-score.js';
 import { foundationPhases } from './morse-intro.js';
 import { lessonPhases } from './science-engine.js?v=5';
 
-const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times', 'comics', 'dialogue', 'mind'];
+const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times', 'comics', 'dialogue', 'mind', 'body'];
 export const PROGRESS_KEYS = Object.freeze(domainNames.map((name) => 'astromatika.' + name + '.v1'));
 const list = (v) => (Array.isArray(v) ? v : []);
 const n = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
@@ -749,6 +750,7 @@ function mergeKey(key, base, local, remote, guest) {
   }
   if (domainNames[index] === 'dialogue') return mergeDialogueProgress(b, l, r);
   if (domainNames[index] === 'mind') return mergeMind(b, l, r);
+  if (domainNames[index] === 'body') return mergeBody(b, l, r);
   // Normalize compact time evidence even on the first one-sided legacy import.
   if (domainNames[index] === 'times') return mergeTimesProgress(b, l, r);
   if (domainNames[index] === 'five' && [b,l,r].some(doc => Object.hasOwn(doc,'practice')))

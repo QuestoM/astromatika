@@ -3,7 +3,7 @@
   const crew = {
     kepler: 'פרופסור קפלר', roni: 'רוני', nitza: 'ניצה', lyra: 'לירה', luma: 'לומה', pip: 'פיפ',
   };
-  const areas = { thinking: 'kepler', skills: 'roni', physics: 'nitza', astronomy: 'lyra', classroom: 'luma', english: 'pip' };
+  const areas = { thinking: 'kepler', skills: 'roni', physics: 'nitza', astronomy: 'lyra', classroom: 'luma', english: 'pip', body:'nitza' };
   const encounterSounds = {
     'encounter-kepler': './assets/sounds/encounter-kepler.a27b0419f550fa24.mp3',
     'encounter-roni': './assets/sounds/encounter-roni.e6868469b20a27f9.mp3',

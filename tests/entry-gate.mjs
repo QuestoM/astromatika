@@ -155,6 +155,8 @@ async function checkPublic(browser) {
 async function checkRecovery(browser) {
   const { context, page } = await realDevice(browser, {width:320, height:480});
   try {
+    await page.goto(site.base + '/?guest=1#body/itch');
+    await locked(page);
     await page.goto(site.base + '/?guest=1#mind/fold/1');
     await locked(page);
     await page.goto(site.base + '/?guest=1#knowledge/resume');

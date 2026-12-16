@@ -49,6 +49,7 @@ import { duoVoiceLines } from '../middot-duo-content.js';
 import { middotVoiceLines } from '../middot-cards.js';
 
 import { homeFeatureVoiceLines } from '../home-worlds.js';
+import { bodyLines } from '../body-prompts.js';
 import { cityPhrases } from '../vocabulary-city.js';
 import { vocabularyRecordings } from '../vocabulary-narration.js';
 
@@ -63,6 +64,10 @@ function assertRecording({ id, text, speaker }) {
   assert.equal(clip.text, text, id);
   assert.equal(clip.speaker, speaker, id);
 }
+
+test('the atlas, its layers, organ questions, quiz choices and feedback match Nitza’s recordings',()=>{
+  for (const [id,text] of Object.entries(bodyLines)) assertRecording({id,text,speaker:'nitza'});
+});
 
 test('Pip describes the speaking activity without recording a shelf size', () => {
   for (const lang of Object.keys(labels)) for (const mode of ['mixed','only']) {
@@ -263,8 +268,8 @@ test('each field note, guided knowledge experiment and clock action has its own 
       assert.ok(lines['field-' + scene + '-' + part], scene + ' ' + part);
 });
 
-test('Kepler and the six featured worlds use the scripts shown on the home map', () => {
-  const worlds = { thinking:'kepler', skills:'roni', physics:'nitza', astronomy:'lyra', classroom:'luma', english:'pip' };
+test('Kepler and the featured worlds use the scripts shown on the home map', () => {
+  const worlds = { thinking:'kepler', skills:'roni', physics:'nitza', astronomy:'lyra', classroom:'luma', english:'pip', body:'nitza' };
   const expected = new Map([['home', 'kepler'], ['workbench-home', 'kepler'], ['workbench-games', 'kepler'], ...Object.entries(worlds).map(([world, speaker]) => ['home-feature-' + world, speaker])]);
   assert.equal(homeFeatureVoiceLines.length, expected.size);
   for (const guide of homeFeatureVoiceLines) {
