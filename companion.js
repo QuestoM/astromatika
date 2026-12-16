@@ -50,6 +50,13 @@ function ideasFor(lines, topics) {
   return [...new Set(here)];
 }
 
+// A teaser can stay on screen and play after the learner changes languages.
+// Choose existing recordings that work on either tab of Pip's map.
+const pipMapLines = companionLines.filter(line => [
+  'pal-pip-listen', 'pal-pip-sentence', 'pal-pip-sounds', 'pal-pip-recover', 'pal-pip-dictionary', 'pal-pip-whisper',
+].includes(line.id));
+const pipMapTeasers = pipMapLines.filter(line => line.kind === 'pocket' || ['map', 'knowledge', 'general'].includes(line.topic));
+
 // Remember only reading order, scoped to this tab and active profile. No XP or streak is involved.
 const positions = new Map();
 function nextLine(deck, key) {
@@ -75,9 +82,9 @@ function closeConversation() { conversation?.close(); }
 function start(trigger, character, atInstrument = false) {
   if (conversation || !cast[character] || window.AstroCrew?.quietMode()) return;
   const member = cast[character];
-  const topics = topicsFor(trigger, character);
-  const lines = companionLines.filter(line => line.character === character);
-  const ideas = ideasFor(lines, topics);
+  const italian = character === 'pip' && trigger.closest('[data-map="english"][data-language="it"]');
+  const lines = italian ? pipMapLines : companionLines.filter(line => line.character === character);
+  const ideas = italian ? lines.filter(line => line.kind === 'idea') : ideasFor(lines, topicsFor(trigger, character));
   const stories = lines.filter(line => line.kind === 'pocket');
   const finished = Boolean(trigger.closest('[data-moment="complete"]'));
 
@@ -275,6 +282,7 @@ function offerRestNote(appearance) {
   const kind = appearance.dataset.moment === 'complete' ? 'keepsake' : 'pocket';
   const character = appearance.dataset.speaker;
   const lines = kind === 'keepsake' ? keepsakeDeck(character, true) :
+    character === 'pip' && appearance.closest('[data-map="english"]') ? pipMapTeasers :
     companionLines.filter(line => line.kind === kind && line.character === character);
   const record = lines[Math.floor(turn / 3) % lines.length];
   const opening = record?.text.match(/^.{1,48}?[.!?]/u)?.[0];

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { editions } from '../dialogue-catalog.js';
 
 export async function checkDialogue(page,base,portrait,landscape) {
   const tap = selector => page.locator(selector).first().tap();
@@ -19,13 +20,31 @@ export async function checkDialogue(page,base,portrait,landscape) {
     },selector);
   };
   await page.goto(base+'#area/english');
-  await tap('.ja-dialogue');
+  await visible('[data-map-lang=it]');
+  await tap('[data-map-lang=en]');
+  for (const mode of ['only','mixed']) {
+    const count = await page.locator('[data-shelf="'+mode+'"] .ja-book-count').textContent();
+    assert.equal(Number(count), editions(mode).length);
+  }
+  await tap('[data-shelf=only]');
   await visible('.dt-library');
-  assert.equal(await page.locator('.dt-volume').count(),3);
+  assert.equal(await page.locator('.dt-volume').count(),Math.min(3,editions('only').length));
   await tap('.dt-link');
+  await visible('[data-map-lang=en]');
+  await page.goto(base+'#comics');
   await tap('.cb-talk');
   await tap('.dt-volume[data-book=runway]');
   await visible('.dt-reader');
+  assert.equal(await page.locator('[data-enlarge],.dt-art,.dt-he').count(),0);
+  await tap('[data-find]');
+  await visible('.dt-find-note');
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  assert.equal(await page.locator('.dt-find-note span').isVisible(),false);
+  await tap('[data-meaning]');
+  assert.match(await page.locator('.dt-find-note span').innerText(),/[א-ת]/);
+  await tap('[data-dismiss]');
+  await tap('.dt-face');
+  await page.waitForFunction(()=>window.AstroVoice.active);
   await tap('[data-pages]');
   await visible('.dt-directory');
   await tap('[data-jump="18"]');
@@ -75,4 +94,33 @@ export async function checkDialogue(page,base,portrait,landscape) {
   await tap('academy-header .av-mute');
   await page.setViewportSize(portrait);
   await visible('.dt-reader');
+  await page.goto(base+'#area/english');
+  await tap('[data-map-lang=it]');
+  await visible('[data-language=it]');
+  assert.equal(await page.locator('.ja-pin').count(),2);
+  await tap('[data-shelf=mixed]');
+  await visible('.dt-pair');
+  await tap('.dt-volume[data-book=radio]');
+  await page.waitForURL('**/#dialogue/it/radio/1');
+  await visible('.dt-words[dir=rtl] bdi[lang=it]');
+  await tap('[data-pages]');
+  await tap('[data-chapter="5"]');
+  await visible('.dt-directory');
+  await tap('[data-jump="48"]');
+  await page.waitForURL('**/#dialogue/it/radio/48');
+  await tap('[data-studio]');
+  await visible('.dt-studio');
+  await visible('[data-act="record"]:enabled');
+  await tap('[data-act="quiet"]');
+  await page.reload();
+  await visible('.dt-quiet');
+  assert.equal(await page.locator('[data-studio]:visible').count(),0);
+  await tap('[data-config]');
+  await tap('[data-option=quiet]');
+  await tap('[data-close]');
+  await visible('[data-studio]');
+  await tap('[data-back]');
+  await tap('.dt-link');
+  await visible('[data-language=it]');
+  assert.equal(await page.locator('[data-resume-book=radio]').getAttribute('href'),'#dialogue/it/radio/48');
 }

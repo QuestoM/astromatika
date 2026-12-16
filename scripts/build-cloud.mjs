@@ -38,7 +38,7 @@ if (!pages) {
           'X-Content-Type-Options': 'nosniff',
           'Referrer-Policy': 'strict-origin-when-cross-origin',
           'X-Frame-Options': 'DENY',
-          'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+          'Permissions-Policy': 'camera=(), microphone=(self), geolocation=()',
         },
         routes: [
           { route: '/api/academy/recovery-inbox', allowedRoles: ['authenticated'], headers: { 'Cache-Control': 'no-store, private' } },

@@ -1,5 +1,7 @@
 import { address, books, covers, image, labels, speakerAt, tokens } from './dialogue-books.js';
 import { getBookmark } from './dialogue-progress.js';
+import { sceneArt } from './dialogue-find.js';
+import { editions } from './dialogue-catalog.js';
 import { soundCue } from './dialogue-accents.js';
 
 const marks = {
@@ -10,7 +12,7 @@ const marks = {
   voice:'M4 10V14 M8 5V19 M12 2V22 M16 7V17 M20 10V14',
   right:'M4 12H20M13 5L20 12L13 19',left:'M20 12H4M11 5L4 12L11 19',
   more:'M4 6H20M4 12H20M4 18H20M9 4V8M15 10V14M8 16V20',
-  close:'M5 5L19 19M19 5L5 19',expand:'M4 10V4H10M20 14V20H14M4 14V20H10M14 4H20V10',
+  close:'M5 5L19 19M19 5L5 19',mic:'M9 5A3 3 0 0 1 15 5V12A3 3 0 0 1 9 12ZM5 11A7 7 0 0 0 19 11M12 18V22M9 22H15',
   chat:'M21 9Q21 4 15 4H8Q3 4 3 9V12Q3 17 8 17V21L13 17H16Q21 17 21 12Z M8 9H16M8 12H13',
 };
 export const icon = id => `<svg class="dt-icon" aria-hidden="true" viewBox="0 0 24 24" fill="${['play','stop'].includes(id)?'currentColor':'none'}" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="${marks[id]}"/></svg>`;
@@ -20,8 +22,16 @@ const mixed = (lang,s) => escape(s).replace(/[A-Za-zÀ-ÖØ-öø-ÿ]+(?:[’'][A
 const languages = ({lang,id,page}) => `<nav class="dt-langs" aria-label="שפת הקומיקס">${Object.entries(labels).map(([key,label]) =>
   `<a href="${address(key,id,page)}" ${key===lang?'aria-current="true"':''}>${label}</a>`).join('')}</nav>`;
 
-export function shelf(lang) {
-  const cards = Object.values(books[lang]).map(({id,he,title,hook,skill,pages}) => {
+const perShelf = 3;
+const shelfUrl = (lang,mode,n) => n>1 ? address(lang,mode,n) : address(lang,mode==='mixed'?mode:null);
+export function shelf(lang,bridge=false,leaf) {
+  const mode = bridge ? 'mixed' : 'only';
+  const list = editions(mode);
+  const count = Math.ceil(list.length/perShelf);
+  const index = /^[1-9]\d*$/.test(leaf) && +leaf<=count ? +leaf : 1;
+  const selected = list.slice((index-1)*perShelf,index*perShelf);
+  const cards = selected.map(({id}) => {
+    const {he,title,hook,skill,pages} = books[lang][id];
     const [cover,peek,genre] = covers[id];
     const {page,seen,saved} = getBookmark(lang,id);
     const restart = seen.length === pages.length && page === pages.length;
@@ -34,56 +44,71 @@ export function shelf(lang) {
         <div class="dt-open"><b>${action} ${icon('left')}</b><span>${saved.length? icon('heart') + ' ' + saved.length : pages.length+' עמודים'}</span></div>
       </div></a>`;
   }).join('');
-  return `<header class="dt-shelf-head"><div><h1>קומיקס מדבר</h1><p>כל הסיפור פתוח. לחצי על כל מילה כדי לשמוע אותה ולגלות מה היא אומרת.</p></div>
-    ${languages({lang})}<a class="dt-link" href="#comics" aria-label="לקומיקס היומי"><span>לקומיקס היומי</span> ${icon('left')}</a></header>
-    <div class="dt-shelf">${cards}</div>`;
+  return `<header class="dt-shelf-head"><div><h1>קומיקס מדבר</h1>
+      <p>${bridge?'סיפור בעברית עם ביטויים צבעוניים בשפה חדשה. נסי לנחש מה הם אומרים לפי הציור.':'הקשיבי לשיחה. נגיעה במילה תגלה את הפירוש שלה. בכל ציור מסתתר גם צליל סודי.'}</p></div>
+    ${languages({lang,id:index>1||bridge?mode:null,page:index>1?index:null})}<a class="dt-link" href="#area/english" aria-label="למפת השפות"><span>למפת השפות</span> ${icon('left')}</a></header>
+    <nav class="dt-modes" aria-label="סוג השיחה">
+      <a href="${address(lang)}" ${bridge?'':'aria-current="page"'}>רק ${labels[lang]} <b>${editions('only').length}</b></a>
+      <a href="${address(lang,'mixed')}" ${bridge?'aria-current="page"':''}>עברית ו${labels[lang]} <b>${editions('mixed').length}</b></a>
+      ${count>1?`<a class="dt-pager" href="${shelfUrl(lang,mode,index%count+1)}" aria-label="למדף הבא"> <bdi dir="ltr">${index}/${count}</bdi>${icon('left')}</a>`:''}
+    </nav>
+    <div class="dt-shelf ${selected.length<3?'dt-pair':''}">${cards}</div>`;
 }
 
 export function reader(info) {
   const {lang,id,book,page} = info;
   const scene = book.pages[page-1];
-  const speech = scene.lines.map(([line,he],i) => {
+  const mode = book.mixed?'mixed':'only';
+  const back = shelfUrl(lang,mode,1+Math.floor(editions(mode).findIndex(b=>b.id===id)/perShelf));
+  const speech = scene.lines.map(([line],i) => {
     const speaker = speakerAt(scene,i);
     let n = 0;
-    const words = escape(line).replace(tokens, token =>
+    const clickable = str => escape(str).replace(tokens, token =>
       `<button class="dt-token" data-word="${i}-${n++}" aria-haspopup="dialog">${token}</button>`);
+    const target = scene.targets?.[i]?.[0];
+    // Isolate the whole expression, never one bdi per word. This preserves
+    // reading order and leaves Hebrew punctuation with the surrounding text.
+    const words = !book.mixed ? clickable(line) : !target ? escape(line) :
+      escape(line).replace(target,()=>foreign(lang,clickable(target)));
     return `<section class="dt-bubble" data-slot="${i}" data-actor="${speaker}">
         <button class="dt-speaker" data-line="${i}" aria-label="לשמוע את ${book.names[speaker]}">${icon('speaker')} ${book.names[speaker]}</button>
-        <div class="dt-words" dir="ltr" lang="${lang}">${words}</div>
-        <p class="dt-he">${mixed(lang,he)}</p></section>`;
+        <div class="dt-words" dir="${book.mixed?'rtl':'ltr'}" lang="${book.mixed?'he':lang}">${words}</div></section>`;
   }).join('');
   const end = page === book.pages.length;
   return `<header class="dt-head">
-      <a data-back href="${address(lang)}" aria-label="לכל הסיפורים">${icon('right')} <span>לסיפורים</span></a>
+      <a data-back href="${back}" aria-label="לכל הסיפורים">${icon('right')} <span>לסיפורים</span></a>
       <h1>${book.he}</h1>
       ${languages(info)}
-      <button data-config aria-label="משחק תפקידים, האזנה ותרגום">${icon('more')}<span>קול ותפקידים</span></button>
+      <button data-config aria-label="משחק תפקידים, האזנה ודיבור">${icon('more')}<span>קול ותפקידים</span></button>
     </header>
     <div class="dt-stage">
-      <button class="dt-frame" data-enlarge aria-label="להגדיל את האיור" style="--scene:url('${image(id,page)}')">
-        <img src="${image(id,page)}" alt="${escape(scene.alt).replaceAll('"','&quot;')}" fetchpriority="high">
-        <span>${icon('expand')}</span>
-      </button>
+      ${sceneArt(info)}
       <div class="dt-script">
-        <p class="dt-hint">לחצי על מילה כדי לשמוע אותה ולגלות את הפירוש</p>
+        <p class="dt-hint">${book.mixed?'געי במילה הצבעונית כדי לשמוע ולגלות מה היא אומרת':'לחצי על מילה כדי לשמוע אותה ולגלות את הפירוש'}</p>
         ${speech}
-        <button data-phrase class="dt-phrase">${icon('chat')}<span>בשיחה</span> ${foreign(lang,scene.phrase[0])} ${icon('left')}</button>
+        <div class="dt-practice">
+          <button data-phrase class="dt-phrase">${icon('chat')}<span>בשיחה</span> ${foreign(lang,scene.phrase[0])} ${icon('left')}</button>
+          <button data-studio aria-label="לנסות לומר בקול" aria-haspopup="dialog">${icon('mic')}<span>תורי</span></button>
+        </div>
       </div>
     </div>
     <footer class="dt-rail">
-      <a class="dt-arrow" aria-label="${page===1?'לכל הסיפורים':'לעמוד הקודם'}" href="${page===1?address(lang):address(lang,id,page-1)}">${icon('right')}</a>
+      <a class="dt-arrow" aria-label="${page===1?'לכל הסיפורים':'לעמוד הקודם'}" href="${page===1?back:address(lang,id,page-1)}">${icon('right')}</a>
       <button class="dt-counter" data-pages aria-label="בחירת עמוד וביטויים שמורים">${icon('grid')} <bdi dir="ltr">${page} / ${book.pages.length}</bdi></button>
       <button class="dt-listen" data-play></button>
-      <a class="dt-forward" href="${end?address(lang):address(lang,id,page+1)}">${end?'לסיפורים':'הבא'} ${icon('left')}</a>
+      <a class="dt-forward" href="${end?back:address(lang,id,page+1)}">${end?'לסיפורים':'הבא'} ${icon('left')}</a>
     </footer><div class="dt-meter" aria-hidden="true"><i style="width:${100*page/book.pages.length}%"></i></div>`;
 }
 
-export function indexSheet({lang,id,book,page}) {
+export function indexSheet({lang,id,book,page},chapter=Math.floor((page-1)/8)) {
   const {seen,saved} = getBookmark(lang,id);
   const replay = saved.length ? `<button data-saved>${icon('heart')} הביטויים שלי (${saved.length})</button>` : '';
-  return `<div class="dt-index-top"><p>כל העמודים פתוחים.</p>${replay}</div>
-    <nav class="dt-pages" aria-label="כל העמודים">${book.pages.map((_,i) => {
-      const n = i+1;
+  const start = book.chapters ? chapter*8 : 0;
+  const choices = book.chapters ? `<nav class="dt-chapters" aria-label="פרקים">${book.chapters.map((name,i)=>
+    `<button data-chapter="${i}" aria-label="פרק ${i+1} · ${name}" aria-pressed="${i===chapter}">${i+1}</button>`).join('')}</nav>` : '';
+  return `<div class="dt-index-top"><p>${book.chapters?'פרק '+(chapter+1)+' · '+book.chapters[chapter]:'כל העמודים פתוחים.'}</p>${replay}</div>
+    ${choices}<nav class="dt-pages" aria-label="עמודים">${book.pages.slice(start,book.chapters?start+8:undefined).map((_,i) => {
+      const n = start+i+1;
       return `<a href="${address(lang,id,n)}" data-jump="${n}" ${page===n?'aria-current="page"':''}
         aria-label="עמוד ${n}${saved.includes(n)?', ביטוי שמור':''}${seen.includes(n)?', ביקרת בו':''}">
         <img src="${image(id,n)}" alt=""><b>${n}</b>${saved.includes(n)?icon('heart'):''}</a>`;
@@ -95,8 +120,9 @@ export function wordSheet(lang, entry, line) {
   return `<div class="dt-word-translation"><strong>${foreign(lang,entry.word)}</strong><span>${mixed(lang,entry.meaning)}</span></div>
     <div class="dt-pron"><small>נשמע בערך כמו</small> <b>${entry.sound}</b></div>
     ${cue?`<p class="dt-cue">${mixed(lang,cue)}</p>`:''}
-    <p class="dt-in-context">${mixed(lang,line[1])}</p>
-    <div class="dt-actions"><button data-isolated>${icon('voice')} רק המילה</button><button data-sample>${icon('speaker')} במשפט</button></div>`;
+    ${line[1]?`<details class="dt-in-context"><summary>מה אומר כל המשפט?</summary>${mixed(lang,line[1])}</details>`:''}
+    <div class="dt-actions"><button data-isolated>${icon('voice')} רק המילה</button><button data-sample>${icon('speaker')} במשפט</button>
+      <button data-studio="word">${icon('mic')} לנסות</button></div>`;
 }
 
 export function phraseSheet({book,page,id,lang}) {
@@ -104,6 +130,7 @@ export function phraseSheet({book,page,id,lang}) {
   const saved = getBookmark(lang,id).saved.includes(page);
   return `<h3>${foreign(lang,phrase)}</h3><p>${mixed(lang,hint)}</p>
     <div class="dt-actions"><button data-sample>${icon('speaker')} במשפט</button>
+    <button data-studio>${icon('mic')} לנסות</button>
     <button data-save aria-pressed="${saved}">${icon('heart')} ${saved?'שמור':'לשמור'}</button></div>`;
 }
 
@@ -117,12 +144,13 @@ export function savedSheet({book,lang,id}, list, position) {
        ${list.length>1?`<button data-more>עוד ביטוי <bdi>${position+1} / ${list.length}</bdi> ${icon('left')}</button>`:''}</div>`;
 }
 
-export function settingsSheet({book,lang}, {he,slow,role,continuous}) {
+export function settingsSheet({book,lang}, {quiet,slow,role,continuous}) {
   const control = (key,on,label) => `<button data-option="${key}" aria-pressed="${on}">${label}</button>`;
   return `<div class="dt-settings">
-    <div>${control('he',he,'תרגום לעברית')}${control('slow',slow,'האזנה איטית')}${control('continuous',continuous,'ניגון רצוף')}</div>
+    <div>${control('slow',slow,'האזנה איטית')}${control('continuous',continuous,'ניגון רצוף')}</div>
+    <div>${control('quiet',quiet,'בלי תרגול דיבור בביקור הזה')}</div>
     <h3>את מי תרצי לשחק?</h3>
     <div>${[...book.names,'רק להקשיב'].map((n,i)=>control('role-'+i, role===i,n)).join('')}</div>
     <p>${role===2?(lang==='en'?'אנגלית אמריקאית':'איטלקית')+'. בניגון רצוף הסיפור מתקדם בעצמו עד שתעצרי.':'בתור שלך הניגון יחכה. אמרי את השורה בקול ולחצי להמשך. אין הקלטה.'}</p>
-    <div class="dt-actions"><button data-apply>${icon('play')} ${role===2?'לשמוע עכשיו':'להתחיל לשחק'}</button><button data-coach>${icon('speaker')} הסבר מפיפ</button></div></div>`;
+    <div class="dt-actions"><button data-apply>${icon('play')} ${role===2?'לשמוע עכשיו':'להתחיל לשחק'}</button><button data-coach>${icon('speaker')} סודות באיור</button></div></div>`;
 }

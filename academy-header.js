@@ -214,12 +214,17 @@
       } else if (context === 'physics' || context === 'astronomy') {
         title = context === 'physics' ? 'כלי המעבדה' : 'כלי המצפה';
         actions = [link('יומן הטיסה', this.local + '#log')];
-      } else if (context.startsWith('english-') || context.startsWith('class-') ||
-                 context === 'english' || context === 'classroom') {
-        const english = context.startsWith('english');
-        title = english ? 'כלי האנגלית של פיפ' : 'כלי הכיתה של לומה';
-        actions = [link(english ? 'מפת האנגלית' : 'מפת הכיתה', this.local + '#area/' +
-          (english ? 'english' : 'classroom')), link('יומן הטיסה', this.local + '#log')];
+      } else if (context === 'english' || context.startsWith('english-') || context === 'dialogue') {
+        title = 'כלי השפות של פיפ';
+        actions = [
+          link('מפת השפות', this.local + '#area/english'),
+          link('קומיקס מדבר באנגלית', this.local + '#dialogue/en'),
+          link('קומיקס מדבר באיטלקית', this.local + '#dialogue/it'),
+          link('יומן הטיסה', this.local + '#log'),
+        ];
+      } else if (context === 'classroom' || context.startsWith('class-')) {
+        title = 'כלי הכיתה של לומה';
+        actions = [link('מפת הכיתה', this.local + '#area/classroom'), link('יומן הטיסה', this.local + '#log')];
       } else if (context === 'skills') {
         title = 'מעבדת המיומנויות';
         actions = [morse, typing];

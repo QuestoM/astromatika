@@ -1,11 +1,16 @@
 import timings from './dialogue-times.js';
 import vocabulary from './dialogue-words.js';
+import moreTimes from './dialogue-mixed-times.js';
+import moreWords from './dialogue-mixed-words.js';
+
+export const clip = (lang,id,page,slot) => './assets/dialogue/'+id+'/'+lang+'/'+String(page).padStart(2,'0')+'-'+slot+'.mp3';
 
 // The header and the speech bubbles use a single transport. Changing a page,
 // closing a sheet, muting or hiding the tab cancels the entire performance.
 export function dialogueTrack({lang, id, page, slots, role, pace, stage, complete}) {
   return (audio, done) => {
-    const beats = timings[lang + '-' + id][page - 1];
+    const key = lang + '-' + id;
+    const beats = (timings[key] || moreTimes[key])[page - 1];
     let frame, pause, watchdog, cancelled = false;
     let index = 0;
     function fail(err) {
@@ -49,7 +54,7 @@ export function dialogueTrack({lang, id, page, slots, role, pace, stage, complet
         pause = setTimeout(advance, index < slots.length ? 360 : 0);
       };
       audio.onerror = fail;
-      audio.src = `./assets/dialogue/${id}/${lang}/${String(page).padStart(2,'0')}-${slot}.mp3`;
+      audio.src = clip(lang,id,page,slot);
       audio.playbackRate = pace;
       audio.preservesPitch = true;
       watchdog = setTimeout(fail, 10000);
@@ -69,8 +74,28 @@ export function dialogueTrack({lang, id, page, slots, role, pace, stage, complet
   };
 }
 
-export function pronounce(lang, word) {
+export function segment(lang, word) {
   const key = word.toLowerCase().replaceAll('’',"'");
-  const [pack, start, end] = vocabulary[lang][key];
-  return window.AstroVoice.playExcerpt('./assets/dialogue/words/' + pack + '.mp3', start, end);
+  const [pack, start, end] = vocabulary[lang][key] || moreWords[lang][key];
+  return ['./assets/dialogue/words/' + pack + '.mp3', start, end];
+}
+export function pronounce(lang, word) {
+  return window.AstroVoice.playExcerpt(...segment(lang,word));
+}
+export function playSecret(lang,id,page) {
+  const voice = window.AstroVoice;
+  if (voice.muted) return;
+  voice.play(false,{id:'dialogue-find-'+lang+'-'+id+'-'+page,speaker:'pip',perform(audio,done) {
+    let cancelled = false;
+    const fail = () => { if (!cancelled) done('הצליל לא נטען. נסי שוב.'); };
+    audio.onended = () => done();
+    audio.onerror = fail;
+    audio.src = clip(lang,id,page,'spot');
+    audio.play().catch(fail);
+    return () => {
+      cancelled = true;
+      audio.onerror = audio.onended = null;
+      audio.pause();
+    };
+  }});
 }

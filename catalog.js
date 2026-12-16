@@ -149,15 +149,15 @@ export const areas = [
   },
   {
     id: 'english',
-    title: 'אנגלית',
+    title: 'שפות',
     art: 'area-english.webp',
     tint: '#895d26',
     pale: '#fbefd9',
-    description: 'אטלס מילים, כרטיסיות והוראות באנגלית לצוות החלל.',
-    subjects: [{ id: 'lessons', title: 'אנגלית בצוות החלל', description: 'מילים והוראות באנגלית.', topics: [
-      { id: 'atlas', title: vocabularyTrack.title, description: 'מסע כרטיסיות, תרגול משמיעה ורשימות מילים אישיות.',
+    description: 'קומיקס מדבר באנגלית ובאיטלקית ומשחקי אנגלית עם פיפ.',
+    subjects: [{ id: 'lessons', title: 'שפות עם פיפ', description: 'קומיקס באנגלית ובאיטלקית, אטלס מילים ומשחקי שיחה באנגלית.', topics: [
+      { id: 'atlas', title: vocabularyTrack.title, description: 'כרטיסיות באנגלית, תרגול משמיעה ורשימות מילים אישיות.',
         games: [{ id: 'english-vocabulary', track: 'english-vocabulary', title: vocabularyTrack.title,
-          art: vocabularyTrack.art, description: 'לגלות מילים ולחזור אליהן בזמן הנכון.' }] },
+          art: vocabularyTrack.art, description: 'לגלות מילים באנגלית ולחזור אליהן בזמן הנכון.' }] },
       researchTopic('vocabulary', 'english-words'),
       researchTopic('instructions', 'english-radio'),
     ] }],

@@ -112,7 +112,7 @@ function homeFeature(area, lastId) {
     return { title:track.title, question:saved ? summary.journal || '' : '',
       cover, href, trackId, action:saved ? 'להמשיך במשימה שלי' : 'לחזור למשחק', returning:true };
   }
-  return { ...scene, href:scene.href || gameHref(game), trackId };
+  return { ...scene, href:scene.href || gameHref(game), trackId:scene.href === '#dialogue' ? null : trackId };
 }
 
 function featureCopy(area, feature) {
@@ -191,7 +191,8 @@ function mountHome(view) {
     question.textContent = feature.question;
     question.hidden = !feature.question;
     play.setAttribute('href', feature.href);
-    play.dataset.track = feature.trackId;
+    if (feature.trackId) play.dataset.track = feature.trackId;
+    else play.removeAttribute('data-track');
     play.lastChild.textContent = feature.action;
     if (announce) stage.querySelector('.home-status').textContent = area.title + ' · ' + feature.title;
     const cue = feature.returning ? window.AstroVoiceLines?.['area-' + area.id] :
