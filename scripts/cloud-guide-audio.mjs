@@ -32,10 +32,10 @@ async function compactGuide({ path, bytes }) {
   try {
     await run('ffmpeg', [
       '-nostdin', '-v', 'error', '-y', '-i', path, '-map', '0:a:0', '-map_metadata', '-1',
-      '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '48k', '-f', 'mp3', temporary,
+      '-ac', '1', '-ar', '24000', '-c:a', 'libmp3lame', '-b:a', '24k', '-f', 'mp3', temporary,
     ]);
     const [source, result] = await Promise.all([inspect(path), inspect(temporary)]);
-    if (result.codec_name !== 'mp3' || result.channels !== 1 || result.sample_rate !== '44100' ||
+    if (result.codec_name !== 'mp3' || result.channels !== 1 || result.sample_rate !== '24000' ||
         !(result.duration > 0) || !Number.isFinite(source.duration) || Math.abs(source.duration - result.duration) > 0.06)
       throw new Error('Guide audio failed its codec or duration check: ' + path);
     const saved = bytes - (await stat(temporary)).size;

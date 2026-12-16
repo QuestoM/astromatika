@@ -583,3 +583,10 @@ const drawings = {
 export const senses = Object.fromEntries(Object.entries(drawings).map(([id,draw])=>
   [id,(t=0,step=0)=>draw(clamp(t),step)]
 ));
+
+// Shared palette and drawing primitives for the related care tours.
+export const anatomy = {
+  tau, sin, cos, ink, dark, chalk, gold, mint, cyan, peach, coral, clamp, fmt, progress,
+  ease, lerp, wave, times, path, line, oval, dot, group, at, fade, points, clip, paint,
+  gradient, sparkle, halo, spark, arrow, beads, cubic, scene, droplet
+};

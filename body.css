@@ -1,5 +1,6 @@
 @import "./body-senses.css";
 @import "./body-motion.css";
+@import "./body-care.css";
 #content[data-view=game]:has(.ba){grid-template-rows:minmax(0,1fr);gap:0}
 .ba{container:body/size;--ink:#0e3344;--ocean:#0a263f;--mint:#91f0d4;--honey:#ffda76;--jade:#07685f;--paper:#fffaf0}
 .ba :where(div,section,aside,header){min-width:0;min-height:0}
@@ -39,6 +40,18 @@
 .ba-locate,.ba-secondary{border-color:#b3c9c4;color:var(--jade);white-space:nowrap}
 .ba-flip{background:#deefe8;color:#14474a;border-radius:18px;padding:5px;justify-content:space-between;font-size:.9em}
 .ba-flip button{border-color:#b3cfc6;background:#fffefa;min-width:40px;padding:.4em}
+.ba-pair{display:grid;gap:inherit}
+.ba [data-mode=organ] .ba-kicker{justify-content:space-between}
+.ba [data-mode=organ] .ba-flip{white-space:nowrap}
+@container body (height<461px) or (width<400px){
+  .ba [data-mode=organ] .ba-kicker{font-size:.85em}
+  .ba [data-mode=organ] .ba-flip{gap:4px;font-size:1em}
+  .ba [data-mode=organ] .ba-flip button{min-width:29px}
+}
+@container body (height<390px) and (aspect-ratio>=6/5){
+  .ba [data-mode=organ] .ba-kicker:has(.ba-flip) span{display:none}
+  .ba [data-mode=organ] .ba-flip{flex:1}
+}
 .ba .ba-ticket{display:grid;grid-template-columns:1fr auto;text-align:start;padding:.82em 1em;border-radius:18px;border:1px solid #9cbfbb;gap:.16em .4em;background:#fff;box-shadow:0 3px 0 #a1bfb866}
 .ba-ticket span{font-size:.8em;color:var(--jade)}
 .ba-ticket strong{font-weight:750;grid-area:2/1}
@@ -82,6 +95,22 @@
 .ba-grid small{font-size:.78em;color:var(--jade)}
 .ba-grid strong{font-size:1.1em}
 .ba-grid span span{font-size:.83em;font-weight:500}
+.ba-list-head :is([data-topics],[data-collapse]){border-radius:14px;padding:.2em .5em;border:1px solid #aedcd5;color:var(--mint);font-size:.96em}
+.ba .ba-topics{grid-template:repeat(2,minmax(0,1fr))/repeat(4,minmax(0,1fr))}
+.ba-topics [aria-current]{box-shadow:0 0 0 3px var(--honey)}
+.ba-topics button>span{display:flex;align-items:center;justify-content:space-between}
+.ba-topics .ba-surprise{background:radial-gradient(ellipse at top,#ffedaf,#ffcc61);text-align:center}
+.ba-surprise b{font-size:min(17cqh,12cqw);line-height:1;text-shadow:1px 3px #fff9}
+.ba-surprise strong{padding:.4em}
+@container body (aspect-ratio<1){
+  .ba .ba-topics{grid-template:repeat(4,minmax(0,1fr))/repeat(2,minmax(0,1fr))}
+}
+@container body (height<580px) or (width<570px){
+  .ba .ba-list-head h2{font-size:1.12em}
+  .ba-list-head .ba-flip button{min-width:30px}
+  .ba .ba-topics small{display:none}
+  .ba-list-head .ba-flip{gap:4px}
+}
 @media(hover:hover){
   .ba :is(button:not(:disabled),a):hover{filter:brightness(1.1);box-shadow:inset 0 0 0 2px #3dada7}
 }

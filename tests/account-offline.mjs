@@ -170,6 +170,7 @@ try {
   assert.equal((await club(a,['correct'])).fold.hits,1);
   assert.equal((await bodyTours(a,'itch',['check','retry','correct'])).stars,1);
   await bodyTours(a,'blink',['enter','step1']);
+  await bodyTours(a,'dry',['enter','step1','step2','check','correct']);
   await dialogue(a, 'it', 'midnight', 18);
   await dialogue(a, 'en', 'radio', 24);
   await dialogue(a, 'it', 'balloon', 48);
@@ -188,6 +189,7 @@ try {
   assert.equal((await club(b,['hint','correct','next','correct'])).fold.hits,1);
   assert.equal((await bodyTours(b,'itch',['check','correct'])).stars,1);
   await bodyTours(b,'cut',['enter','step1','step2','check','correct']);
+  await bodyTours(b,'freeze',['enter','step1','step2']);
   await dialogue(b, 'en', 'radio', 48); // Remove the imported favorite while A still has it.
   await dialogue(b, 'it', 'radio', 47);
   await dialogue(b, 'en', 'balloon', 19);
@@ -219,8 +221,8 @@ try {
     assert.equal(joined.fold.hits,2);
     assert.equal(joined.fold.seed,3);
     assert.equal(joined.fold.solved,true);
-    assert.deepEqual(await bodyTours(page),{stars:2,tours:{itch:4,blink:1,cut:4}},
-      'the shared tour counts once, the distinct tour and unfinished bookmark both survive');
+    assert.deepEqual(await bodyTours(page),{stars:3,tours:{itch:4,blink:1,cut:4,dry:4,freeze:2}},
+      'old and new tours keep their progress across devices and a shared discovery counts once');
     assert.deepEqual(await dialogue(page, 'it', 'midnight'), {page: 2, seen: [2, 5, 18], saved: [2, 18]});
     assert.deepEqual(await dialogue(page, 'en', 'radio'), {page: 48, seen: [24, 48], saved: [24]});
     assert.deepEqual(await dialogue(page, 'it', 'radio'), {page: 47, seen: [47], saved: [47]});

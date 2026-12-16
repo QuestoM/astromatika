@@ -191,6 +191,20 @@ test('body tours accept only lesson steps and a bounded bookmark scoped to the s
   assert.deepEqual((await f.call('progress','GET',undefined,{session:other})).jsonBody.records,{});
 });
 
+test('a stale atlas revision cannot erase earlier discoveries or a new tour',async()=>{
+  const f=fixture(), session=await f.account('Atlas learner');
+  const put=(base,value)=>f.call('progress/body','PUT',{base,value},{session});
+  const old={tours:{itch:4,balance:4,cut:4},last:{id:'cut',at:1}};
+  const expanded={tours:{...old.tours,dry:4,freeze:2},last:{id:'freeze',at:2}};
+  assert.equal((await put(null,old)).status,200);
+  assert.deepEqual((await put(1,expanded)).jsonBody,{rev:2,value:expanded});
+  const stale=await put(1,old);
+  assert.equal(stale.status,409);
+  assert.deepEqual(stale.jsonBody.record,{rev:2,value:expanded});
+  assert.equal((await put(2,{tours:{'not-a-tour':4}})).status,400);
+  assert.deepEqual((await f.call('progress','GET',undefined,{session})).jsonBody.records.body,{rev:2,value:expanded});
+});
+
 test('dialogue accepts direct jumps, validates book and phrase IDs, and scopes revisions to the account', async () => {
   const f = fixture();
   const session = await f.account('Dialogue reader'), sibling = await f.account('Dialogue sibling');
