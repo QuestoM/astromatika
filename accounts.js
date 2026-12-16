@@ -10,7 +10,7 @@
     location.origin === CLOUD ||
     (['localhost', '127.0.0.1'].includes(location.hostname) &&
       window.__astroLocalAccounts === true);
-  const domains = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times', 'comics'];
+  const domains = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times', 'comics', 'dialogue'];
   const gated = document.documentElement.hasAttribute('data-academy-entry');
   let verifiedId = null;
   let checkingSession = onCloud;
@@ -298,7 +298,7 @@
   }
   let mergeModule;
   const merger = () =>
-    (mergeModule ??= import('./progress-merge.js?v=12').catch((err) => {
+    (mergeModule ??= import('./progress-merge.js?v=13').catch((err) => {
       mergeModule = null;
       throw err;
     }));

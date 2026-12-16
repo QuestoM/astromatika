@@ -147,6 +147,36 @@ test('comics accept distinct login dates and reversible choices for the signed-i
     {rev:3, value:complete});
 });
 
+test('dialogue accepts direct jumps, validates book and phrase IDs, and scopes revisions to the account', async () => {
+  const f = fixture();
+  const session = await f.account('Dialogue reader'), sibling = await f.account('Dialogue sibling');
+  const put = (base, value) => f.call('progress/dialogue', 'PUT', {base, value}, {session});
+  const book = {page: 18, at: 1000, seen: [18], marks: {18: {on: true, at: 1001}}};
+  const initial = {books: {'en-runway': book}};
+  const changed = {books: {'en-runway': {
+    page: 2, at: 1002, seen: [2, 18], marks: {18: {on: false, at: 1003}},
+  }, 'it-runway': book}};
+  assert.equal((await f.call('progress/dialogue', 'PUT', {base: null, value: initial})).status, 401);
+  assert.deepEqual((await put(null, initial)).jsonBody, {rev: 1, value: initial});
+  assert.deepEqual((await put(1, changed)).jsonBody, {rev: 2, value: changed});
+  const stale = await put(1, initial);
+  assert.equal(stale.status, 409);
+  assert.deepEqual(stale.jsonBody.record, {rev: 2, value: changed});
+  assert.deepEqual((await f.call('progress', 'GET', undefined, {session: sibling})).jsonBody.records, {});
+  const known = {session, headers: {'x-academy-versions': '{"dialogue":2}'}};
+  assert.deepEqual((await f.call('progress', 'GET', undefined, known)).jsonBody.records, {});
+  for (const invalid of [
+    {notes: 'unexpected'}, {books: []}, {books: {'fr-runway': book}}, {books: {'en-unknown': book}},
+    ...[{page: 0}, {page: 2}, {page: 19, seen: [19]}, {at: 0}, {at: 1.5}, {seen: [18, 18]},
+      {seen: [18, 3]}, {seen: ['18']}, {notes: 'unexpected'}, {marks: []},
+      {marks: {'01': book.marks[18]}}, {marks: {19: book.marks[18]}},
+      {marks: {1: {on: 1, at: 10}}}, {marks: {1: {on: true, at: 10, text: 'unexpected'}}},
+    ].map(part => ({books: {'it-scoop': {...book, ...part}}})),
+  ]) assert.equal((await put(2, invalid)).status, 400);
+  const data = await f.call('progress', 'GET', undefined, {session});
+  assert.deepEqual(data.jsonBody.records, {dialogue: {rev: 2, value: changed}});
+});
+
 test('comic calendar turns at Jerusalem midnight in both summer and winter', () => {
   for (const [date, midnight] of [
     ['2024-06-02','2024-06-01T21:00:00Z'], ['2024-12-02','2024-12-01T22:00:00Z'],

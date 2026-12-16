@@ -1,4 +1,5 @@
 import { checkHomeFeature } from './home-feature-play.mjs';
+import { checkDialogue } from './dialogue-play.mjs';
 import { checkPhoneObservation } from './physics-observations-play.mjs';
 import { checkConceptHelp } from './science-concepts-play.mjs';
 import { checkCompactTransferTargets } from './science-prediction-play.mjs';
@@ -37,7 +38,7 @@ const fileTypes = {
 async function serve() {
   const server = createServer(withSignedInAccounts(async (req, res) => {
     const name = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
-    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|comic|vendor\/(?:fflate|ogl|anime))\/)?)?[\w.-]+$/.test(name)) {
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|comic|dialogue\/(?:runway|midnight|scoop|words)(?:\/(?:it|en))?|vendor\/(?:fflate|ogl|anime))\/)?)?[\w.-]+$/.test(name)) {
       res.writeHead(404).end();
       return;
     }
@@ -573,6 +574,7 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
       ...(process.env.ACADEMY_URL ? {} : {passportArt: () => checkPassportArt(browser, base, { ...descriptor, viewport: portrait, screen: portrait })}),
       science: () => science(page, base, portrait, landscape, engine === chromium),
       book: () => book(page, base),
+      ...(process.env.ACADEMY_URL ? {} : {dialogue: () => checkDialogue(page,base,portrait,landscape)}),
     };
     for (const [name, go] of Object.entries(flows)) {
       phase = name;

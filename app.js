@@ -57,7 +57,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    const version = {research:10, science:21, times:9, vocabulary:12, knowledge:14, 'five-road':16, typing:9, morse:9}[id] || 8;
+    const version = {comic:9, research:10, science:21, times:9, vocabulary:12, knowledge:14, 'five-road':16, typing:9, morse:9}[id] || 8;
     link.href = './' + id + '.css?v=' + version;
     styles.set(id, ready);
     document.head.append(link);
@@ -78,6 +78,7 @@ async function render() {
   }
   const hash = location.hash.slice(1) || 'home';
   const id = hash.split('/')[0];
+  const reading = id === 'comics' || id === 'dialogue';
   const track = Object.hasOwn(tracks, id) && tracks[id].loader ? tracks[id] : null;
   const moving = !!current && current !== hash;
   if (dispose) {
@@ -126,7 +127,7 @@ async function render() {
     speaker: guide?.speaker || voice.speakerFor(areaId),
     guideId,
     text: area?.subject ? [area.node.title, area.node.description].filter(Boolean).join('. ') : guide?.text,
-    auto: !track && id !== 'comics',
+    auto: !track && !reading,
   });
   main.removeAttribute('aria-busy');
   if (track && window.AstroAccounts?.status().restoring) {
@@ -188,10 +189,12 @@ async function render() {
         '<div class="st-loading"><h2>המשחק לא נטען</h2><p>בדקי את החיבור ונסי שוב.</p><button type="button" data-retry>טעינה מחדש</button></div>';
     }
     main.removeAttribute('aria-busy');
-  } else if (id === 'comics') {
+  } else if (reading) {
     main.setAttribute('aria-busy','true');
     try {
-      const [{ mountComics }] = await Promise.all([import('./comic-room.js'),styleFor('comic'),styleFor('comic-lab')]);
+      const [{ mountComics }] = await Promise.all(id === 'dialogue'
+        ? [import('./dialogue-room.js'),styleFor('dialogue')]
+        : [import('./comic-room.js'),styleFor('comic'),styleFor('comic-lab')]);
       if (serial !== generation) return;
       dispose = mountComics(main, hash.split('/').slice(1));
     } catch (error) {
@@ -219,7 +222,7 @@ async function render() {
   else
     main.innerHTML =
       '<div class="st-empty"><h1>הכתובת הזאת לא נמצאה במפה</h1><a href="#home">בחזרה למפת האקדמיה</a></div>';
-  if (!track && id !== 'comics') {
+  if (!track && !reading) {
     const passportId = main.querySelector('[data-passport-voice]')?.dataset.passportVoice;
     if (passportId) {
       if (passportId === 'academy-stars') document.title = 'משחוק · יומן הכוכבים שלי';
@@ -294,6 +297,10 @@ window.addEventListener('academy-account-checkpoint', () => {
   }
 });
 window.addEventListener('academy-progress-updated', (e) => {
+  if (current.split('/')[0] === 'dialogue') {
+    if (e.detail.keys.includes('astromatika.dialogue.v1')) dispose?.refreshProgress?.();
+    return;
+  }
   if (current.split('/')[0] === 'comics') {
     if (e.detail.keys.includes('astromatika.comics.v1')) dispose?.refreshProgress?.();
     return;

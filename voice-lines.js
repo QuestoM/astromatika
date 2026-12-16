@@ -7212,5 +7212,7 @@ window.AstroVoiceLines = Object.freeze({
   "practice-a-shift-solve": {"speaker":"kepler","text":"עולים 2 קומות עד לקומת הרחוב. מתוך 4 קומות נשארו עוד 2 לעלות. נעצור בקומה 2. מינוס 2 ועוד 4 שווה 2.","src":"./assets/guides/practice-a-shift-solve.eed9c86a357238eb.mp3"},
   "practice-a-gap": {"speaker":"kepler","text":"כמה קומות בין המרתף לגג? אם עוברים דרך האפס, אפשר לחלק את הדרך לשניים ולחבר את שני המרחקים.","src":"./assets/guides/practice-a-gap.0cdd62baa1e9dde1.mp3"},
   "practice-a-gap-demo": {"speaker":"kepler","text":"נראה דוגמה. במגדל יש גם קומה 0. המעלית עלתה מקומה מינוס 2 לקומה 4. כמה קומות עברה? לחצי כדי לראות איך פותרים.","src":"./assets/guides/practice-a-gap-demo.3310cbb3096a7ba9.mp3"},
-  "practice-a-gap-solve": {"speaker":"kepler","text":"בצד השלילי המרחק עד אפס הוא 2. בצד החיובי המרחק הוא 4. יחד המרחק הוא 6. 2 ועוד 4 שווה 6.","src":"./assets/guides/practice-a-gap-solve.d798bf54b3887ecb.mp3"}
+  "practice-a-gap-solve": {"speaker":"kepler","text":"בצד השלילי המרחק עד אפס הוא 2. בצד החיובי המרחק הוא 4. יחד המרחק הוא 6. 2 ועוד 4 שווה 6.","src":"./assets/guides/practice-a-gap-solve.d798bf54b3887ecb.mp3"},
+  "dialogue-shelf": {"speaker":"pip","text":"בואי ניכנס לקומיקס! בחרי סיפור באנגלית או באיטלקית. כל הדפים פתוחים. נגיעה במילה תראה לך מה היא אומרת ואיך מבטאים אותה.","src":"./assets/guides/dialogue-shelf.a2e1e9909ea6d146.mp3"},
+  "dialogue-guide": {"speaker":"pip","text":"הקשיבי לשיחה. רוצה להצטרף? בחרי את מי לשחק, ואני אשאיר לך את השורה שלה. תוכלי להגיד אותה בקול, ולהקשיב שוב. הקול שלך נשאר אצלך.","src":"./assets/guides/dialogue-guide.29a06ba91b20464a.mp3"}
 });
