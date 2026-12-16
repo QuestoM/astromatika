@@ -1,6 +1,7 @@
 // The map and journal only load metadata. Question banks load when a research game opens.
 import { bestCorrect, correctCount } from './research-score.js';
 import { schoolStations } from './school-tracks.js';
+const expanded = async (domain, bank) => (await import('./research-cases.js')).withCases(domain, bank);
 export const research = {
   analogies: {
     title: 'מצפה הקשרים',
@@ -10,7 +11,7 @@ export const research = {
     color: '#77559a',
     load: async () => {
       const m = await import('./bank-analogies.js');
-      return { items: m.analogyBank, guides: m.analogyGuides };
+      return expanded('analogies', { items: m.analogyBank, guides: m.analogyGuides });
     },
   },
   context: {
@@ -21,7 +22,7 @@ export const research = {
     color: '#246d70',
     load: async () => {
       const m = await import('./bank-context.js');
-      return { items: m.contextBank, guides: m.contextGuides, variant: m.makeContextVariant };
+      return expanded('context', { items: m.contextBank, guides: m.contextGuides, variant: m.makeContextVariant });
     },
   },
   quant: {
@@ -32,13 +33,13 @@ export const research = {
     color: '#965b31',
     load: async () => {
       const m = await import('./bank-quant.js');
-      return { items: m.quantBank, guides: m.quantGuides };
+      return expanded('quant', { items: m.quantBank, guides: m.quantGuides });
     },
   },
   logic: {
     title: 'לשכת בלשי ההיגיון', subject: 'מסקנות מרמזים', art: 'analogy-observatory.webp',
     intro: 'עקבי אחרי העדויות, סדרי את הרמזים וגלי מה חייב להיות נכון.',
-    color: '#495b88', symbol: '◇', load: () => import('./logic-bank.js').then(m => m.logicBank),
+    color: '#495b88', symbol: '◇', load: () => import('./logic-bank.js').then(m => expanded('logic', m.logicBank)),
   },
   ...schoolStations,
   expedition: {

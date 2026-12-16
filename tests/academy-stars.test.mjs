@@ -36,7 +36,7 @@ test('skips, opened games, unrelated documents and retries leave the star chart 
 
 test('validated old game achievements count retroactively in every play domain and repeated results do not stack', () => {
   const docs = {
-    progress:{completed:{'0-0':true,'0-0-field':true,invalid:true,'2-3':true},awards:{
+    progress:{completed:{'0-0':true,'0-0-field':true,invalid:true,'2-6':true},awards:{
       a:{mode:'practice',score:50,levelKey:'0-0'},b:{mode:'exam',score:20},c:{mode:'exam',score:10}}},
     typing:{completed:3,practiced:[1,1],passed:[1,1]}, morse:{completed:[0,0,1,22],foundation:{completed:true},
       evidence:{א:{send:{clean:2}, receive:{clean:3}}}},
@@ -47,7 +47,7 @@ test('validated old game achievements count retroactively in every play domain a
     secrets:{found:['folded-fox','folded-fox','fake']}, station:{track:'typing'}
   };
   assert.deepEqual(groupScores(scores(docs)), {
-    knowledge:0, feelings:0, five:0, times:0, progress:9, typing:9, morse:11, astronomy:1, physics:4, research:11, vocabulary:2, secrets:2
+    knowledge:0, feelings:0, mind:0, five:0, times:0, progress:9, typing:9, morse:11, astronomy:1, physics:4, research:11, vocabulary:2, secrets:2
   });
   assert.equal(scores({progress:{xp:40,missions:3}}).stars, 1);
   assert.equal(scores({progress:{dailyDate:'2024-02-29'}}).stars, 3);

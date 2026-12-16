@@ -1,4 +1,5 @@
 import { checkHomeFeature } from './home-feature-play.mjs';
+import { checkMind } from './mind-play.mjs';
 import { checkDialogue } from './dialogue-play.mjs';
 import { checkPhoneObservation } from './physics-observations-play.mjs';
 import { checkConceptHelp } from './science-concepts-play.mjs';
@@ -38,7 +39,7 @@ const fileTypes = {
 async function serve() {
   const server = createServer(withSignedInAccounts(async (req, res) => {
     const name = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
-    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|comic|dialogue\/(?:runway|midnight|scoop|radio|balloon|words)(?:\/(?:it|en))?|vendor\/(?:fflate|ogl|anime|whisper))\/)?)?[\w.-]+$/.test(name)) {
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|comic|dialogue\/(?:runway|midnight|scoop|radio|balloon|frame|words)(?:\/(?:it|en))?|vendor\/(?:fflate|ogl|anime|whisper))\/)?)?[\w.-]+$/.test(name)) {
       res.writeHead(404).end();
       return;
     }
@@ -553,6 +554,7 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
     page.on('pageerror', (e) => errors.push(e.message));
     const flows = {
       home: () => inspectHome(page, base),
+      ...(process.env.ACADEMY_URL ? {} : {mind: () => checkMind(page, base)}),
       discoveries: () => checkDiscoveries(browser, base, { ...descriptor, viewport: portrait, screen: portrait }, landscape),
       times: () => checkTimesRoom(browser, base, { ...descriptor, viewport: portrait, screen: portrait }, landscape),
       fiveTransfer: () => checkFiveTransfer(browser, base, { ...descriptor, viewport: landscape, screen: landscape }),

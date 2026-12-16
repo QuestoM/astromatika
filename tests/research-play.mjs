@@ -26,6 +26,15 @@ export async function checkResearch(browser, base) {
     assert.match(receipt.correct, right ? /^בחרת/ : /^התשובה הנכונה/);
     assert.match(receipt.reason, /^למה\? .+/);
   }
+  async function rotateBoard(viewport) {
+    await p.setViewportSize(viewport);
+    // The viewport changes before ResizeObserver remeasures the source and
+    // choices. Wait through that paint before deciding which pane to open.
+    await p.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+  }
   async function openAnswer(value) {
     if (await act('choices').isVisible()) await act('choices').click();
     const button = p.locator('[data-choice="' + value + '"]');
@@ -113,15 +122,12 @@ export async function checkResearch(browser, base) {
         assert.ok(!encountered.has(q.key));
         encountered.add(q.key);
         assert.equal(run.index, turn);
-        await p.setViewportSize(
+        await rotateBoard(
           turn % 3 === 0
             ? { width: 320, height: 480 }
             : turn % 3 === 1
               ? { width: 568, height: 320 }
               : { width: 1280, height: 650 },
-        );
-        await p.evaluate(
-          () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
         );
         if (turn === 1) {
           await p.locator('.ac-trigger').click();
@@ -156,7 +162,7 @@ export async function checkResearch(browser, base) {
       await act('close').click();
     }
     // Pick a topic on a phone and reopen its chart and saved feedback in landscape.
-    await p.setViewportSize({ width: 320, height: 480 });
+    await rotateBoard({ width: 320, height: 480 });
     await p.goto(base + '#quant');
     await act('topics').click();
     assert.equal(await p.locator('[data-route]:visible').count(),3);
@@ -171,7 +177,7 @@ export async function checkResearch(browser, base) {
     await p.reload();
     await p.locator('.rq-play').waitFor();
     assert.deepEqual((await read()).runs.quant.current, chart);
-    await p.setViewportSize({ width: 568, height: 320 });
+    await rotateBoard({ width: 568, height: 320 });
     await (await openAnswer(q.answer)).click();
     await act('next').waitFor();
     assert.equal((await read()).runs.quant.current.correct, true);

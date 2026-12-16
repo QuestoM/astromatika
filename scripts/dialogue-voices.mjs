@@ -3,22 +3,26 @@
 // line and word boundaries by ear before updating dialogue-times.js and dialogue-words.js.
 import { pathToFileURL } from 'node:url';
 import { books, speakerAt, tokens } from '../dialogue-books.js';
+import mixedWords from '../dialogue-mixed-words.js';
 import { recordingPlan } from './voice-profiles.mjs';
 
 // Public voice IDs follow the order of the two names in each book.
 const cast = {
   en: {
+    frame: ['ufIE5LzEQaxC6o6nZyLw', 'xJRXl2nYduTd7GdX8s7Q'],
     scoop: ['J0KADMibqki6Kui5EyUc', 'gwrS2WAgS7ryu6j7RpXm'],
     midnight: ['ufIE5LzEQaxC6o6nZyLw', '1riC9LCgsmhq4ZULTvAz'],
     runway: ['cgSgspJ2msm6clMCkdW9', 'xJRXl2nYduTd7GdX8s7Q'],
   },
   it: {
+    frame: ['apHgRpkNENwMHJ2Ehz7x', 'cmjxtmyMzJGqCU2an31y'],
     runway: ['7gpyIxKR4btmRCm20etG', 'yFIyzPMCVx0YH40nkloP'],
     midnight: ['cmjxtmyMzJGqCU2an31y', 'EUB39iBkSWvtMTIGWmNE'],
     scoop: ['apHgRpkNENwMHJ2Ehz7x', 'MBnHDE3TKID0G7FEqhb6'],
   },
 };
 const directions = {
+  frame: ['curious', 'with dry humor'],
   runway: ['playfully', 'brightly'],
   midnight: ['curious', 'with dry humor'],
   scoop: ['excited', 'warmly'],
@@ -46,24 +50,40 @@ export function dialoguePlans() {
       });
     }
 
-    // The word recordings use first occurrence in this order, distributed
-    // round-robin over takes of up to 47 words. Changing it shifts the timestamps.
-    const unique = new Set();
-    for (const id of ['runway', 'scoop', 'midnight']) {
-      for (const {lines} of books[lang][id].pages) {
-        for (const [line] of lines) {
-          for (const [word] of line.matchAll(tokens)) unique.add(word.toLowerCase().replaceAll('’', "'"));
+    // Keep released packs stable. New books append batches containing only
+    // previously unheard words, excluding the mixed-language packs as well.
+    const recorded = new Set();
+    function addBatch(ids, start, size) {
+      const unique = new Set();
+      for (const id of ids) {
+        for (const {lines} of books[lang][id].pages) {
+          for (const [line] of lines) {
+            for (const [token] of line.matchAll(tokens)) {
+              const word = token.toLowerCase().replaceAll('’', "'");
+              if (!recorded.has(word)) unique.add(word);
+            }
+          }
         }
       }
+      const count = Math.ceil(unique.size / size);
+      const batches = Array.from({length: count}, () => []);
+      [...unique].forEach((word, i) => {
+        batches[i % count].push(word);
+        recorded.add(word);
+      });
+      batches.forEach((words, i) => {
+        const parts = words.map(word => word[0].toUpperCase() + word.slice(1) + '.');
+        const synthesis = take(parts, diction[lang], actors.runway[0]);
+        const key = lang + '-' + (start + i);
+        if (lex[key] || Object.values(mixedWords[lang]).some(([pack]) => pack === key)) {
+          throw new Error('Word pack already in use ' + key);
+        }
+        lex[key] = {synthesis, words};
+      });
     }
-    const count = Math.ceil(unique.size / 47);
-    const batches = Array.from({length: count}, () => []);
-    [...unique].forEach((word, i) => batches[i % count].push(word));
-    batches.forEach((words, i) => {
-      const parts = words.map(word => word[0].toUpperCase() + word.slice(1) + '.');
-      const synthesis = take(parts, diction[lang], actors.runway[0]);
-      lex[lang + '-' + i] = {synthesis, words};
-    });
+    addBatch(['runway', 'scoop', 'midnight'], 0, 47);
+    Object.keys(mixedWords[lang]).forEach(word => recorded.add(word));
+    addBatch(['frame'], 7, 45);
   }
   return {voices, lex};
 }

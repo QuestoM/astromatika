@@ -59,17 +59,21 @@ test('four reasoning worlds in both routes narrate each seeded shuffle and keep 
   const html = await readFile(new URL('../math.html',import.meta.url),'utf8');
   const ctx = {window:{}};
   runInNewContext(html.slice(html.indexOf('  var math ='),html.indexOf('  // work/offline-src/play.js')),ctx);
-  runInNewContext(await readFile(new URL('../math-field.js',import.meta.url),'utf8'),ctx);
-  for (let world=0;world<4;world++) for (let level=0;level<3;level++) for (let item=0;item<5;item++) {
+  for (const src of ['math-field.js','math-deep.js'])
+    runInNewContext(await readFile(new URL('../'+src,import.meta.url),'utf8'),ctx);
+  for (let world=0;world<4;world++) for (let level=0;level<6;level++) for (let item=0;item<5;item++) {
     for (const field of [true,false]) for (let seed=0;seed<10;seed++) {
       const q = ctx.getQuestion(world,level,item,seed,field);
       for (const exam of [true,false]) {
         const text = flightQuestionText(q,exam);
         assertReadInOrder(text,q.options);
+        const retry = flightQuestionText(q,false,[0,2]);
+        assertReadInOrder(retry,[q.options[1],q.options[3]]);
+        assert.ok(!retry.includes('אפשרות שלישית'));
         assert.equal(text.includes('ולחצי על בדיקה'),!exam);
         assert.ok(!text.includes(q.explanation) && !text.includes(q.hint));
         assert.doesNotMatch(text,/[★◆◇→×÷=]|undefined/);
-        if (q.display?.includes('[')) assert.match(text,/בסוגריים \d/);
+        if (q.display?.includes('[')) assert.match(text,/בסוגריים (?:\d|סימן שאלה)/);
       }
     }
   }

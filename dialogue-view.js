@@ -55,6 +55,28 @@ export function shelf(lang,bridge=false,leaf) {
     <div class="dt-shelf ${selected.length<3?'dt-pair':''}">${cards}</div>`;
 }
 
+// The balloons stay live (words, roles and pronunciation). Only the art is
+// printed on the page. The beat between speakers belongs to the kitten.
+function strip(info, speech, practice) {
+  const {page,lang} = info;
+  const sounds = ['CLICK!', 'FLASH!', 'MRRP?', 'ZIP!', 'TAP TAP', 'SNAP!', 'SWISH!', 'POOF!',
+    'PFFT!', 'BOOP!', 'SCRITCH', lang==='it'?'TOC TOC':'KNOCK!', 'WHOOSH!', 'CLICK!', '…', 'SKRIT!', 'BUMP!', lang==='it'?'MIAOOO!':'MEOWWW!'];
+  const paw = '<path fill="currentColor" d="M7 30C0 21 15 10 20 12S43 28 33 32C27 35 25 29 20 30S10 35 7 30ZM3 19C-2 14 1 6 6 10S11 24 3 19ZM13 11C7 9 8-1 13 0S20 12 13 11ZM24 11C18 10 21 0 26 0S30 10 24 11ZM32 19C26 16 33 5 37 9S37 19 32 19Z"/>';
+  return `<div class="df-paper" dir="ltr"><div class="df-page">
+    ${speech[0]}
+    <div class="df-print">
+      ${sceneArt(info)}
+      <i class="df-lettering" aria-hidden="true">${sounds[page-1]}</i>
+    </div>
+    ${speech[1]}
+    <div class="df-trail" aria-hidden="true">${[1,2,3,4].map(()=>'<svg viewBox="0 0 40 36">'+paw+'</svg>').join('')}</div>
+    <div class="df-talk" dir="rtl">
+      <p class="dt-hint">געי במילה כדי לשמוע אותה ולגלות את הפירוש. מה מסתתר בכוכב?</p>
+      ${practice}
+    </div>
+  </div></div>`;
+}
+
 export function reader(info) {
   const {lang,id,book,page} = info;
   const scene = book.pages[page-1];
@@ -68,30 +90,32 @@ export function reader(info) {
     const target = scene.targets?.[i]?.[0];
     // Isolate the whole expression, never one bdi per word. This preserves
     // reading order and leaves Hebrew punctuation with the surrounding text.
-    const words = !book.mixed ? clickable(line) : !target ? escape(line) :
+    const words = id==='frame' ? line.split(' ').map(part=>'<span class="df-unit">'+clickable(part)+'</span>').join(' ') :
+      !book.mixed ? clickable(line) : !target ? escape(line) :
       escape(line).replace(target,()=>foreign(lang,clickable(target)));
     return `<section class="dt-bubble" data-slot="${i}" data-actor="${speaker}">
         <button class="dt-speaker" data-line="${i}" aria-label="לשמוע את ${book.names[speaker]}">${icon('speaker')} ${book.names[speaker]}</button>
         <div class="dt-words" dir="${book.mixed?'rtl':'ltr'}" lang="${book.mixed?'he':lang}">${words}</div></section>`;
-  }).join('');
+  });
   const end = page === book.pages.length;
+  const practice = `<div class="dt-practice">
+          <button data-phrase class="dt-phrase">${icon('chat')}<span>בשיחה</span> ${foreign(lang,scene.phrase[0])} ${icon('left')}</button>
+          <button data-studio aria-label="לנסות לומר בקול" aria-haspopup="dialog">${icon('mic')}<span>תורי</span></button>
+        </div>`;
   return `<header class="dt-head">
       <a data-back href="${back}" aria-label="לכל הסיפורים">${icon('right')} <span>לסיפורים</span></a>
       <h1>${book.he}</h1>
       ${languages(info)}
       <button data-config aria-label="משחק תפקידים, האזנה ודיבור">${icon('more')}<span>קול ותפקידים</span></button>
     </header>
-    <div class="dt-stage">
+    ${id==='frame'?strip(info,speech,practice):`<div class="dt-stage">
       ${sceneArt(info)}
       <div class="dt-script">
         <p class="dt-hint">${book.mixed?'געי במילה הצבעונית כדי לשמוע ולגלות מה היא אומרת':'לחצי על מילה כדי לשמוע אותה ולגלות את הפירוש'}</p>
-        ${speech}
-        <div class="dt-practice">
-          <button data-phrase class="dt-phrase">${icon('chat')}<span>בשיחה</span> ${foreign(lang,scene.phrase[0])} ${icon('left')}</button>
-          <button data-studio aria-label="לנסות לומר בקול" aria-haspopup="dialog">${icon('mic')}<span>תורי</span></button>
-        </div>
+        ${speech.join('')}
+        ${practice}
       </div>
-    </div>
+    </div>`}
     <footer class="dt-rail">
       <a class="dt-arrow" aria-label="${page===1?'לכל הסיפורים':'לעמוד הקודם'}" href="${page===1?back:address(lang,id,page-1)}">${icon('right')}</a>
       <button class="dt-counter" data-pages aria-label="בחירת עמוד וביטויים שמורים">${icon('grid')} <bdi dir="ltr">${page} / ${book.pages.length}</bdi></button>

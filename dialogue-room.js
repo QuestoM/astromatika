@@ -82,6 +82,7 @@ export function mountComics(root,parts) {
   }
   function stage(slot,word,callback) {
     resume = callback;
+    if(id==='frame') wrap.dataset.panel = ({0:'first','-2':'beat',1:'last'})[slot] || '';
     for (const bubble of wrap.querySelectorAll('[data-slot]')) {
       const current = +bubble.dataset.slot === slot;
       bubble.classList.toggle('dt-speaking',current);

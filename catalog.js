@@ -1,4 +1,5 @@
 import { knowledgeTrack } from './knowledge-track.js';
+import { mindKey, mindTotal, summary as mindSummary, resumeHref as mindResume } from './mind-progress.js';
 import { fiveTrack } from './five-track.js';
 import { timesTrack } from './times-track.js';
 import { scienceAreas, scienceTracks } from './science-tracks.js';
@@ -12,7 +13,7 @@ export const areas = [
     art: 'area-thinking.webp',
     tint: '#79559d',
     pale: '#f0e8f8',
-    description: 'חידות מספרים, קשרי מילים ובעיות מילוליות.',
+    description: 'מספרים, קשרי מילים, צורות וחוקים סודיים.',
     subjects: [
       {
         id: 'math',
@@ -81,6 +82,13 @@ export const areas = [
           researchTopic('word-detectives', 'context'),
           researchTopic('logic-clues', 'logic'),
         ],
+      },
+      {
+        id:'visual', title:'חשיבה חזותית ומרחבית', description:'דמיון מרחבי והסקת מסקנות מתמונות.',
+        topics:[{id:'club',title:'מועדון החידות',games:[
+          {id:'mind',track:'mind',title:'מועדון החידות',art:'journeys/mind-spatial.webp',
+            description:'קפלי נייר בדמיון, פצחי את הכספת של קפלר ומצאי את המסילה הנכונה.'},
+        ]}],
       },
     ],
   },
@@ -172,22 +180,27 @@ export const tracks = {
   ...researchTracks(),
   'english-vocabulary': vocabularyTrack,
   ...scienceTracks,
+  mind: {
+    title:'מועדון החידות', href:'#mind', area:'thinking', storage:mindKey, total:mindTotal,
+    summary:mindSummary, resumeHref:mindResume, style:'mind', art:'journeys/mind-spatial.webp',
+    loader:()=>import('./mind-room.js').then(module=>module.mountMind),
+  },
   math: {
     title: 'מתמטיקה',
     href: './math.html',
     storage: 'astromatika.progress.v1',
     resumeHref: (state) => state.lastMission ? './math.html?mode=resume' : './math.html',
-    total: 24,
+    total: 48,
     art: 'world-violet.webp',
     summary(s) {
       const completed = Object.keys(s.completed || {}).filter(k => s.completed[k] === true);
-      const classic = completed.filter(k => /^[0-3]-[0-2]$/.test(k)).length;
-      const field = completed.filter(k => /^[0-3]-[0-2]-field$/.test(k)).length;
+      const classic = completed.filter(k => /^[0-3]-[0-5]$/.test(k)).length;
+      const field = completed.filter(k => /^[0-3]-[0-5]-field$/.test(k)).length;
       const done = classic + field;
       return {
         done,
-        label: done + ' מתוך 24 משימות',
-        journal: classic || field ? 'חידות הכוכב · ' + classic + ' מתוך 12. משימות שטח · ' + field + ' מתוך 12.' : null,
+        label: done + ' מתוך 48 משימות',
+        journal: classic || field ? 'חידות הכוכב · ' + classic + ' מתוך 24. משימות שטח · ' + field + ' מתוך 24.' : null,
         detail: s.xp > 0 ? count(s.xp, 1e9) + ' נקודות ניסיון' : '',
         resume: !!s.lastMission,
       };

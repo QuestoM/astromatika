@@ -472,3 +472,10 @@ test('guide prompts keep the six characters distinct and English acting directio
     assert.match(lines[id].src,/assets\/guides\//);
   }
 });
+
+test('the puzzle club and its maps use the recorded Kepler cues',async()=>{
+  const { voiceFor } = await import('../mind-prompts.js');
+  const { rules } = await import('../mind-rules.js');
+  const { spatial } = await import('../mind-spatial.js');
+  for (const [id,clip] of Object.entries(voiceFor([...rules,...spatial]))) assertRecording({id,...clip});
+});

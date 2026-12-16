@@ -1,0 +1,21 @@
+// Silent middle beat of each page, measured on the same sheet as the two faces.
+export default [
+  [89, 46, "spark", "camera", "Say cheese!", "Un bel sorriso!", "חיוך גדול!"],
+  [50, 48, "peek", "kitten", "Count the ears!", "Conta le orecchie!", "ספרי את האוזניים!"],
+  [34, 56, "trail", "paw", "Wet ink!", "Inchiostro fresco!", "דיו טרי!"],
+  [70, 55, "peek", "kitten", "Peek under the page!", "Sbircia sotto la pagina!", "הציצי מתחת לדף!"],
+  [39, 46, "spin", "kitten", "Nice view from here!", "Che bella vista da qui!", "איזה נוף יפה יש מכאן!"],
+  [33, 49, "flutter", "pencil", "There goes my pencil!", "Addio, matita!", "להתראות, עיפרון!"],
+  [26, 55, "spark", "heart", "Don't let go!", "Non mollare!", "אל תעזבי!"],
+  [58, 56, "bounce", "cloud", "A soft landing!", "Un atterraggio morbido!", "נחיתה רכה!"],
+  [69, 57, "spin", "mustache", "Nice mustache!", "Che bei baffi!", "איזה שפם יפה!"],
+  [73, 46, "bounce", "paw", "Other paw, please!", "L'altra zampa, per favore!", "את הכפה השנייה, בבקשה!"],
+  [69, 57, "zoom", "door", "One corner left!", "Manca un angolo!", "נשארה פינה אחת!"],
+  [65, 49, "sound", "door", "Knock, knock!", "Toc, toc!", "טוק טוק!"],
+  [73, 54, "bounce", "clock", "I lost count!", "Ho perso il conto!", "התבלבלתי בספירה!"],
+  [90, 45, "spark", "camera", "Three in one photo!", "Tre in una foto!", "שלושה בתמונה אחת!"],
+  [50, 41, "spark", "light", "One more idea.", "Ho ancora un'idea.", "יש לי עוד רעיון אחד."],
+  [61, 51, "peek", "key", "No key needed!", "Non serve la chiave!", "לא צריך מפתח!"],
+  [59, 41, "spark", "heart", "A secret handshake!", "Una stretta di mano segreta!", "לחיצת יד סודית!"],
+  [78, 56, "peek", "kitten", "Keep the door closed!", "Tieni la porta chiusa!", "תשאירי את הדלת סגורה!"],
+];

@@ -16,6 +16,7 @@ window.AstroMathVoice = (() => {
     return { id: 'math-flight-' + kind + '-' + hash.toString(36), text, speaker: 'kepler' };
   }
   function guide(q, field) {
+    if (q.advanced) return line("task", q.prompt);
     const question = field && q.world === 2 ? changingPrompts.find(([match]) => match.test(q.prompt))?.[1] : '';
     return line('task', introductions[q.world][Number(Boolean(field))] + ' ' + (question || q.prompt));
   }

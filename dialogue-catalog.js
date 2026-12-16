@@ -2,6 +2,7 @@
 // Adding a story also requires running node scripts/dialogue-limits.mjs.
 export const labels = {en:'אנגלית',it:'איטלקית'};
 export const library = [
+  {id:'frame',   he:'מחוץ למסגרת',    cover:3, pages:18, mode:'only'},
   {id:'runway',  he:'רק סיבוב קטן',    cover:3, pages:18, mode:'only'},
   {id:'midnight',he:'לאן נעלם הירח?',  cover:2, pages:18, mode:'only'},
   {id:'scoop',   he:'הגביע שברח',      cover:8, pages:18, mode:'only'},

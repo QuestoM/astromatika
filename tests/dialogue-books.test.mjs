@@ -9,6 +9,8 @@ import { faces, finds, sceneArt } from '../dialogue-find.js';
 import { propIcon } from '../dialogue-props.js';
 import { clip, segment } from '../dialogue-player.js';
 import { indexSheet, reader, shelf } from '../dialogue-view.js';
+import frameTimes from '../dialogue-frame-times.js';
+import frameWords from '../dialogue-frame-words.js';
 import timings from '../dialogue-times.js';
 import vocabulary from '../dialogue-words.js';
 import mixedTimings from '../dialogue-mixed-times.js';
@@ -17,7 +19,7 @@ import mixedVocabulary from '../dialogue-mixed-words.js';
 const languages = ['en', 'it'];
 const originals = ['midnight', 'runway', 'scoop'];
 const mixed = {radio, balloon};
-const stories = [...originals, ...Object.keys(mixed)].sort();
+const stories = ['frame', ...originals, ...Object.keys(mixed)].sort();
 const pageCount = id => mixed[id] ? 48 : 18;
 const root = new URL('../', import.meta.url);
 const number = page => String(page).padStart(2, '0');
@@ -320,6 +322,16 @@ test('each scene has a spoken discovery and separate face targets linked to the 
   }
 });
 
+test('the two voices follow the first and last strips, leaving the middle beat to the reader', () => {
+  for (const [i, scene] of books.en.frame.pages.entries()) {
+    const strip = ([, y]) => Math.floor(3 * y / 100);
+    assert.equal(strip(faces.frame[i][speakerAt(scene, 0)]), 0);
+    assert.equal(strip(finds.frame[i]), 1);
+    assert.equal(strip(faces.frame[i][speakerAt(scene, 1)]), 2);
+    assert.equal(scene.reverse, books.it.frame.pages[i].reverse);
+  }
+});
+
 function checkIntervals(ranges, path) {
   const seconds = duration(path);
   let previousEnd = 0;
@@ -337,7 +349,7 @@ for (const lang of languages) {
   for (const id of stories) {
     const edition = lang + '-' + id;
     test(edition + ' has a recording per line and an ordered highlight per clickable word', () => {
-      const timeline = (mixed[id] ? mixedTimings : timings)[edition];
+      const timeline = (mixed[id] ? mixedTimings : id === 'frame' ? frameTimes : timings)[edition];
       tuple(timeline, pageCount(id), edition);
       for (const [i, scene] of books[lang][id].pages.entries()) {
         tuple(timeline[i], 2, edition + ' page ' + (i + 1));
@@ -371,7 +383,14 @@ for (const lang of languages) {
       }
     }
     assert.deepEqual(new Set(Object.keys(mixedVocabulary[lang])), additions);
-    const clips = {...vocabulary[lang], ...mixedVocabulary[lang]};
+    const newWords = new Set();
+    for (const scene of books[lang].frame.pages) {
+      for (const line of scene.lines) for (const {word} of wordsFor(line)) {
+        if (!expected.has(key(word)) && !additions.has(key(word))) newWords.add(key(word));
+      }
+    }
+    assert.deepEqual(new Set(Object.keys(frameWords[lang])), newWords);
+    const clips = {...vocabulary[lang], ...mixedVocabulary[lang], ...frameWords[lang]};
     const packs = new Map();
     for (const [word, entry] of Object.entries(clips)) {
       tuple(entry, 3, word);
@@ -388,6 +407,25 @@ for (const lang of languages) {
     }
   });
 }
+
+test('recording a new pronunciation batch preserves the word order of every released pack', async () => {
+  const { dialoguePlans } = await import('../scripts/dialogue-voices.mjs');
+  const { mixedLexPlans } = await import('../scripts/dialogue-mixed-lex.mjs');
+  const { lex } = dialoguePlans();
+  const scripts = {...lex, ...mixedLexPlans()};
+  const packs = new Map();
+  for (const lang of languages) {
+    const all = {...vocabulary[lang], ...mixedVocabulary[lang], ...frameWords[lang]};
+    for (const [word, [pack, start]] of Object.entries(all)) {
+      if (!packs.has(pack)) packs.set(pack, []);
+      packs.get(pack).push({word, start});
+    }
+  }
+  assert.deepEqual(Object.keys(scripts).sort(), [...packs.keys()].sort());
+  for (const [pack, items] of packs) {
+    assert.deepEqual(scripts[pack].words, items.sort((a, b) => a.start - b.start).map(i => i.word), pack);
+  }
+});
 
 test('the language map, shelves, page counts and deployed API agree on each edition', async () => {
   const {library} = await import('../dialogue-catalog.js');

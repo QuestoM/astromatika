@@ -4,12 +4,14 @@ import { propIcon } from './dialogue-props.js';
 import originals from './dialogue-secrets.js';
 import radio from './dialogue-radio-secrets.js';
 import balloon from './dialogue-balloon-secrets.js';
+import frame from './dialogue-frame-secrets.js';
 import cast from './dialogue-cast.js';
 import radioCast from './dialogue-radio-cast.js';
 import balloonCast from './dialogue-balloon-cast.js';
+import frameCast from './dialogue-frame-cast.js';
 
-export const finds = {...originals,radio,balloon};
-export const faces = {...cast,radio:radioCast,balloon:balloonCast};
+export const finds = {...originals,radio,balloon,frame};
+export const faces = {...cast,radio:radioCast,balloon:balloonCast,frame:frameCast};
 const label = {peek:'מה מסתתר בפנים?',zoom:'מה רואים מקרוב?',sound:'מה שומעים?',spin:'לסובב',flutter:'להעיף',trail:'לאן זה זז?',bounce:'להקפיץ',spark:'מה מנצנץ?'};
 
 export function sceneArt({book,lang,id,page}) {
@@ -70,6 +72,14 @@ export function bindArt(wrap,{lang,id,page},events) {
   }
   art.addEventListener('click',e=>{
     const action = e.target.closest('button');
+    if (id==='frame' && note.hidden && !action) {
+      const box = square.getBoundingClientRect();
+      const y = (e.clientY-box.top)/box.height;
+      if (y<1/3 || y>2/3) {
+        square.querySelector('[data-line="'+(y<1/3?0:1)+'"]').click();
+        return;
+      }
+    }
     if (action === meaning) {
       const text = note.lastElementChild;
       text.hidden = !text.hidden;
