@@ -1,0 +1,57 @@
+export default [
+  [46, 21, 'bounce', 'balloon', 'Race you to the clouds!', 'Gara fino alle nuvole!', 'תחרות עד העננים!'],
+  [26, 18, 'zoom', 'spark', 'Nice goggles!', 'Che begli occhialoni!', 'איזה משקפי טיסה יפים!'],
+  [81, 16, 'spark', 'map', "That's our finish line!", 'Ecco il nostro traguardo!', 'זה קו הסיום שלנו!'],
+  [16, 84, 'flutter', 'flag', "We're off!", 'Si parte!', 'יצאנו לדרך!'],
+  [60, 74, 'trail', 'wave', 'Something tickled the clouds!', 'Qualcosa solletica le nuvole!', 'משהו מדגדג את העננים!'],
+  [70, 25, 'spark', 'star', 'A little star!', 'Una stellina!', 'כוכב קטן!'],
+
+  [61, 56, 'flutter', 'whale', 'Give me five!', 'Dammi il cinque!', 'תני כיף!'],
+  [46, 61, 'sound', 'heart', 'A kiss for Mom!', 'Un bacio per la mamma!', 'נשיקה לאמא!'],
+  [31, 32, 'spin', 'balloon', 'Follow those stripes!', 'Segui quelle strisce!', 'לכי בעקבות הפסים!'],
+  [89, 52, 'trail', 'wind', 'That way!', 'Da quella parte!', 'בכיוון הזה!'],
+  [61, 45, 'bounce', 'ribbon', 'A clean sock?', 'Un calzino pulito?', 'גרב נקייה?'],
+  [50, 29, 'sound', 'feather', 'My nose itches!', 'Mi prude il naso!', 'מגרד לי באף!'],
+
+  [51, 15, 'trail', 'wind', 'My sock can fly!', 'Il mio calzino vola!', 'הגרב שלי עפה!'],
+  [49, 66, 'zoom', 'map', 'What a painting!', 'Che bel dipinto!', 'איזה ציור יפה!'],
+  [66, 30, 'flutter', 'spark', 'Smell the flowers!', 'Annusa i fiori!', 'תריחי את הפרחים!'],
+  [46, 59, 'bounce', 'whale', 'My belly is stuck!', 'Ho la pancia incastrata!', 'נתקעה לי הבטן!'],
+  [74, 9, 'trail', 'balloon', 'See you later!', 'A dopo!', 'נתראה אחר כך!'],
+  [85, 50, 'spark', 'heart', 'Please stay with me.', 'Resta con me, per favore.', 'תישארי איתי בבקשה.'],
+
+  [54, 60, 'trail', 'wind', 'Blow out the candles!', 'Spegni le candeline!', 'תכבי את הנרות!'],
+  [74, 64, 'spin', 'ribbon', 'My new necklace!', 'La mia nuova collana!', 'השרשרת החדשה שלי!'],
+  [62, 29, 'sound', 'note', 'Can you sing along?', 'Canti con me?', 'תשירי איתי?'],
+  [51, 30, 'peek', 'cloud', 'Who is hiding there?', 'Chi si nasconde lì?', 'מי מתחבאת שם?'],
+  [69, 78, 'flutter', 'whale', 'Keep up!', 'Stammi dietro!', 'אל תישארי מאחור!'],
+  [51, 18, 'zoom', 'button', 'What big stitches!', 'Che punti enormi!', 'איזה תפרים ענקיים!'],
+
+  [18, 85, 'spark', 'heart', 'One shiny tear.', 'Una lacrima luminosa.', 'דמעה אחת זוהרת.'],
+  [49, 60, 'peek', 'spark', "Don't pop it!", 'Non farla scoppiare!', 'אל תפוצצי אותה!'],
+  [43, 48, 'zoom', 'whale', 'We look alike!', 'Ci somigliamo!', 'אנחנו דומות!'],
+  [71, 81, 'peek', 'note', 'Guess what else fits!', "Indovina cos'altro ci sta!", 'נחשי מה עוד נכנס פה!'],
+  [86, 13, 'flutter', 'feather', 'Too loud for me!', 'Troppo forte per me!', 'רועש לי מדי!'],
+  [65, 45, 'sound', 'note', 'Can you hear me?', 'Mi senti?', 'את שומעת אותי?'],
+
+  [90, 12, 'spark', 'star', 'A signal from far away!', 'Un segnale da lontano!', 'אות ממרחקים!'],
+  [62, 25, 'spin', 'cloud', 'Here comes the storm!', 'Arriva la tempesta!', 'הנה באה הסערה!'],
+  [83, 22, 'trail', 'wave', 'Watch out for waterfalls!', 'Occhio alle cascate!', 'זהירות מהמפלים!'],
+  [62, 17, 'sound', 'spark', 'Here comes the thunder!', 'Arriva il tuono!', 'הנה בא הרעם!'],
+  [43, 48, 'bounce', 'heart', "You're safe with us.", 'Sei al sicuro con noi.', 'את בטוחה איתנו.'],
+  [43, 26, 'spark', 'wave', 'My rainbow umbrella!', 'Il mio ombrello arcobaleno!', 'המטרייה שלי בצבעי הקשת!'],
+
+  [34, 69, 'peek', 'cloud', 'Room for one more?', "C'è posto per me?", 'יש גם בשבילי מקום?'],
+  [75, 17, 'sound', 'light', 'Who turned it off?', "Chi l'ha spento?", 'מי כיבה אותו?'],
+  [12, 21, 'zoom', 'star', 'I see double!', 'Ci vedo doppio!', 'אני רואה כפול!'],
+  [31, 52, 'trail', 'spark', 'Leave a trail!', 'Lascia una scia!', 'תשאירי שובל!'],
+  [25, 63, 'spark', 'lantern', 'Shine a little brighter!', 'Brilla ancora di più!', 'תאירי עוד קצת!'],
+  [70, 50, 'zoom', 'whale', 'There you are!', 'Eccoti qua!', 'הנה את!'],
+
+  [54, 61, 'bounce', 'heart', 'I missed you!', 'Mi sei mancata!', 'התגעגעתי אלייך!'],
+  [51, 62, 'flutter', 'wave', 'Still wet!', 'Ancora bagnato!', 'עדיין רטובה!'],
+  [65, 67, 'trail', 'whale', 'Wanna race?', 'Facciamo a gara?', 'נתחרה?'],
+  [17, 87, 'peek', 'ticket', 'Where did everybody go?', 'Dove sono finiti tutti?', 'לאן כולם נעלמו?'],
+  [54, 51, 'spin', 'gift', 'Take a bow!', 'Fate un inchino!', 'תשתחוו לקהל!'],
+  [82, 77, 'sound', 'whale', 'When is snack time?', 'Quando si fa merenda?', 'מתי אוכלים משהו?']
+];

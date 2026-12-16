@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { createHash } from 'node:crypto';
+import { labels, shelfCue } from '../dialogue-catalog.js';
 import test from 'node:test';
 import { astronomyLessons, scienceLessons } from '../science-lessons.js';
 import { science } from '../science-tracks.js';
@@ -62,6 +63,15 @@ function assertRecording({ id, text, speaker }) {
   assert.equal(clip.text, text, id);
   assert.equal(clip.speaker, speaker, id);
 }
+
+test('Pip describes the speaking activity without recording a shelf size', () => {
+  for (const lang of Object.keys(labels)) for (const mode of ['mixed','only']) {
+    const cue = shelfCue(lang,mode);
+    assert.equal(lines[cue.id].text,cue.text);
+    assert.equal(lines[cue.id].speaker,cue.speaker);
+    assert.doesNotMatch(cue.text,/\d|(?:שני|שלושה|ארבעה|חמישה) סיפורי/);
+  }
+});
 
 test('Pip reads each city encounter and English practice guide in the displayed wording', () => {
   for (const [word, phrase] of Object.entries(cityPhrases)) {

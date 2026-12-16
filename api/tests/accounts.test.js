@@ -177,6 +177,39 @@ test('dialogue accepts direct jumps, validates book and phrase IDs, and scopes r
   assert.deepEqual(data.jsonBody.records, {dialogue: {rev: 2, value: changed}});
 });
 
+test('dialogue checks bookmarks, visit history and phrase IDs against each edition length', async () => {
+  const f = fixture(), session = await f.account('Mixed comic lengths');
+  const put = (base, books) => f.call('progress/dialogue', 'PUT', {base, value: {books}}, {session});
+  const lengths = {runway: 18, midnight: 18, scoop: 18, radio: 48, balloon: 48};
+  const books = {};
+  const mark = {on: true, at: 1001};
+  for (const lang of ['en', 'it']) {
+    for (const [id, page] of Object.entries(lengths)) {
+      const seen = Array.from({length: page}, (_, i) => i + 1);
+      books[lang + '-' + id] = {page, at: 1000, seen, marks: Object.fromEntries(seen.map(n => [n, mark]))};
+    }
+  }
+  assert.deepEqual((await put(null, books)).jsonBody, {rev: 1, value: {books}});
+  for (const [id, book] of Object.entries(books)) {
+    const pastEnd = book.page + 1;
+    for (const invalid of [
+      {page: pastEnd, seen: [pastEnd]},
+      {seen: [book.page, pastEnd]},
+      {marks: {[pastEnd]: mark}},
+      {marks: {['0' + book.page]: mark}},
+    ]) assert.equal((await put(1, {[id]: {...book, ...invalid}})).status, 400, id);
+  }
+  for (const id of ['en-radio-1', 'radio-en', 'it-Balloon', 'de-radio']) {
+    assert.equal((await put(1, {[id]: books['en-radio']})).status, 400, id);
+  }
+  const revised = structuredClone(books);
+  revised['it-balloon'].marks[48] = {on: false, at: 2000};
+  assert.deepEqual((await put(1, revised)).jsonBody, {rev: 2, value: {books: revised}});
+  const stale = await put(1, books);
+  assert.equal(stale.status, 409);
+  assert.deepEqual(stale.jsonBody.record, {rev: 2, value: {books: revised}});
+});
+
 test('comic calendar turns at Jerusalem midnight in both summer and winter', () => {
   for (const [date, midnight] of [
     ['2024-06-02','2024-06-01T21:00:00Z'], ['2024-12-02','2024-12-01T22:00:00Z'],

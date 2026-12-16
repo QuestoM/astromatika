@@ -145,11 +145,140 @@
  .ja-pin>b {font-size:12px}
 }
 
-.journey-area .ja-dialogue {display:flex;align-items:center;gap:5px;color:#142339;font-weight:800;
-  background:#ffdf67;padding:5px 14px;border:2px solid currentColor;border-radius:24px;
-  box-shadow:0 2px 0 #152435;text-decoration:none;white-space:nowrap;}
-.ja-dialogue:hover {background:#ffe797}
-@media(max-width:460px),(max-height:440px){
-  .journey-area .ja-dialogue {font-size:14px;padding:4px 8px}
-  .ja-dialogue span {display:none}
+/* Language tabs share the painted harbour and its local landmarks. */
+.journey-area[data-language] .st-return {margin-top:0}
+.ja-tabs {
+  display:flex;align-items:stretch;gap:3px;padding:4px;border-radius:26px;
+  background:#fffdf5;border:1px solid #c6bc9d;box-shadow:0 2px 0 #ad9d7c4d;
+}
+.ja-tabs button {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:5px clamp(12px,1.6vw,26px);min-height:38px;border:0;border-radius:21px;
+  color:#15394f;background:transparent;font:inherit;font-size:clamp(16px,1.45vw,21px);font-weight:750;
+}
+.ja-tabs button[aria-selected=true] {background:#123e58;color:#fffdf5}
+.ja-tabs button[aria-selected=false]:hover {background:#fceab7}
+.ja-tabs button:focus-visible {outline:3px solid #1466b2;outline-offset:3px}
+.ja-tabs button::before {
+  content:'';display:block;width:1.1em;height:1.1em;border-radius:50%;
+  box-shadow:0 0 0 1px #6948285c,0 0 0 2px #fff;
+}
+.ja-tabs [data-map-lang=it]::before {background:linear-gradient(90deg,#108a66 33%,#fff 33% 67%,#d6344d 67%)}
+.ja-tabs [data-map-lang=en]::before {
+  background:linear-gradient(transparent 39%,#e63c4d 39% 61%,transparent 61%),
+    linear-gradient(90deg,transparent 39%,#e63c4d 39% 61%,transparent 61%),
+    linear-gradient(transparent 31%,white 31% 69%,transparent 69%),
+    linear-gradient(90deg,transparent 31%,white 31% 69%,transparent 69%),
+    linear-gradient(38deg,transparent 40%,white 40% 47%,#e63c4d 47% 53%,white 53% 60%,transparent 60%),
+    linear-gradient(-38deg,#254c98 40%,white 40% 47%,#e63c4d 47% 53%,white 53% 60%,#254c98 60%);
+}
+.journey-area[data-language=it] {--sea:#12665c;--depth:#112f43;--mist:#acf6d9}
+.journey-area[data-language] .ss-clue-slot {left:calc(50% - 22px)}
+.journey-area[data-language=en] .ss-clue-slot {top:auto;bottom:1%}
+.ja-scene .ja-pin[data-shelf] {
+  --cover:clamp(48px,min(16cqw,18cqh),132px);
+  gap:0;border-radius:14px;
+}
+[data-language=it] .ja-scene .ja-pin[data-shelf] {
+  --cover:clamp(64px,min(21cqw,35cqh),184px);
+}
+.ja-covers {
+  width:calc(var(--cover) * 1.68);height:var(--cover);display:grid;
+  place-content:center;position:relative;filter:drop-shadow(1px 5px 5px #1a151259);
+}
+.ja-pin .ja-covers img {
+  grid-area:1/1;width:var(--cover);height:var(--cover);display:block;
+  border:clamp(2px,.6cqmin,4px) solid #fff6d4;outline:2px solid var(--depth);
+  border-radius:9%;box-shadow:0 4px 0 2px var(--depth);transform-origin:50% 100%;
+  transform:rotate(8deg) translateX(12%);
+}
+.ja-pin .ja-covers img:first-child {transform:rotate(-12deg) translateX(-30%)}
+.ja-pin .ja-covers img:nth-child(3) {transform:rotate(11deg) translateX(32%)}
+.ja-covers:has(img:nth-child(3)) img:nth-child(2) {transform:translateY(-6%);z-index:1}
+.ja-book-count {
+  position:absolute;top:-7%;right:-4%;z-index:2;display:flex;align-items:center;gap:.2em;
+  min-width:1.55em;height:1.55em;padding:0 .36em;border-radius:1em;
+  background:#ffdc6d;color:#273446;border:2px solid #fff6d4;box-shadow:0 1px 0 2px var(--depth);
+  font-size:clamp(14px,3.8cqmin,24px);line-height:1;font-style:normal;font-weight:800;
+}
+.ja-pin[data-shelf] b {
+  position:relative;z-index:1;display:flex;align-items:center;gap:5px;
+  padding:.4em .75em;box-shadow:0 2px 0 #061425,0 4px 12px #21150a57;
+  border-radius:10px;border:2px solid #fff6da;font-size:clamp(14px,3cqmin,22px);
+}
+.ja-book-count::before {
+  content:'';width:1em;height:.84em;background:currentColor;clip-path:polygon(0 0,44% 10%,44% 100%,0 88%,0 0,56% 10%,100% 0,100% 88%,56% 100%,56% 10%);
+}
+.ja-pin[data-shelf][aria-current] b {background:#ffd567}
+.ja-pin[data-shelf][aria-current] img {border-color:#ffda62}
+.ja-brief [data-resume-book] {max-width:100%;gap:6px;padding-inline:12px;line-height:1.15}
+@container (max-height:295px) {
+  .ja-brief h2[data-book-page]::after {
+    content:'עמוד ' attr(data-book-page);display:inline-block;margin-inline-start:.75em;
+    font-size:13px;font-weight:600;color:var(--mist);letter-spacing:normal;
+  }
+}
+@container (max-width:220px) {
+  .ja-brief [data-resume-book] {font-size:13px;padding-inline:8px}
+}
+@container (max-width:455px) {
+  .ja-pin[data-shelf] b {font-size:13px;gap:3px;padding:4px 6px}
+}
+@container (max-width:350px) {
+  [data-language=en] .ja-pin:is([data-pin="2"],[data-pin="4"]) {top:78%}
+  [data-language=en] .ja-pin:not([data-shelf]) b {font-size:12px;padding-inline:4px}
+}
+@container (max-height:215px) {
+  [data-language=en] .ja-scene .ja-pin[data-shelf] {--cover:23cqh;top:25%}
+  [data-language=en] .ja-pin[data-pin="3"] {top:60%}
+}
+@container (max-width:295px) {
+  [data-language=en] .ja-scene .ja-pin[data-shelf] {--cover:15cqw}
+  [data-language=it] .ja-scene .ja-pin[data-shelf] {--cover:20cqw}
+  [data-language=en] .ja-pin[data-pin="2"] {left:83%;top:75%}
+  [data-language=en] .ja-pin[data-pin="4"] {left:17%;top:75%}
+  [data-language=en] .ja-pin:not([data-shelf]) b {
+    max-width:31cqw;font-size:12px;padding-inline:3px;white-space:normal;text-wrap:balance;
+  }
+  .ja-book-count::before {display:none}
+}
+@media (max-width:600px),(max-height:510px) {
+  .ja-tabs button {min-height:30px;padding:3px 10px;font-size:15px;gap:6px}
+  .ja-tabs {padding:2px}
+  .journey-area[data-language] .st-return {min-height:33px}
+}
+@media (max-width:430px) {
+  .journey-area[data-language]>header {gap:4px}
+  .ja-tabs button {padding-inline:9px;font-size:14px}
+  .ja-tabs button::before {display:none}
+  .journey-area[data-language] .st-return {padding-inline:7px}
+  .ja-brief [data-resume-book] {font-size:14px}
+}
+@media (max-width:365px) {
+  .ja-tabs button {padding-inline:7px}
+  .journey-area[data-language] .st-return {font-size:12px}
+}
+@media (max-width:490px) and (orientation:portrait) {
+  .journey-area[data-language] .ja-brief p {padding-inline-end:0;margin-inline-end:45px}
+}
+/* When the map and preview sit side by side the optional story break
+   belongs in the toolbar, clear of the lower left practice station. */
+@media (max-height:615px) and (orientation:landscape) {
+  .journey-area[data-language]:has(>middot-invitation:not(:empty):not([hidden])) {
+    grid-template-columns:minmax(0,1fr) auto;
+  }
+  .journey-area[data-language] .ja-layout {grid-column:1/-1}
+  .journey-area[data-language]>middot-invitation {position:static;grid-area:1/2;align-self:center}
+  .journey-area[data-language]>middot-invitation .mdi-trigger {min-height:33px;border-radius:22px}
+}
+@media (max-width:530px) and (orientation:landscape) {
+  .ja-tabs button::before {display:none}
+}
+@media(max-height:465px) and (orientation:landscape) {
+  .journey-area[data-language] .ja-brief p {padding-inline-end:20px;margin:.4em 0}
+  .ja-brief [data-resume-book] {font-size:13px;min-height:36px;padding-inline:8px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .ja-covers {transition:transform .2s}
+  .ja-pin[aria-current] .ja-covers {transform:translateY(-4px) scale(1.04)}
 }

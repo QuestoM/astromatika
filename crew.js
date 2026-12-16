@@ -1,6 +1,7 @@
 // Shared by the hash-routed academy and the standalone math game.
 // Only welcome and completion screens request an appearance. No timers or focus changes.
 (() => {
+  const pipGreeting = 'הצעיף שלי הגיע לפניי!';
   const members = {
     thinking: {
       id: 'kepler',
@@ -50,7 +51,7 @@
       id: 'pip',
       name: 'פיפ',
       guest: 'אורח',
-      welcome: ['Hello! גם הצעיף שלי מנופף.', 'הצעיף שלי הגיע לפניי!', 'Hello מהתא של פיפ!'],
+      welcome: ['Hello! גם הצעיף שלי מנופף.', pipGreeting, 'Hello מהתא של פיפ!'],
       complete: ['Hooray! הצעיף עושה סיבוב.', 'הצעיף שלי מוחא כפיים.'],
       cameo: ['הצעיף שלי נחת פה במקרה?', 'Hello! חיפשתי את המגפון שלי.'],
     },
@@ -203,7 +204,9 @@
     if (!quiet) {
       const lines = area === speaker ? member[moment] : member.cameo;
       const quote = document.createElement('span');
-      quote.textContent = lines[appearance.lineIndex % lines.length];
+      // The language map keeps the same greeting when switching tabs.
+      quote.textContent = member.id === 'pip' && slot.closest('[data-map="english"]')
+        ? pipGreeting : lines[appearance.lineIndex % lines.length];
       copy.append(quote);
     }
     if (speaker !== area) {

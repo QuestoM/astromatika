@@ -1,12 +1,23 @@
 import { address, parseStory, phraseSlot, speakerAt, wordsFor } from './dialogue-books.js';
 import { getBookmark, markPage, togglePhrase } from './dialogue-progress.js';
+import { bindArt } from './dialogue-find.js';
+import { practice } from './dialogue-studio.js';
 import { dialogueTrack, pronounce } from './dialogue-player.js';
 import { icon, shelf, reader, indexSheet, savedSheet, settingsSheet, wordSheet, phraseSheet } from './dialogue-view.js';
 
 // Continue only a deliberate page turn within the same account and story.
 // A deep link or an unrelated navigation never starts a listening session.
 let continuation;
-const defaults = () => ({slow:false, role:2, continuous:false, he:true});
+const quietSessions = new Map();
+function preference(scope, value) {
+  const key = 'dialogue-quiet.' + scope;
+  if (value !== undefined) {
+    quietSessions.set(key,value);
+    try { sessionStorage.setItem(key, String(value)); } catch {}
+  }
+  try { return sessionStorage.getItem(key) === 'true'; }
+  catch { return !!quietSessions.get(key); }
+}
 export function mountComics(root,parts) {
   const info = parseStory(parts);
   const {lang,id,book,page} = info;
@@ -16,7 +27,10 @@ export function mountComics(root,parts) {
   const previous = continuation;
   continuation = null;
   const shared = previous?.scope === scope && previous.to === location.hash && previous.id === id;
-  const prefs = shared ? previous.prefs : defaults();
+  const prefs = shared ? previous.prefs : {slow:false,role:2,continuous:false,quiet:preference(scope)};
+  const bridge = parts[1]==='mixed';
+  let chapter = Math.floor((page-1)/8);
+  let endPractice, resetArt, selectedWord;
   const wrap = document.createElement('article');
   const $ = selector => wrap.querySelector(selector);
   let sheet, resume, drag, resize, selected, sample;
@@ -30,12 +44,13 @@ export function mountComics(root,parts) {
   root.replaceChildren(wrap);
   if (!book) {
     wrap.className = 'dt dt-library';
-    wrap.innerHTML = shelf(lang);
-    voice.setNarration({id:'dialogue-shelf',speaker:'pip'});
+    wrap.innerHTML = shelf(lang,bridge,parts[2]);
+    voice.setNarration({id:bridge?'dialogue-bridge':'dialogue-shelf',speaker:'pip'});
   } else {
     wrap.className = 'dt dt-reader';
     wrap.dataset.book = id;
     wrap.innerHTML = reader(info);
+    resetArt = bindArt(wrap,info,events);
     markPage(lang,id,page);
     showSettings();
     voice.setNarration({id:speechId,speaker:'pip',perform:performanceFor()});
@@ -60,7 +75,7 @@ export function mountComics(root,parts) {
     }
   }
   function showSettings() {
-    wrap.classList.toggle('dt-no-he', !prefs.he);
+    wrap.classList.toggle('dt-quiet',prefs.quiet);
     wrap.classList.toggle('dt-slow', prefs.slow);
     wrap.classList.toggle('dt-cast', prefs.role !== 2);
     setMeter();
@@ -103,6 +118,8 @@ export function mountComics(root,parts) {
   }
   function close() {
     if (!sheet) return;
+    endPractice?.();
+    endPractice = null;
     const old = sheet;
     sheet = null;
     voice.stop();
@@ -115,6 +132,7 @@ export function mountComics(root,parts) {
   }
   function show(button,title,inside,kind='') {
     close();
+    resetArt();
     voice.stop();
     selected = button;
     selected.setAttribute('aria-expanded','true');
@@ -160,6 +178,7 @@ export function mountComics(root,parts) {
     const button = event.target.closest('button,a');
     if (!button || !scene) return;
     const data = button.dataset;
+    if (button.matches('[data-line]') || 'play' in data && !voice.active) resetArt();
     if (button.tagName === 'A') {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       const [,code,target,n] = button.hash.split('/');
@@ -181,9 +200,10 @@ export function mountComics(root,parts) {
       const [slot,i] = data.word.split('-').map(Number);
       sample = slot;
       const entry = wordsFor(scene.lines[slot])[i];
+      selectedWord = entry.word;
       show(button, 'המילה בשיחה', wordSheet(lang,entry,scene.lines[slot]), 'dt-tip');
       if (!voice.muted) pronounce(lang,entry.word);
-    } else if ('isolated' in data) pronounce(lang,selected.textContent);
+    } else if ('isolated' in data) pronounce(lang,selectedWord);
     else if ('phrase' in data) {
       sample = phraseSlot(scene);
       show(button,'איך משתמשים בביטוי?',phraseSheet(info),'dt-note');
@@ -192,8 +212,29 @@ export function mountComics(root,parts) {
       button.setAttribute('aria-pressed', String(saved));
       button.innerHTML = icon('heart') + (saved?' שמור':' לשמור');
     } else if ('sample' in data) speak(sample);
-    else if ('enlarge' in data) show(button,book.he,button.querySelector('img').outerHTML,'dt-art');
-    else if ('pages' in data) show(selected || button,'עמודים וביטויים',indexSheet(info),'dt-directory');
+    else if ('studio' in data && !prefs.quiet) {
+      const word = data.studio==='word' ? selectedWord : null;
+      show(selected || button,'תורי לדבר','','dt-studio');
+      function stayQuiet() {
+        prefs.quiet = preference(scope,true);
+        prefs.role = 2;
+        close();
+        showSettings();
+        $('[data-config]').focus({preventScroll:true});
+        if (!voice.muted) voice.play(false,{speaker:'pip',id:'dialogue-quiet'});
+      }
+      function change(slot,check) {
+        endPractice?.();
+        endPractice = practice(sheet,info,null,stayQuiet,change,slot,check);
+      }
+      endPractice = practice(sheet,info,word,stayQuiet,change,word?sample:undefined);
+    }
+    else if ('pages' in data) show(selected || button,'עמודים וביטויים',indexSheet(info,chapter),'dt-directory');
+    else if ('chapter' in data) {
+      chapter = +data.chapter;
+      sheet.querySelector('section').innerHTML = indexSheet(info,chapter);
+      sheet.querySelector('[data-chapter="'+chapter+'"]').focus({preventScroll:true});
+    }
     else if ('saved' in data || 'more' in data) {
       if ('saved' in data) {
         favorites = getBookmark(lang,id).saved;
@@ -206,12 +247,16 @@ export function mountComics(root,parts) {
         lang,id,page:n,slots:[phraseSlot(book.pages[n-1])],pace:prefs.slow?0.78:1,stage:()=>{}
       })});
     }
-    else if ('config' in data) show(button,'האזנה ותרגום',settingsSheet(info,prefs),'dt-options');
-    else if ('coach' in data) voice.play(false,{speaker:'pip',id:'dialogue-guide'});
+    else if ('config' in data) show(button,'קול ותפקידים',settingsSheet(info,prefs),'dt-options');
+    else if ('coach' in data) voice.play(false,{speaker:'pip',id:'dialogue-explore'});
     else if ('option' in data) {
       voice.stop();
       if (data.option.startsWith('role-')) prefs.role = +data.option.at(-1);
       else prefs[data.option] = !prefs[data.option];
+      if (data.option==='quiet') {
+        preference(scope,prefs.quiet);
+        if (prefs.quiet) prefs.role = 2;
+      }
       sheet.querySelector('section').innerHTML = settingsSheet(info,prefs);
       sheet.querySelector('[data-option="'+data.option+'"]').focus({preventScroll:true});
       showSettings();
@@ -226,7 +271,7 @@ export function mountComics(root,parts) {
       if (e.key==='ArrowLeft' && !end) go(page+1);
       if (e.key==='ArrowRight' && page>1) go(page-1);
     },events);
-    const art = $('[data-enlarge]');
+    const art = $('.dt-frame');
     art.addEventListener('touchstart',e=>{drag=e.touches.length===1 ? e.touches[0] : null},{passive:true});
     art.addEventListener('touchend',e=>{
       if (!drag) return;
@@ -248,11 +293,11 @@ export function mountComics(root,parts) {
   dispose.refreshProgress = () => {
     if (!book) {
       const focus = document.activeElement?.dataset.book;
-      wrap.innerHTML = shelf(lang);
+      wrap.innerHTML = shelf(lang,bridge,parts[2]);
       if (focus) $('[data-book="'+focus+'"]')?.focus({preventScroll:true});
     } else if (sheet?.classList.contains('dt-directory')) {
       const n = document.activeElement?.dataset.jump;
-      sheet.querySelector('section').innerHTML = indexSheet(info);
+      sheet.querySelector('section').innerHTML = indexSheet(info,chapter);
       setMeter();
       if (n) sheet.querySelector('[data-jump="'+n+'"]')?.focus({preventScroll:true});
     }

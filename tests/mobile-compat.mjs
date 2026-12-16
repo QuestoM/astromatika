@@ -38,7 +38,7 @@ const fileTypes = {
 async function serve() {
   const server = createServer(withSignedInAccounts(async (req, res) => {
     const name = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
-    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|comic|dialogue\/(?:runway|midnight|scoop|words)(?:\/(?:it|en))?|vendor\/(?:fflate|ogl|anime))\/)?)?[\w.-]+$/.test(name)) {
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|comic|dialogue\/(?:runway|midnight|scoop|radio|balloon|words)(?:\/(?:it|en))?|vendor\/(?:fflate|ogl|anime|whisper))\/)?)?[\w.-]+$/.test(name)) {
       res.writeHead(404).end();
       return;
     }

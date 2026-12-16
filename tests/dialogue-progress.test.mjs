@@ -6,6 +6,7 @@ import { validateDoc } from '../api/src/protocol.js';
 
 const empty = {page: 1, seen: [], saved: []};
 const merge = (base, left, right) => mergeProgressKey(dialogueKey, base, left, right);
+const lengths = {runway: 18, midnight: 18, scoop: 18, radio: 48, balloon: 48};
 
 function accounts(t) {
   const previous = globalThis.window;
@@ -111,18 +112,79 @@ test('simultaneous changes converge and import keeps only recognized reading dat
   assert.deepEqual(importGuestProgress({[dialogueKey]: damaged})[dialogueKey], left);
 });
 
-test('all 108 panels and phrase edits fit in a single account save', t => {
+test('the final panel can be revisited and unsaved, and each edition rejects out-of-range edits', t => {
   const d = accounts(t);
-  const pages = Array.from({length: 18}, (_, i) => i + 1);
+  assert.equal(dialogueKey, 'astromatika.dialogue.v1');
   for (const lang of ['en', 'it']) {
-    for (const id of ['runway', 'midnight', 'scoop']) {
+    for (const [id, last] of Object.entries(lengths)) {
+      const expected = {page: last, seen: [last], saved: [last]};
+      markPage(lang, id, last);
+      assert.deepEqual(togglePhrase(lang, id, last), expected);
+      const writes = d.writes();
+      for (const bad of [0, -1, last + 1, last - 0.5, String(last), null]) {
+        assert.deepEqual(markPage(lang, id, bad), expected);
+        assert.deepEqual(togglePhrase(lang, id, bad), expected);
+      }
+      assert.equal(d.writes(), writes);
+      assert.deepEqual(togglePhrase(lang, id, last), {...expected, saved: []});
+      assert.equal(d.read().books[lang + '-' + id].marks[last].on, false);
+    }
+  }
+});
+
+test('a stale last-page star cannot return when both lengths and languages merge', t => {
+  const d = accounts(t);
+  t.mock.timers.enable({apis: ['Date'], now: 1000});
+  markPage('it', 'runway', 18);
+  markPage('en', 'radio', 48);
+  togglePhrase('en', 'radio', 48);
+  const base = d.read();
+  t.mock.timers.tick(10);
+  markPage('en', 'radio', 32);
+  togglePhrase('en', 'radio', 32);
+  markPage('it', 'balloon', 48);
+  const left = d.read();
+  d.restore(base);
+  t.mock.timers.tick(10);
+  markPage('en', 'radio', 19);
+  togglePhrase('en', 'radio', 48);
+  togglePhrase('it', 'radio', 48);
+  const right = d.read();
+  const result = merge(base, left, right);
+  assert.deepEqual(merge(base, right, left), result);
+  assert.deepEqual(merge(base, result, left), result);
+  assert.deepEqual(importGuestProgress({[dialogueKey]: left}, {[dialogueKey]: right})[dialogueKey], result);
+  validateDoc('dialogue', result);
+  d.restore(result);
+  assert.deepEqual(getBookmark('en', 'radio'), {page: 19, seen: [19, 32, 48], saved: [32]});
+  assert.deepEqual(getBookmark('it', 'radio'), {page: 1, seen: [], saved: [48]});
+  assert.deepEqual(getBookmark('it', 'balloon'), {page: 48, seen: [48], saved: []});
+  assert.deepEqual(getBookmark('it', 'runway'), {page: 18, seen: [18], saved: []});
+  assert.deepEqual(togglePhrase('en', 'radio', 48).saved, [32, 48]);
+});
+
+test('import strips invalid panel numbers independently for each story length', () => {
+  const mark = {on: true, at: 101};
+  const shared = {page: 18, at: 100, seen: [18, 19, 48, 49], marks: {18: mark, 19: mark, 48: mark, 49: mark}};
+  const mixed = {books: {'en-scoop': shared, 'en-balloon': shared, 'de-radio': shared}};
+  assert.deepEqual(importGuestProgress({[dialogueKey]: mixed})[dialogueKey], {books: {
+    'en-scoop': {...shared, seen: [18], marks: {18: mark}},
+    'en-balloon': {...shared, seen: [18, 19, 48], marks: {18: mark, 19: mark, 48: mark}},
+  }});
+});
+
+test('all 300 panels and phrase edits fit in a single account save', t => {
+  const d = accounts(t);
+  for (const lang of ['en', 'it']) {
+    for (const [id, length] of Object.entries(lengths)) {
+      const pages = Array.from({length}, (_, i) => i + 1);
       for (const page of pages) {
         markPage(lang, id, page);
         togglePhrase(lang, id, page);
       }
-      assert.deepEqual(getBookmark(lang, id), {page: 18, seen: pages, saved: pages});
+      assert.deepEqual(getBookmark(lang, id), {page: length, seen: pages, saved: pages});
     }
   }
-  assert.equal(Object.keys(d.read().books).length, 6);
+  assert.equal(Object.keys(d.read().books).length, 10);
   assert.ok(Buffer.byteLength(JSON.stringify(d.read())) < 55000);
 });
