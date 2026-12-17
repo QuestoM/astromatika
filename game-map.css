@@ -1,4 +1,7 @@
 /* One subject changes the scene and its selection of games together. */
+/* The map has no text entry. Use the new orientation immediately while
+   WebKit is still reporting the previous visual viewport height. */
+.academy-shell:has(.st-home-view):not(:has(input:focus,textarea:focus,[contenteditable]:focus)) {height:100dvh}
 .st-home-view {
   height:100%; min-width:0; min-height:0; display:grid; position:relative;
   grid-template-columns:clamp(218px,22%,302px) minmax(0,1fr); grid-template-rows:minmax(0,1fr);
@@ -73,7 +76,7 @@
 .gm-games button span {font-weight:650;display:flex;align-items:center;justify-content:center;padding:3px 4px;font-size:clamp(14px,1.9cqw,19px);min-height:2.45em;text-wrap:balance}
 .gm-games button[aria-pressed=true] {outline:2px solid #ffdd81;border-color:#ffeab6;background:#ffdf88;color:#15323d}
 .gm-games button:hover {border-color:#ffe49c}
-.gm-games button i {position:absolute;left:7px;top:7px;box-shadow:0 0 0 2px #13384b;background:#ffdf88;border-radius:50%;width:12px;height:12px}
+.gm-games button i {position:absolute;right:7px;top:7px;box-shadow:0 0 0 2px #13384b;background:#ffdf88;border-radius:50%;width:12px;height:12px}
 .st-home-view :is(.gm-games,.gm-rail) button:focus-visible {outline:3px solid #9bf8ee;outline-offset:2px}
 .gm-dialog {max-width:min(92vw,600px);width:100%;color:#fff;border:1px solid #8a9e94;padding:12px;border-radius:18px;background:#102f3c}
 .gm-dialog::backdrop {background:#051623bb}
