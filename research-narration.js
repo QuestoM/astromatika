@@ -12,9 +12,9 @@ const instructions = {
 };
 
 export const researchRecordings = [
-  { id: 'research-analogies-welcome', speaker: 'kepler', text: 'במצפה הקשרים נשווה בין זוגות מילים. נתחיל במשפט קטן שמחבר את שתי המילים, ונחפש זוג אחר שבו אותו משפט עובד.' },
-  { id: 'research-context-welcome', speaker: 'kepler', text: 'לארכיון הגיעו מילים שאף אחת מאיתנו לא מכירה. נקרא את הסיפור כמו בלשיות. איזה פרט בו מגלה מה המילה יכולה לומר?' },
-  { id: 'research-quant-welcome', speaker: 'kepler', text: 'במחסן המשלחות מחכות בעיות מהדרך. נקרא מה קרה לצוות, נזהה מה רוצים לדעת, ואז נחליט איזה חישוב יעזור לנו.' },
+  { id: 'research-analogies-welcome', speaker: 'kepler', text: 'במכחול מציירים, ובמסרק מסתרקים. חפשי זוג מילים עם אותו קשר או השלימי את המילה החסרה.' },
+  { id: 'research-context-welcome', speaker: 'kepler', text: 'מה פירוש המילה המוזרה? למה התכוונה החברה שכתבה לך? חפשי רמזים בהודעה ובחרי תשובה שמתאימה למה שקראת.' },
+  { id: 'research-quant-welcome', speaker: 'kepler', text: 'כמה ציוד צריך לארוז? איזו תוכנית תתאים למשלחת? שימי לב למספרים ולכל התנאים בסיפור.' },
   { id: 'research-logic-welcome', speaker: 'kepler', text: 'ברוכות הבאות ללשכת בלשי ההיגיון. כל רמז מאפשר לפסול אפשרות או לבנות סדר. נבדוק יחד איזו מסקנה באמת נובעת מן העדויות.' },
   { id: 'research-expedition-welcome', speaker: 'kepler', text: 'יוצאות למסע בין שלוש תחנות. נפענח מילים, נחפש קשרים ונפתור בעיות למשלחת. אפשר לעצור בדרך ולהמשיך מאותה חידה.' },
   { id: 'research-english-words-welcome', speaker: 'pip', text: 'כאן פיפ! יש לי שיעור חשבון, וכל התוויות על הציוד באנגלית. הקשיבי למילה ובחרי מה לארוז בתיק. בהמשך נזהה את המילים גם בתוך משפטים.' },

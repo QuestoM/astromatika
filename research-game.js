@@ -3,7 +3,7 @@ import { clockFace, mountClockDial } from './clock-dial.js';
 import { replyBefore } from './answer-voices.js';
 import { secretSlot } from './secrets-catalog.js';
 import { createInquiry } from './research-inquiry.js';
-import { narrateResearch, stableOrder, recordedExplanation, recordedOrder, recordedQuestion, researchTopicRecordings, researchWorkshopRecordings } from './research-narration.js';
+import { researchRecordings, narrateResearch, stableOrder, recordedExplanation, recordedOrder, recordedQuestion, researchTopicRecordings, researchWorkshopRecordings } from './research-narration.js';
 import { correctCount } from './research-score.js';
 import { research } from './research-tracks.js';
 import {
@@ -107,9 +107,9 @@ const button = (act, label, style = '', route = '') =>
   '<button type="button" class="' + style + '" data-rq="' + act + '"' + (route ? ' data-route="' + escape(route) + '"' : '') + '>' + escape(label) + '</button>';
 const para = (value, q, cls = '') => (value ? '<p class="' + cls + '">' + ink(value, q) + '</p>' : '');
 const introductions = {
-  analogies: 'חברי את שתי המילים במשפט. באיזה זוג אחר המשפט עובד באותו כיוון?',
-  context: 'במברק מסתתרת מילה מומצאת. פענחי אותה ובחרי משפט שבו יש לה אותה משמעות.',
-  quant: 'מה המשלחת צריכה לדעת? מצאי בסיפור את המספרים שעוזרים לחשב את התשובה.',
+  ...Object.fromEntries(['analogies','context','quant'].map(mode=>[
+    mode, researchRecordings.find(clip=>clip.id==='research-'+mode+'-welcome').text,
+  ])),
   'class-measure': 'איך משווים כמויות ביחידות שונות? נסי עם לומה, או בחרי נושא לחמש חידות מדידה.',
 };
 function sourceLabel(q) {
