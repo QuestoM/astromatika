@@ -159,3 +159,14 @@
   .gm-compact button {min-width:34px}
   .gm-actions {margin-top:6px}
 }
+/* A saved game has an extra line and two actions. Leave enough space for
+   both above the game picker, even on a short phone in landscape. */
+@container game-stage (max-width:430px) and (max-height:340px) and (aspect-ratio > 6/5) {
+  .gm-copy:has(.gm-progress) {width:79%;padding:4px 9px 9px}
+  .gm-copy:has(.gm-progress) h1 {margin-top:0}
+  .gm-picture:has(+ .gm-copy .gm-progress)::after {background:linear-gradient(90deg,transparent,#092434da 32%,#092434f5 95%)}
+  .gm-picture:has(+ .gm-copy .gm-progress) .gm-character {z-index:0;width:36%;left:-6%}
+}
+@container game-stage (max-width:430px) {
+  .gm-actions:has(.gm-base) a {padding-inline:7px;white-space:nowrap}
+}

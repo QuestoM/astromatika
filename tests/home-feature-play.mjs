@@ -101,6 +101,18 @@ export async function checkGameDirectory(browser, base) {
     await page.locator('#gm-hero [data-track="times"][href="#times/resume"]').waitFor();
     assert.equal(await page.locator('.home-stage .st-jump').getAttribute('href'), '#times/resume');
     assert.equal(await page.locator('.home-stage .home-backdrop').getAttribute('src'), relayCover);
+    for(const [width,height] of [[320,480],[480,320]]) {
+      await page.setViewportSize({width,height});
+      await page.waitForFunction(()=> {
+        const stage=document.querySelector('#gm-hero').getBoundingClientRect();
+        const actions=document.querySelectorAll('#gm-hero .gm-actions a');
+        return actions.length===2 && [...actions].every(a=>{
+          const r=a.getBoundingClientRect();
+          return r.width>0 && r.bottom<=stage.bottom && r.left>=stage.left && r.right<=stage.right && a.scrollWidth<=a.clientWidth+1;
+        });
+      });
+    }
+    await page.setViewportSize({width:1280,height:720});
 
     await page.goto(base + '#physics/inertia/mission');
     await page.waitForFunction(() => AstroAccounts.load('astromatika.physics.v1').last === 'inertia');

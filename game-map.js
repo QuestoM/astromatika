@@ -107,7 +107,13 @@ export function mountHome(view, {rows,recent}) {
   }
   function remember(){
     choices.set(topic.id,game.id);
-    history.replaceState({...history.state,mapChoice:{hash:location.hash,scope:scope(),topic:topic.id,game:game.id}},'');
+    const mapChoice={hash:location.hash,scope:scope(),topic:topic.id,game:game.id};
+    const saved=history.state?.mapChoice;
+    if(saved && Object.keys(mapChoice).every(k=>mapChoice[k]===saved[k]))return;
+    // WebKit rate-limits history writes. A held arrow key should still
+    // change the selection and announce it if Back can't be updated.
+    try {history.replaceState({...history.state,mapChoice},'');}
+    catch (error) {if(error.name!=='SecurityError')throw error;}
   }
   function select(next,child,spoken=false,commit=true) {
     clearTimeout(timer);
