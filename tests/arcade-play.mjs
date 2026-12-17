@@ -53,6 +53,9 @@ async function play(engine) {
       await open(game);
       await state('ready');
       await fits();
+      const preview = await p.locator('.ar-canvas').boundingBox();
+      const prompt = await p.locator('.ar-sheet').boundingBox();
+      assert.ok(preview.height>100 && preview.y+preview.height<=prompt.y+1,'The phone preview must show the entire scene');
       if(game==='sky') {
         assert.equal(await time(),'15:00');
         await p.keyboard.down('ArrowRight');

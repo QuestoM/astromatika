@@ -145,3 +145,25 @@
   .ar-sheet p {font-size:14px}
   .ar-acts .ar-start,.ar-acts a {min-height:31px}
 }
+/* The initial preview has its own stage on phones. Starting expands the
+   canvas into the space previously occupied by the prompt. */
+@media(max-width:610px) and (max-aspect-ratio:6/5) {
+  .ar-room:is([data-state=ready],[data-state=waiting]) .ar-field {
+    display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
+  }
+  .ar-room:is([data-state=ready],[data-state=waiting]) .ar-curtain {
+    position:static;container-type:inline-size;background:none;padding:0;
+  }
+  .ar-room:is([data-state=ready],[data-state=waiting]) .ar-sheet {
+    width:100%;padding:clamp(10px,2dvh,18px) 16px 0;border-width:1px 0 0;
+    border-radius:0;box-shadow:none;background:linear-gradient(#193754,var(--ink));
+  }
+  .ar-room:is([data-state=ready],[data-state=waiting]) .ar-caption {float:left}
+  .ar-room:is([data-state=ready],[data-state=waiting]) .ar-caption span {display:none}
+  .ar-sheet h1 {margin-top:0;font-size:clamp(21px,6vw,27px)}
+  .ar-caption:has(.ar-best:not(:empty)) img {display:none}
+  .ar-sheet .ar-caption img {width:32px;height:32px}
+  .ar-sheet p {clear:both;font-size:clamp(15px,4.3vw,19px);line-height:1.25;margin-top:6px}
+  .ar-sheet .ar-acts {margin-top:10px}
+  .ar-sheet .ar-cap {margin-top:7px}
+}
