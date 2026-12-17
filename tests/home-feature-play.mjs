@@ -13,7 +13,13 @@ export async function checkHomeFeature(page, touch) {
     assert.notEqual(await stage.locator('.home-backdrop').getAttribute('src'), initialArtwork);
     await home.locator('[data-home-step="-1"]').tap();
     await home.locator('[data-show-topics]').tap();
-    assert.equal(await home.locator('dialog[open] [data-home-world]:visible').count(),9);
+    assert.equal(await home.locator('dialog[open] [data-home-world]:visible').count(),10);
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowDown');
+    assert.ok(await links.first().evaluate(first => {
+      const start = first.getBoundingClientRect(), next = document.activeElement.getBoundingClientRect();
+      return next.top > start.top && Math.abs(next.left - start.left) < 1;
+    }), 'Down follows the same column in the open picker');
     await home.locator('[data-hide-topics]').tap();
   } else {
     const world = initial === 'astronomy' ? 'physics' : 'astronomy';
@@ -51,12 +57,19 @@ export async function checkGameDirectory(browser, base) {
       await Promise.all(images.map(image => image.decode()));
       return images.map(image => image.currentSrc);
     });
-    assert.equal(new Set(illustrations).size, 10);
+    assert.equal(new Set(illustrations).size, 11);
+    assert.ok(await picker.evaluate(el=>el.scrollHeight<=el.clientHeight+1), 'The entire palette fits without scrolling');
     assert.equal(await picker.locator('[data-flight-subject="body"] img').count(), 1);
     await picker.locator('[data-flight-subject="' + id + '"]').click();
   };
   try {
     await page.goto(base + '#home');
+    await page.locator('[data-home-world="arcade"]').click();
+    for (const id of ['sky','cat','reef']) {
+      await page.locator('[data-game="'+id+'"]').click();
+      await page.locator('#gm-hero .st-jump[href="#arcade/'+id+'"]:not([data-track])').waitFor();
+      assert.match(await page.locator('#gm-hero .gm-progress').innerText(), /15 דקות/);
+    }
     await page.locator('[data-home-world="math"]').click();
     const games=page.locator('.gm-games button');
     assert.deepEqual(await games.evaluateAll(nodes=>nodes.map(n=>n.dataset.game)), ['times','math','five','quant','daily']);
@@ -72,6 +85,9 @@ export async function checkGameDirectory(browser, base) {
     await page.reload();
     await page.locator('#gm-hero .st-jump[href="#five"]').waitFor();
     await page.locator('academy-header [data-nav="games"]').click();
+    await page.locator('.browse-modes a[href="#games/all/action"]').click();
+    await page.locator('.browse-modes a[href="#games/all/action"][aria-current="page"]').waitFor();
+    assert.deepEqual(await page.locator('.st-grid a').evaluateAll(tiles=>tiles.map(a=>a.hash)), ['#arcade/sky','#arcade/cat','#arcade/reef']);
     await page.locator('.browse-modes a[href="#games/all/practice"]').click();
     await page.locator('.browse-modes a[href="#games/all/practice"][aria-current="page"]').waitFor();
     const timesTile = page.locator('.st-grid a[data-track="times"]');

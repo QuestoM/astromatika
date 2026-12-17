@@ -62,7 +62,7 @@ class InMemoryTable {
   }
 }
 
-export async function localAccountSite(useAzurite = false, accountOrigin) {
+export async function localAccountSite(useAzurite = false, accountOrigin, now) {
   const { createHandler } = await import('../api/src/handler.js');
   const { handoff } = await import('../api/src/handoff.js');
   let store = new InMemoryTable(),
@@ -141,11 +141,13 @@ export async function localAccountSite(useAzurite = false, accountOrigin) {
     const pepper = randomBytes(32).toString('hex');
     handler = createHandler({
       origin: accountOrigin || base,
+      now,
       store: async () => store,
       pepper: () => pepper,
     });
     return {
       base,
+      memory: useAzurite ? undefined : store,
       close: async () => {
         await new Promise((done) => {
           server.close(done);

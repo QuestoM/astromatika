@@ -156,7 +156,7 @@
   .flight-shelf {grid-area:3/1;}
   .flight-tile-copy {padding:5px 7px;}
 }
-@container flight-library (min-width:500px) and (min-aspect-ratio:2/1) and (max-height:300px) {
+@container flight-library (min-width:570px) and (min-aspect-ratio:2/1) and (max-height:300px) {
   .flight-spot-copy .flight-spot-description {display:none;}
   .flight-spot-copy {padding:7px;gap:3px;}
   .flight-spot-copy h2 {font-size:20px;}
@@ -233,6 +233,10 @@ dialog.flight-subject-sheet {
   padding:5px 6px 9px;color:#edecda;text-decoration:none;background:#233a42;
   border:1px solid #647f7d;border-radius:10px;text-align:center;
 }
+.flight-subject-sheet [data-flight-subject=""] {
+  grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;padding:4px;
+}
+.flight-subject-sheet [data-flight-subject=""] .flight-subject-face {width:52px;height:32px;}
 .flight-subject-sheet nav a:is(:hover,:focus-visible,[aria-current]) {background:#30494b;border-color:#e7c88b;}
 .flight-subject-sheet nav a[aria-current]::after {
   content:'✓';position:absolute;top:7px;inset-inline-start:7px;color:#1f3733;
@@ -242,7 +246,7 @@ dialog.flight-subject-sheet {
 .flight-subject-sheet nav small {color:#cbd6ca;font-size:13px;}
 .flight-subject-face {display:block;overflow:hidden;border-radius:6px;background:radial-gradient(ellipse at 50% 100%,#5d7770,transparent 70%),#20353d;}
 .flight-subject-face img {width:100%;height:100%;object-fit:contain;object-position:center bottom;}
-.flight-subject-sheet :is([data-flight-subject=""],[data-flight-subject="math"],[data-flight-subject="knowledge"],[data-flight-subject="body"]) img {object-fit:cover;}
+.flight-subject-sheet :is([data-flight-subject=""],[data-flight-subject="math"],[data-flight-subject="knowledge"],[data-flight-subject="body"],[data-flight-subject="arcade"]) img {object-fit:cover;}
 .flight-subject-sheet [data-flight-subject="body"] img {object-position:50% 42%;}
 .flight-subject-sheet [data-flight-subject="knowledge"] img {object-position:50% 20%;}
 .flight-subject-sheet a:focus-visible,.flight-subject-sheet button:focus-visible {outline:3px solid #f1ce86;outline-offset:1px;}
@@ -295,16 +299,21 @@ dialog.flight-subject-sheet {
   }
   .flight-shelf .flight-tile:only-child .flight-tile-note {padding:.7em 1em;}
 }
+@container flight-library (min-width:701px) and (max-width:800px) {
+  .flight-count {display:none;}
+  .flight-library .browse-modes a {padding-inline:6px;}
+}
+@container flight-library (max-width:430px) {
+  .flight-library-tools .flight-modes span {display:none;}
+}
 @container flight-library (max-width:380px) {
   .flight-library-head h1 {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;}
-  .flight-library-tools .flight-modes span {display:none;}
   .flight-library-tools .flight-modes .browse-modes {width:100%;}
   .flight-library .browse-modes a {flex:auto;padding-inline:3px;}
   .flight-library .st-filter {flex-wrap:nowrap;}
   .flight-library .st-filter select {min-width:0;max-width:100%;}
 }
 @container flight-library (max-width:600px) and (max-height:300px) {
-  .flight-library-tools .flight-modes .browse-modes a {padding-inline:4px;}
   .flight-library .flight-library-tools .st-filter select {max-width:116px;}
   .flight-library .flight-library-tools .st-filter {gap:0;}
   .flight-empty span {display:none;}

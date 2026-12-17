@@ -1,5 +1,6 @@
 import { ApiError, CLOUD_ORIGIN, DOMAINS, docLimit, checkOrigin, fail, readJson, versions } from './protocol.js';
 import { authenticate, cookie, deleteAccount, hasSessionCookie, login, logout, register, user } from './accounts.js';
+import { arcade } from './arcade.js';
 import { getProgress, putProgress } from './progress.js';
 import { cancelCallback, inbox, closeCallback } from './recovery.js';
 import { openAccountTable } from './store.js';
@@ -11,7 +12,7 @@ export function createHandler({store=openAccountTable,now=Date.now,pepper=()=>pr
     try{
       const {action,doc}=request.params||{},method=request.method.toUpperCase();
       checkOrigin(request,origin);
-      const routes={health:'GET',register:'POST',login:'POST',session:'GET',logout:'POST',account:'DELETE','recovery-cancel':'POST','recovery-inbox':'GET','recovery-close':'POST',progress:doc?'PUT':'GET'};
+      const routes={health:'GET',register:'POST',login:'POST',session:'GET',logout:'POST',account:'DELETE',arcade:'POST','recovery-cancel':'POST','recovery-inbox':'GET','recovery-close':'POST',progress:doc?'PUT':'GET'};
       if(!Object.hasOwn(routes,action)||(doc&&(action!=='progress'||!DOMAINS.includes(doc))))fail(404,'not_found');
       if(method!==routes[action])fail(405,'method_not_allowed',undefined,{'Allow':routes[action]});
       if(action==='session'&&!hasSessionCookie(request))return json(200,{user:null});
@@ -38,6 +39,7 @@ export function createHandler({store=openAccountTable,now=Date.now,pepper=()=>pr
         await deleteAccount(db,request,auth,await readJson(request,2048),pepper(),now);
         return {...json(200,{ok:true,user:null}),cookies:[cookie()]};
       }
+      if(action==='arcade')return json(200,await arcade(db,auth,await readJson(request,512),now));
       if(!doc)return json(200,await getProgress(db,auth,versions(request)));
       return json(200,await putProgress(db,auth,doc,await readJson(request,docLimit(doc)+256)));
     }catch(e){

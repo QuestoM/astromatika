@@ -7745,5 +7745,11 @@ window.AstroVoiceLines = Object.freeze({
   "map-pin-classroom-shopping": {"speaker":"luma","text":"כמה פירות אפשר לקנות בכסף שבארנק? מלאי סל, השווי מחירים ובדקי שקיבלת את העודף הנכון.","src":"./assets/guides/map-pin-classroom-shopping.d74068aa3e2d8cf9.mp3"},
   "map-pin-skills-programming": {"speaker":"roni","text":"הרובוט שלי מחכה להוראות. בחרי צעדים ופניות, הפעילי את התוכנית ונסי להגיע לתחנת השידור.","src":"./assets/guides/map-pin-skills-programming.c893f1ca745d4212.mp3"},
   "map-daily": {"speaker":"kepler","text":"איזה אתגר מסתתר היום בין הכוכבים? בואי לנסות את חידת היום במתמטיקה.","src":"./assets/guides/map-daily.451bcca6094e9e60.mp3"},
-  "map-discover": {"speaker":"kepler","text":"איך שממית מצליחה לרוץ על התקרה? בואי לחפש רמזים ולגלות מה מסתתר בכפות הרגליים שלה.","src":"./assets/guides/map-discover.796b3107af43a5ec.mp3"}
+  "map-discover": {"speaker":"kepler","text":"איך שממית מצליחה לרוץ על התקרה? בואי לחפש רמזים ולגלות מה מסתתר בכפות הרגליים שלה.","src":"./assets/guides/map-discover.796b3107af43a5ec.mp3"},
+  "arcade-sky": {"speaker":"roni","text":"הטיסי את הרחפת בין הטבעות. בחיצים ימינה ושמאלה פונים, בחץ למעלה מאיצים ובחץ למטה מאטים. היזהרי מהמכשולים האדומים.","src":"./assets/guides/arcade-sky.8abd71d620c426eb.mp3"},
+  "arcade-cat": {"speaker":"roni","text":"החתולה רצה מעצמה. לחצי למעלה כדי לקפוץ, ועוד פעם באוויר לקפיצה כפולה. אספי פנסים בדרך!","src":"./assets/guides/arcade-cat.42f00ec0b73387aa.mp3"},
+  "arcade-reef": {"speaker":"roni","text":"שחי בחיצים לכל הכיוונים. אספי פנינים והתרחקי מהמדוזות. כוכב הים נותן לך מגן.","src":"./assets/guides/arcade-reef.7297b10a64f4417e.mp3"},
+  "arcade-limit": {"speaker":"roni","text":"שיחקת היום רבע שעה במשחקי האקשן. מחר תוכלי לשחק שוב. שאר המשחקים במפה פתוחים כרגיל.","src":"./assets/guides/arcade-limit.b14fb975ee38eff3.mp3"},
+  "arcade-paused": {"speaker":"roni","text":"המשחק בהפסקה. גם השעון עצר. כשתהיי מוכנה, לחצי על המשך.","src":"./assets/guides/arcade-paused.a6b05a5672574016.mp3"},
+  "arcade-end": {"speaker":"roni","text":"הסיבוב הסתיים. אפשר לצאת לעוד סיבוב או לחזור למפה.","src":"./assets/guides/arcade-end.526037cefc5c664e.mp3"}
 });

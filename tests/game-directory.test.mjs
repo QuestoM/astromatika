@@ -5,6 +5,7 @@ import { areas, gamesIn, gameHref, recentMathMission, tracks } from '../catalog.
 import { library as stories } from '../dialogue-catalog.js';
 import { dialogueKey } from '../dialogue-progress.js';
 import { browseHref, directory, parentOf, playModes, searchEntries } from '../game-directory.js';
+import { mapSelection, rememberReading } from '../game-map.js';
 
 function snapshot(docs = {}) {
   const read = key => docs[key] || {};
@@ -16,11 +17,11 @@ function snapshot(docs = {}) {
 const mathSnapshot = math => snapshot({[tracks.math.storage]:math});
 const resumable = games => games.filter(game => game.resumeHref).map(game => game.id).sort();
 
-test('every saved game has one home subject, with separate destinations for stories and the daily challenge', () => {
+test('each saved game, story, free play game and daily challenge has one home subject', () => {
   const { groups, cards, card } = snapshot();
   assert.equal(new Set(groups.map(group => group.id)).size, groups.length);
   assert.deepEqual(cards.map(game => game.id).sort(),
-    [...Object.keys(tracks), 'en', 'it', 'daily', 'comics', 'feelings', 'middot'].sort());
+    [...Object.keys(tracks), 'en', 'it', 'daily', 'comics', 'feelings', 'middot', 'sky', 'cat', 'reef'].sort());
   assert.equal(new Set(cards.map(game => game.href)).size, cards.length);
   assert.deepEqual(resumable(cards), []);
   for (const group of groups) {
@@ -40,6 +41,42 @@ test('every saved game has one home subject, with separate destinations for stor
   assert.equal(card('comics').href, '#comics');
   assert.equal(card('en').href, '#dialogue/en');
   assert.equal(card('it').href, '#dialogue/it');
+});
+
+test('free play has its own search mode and no saved learning track', () => {
+  const { groups, results } = snapshot();
+  const arcade = groups.find(group => group.id === 'arcade');
+  assert.equal(arcade.title, 'משחקי אקשן');
+  assert.equal(arcade.host, 'skills');
+  assert.deepEqual(arcade.games.map(game => game.id), ['sky', 'cat', 'reef']);
+  assert.deepEqual(results.filter(game => game.mode === 'action'), arcade.games);
+  for (const game of arcade.games) {
+    assert.equal(game.href, '#arcade/' + game.id);
+    assert.equal(game.cue, 'arcade-' + game.id);
+    assert.equal(game.track, undefined);
+    assert.equal(game.resumeHref, '');
+  }
+});
+
+test('the map remembers free play only in the current learner’s tab', t => {
+  let user = 'a';
+  const tab = new Map();
+  globalThis.window = {AstroAccounts:{scope:()=>user,load:()=>({})}};
+  globalThis.history = {state:null};
+  globalThis.sessionStorage = {
+    setItem:(key,value)=>tab.set(key,value), getItem:key=>tab.get(key), removeItem:key=>tab.delete(key),
+  };
+  t.after(() => { delete globalThis.window; delete globalThis.history; delete globalThis.sessionStorage; });
+  assert.equal(mapSelection([]).game.id, 'market');
+  rememberReading('arcade/reef');
+  assert.equal(mapSelection([]).game.id, 'reef');
+  assert.equal(mapSelection(['arcade','cat']).game.id, 'cat');
+  user = 'b';
+  assert.equal(mapSelection([]).game.id, 'market');
+  user = 'a';
+  assert.equal(mapSelection([]).game.id, 'reef');
+  rememberReading('market');
+  assert.equal(mapSelection([]).game.id, 'market');
 });
 
 test('search across all subjects retains every destination and expands the math map to its four planets once', () => {

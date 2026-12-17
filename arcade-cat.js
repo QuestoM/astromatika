@@ -1,0 +1,609 @@
+// Distances are in roof tiles' world coordinates. Zero is the first roof,
+// positive y points down. Resizing the canvas never changes a jump.
+const TAU = Math.PI * 2;
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
+const pace = n => 196 + Math.min(128, n * 5);
+const gravity = 1100;
+const takeoff = 454;
+
+function nextRoof(roof, random) {
+  const n = roof.n + 1;
+  const speed = pace(roof.n);
+  const difficulty = Math.min(1, n / 22);
+  // A single jump lasts .81s. Later, pairs of high lanterns mark
+  // stretches meant for a second jump. There is always a run-up after one.
+  const long = n >= 6 && !roof.long && (n % 6 === 0 || (n > 10 && random() < .25));
+  const gap = long ? .86 + random() * .1 : .29 + difficulty * .15 + random() * .17;
+  const x = roof.end + speed * gap;
+  const width = n < 4 ? 500 - n * 8 : speed * (1.42 - difficulty * .47 + random() * .55);
+  const step = n === 1 ? 0 : Math.round(random() * 2 - 1) * (n < 5 ? 24 : 36);
+  return { n, x, end: x + width, y: clamp(roof.y + step, -36, 36), long };
+}
+
+export function createGame({ random = Math.random, sound = () => {}, reduced = false } = {}) {
+  let roof = { n: 0, x: -600, end: 308, y: 0 };
+  const roofs = [roof];
+  const lights = [{ x: 102, y: -36 }, { x: 163, y: -36 }];
+  const sparks = [];
+  let x = 0, y = 0, vy = 0, offset = 0, clock = 0;
+  let grounded = true, held = false, rescued = false, jumps = 0, buffer = 0, grace = 0;
+  let lives = 3, score = 0, level = 1, streak = 0;
+  let landing = 0, recovery = 0, flash = 0;
+
+  function extend() {
+    while (roofs.at(-1).end < x + 2000) {
+      const from = roofs.at(-1);
+      const to = nextRoof(from, random);
+      roofs.push(to);
+      const count = to.long ? 5 : 3;
+      const mid = (from.end + to.x) / 2;
+      const spacing = to.long ? (to.x - from.end) / 4 : 56;
+      for (let i = 0; i < count; i++) {
+        const t = i / (count - 1);
+        const height = to.long ? [75, 114, 151, 166, 125][i] : [72, 115, 72][i];
+        lights.push({ x: mid + (i - (count - 1) / 2) * spacing, y: from.y + (to.y - from.y) * t - height });
+      }
+      const center = (to.x + to.end) / 2;
+      for (const dx of to.end - to.x > 340 ? [-30, 30] : [0]) {
+        lights.push({ x: center + dx, y: to.y - 33 });
+      }
+    }
+  }
+  extend();
+
+  function burst(bx, by, color, count) {
+    if (reduced) return;
+    for (let i = 0; i < count; i++) {
+      const angle = (i + clock) * 2.4;
+      sparks.push({ x: bx, y: by, vx: 100 * Math.cos(angle), vy: -50 + 100 * Math.sin(angle), age: 0, color });
+    }
+  }
+
+  function jump(second) {
+    vy = second ? -397 : -takeoff;
+    grounded = false;
+    jumps = second ? 2 : 1;
+    grace = buffer = landing = 0;
+    sound(second ? 'boost' : 'jump');
+    burst(x, y - 3, second ? '#8ffff3' : '#fff5cd', second ? 13 : 6);
+  }
+
+  function advance(next) {
+    roof = next;
+    if (roof.n % 5 === 0) {
+      level++;
+      sound('level');
+    }
+  }
+
+  function reach(next, fell) {
+    advance(next);
+    y = roof.y;
+    vy = jumps = grace = 0;
+    grounded = true;
+    landing = .15;
+    if (!fell && !rescued) {
+      score += 25;
+      burst(x, y, '#ffdcac', 6);
+      if (x < roof.x + 12) sound('bounce');
+    }
+    rescued = false;
+  }
+
+  function update(dt, input = {}) {
+    if (!lives) return;
+    if (input.up && !held) buffer = .13;
+    held = !!input.up;
+    if (recovery > 0) {
+      recovery -= dt;
+      return;
+    }
+    clock += dt;
+    landing = Math.max(0, landing - dt);
+    flash = Math.max(0, flash - dt);
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 320 * dt;
+      if ((p.age += dt) > .38) sparks.splice(i, 1);
+    }
+    const steer = Number(!!input.right) - Number(!!input.left);
+    const speed = pace(roof.n) * (1 + steer * .17);
+    x += speed * dt;
+    offset += (steer * 36 - offset) * 4 * dt;
+    let next = roofs[roofs.indexOf(roof) + 1];
+    // A late double jump at full speed can clear an entire short roof.
+    // Don't refill jumps in mid-air after flying beyond its far edge.
+    if (!grounded && x > next.end + 8) {
+      advance(next);
+      next = roofs[roofs.indexOf(roof) + 1];
+    }
+    if (grounded && x > roof.end + 8) {
+      grounded = false;
+      grace = .14;
+    }
+    if (buffer > 0 && (grounded || grace > 0 || jumps < 2)) {
+      jump(!grounded && grace <= 0);
+    }
+    buffer -= dt;
+    grace -= dt;
+    if (!grounded) {
+      if (!rescued && input.down && !input.up) vy = Math.max(490, vy);
+      const lastY = y;
+      vy += gravity * dt;
+      y += vy * dt;
+      if (vy >= 0 && x <= roof.end + 8 && lastY <= roof.y && y >= roof.y) {
+        grounded = true;
+        y = roof.y;
+        vy = jumps = 0;
+        landing = .15;
+      } else if (vy >= 0 && x >= next.x - 13 && lastY <= next.y + 17 && y >= next.y) {
+        reach(next, false);
+      } else if (!rescued && next.n <= 3 && x > roof.end && y > roof.y + 15 && vy > 0) {
+        // A safety spring for the first three alleys, including early jumps.
+        rescued = true;
+        jumps = 2;
+        vy = -takeoff;
+        grace = buffer = 0;
+        sound('bounce');
+        burst(x, y - 3, '#8ffff3', 13);
+      } else if (y > Math.max(roof.y, next.y) + 82) {
+        streak = buffer = 0;
+        sound('crash');
+        if (--lives === 0) return;
+        // Give the next attempt its full run-up, even on a short roof.
+        x = next.x + 12;
+        reach(next, true);
+        recovery = .55;
+        burst(x, y - 26, '#aefbf3', 18);
+      }
+    }
+    while (roofs[0].end < x - 750) roofs.shift();
+    extend();
+    for (let i = lights.length - 1; i >= 0; i--) {
+      const light = lights[i];
+      if (light.x > x + 64) continue;
+      if (light.x < x - 44) {
+        lights.splice(i, 1);
+        streak = 0;
+      } else if (Math.hypot(light.x - x - 7, light.y - y + 30) < (streak >= 8 ? 54 : 41)) {
+        lights.splice(i, 1);
+        streak++;
+        score += 10 + Math.min(10, Math.floor(streak / 4) * 5);
+        flash = .22;
+        burst(light.x, light.y, '#fff18c', 9);
+        sound('coin');
+      }
+    }
+  }
+
+  function draw(ctx, w, h) {
+    if (!w || !h) return;
+    ctx.save();
+    ctx.lineJoin = ctx.lineCap = 'round';
+    const scale = Math.min(w / 520, h / 376);
+    const width = w / scale;
+    const height = h / scale;
+    const anchor = Math.min(width * .265, 325) + offset;
+    const left = x - anchor;
+    const bottom = height * .27;
+    const t = reduced ? 0 : clock;
+    ctx.scale(scale, scale);
+    skyline(ctx, width, height, reduced ? 0 : x - offset, t);
+    ctx.translate(-left, height - bottom);
+    const visible = roofs.filter(r => r.end >= left - 16 && r.x < left + width + 16);
+    for (const r of visible) facade(ctx, r, bottom);
+    for (const light of lights) {
+      if (light.x < width + left + 44) lantern(ctx, light.x, light.y, t);
+    }
+    for (const r of visible) {
+      if (r.n % 3 !== 1) {
+        const perch = r.end - 92;
+        const flight = Math.max(0, (x - perch + 153) / 230);
+        if (flight < 1.5 && (!reduced || !flight)) pigeon(ctx, perch, r.y, flight, t);
+      }
+      if (x > r.x - 10 && x < r.end + 10 && y <= r.y) {
+        const depth = Math.min(1, (r.y - y) / 170);
+        oval(ctx, x, r.y + 3, 37 - 16 * depth, 5 - depth * 2, 'rgba(52,19,66,' + (.56 - .36 * depth) + ')');
+      }
+    }
+    for (const p of sparks) {
+      ctx.globalAlpha = 1 - p.age / .38;
+      gleam(ctx, p.x, p.y, 6, p.color);
+    }
+    ctx.globalAlpha = 1;
+    ctx.translate(x, y);
+    if (!reduced && (offset > 20 || jumps === 2)) speedLines(ctx, t);
+    if (recovery > 0) glow(ctx, 0, -27, 75, '#9fffe8b3');
+    cat(ctx, t, reduced ? 0 : x, grounded, vy, reduced ? 0 : landing, flash, streak >= 8);
+    ctx.restore();
+  }
+
+  return {
+    update, draw,
+    get score() { return score; },
+    get lives() { return lives; },
+    get over() { return lives === 0; },
+    get level() { return level; },
+    get streak() { return streak; },
+    get note() {
+      if (recovery > 0) return 'נסי שוב';
+      if (roof.end - x < 160 && roofs[roofs.indexOf(roof) + 1].long) return 'קפיצה כפולה';
+      return streak >= 8 ? 'מגנט פנסים' : '';
+    }
+  };
+}
+
+function speedLines(c, t) {
+  const wave = 6 * Math.sin(t * 20);
+  for (let i = 0; i < 3; i++) {
+    const x = -80 - Math.abs(i - 1) * 10 + (i ? -wave : wave);
+    const y = -12 - i * 12;
+    c.strokeStyle = i === 1 ? '#8ffce7a8' : '#fcffff99';
+    c.lineWidth = i === 1 ? 2.5 : 1.7;
+    c.beginPath();
+    c.moveTo(x - 13 - 14 * i, y);
+    c.lineTo(x, y);
+    c.stroke();
+  }
+}
+
+// Reuse fixed vector outlines. No image loading or DOM is needed.
+const outlines = new Map();
+function shape(c, d, fill, edge, weight = 2) {
+  if (!outlines.has(d)) outlines.set(d, new Path2D(d));
+  const p = outlines.get(d);
+  if (fill) { c.fillStyle = fill; c.fill(p); }
+  if (edge) { c.lineWidth = weight; c.strokeStyle = edge; c.stroke(p); }
+}
+function oval(c, x, y, rx, ry, color) {
+  c.beginPath();
+  c.ellipse(x, y, rx, ry, 0, 0, TAU);
+  c.fillStyle = color;
+  c.fill();
+}
+function wash(c, top, bottom, ...colors) {
+  const g = c.createLinearGradient(0, top, 0, bottom);
+  colors.forEach((v, i) => g.addColorStop(i / (colors.length - 1), v));
+  return g;
+}
+function glow(c, x, y, radius, color) {
+  const g = c.createRadialGradient(x, y, 0, x, y, radius);
+  g.addColorStop(0, color);
+  g.addColorStop(1, color.slice(0,7) + '00');
+  c.fillStyle = g;
+  c.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+}
+function gleam(c, x, y, r, color) {
+  c.save();
+  c.translate(x, y);
+  c.scale(r, r);
+  shape(c, 'M0 -1 Q.08 -.12 .76 0 Q.08 .12 0 1 Q-.08 .12 -.76 0 Q-.08 -.12 0 -1', color);
+  c.restore();
+}
+
+function cat(c, t, distance, grounded, vy, landing, flash, magnet) {
+  const ink = '#52243c', orange = '#ff9334', cream = '#fff8d5', stripe = '#dc5228';
+  const step = distance * .09;
+  const bob = grounded ? Math.cos(step * 2) * 1.65 : 0;
+  const wave = Math.sin(t * 14);
+  if (magnet || flash) glow(c, 0, -32, 74, magnet ? '#60ffeda1' : '#fff5ba99');
+  c.scale(1 + landing * .5, 1 - landing);
+  if (!grounded) c.rotate(clamp(vy / 2280, -.2, .15));
+  // The paws plant in alternating pairs. On a jump, the forelegs reach
+  // for the ledge while the hind paws trail behind.
+  function paw(front, far) {
+    const dir = front ? 1 : -1;
+    const phase = step + (far ? Math.PI : 0) + (front ? 0 : 2.55);
+    const reach = front ? (far ? 25 : 39) : (far ? 11 : 22);
+    const dx = grounded ? 13 * Math.cos(phase) + 4 * dir : dir * reach;
+    const dy = grounded ? 11 * Math.max(0, Math.sin(phase)) : (front && !far ? 27 : 9);
+    const px = front ? 10 : -15;
+    const py = -6 - dy;
+    c.beginPath();
+    c.moveTo(px, -20 + bob);
+    c.quadraticCurveTo(px + dx / 2 - dir * 5, -10 - dy, px + dx, py);
+    c.lineWidth = 15;
+    c.strokeStyle = ink;
+    c.stroke();
+    c.lineWidth = 10;
+    c.strokeStyle = far ? '#c75427' : orange;
+    c.stroke();
+    oval(c, px + dx + 1, py, 5.8, 4.8, far ? '#ffc17a' : cream);
+  }
+  paw(false, true);
+  paw(true, true);
+  c.save();
+  c.translate(0, bob);
+  c.save();
+  c.translate(-20, -24);
+  c.rotate(grounded ? .23 * wave : -.37);
+  const tail = 'M0 0 C-20 -3 -19 13 -34 9 S-50 -5 -49 -15';
+  shape(c, tail, null, ink, 15);
+  shape(c, tail, null, orange, 10.5);
+  c.lineCap = 'butt';
+  shape(c, 'M-22 7 L-28 9 M-35 9 L-41 6', null, stripe, 10.6);
+  c.lineCap = 'round';
+  shape(c, 'M-47 -4 Q-50 -9 -49 -15', null, cream, 10.3);
+  c.restore();
+  shape(c, 'M-28 -25 C-27 -39 -5 -39 7 -37 C24 -35 28 -14 11 -10 Q-1 -8 -18 -10 Q-30 -11 -28 -25', wash(c,-36,-9, '#ffcb58',orange,'#ef6d28'), ink, 2.8);
+  shape(c, 'M-18 -16 Q-3 -14 9 -26 L16 -15 Q5 -6 -18 -12', cream);
+  shape(c, 'M-21 -33 Q-17 -22 -12 -23 L-14 -35 M-10 -36 Q-6 -26 -3 -28 L-3 -36', stripe);
+  c.restore();
+  paw(false, false);
+  paw(true, false);
+
+  c.translate(0, bob);
+  c.save();
+  c.translate(4, -34);
+  c.rotate(.08 * wave);
+  shape(c, 'M0 2 Q-10 -18 -31 -12 Q-49 -7 -66 -21 L-59 -9 L-70 -7 Q-56 2 -33 -2 Q-14 -5 -9 6Z', '#00beb1', '#243248', 2.5);
+  shape(c, 'M-6 -3 Q-17 -14 -33 -10 Q-48 -6 -57 -13', null, '#81fff2', 2.8);
+  shape(c, 'M-48 -9 l-2 7 M-54 -11 l-2 8', null, cream, 2);
+  c.restore();
+  shape(c, 'M-2 -40 Q7 -23 30 -29 L26 -19 Q6 -13 -7 -31Z', '#069f9f', '#243248', 2.6);
+  shape(c, 'M-1 -33 Q6 -23 23 -24', null, '#75ffec', 2.8);
+  oval(c, 22, -17, 5.7, 5.7, ink);
+  oval(c, 22, -17, 4, 4, '#ffe55a');
+  oval(c, 23, -19, 1.5, 1.2, '#fff');
+  c.translate(17, -45);
+  c.rotate(grounded ? -.055 + .035 * Math.sin(step * 2) : -.09);
+  const face = 'M-21 -4 Q-27 -28 -24 -29 Q-19 -31 -8 -20 Q0 -22 9 -20 Q19 -32 22 -30 Q26 -28 23 -5 C33 21 -21 28 -25 6 Q-25 0 -21 -4Z';
+  shape(c, face, wash(c,-27,18,'#ffae42','#ffba49','#f37932'), ink, 2.9);
+  shape(c, 'M-20 -11 L-22 -24 L-12 -16 M13 -17 L20 -25 L20 -11', '#fc887a', '#c95736', 1.3);
+  shape(c, 'M-8 -19 Q-5 -9 -2 -11 L-3 -20 M-1 -20 Q3 -7 5 -12 L5 -20 M8 -20 Q10 -13 11 -14 L13 -20', stripe);
+  shape(c, 'M-23 -1 L-15 2 L-23 4 M-21 7 L-13 6 L-18 10', stripe);
+  shape(c, 'M-18 9 Q-2 4 5 0 Q10 -2 13 3 Q16 7 23 6 C20 19 -11 20 -18 9', cream);
+  for (const ex of [-4, 17]) {
+    if (t % 4.4 > 4.28) {
+      oval(c, ex, 0, 4.9, 1.3, '#291f3c');
+    } else {
+      oval(c, ex, -1, 5.1, 6.4, '#2f203b');
+      oval(c, ex + .6, 1.9, 3.1, 1.9, '#386579');
+      oval(c, ex + 1.4, -3.1, 1.94, 2, '#fff');
+      oval(c, ex - 1.5, .2, .94, .94, '#fff');
+    }
+    oval(c, ex === -4 ? -12 : 21, 5.6, 3.2, 1.8, '#f98665');
+  }
+  shape(c, 'M4 3 Q7 1 10 3 Q7 9 4 3', '#90314b');
+  shape(c, 'M1 7 Q4 10 7 6 Q9 10 12 7', null, ink, 1.5);
+  shape(c, 'M-15 6 L-29 5 M-14 9 L-27 12 M22 6 L31 5 M22 9 L30 11', null, cream, 1.4);
+}
+
+function lantern(c, x, y, t) {
+  c.save();
+  c.translate(x, y + 2.6 * Math.sin(t * 4.8 + x * .031));
+  glow(c, 0, 0, 43, '#ff9d15ad');
+  c.rotate(Math.sin(t * 3.7 + x) * .08);
+  const brass = '#914128';
+  shape(c, 'M-3 -12 Q-5 -20 0 -20 Q5 -20 3 -12 M0 11 L0 18', null, '#ffda65', 2.4);
+  shape(c, 'M-10 -8 L0 -15 L10 -8 L9 9 L0 14 L-9 9Z', wash(c,-12,12,'#ffb210','#fffdd2','#ffad10'), brass, 2.7);
+  shape(c, 'M-11 -8 L0 -15 L11 -8Z M-10 9 H10 L0 14Z', '#f99314', '#ffd150', 1.6);
+  shape(c, 'M-7 -6 V7 M7 -6 V7', null, '#ffb735', 2.3);
+  gleam(c, 0, 0, 9, '#fff');
+  gleam(c, 11, -10, 4.5 + Math.sin(t * 5 + x) * 1.4, '#fffcd7');
+  c.restore();
+}
+
+function pigeon(c, x, y, flight, t) {
+  c.save();
+  c.translate(x + flight * 193, y - 10 - flight * 197);
+  c.scale(.92,.92);
+  shape(c, 'M-5 3 L-6 10 M1 3 L2 10', null, '#ffac5f', 2.5);
+  shape(c, 'M-17 -5 L-7 -3 Q1 -3 2 -9 Q3 -17 10 -16 Q19 -14 15 -5 Q13 12 -7 6Z', '#d1dbff','#33315f');
+  oval(c, 10, -11, 1.5, 1.7, '#102046');
+  shape(c, 'M15 -11 L22 -8 L15 -6', '#ffbc4c');
+  c.rotate(flight ? Math.sin(t * 21) * 1.2 : 0);
+  shape(c, 'M5 -2 Q1 -8 -17 -4 Q-11 8 2 2Z', '#8595dc','#475398',1.3);
+  shape(c, 'M-11 -2 L-9 2 M-7 -2 L-5 3', null, '#474886', 1.5);
+  c.restore();
+}
+
+// Keep scenery deterministic and independent from the course's randomness.
+function noise(i) {
+  const v = Math.sin(i * 127.1 + 31.7) * 43758.54;
+  return v - Math.floor(v);
+}
+
+function skyline(c, w, h, travel, t) {
+  c.fillStyle = wash(c, 0, h * .71, '#101238', '#292b78', '#5856b8', '#c678b9', '#ffc08c');
+  c.fillRect(0, 0, w, h);
+  for (let i = 0; i < w * h / 4200; i++) {
+    const x = noise(i) * w;
+    const y = noise(i + 313) * h * .53;
+    if (i % 6 === 0) gleam(c, x, y, 2.6 + 4.3 * noise(i + 472) + Math.sin(t * 2 + i), '#ffefce');
+    else oval(c, x, y, 1.35, 1.35, i % 2 ? '#ffffff99' : '#c2ddff');
+  }
+  const mx = w * .714;
+  const my = h * .213;
+  const r = Math.min(w * .117, h * .113);
+  glow(c, mx, my, r * 3.1, '#b2e5ff65');
+  glow(c, mx + .52 * r, my, r * 1.5, '#fff9cc55');
+  c.save();
+  c.translate(mx, my);
+  c.scale(r, r);
+  shape(c, 'M-.55 -.84 A1 1 0 1 1 -.77 .64 A.76 .76 0 0 0 -.55 -.84', wash(c,-1,1,'#fffef7', '#fff3c1', '#ffcb81'));
+  for (const [xx, yy, rr] of [[.4,.54,.14],[.19,.76,.075],[.47,-.5,.08],[.59,-.37,.045],[.82,.14,.065]]) {
+    oval(c, xx, yy, rr, rr, '#eac19d77');
+  }
+  gleam(c, -.22, -.16, .16, '#fff9cf');
+  c.restore();
+  // Slowly crossing streaks of cloud, with a cool upper rim.
+  const unit = Math.min(h / 440, 1.43);
+  c.save();
+  c.scale(unit, unit);
+  const width = w / unit;
+  const height = h / unit;
+  const offset = travel / unit;
+  for (let i = -1; i < width / 250 + 1; i++) {
+    const d = offset * .06;
+    const n = i + Math.floor(d / 250);
+    c.save();
+    c.translate(i * 250 - d % 250, height * (.24 + .2 * noise(n + 41)));
+    c.scale(.55 + .7 * noise(n), .52 + noise(n + 63));
+    shape(c, 'M-18 0 Q-3 -8 23 -9 Q41 -28 67 -20 Q85 -43 126 -16 Q151 -18 161 -8 L216 -2 Q123 1 116 6 L40 7 L77 2Z', wash(c,-28,6,'#c0c6ff55','#c7b2fc16'));
+    shape(c, 'M8 11 H79 L51 14Z M130 4 H200 L176 6Z', '#dcc7ff42');
+    c.restore();
+  }
+
+  for (let layer = 0; layer < 3; layer++) {
+    const span = [42, 75, 106][layer];
+    const shift = offset * [.1,.22,.43][layer];
+    const front = layer === 2;
+    const body = ['#72579a', '#494187', '#272966'][layer];
+    const edge = ['#675194', '#373775', '#1c2155'][layer];
+    const lit = ['#f4b59c', '#f1b186', '#efa478'][layer];
+    for (let i = -1; i <= width / span + 1; i++) {
+      const n = i + Math.floor(shift / span);
+      const v = noise(n + 76 * layer);
+      const y = height * (.51 + layer * .105 + v * .138);
+      const dome = n % 4 === 0;
+      const tower = !dome && (n + layer * 3) % 7 === 2;
+      c.save();
+      c.translate(i * span - shift % span, y);
+      if (tower) {
+        const top = -span * 1.12;
+        c.fillStyle = body;
+        c.fillRect(5, top, span * .4, -top);
+        c.fillStyle = edge;
+        c.fillRect(2, top + 8, span * .4 + 6, 6);
+        c.fillRect(span * .28, top, span * .2, -top);
+        c.save();
+        c.translate(5 + span * .2, top);
+        c.scale(span / 100, span / 100);
+        shape(c, 'M0 -62 V-36', null, lit, 1.5);
+        shape(c, 'M-25 0 L0 -47 L25 0Z', body);
+        shape(c, 'M0 -47 L25 0 H3Z', edge);
+        shape(c, 'M-26 0 L0 -47 L25 0 M-26 0 H26 M-24 10 H24', null, '#ffcd9a9e', 2);
+        oval(c, 0, -54, 2.5, 2.5, lit);
+        for (const wx of [-10, 0, 10]) {
+          c.fillStyle = lit;
+          c.fillRect(wx - 2, 24, 4, 14);
+          oval(c, wx, 24, 2, 2.8, lit);
+        }
+        c.restore();
+      }
+      if (dome) {
+        const rad = span * (.29 + .135 * v);
+        c.save();
+        c.translate(span / 2, -span * .24);
+        c.scale(rad / 36, rad / 36);
+        shape(c, 'M0 -66 V-38', null, '#ffdc9c', 1.8);
+        oval(c, 0, -57, 3.7, 3.7, '#ffdc9c');
+        shape(c, 'M-36 1 Q-37 -27 -14 -38 L0 -48 L14 -38 Q37 -27 36 1Z', layer ? wash(c,-46,0,'#7dcddd', '#397ba7','#343475') : body);
+        if (layer) {
+          shape(c, 'M0 -46 Q-25 -19 -19 0 M0 -46 Q25 -19 19 0 M0 -46 V0', null,'#acdddf66',2);
+          shape(c, 'M0 -46 Q-33 -29 -34 -7', null,'#ffddac9c',3);
+        }
+        c.fillStyle = edge;
+        c.fillRect(-40,-2,80,60);
+        c.fillStyle = '#f4b792';
+        c.fillRect(-41,-2,82,2);
+        for(let a=-30; a<=30; a+=12) {
+          c.fillRect(a-2,6,4,10);
+          oval(c,a,6,2,2,'#f4b792');
+        }
+        c.restore();
+      }
+      // Irregular flat roofs, chimneys, shutter lights and cypress trees.
+      if (front && n % 3 !== 0) {
+        shape(c, 'M0 12 Q-25 -16 -11 -64 L-4 -97 Q15 -44 8 -10Z', '#192457');
+        shape(c, 'M-6 -80 Q8 -33 1 -7 L-3 -22 L-7 -13', '#243e6e');
+      }
+      c.fillStyle = body;
+      c.fillRect(0, 0, span + 1, height - y + 4);
+      c.fillRect(span * .74, -11, span * .13, 12);
+      c.fillStyle = edge;
+      c.fillRect(span * .64, 0, span * .36 + 1, height - y + 4);
+      c.fillRect(-2, 0, span + 4, 5);
+      c.fillStyle = '#efb89685';
+      c.fillRect(0, -1, span, 2);
+      for (let j = 0; j < 3; j++) {
+        for (let k = 0; k < 4; k++) {
+          c.fillStyle = noise(n + 13 * j + 53 * k) > .53 ? lit : edge;
+          c.fillRect(span * (.12 + .232 * k), 13 + j * span * .33, span * .062, span * .107);
+        }
+      }
+      c.restore();
+    }
+  }
+  c.restore();
+}
+
+function facade(c, roof, bottom) {
+  const w = roof.end - roof.x;
+  const h = bottom - roof.y + 6;
+  const palette = roof.n % 3;
+  c.save();
+  c.translate(roof.x, roof.y);
+  c.fillStyle = wash(c, 26, h, ['#753b59','#6e3a66','#393471'][palette], '#30204f','#171731');
+  c.fillRect(5, 24, w - 10, h);
+  c.fillStyle = '#401f47';
+  c.fillRect(1, 29, w - 2, 16);
+  c.fillStyle = '#dc6757';
+  c.fillRect(3, 37, w - 6, 4);
+  c.fillStyle = '#a55559';
+  for (let i = 0; i < (h - 52) / 23; i++) {
+    c.fillRect(5, 48 + 23 * i, i % 2 ? 10 : 18, 20);
+    c.fillRect(w - (i % 2 ? 18 : 27), 48 + 23 * i, i % 2 ? 13 : 22, 20);
+  }
+  const cols = Math.max(1, Math.floor(w / 106));
+  for (let i = 0; i < cols; i++) {
+    const x = (i + .5) * w / cols;
+    c.save();
+    c.translate(x, 65);
+    const lit = (i + roof.n) % 3 !== 1;
+    if (lit) glow(c, 0, 31, 64, '#ff6d3c86');
+    shape(c, 'M-21 62 V15 Q-20 -10 0 -12 Q20 -10 21 15 V62Z', '#211b44','#b46867', 3);
+    shape(c, 'M-15 56 V15 Q-15 -5 0 -6 Q15 -5 15 15 V56Z', lit ? wash(c,0,58,'#ffae46','#ffde87','#ff7d56') : '#55528e');
+    shape(c, 'M0 -6 V55 M-16 14 H16 M-16 36 H16', null, '#623452', 3);
+    shape(c, 'M-25 60 H25 V65 H-25Z', '#ac565d','#321e45', 2);
+    if (h > 140 && (i + roof.n) % 2 === 0) {
+      shape(c, 'M-33 62 V41 H33 V62 M-32 46 H32 M-25 42 V62 M-15 42 V62 M-5 42 V62 M5 42 V62 M15 42 V62 M25 42 V62', null, '#191532', 2.7);
+      shape(c, 'M-35 62 H35', null, '#191532', 6);
+    }
+    c.restore();
+  }
+  // Two overlapping rows of hand-curved terracotta tiles. The cream lip
+  // is the exact collision surface, even when two roofs are close.
+  const tiles = Math.round(w / 25);
+  const tile = w / tiles;
+  const lower = wash(c, 16, 38, '#f2844a','#b24644','#6e2947');
+  const upper = wash(c, 0, 24, '#ffbd69','#e96746','#a8373c');
+  for (let j = 1; j >= 0; j--) {
+    c.save();
+    c.translate(0, j * 14);
+    c.scale(tile / 25, 1);
+    for (let i = 0; i < tiles; i++) {
+      shape(c, 'M2 0 H23 L26 15 Q25 27 0 19 Q-3 16 2 0Z', j ? lower : upper,'#682643', 1.7);
+      shape(c, 'M5 3 H15 L11 16 Q6 17 3 14Z', j ? '#ef7249' : '#ff9a5c');
+      shape(c, 'M4 17 Q12 22 21 17', null, j ? '#e46347' : '#ffbd74', 2.2);
+      c.translate(25, 0);
+    }
+    c.restore();
+  }
+  c.fillStyle = '#ffc472';
+  c.fillRect(0, 0, w, 5);
+  c.fillStyle = '#fff1b5';
+  c.fillRect(0, -1, w, 3);
+  for (const x of [6, w - 25]) {
+    c.fillStyle = '#ffebaf';
+    c.fillRect(x, 4, 18, 3);
+  }
+  // Bougainvillea cascading down an occasional corner.
+  const side = roof.n % 2 ? 1 : -1;
+  c.translate(side === 1 ? 17 : w - 17, 39);
+  c.scale(side, 1);
+  for (let i = 0; i < 13; i++) {
+    const xx = 14 * Math.sin(i * 2.4) + (i < 5 ? i * 5 : -3);
+    const yy = i * i * .56;
+    oval(c, xx, yy, 11 - i * .42, 9 - i * .34, i % 3 === 1 ? '#20858a' : '#095674');
+    if (i % 3 !== 0) {
+      oval(c, xx - 2, yy + 5, 5, 5, '#e73273');
+      oval(c, xx + 2, yy + 1, 4.5, 4.5, '#ff6992');
+      oval(c, xx + 2, yy + 3, 1.7, 1.7, '#ffdea3');
+    }
+  }
+  c.restore();
+}

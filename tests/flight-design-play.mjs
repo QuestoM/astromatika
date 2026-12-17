@@ -5,6 +5,7 @@ import { newSignedInPage } from './signed-in-fixture.mjs';
 const trackPaths = new Set([
   tracks.knowledge.href, tracks.expedition.href,
   './math.html?mode=daily', '#comics', '#dialogue/en', '#dialogue/it', '#knowledge/feelings', '#knowledge/middot',
+  '#arcade/sky', '#arcade/cat', '#arcade/reef',
   ...areas.flatMap(area => gamesIn(area).map(gameHref)),
 ]);
 
@@ -47,6 +48,12 @@ async function searchGames(page) {
   const shelf = page.locator('.flight-library');
   const input = shelf.locator('[data-flight-search]');
   const play = shelf.locator('.flight-feature-play');
+  await input.fill('אקשן');
+  assert.deepEqual(await visibleTilePaths(shelf), ['#arcade/sky', '#arcade/cat', '#arcade/reef']);
+  await input.fill('מדוזות');
+  assert.deepEqual(await visibleTilePaths(shelf), ['#arcade/reef']);
+  assert.equal(await play.getAttribute('href'), '#arcade/reef');
+  assert.equal(await play.getAttribute('data-track'), null);
   await input.fill('לוּחַ ״הַכֶּפֶל״');
   assert.deepEqual(await visibleTilePaths(shelf),['#times']);
   assert.equal(await play.getAttribute('href'),'#times');

@@ -1,0 +1,125 @@
+// Exercise the real handler and secure session cookie on loopback. Only the
+// clock and the number of seconds already played before the last round are seeded.
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {chromium, webkit} from 'playwright';
+import {localAccountSite} from './account-local-fixture.mjs';
+import {localTls} from './account-tls-fixture.mjs';
+
+async function play(engine) {
+  let day = 0, tls, browser;
+  const started = Date.now();
+  const now = () => Date.UTC(2026, 4, 10 + day, 10) + Date.now() - started;
+  const site = await localAccountSite(false, undefined, now);
+  const row = () => [...site.memory.rows.values()].find(r=>r.rowKey==='arcade');
+  try {
+    tls = await localTls(site.base);
+    browser = await engine.launch();
+    const p = await browser.newPage({
+      viewport:{width:320,height:480}, locale:'he-IL', hasTouch:true,
+      ignoreHTTPSErrors:true, // self-signed localTls test server
+    });
+    const errors = [];
+    p.on('pageerror', e=>errors.push(e.message));
+    p.setDefaultTimeout(15000);
+    await p.addInitScript(()=>{window.__astroLocalAccounts=true;});
+    await p.goto(tls.base);
+    await p.evaluate(([user,pw])=>AstroAccounts.authenticate('register',user,pw,false),
+      ['play-'+randomBytes(6).toString('hex'),randomBytes(12).toString('hex')]);
+    await p.reload();
+    await p.waitForFunction(()=>AstroAccounts.readyToPlay());
+    const state = name=>p.locator(`.ar-room[data-state="${name}"]`).waitFor();
+    const time = ()=>p.locator('.ar-time bdi').innerText();
+    const open = async game=>{
+      await p.goto(tls.base+'/#arcade/'+game);
+      await p.locator(`.ar-room[data-game="${game}"]`).waitFor();
+      await p.waitForFunction(()=>/^\d\d:\d\d$/.test(document.querySelector('.ar-time bdi')?.textContent));
+    };
+    const fits = async ()=>assert.deepEqual(await p.evaluate(async()=>{
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+      const out=[];
+      for (const el of document.querySelectorAll('.ar-room,.ar-bar,.ar-sheet,.ar-room button,.ar-room a,.ar-feedback')) {
+        const r=el.getBoundingClientRect();
+        if(!r.width)continue;
+        if(r.left< -1 || r.top< -1 || r.right>innerWidth+1 || r.bottom>innerHeight+1 ||
+           el.scrollWidth>el.clientWidth+2 || el.scrollHeight>el.clientHeight+2)
+          out.push(el.className || el.dataset.pad);
+      }
+      return out;
+    }),[]);
+    const settled = () => p.waitForResponse(r=>r.url().endsWith('/api/academy/arcade') &&
+      r.request().postDataJSON()?.op==='pause' && r.ok());
+    for(const game of ['sky','cat','reef']) {
+      await open(game);
+      await state('ready');
+      await fits();
+      if(game==='sky') {
+        assert.equal(await time(),'15:00');
+        await p.keyboard.down('ArrowRight');
+        await state('running');
+        await p.locator('[data-pad=right].pressed').waitFor();
+        await p.keyboard.up('ArrowRight');
+        await p.waitForFunction(()=>document.querySelector('.ar-time bdi').textContent.startsWith('14:'));
+      } else {
+        assert.notEqual(await time(),'15:00');
+        await p.locator('[data-pad=up]').tap();
+        await state('running');
+      }
+      await fits();
+      const changed = p.locator('canvas.ar-canvas').evaluate(async c=>{
+        const frame=c.toDataURL();
+        await new Promise(done=>setTimeout(done,180));
+        return c.toDataURL()!==frame;
+      });
+      assert.ok(await changed);
+      const paused=settled();
+      if(game==='cat') await p.evaluate(()=>window.dispatchEvent(new Event('blur')));
+      else await p.keyboard.press('Escape');
+      await state('paused');
+      await paused;
+      const left=await time();
+      const used=row().used;
+      assert.ok(used>0 && row().grant===0);
+      await p.setViewportSize({width:480,height:320});
+      await fits();
+      assert.equal(left,await time());
+      await p.locator('.ar-start').tap();
+      await state('running');
+      await fits();
+      await Promise.all([settled(),p.locator('.ar-pause').tap()]);
+      await p.locator('.ar-back').tap();
+      await p.locator(`#gm-hero .st-jump[href="#arcade/${game}"]`).waitFor();
+      await p.setViewportSize({width:320,height:480});
+    }
+
+    await site.memory.transaction([['update',{...row(),used:899200},'Replace',{etag:row().etag}]]);
+    await open('reef');
+    assert.equal(await time(),'00:01');
+    await Promise.all([settled(),p.locator('.ar-start').tap()]);
+    await state('limit');
+    assert.equal(row().used,900000);
+    await p.reload();
+    for(const game of ['reef','sky','cat']) {
+      await open(game);
+      await state('limit');
+      await fits();
+      await p.keyboard.press('Enter');
+      await p.keyboard.press('ArrowUp');
+      assert.equal(await time(),'00:00');
+      assert.ok(await p.locator('.ar-start').isHidden());
+    }
+    await p.goto(tls.base+'/#market');
+    await p.locator('.mk').waitFor();
+    ++day;
+    await open('cat');
+    await state('ready');
+    assert.equal(await time(),'15:00');
+    assert.deepEqual(errors,[]);
+    console.log(engine.name(),'arcade input, rotation, pause, shared cap, market and new day verified');
+  } finally {
+    await browser?.close();
+    await tls?.close();
+    await site.close();
+  }
+}
+for (const engine of [chromium, webkit]) await play(engine);

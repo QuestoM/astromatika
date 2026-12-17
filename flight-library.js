@@ -41,6 +41,7 @@ function tile(game) {
 }
 
 const subjectArt = {
+  arcade:'arcade-sky.webp',
   body:'area-body.webp', math:'field-atlas/growth-mosaic.webp',
   '':'field-atlas/cabinet-night.webp', thinking:'crew-kepler.webp', skills:'crew-roni.webp', english:'crew-pip.webp',
   classroom:'crew-luma.webp', physics:'crew-nitza.webp', astronomy:'crew-lyra.webp', knowledge:'knowledge/gecko-cover.webp',
@@ -112,6 +113,9 @@ function mountSubjectPicker(gallery) {
   const native = gallery.querySelector('[data-library-area]');
   const close = () => { if (sheet.open) sheet.close(); };
   const activeTrigger = () => trigger.offsetWidth ? trigger : native;
+  // After rotation the compact layout uses a native select instead of the sheet.
+  const observer = new ResizeObserver(() => { if (!trigger.offsetWidth) close(); });
+  observer.observe(trigger);
   trigger.addEventListener('click', () => {
     if (sheet.open) return;
     sheet.showModal();
@@ -148,7 +152,7 @@ function mountSubjectPicker(gallery) {
     requestAnimationFrame(() => { if(gallery.isConnected)target?.focus({preventScroll:true}); });
   }
   focusAfterFiltering=undefined;
-  return () => {close();window.AstroVoice?.clearLayer(sheet);};
+  return () => {observer.disconnect();close();window.AstroVoice?.clearLayer(sheet);};
 }
 
 let nextSearch;

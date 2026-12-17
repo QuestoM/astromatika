@@ -11,14 +11,15 @@ const button = (step,text) => `<button type="button" data-home-step="${step}" ar
 const art = game=>'./assets/'+flightGameCover(game.id,game.cover);
 const scope = ()=>window.AstroAccounts?.scope() || 'guest';
 
-// A reader can be the last place visited without masquerading as a scored game.
+// Reading and free play can be the last place visited without a learning record.
 // This is tab navigation only. Cross-device bookmarks come from each game.
 export function rememberReading(hash) {
   try {
-    const [room,lang]=hash.split('/');
+    const [room,section]=hash.split('/');
     const key='academy.reader.'+scope();
-    if (room==='comics'||room==='dialogue') sessionStorage.setItem(key,room==='comics'?'comics':lang==='it'?'it':'en');
-    else if (room==='knowledge' && ['feelings','middot'].includes(lang)) sessionStorage.setItem(key,lang);
+    if (room==='comics'||room==='dialogue') sessionStorage.setItem(key,room==='comics'?'comics':section==='it'?'it':'en');
+    else if (room==='knowledge' && ['feelings','middot'].includes(section)) sessionStorage.setItem(key,section);
+    else if (room==='arcade') sessionStorage.setItem(key,parentOf(section)?.id==='arcade'?section:'sky');
     else sessionStorage.removeItem(key);
   } catch {}
 }
@@ -46,6 +47,7 @@ function stage(topic,game) {
     ['physics','astronomy','market','rover','five','math'].includes(game.id)?'למפת המשחק':'למסך הפתיחה';
   const entry = game.id==='rover'?'#rover/levels':game.href;
   const track=game.track?' data-track="'+game.track+'"':'';
+  const note=topic.id==='arcade'?'15 דקות ביום לכל משחקי האקשן יחד':game.note;
   const portrait=['physics','astronomy','body','times','five','math','mind','typing','morse','daily','quant','class-clock','expedition'].includes(game.id);
   return `<div class="gm-picture" aria-hidden="true">
     <img class="home-backdrop" src="${art(game)}" fetchpriority="high" alt="">
@@ -54,7 +56,7 @@ function stage(topic,game) {
       <span class="gm-label">${topic.title}${topic.games.length>1?' <i></i> <bdi dir="ltr">'+(topic.games.indexOf(game)+1)+' / '+topic.games.length+'</bdi>':''}</span>
       <h1 id="home-scene-title">${game.title}</h1>
       <p>${game.description}</p>
-      ${game.note?'<div class="gm-progress">'+(saved?'עצרת כאן · ':'')+esc(game.note.replace(/<\/?bdi>/g,''))+'</div>':''}
+      ${note?'<div class="gm-progress">'+(saved?'עצרת כאן · ':'')+esc(note.replace(/<\/?bdi>/g,''))+'</div>':''}
       <div class="gm-actions"><a class="st-jump" href="${esc(game.resumeHref||game.href)}"${track} aria-label="${label} · ${game.title}">
         <i aria-hidden="true"></i> ${label}</a>
         ${saved && game.resumeHref!==entry && game.id!=='daily'?'<a class="gm-base" href="'+entry+'"'+track+'>'+secondary+'</a>':''}
@@ -173,7 +175,8 @@ export function mountHome(view, {rows,recent}) {
       if(b?.matches(':focus-visible')&&!dialog.open)choose(b,false,false);
     },opt);
     strip.addEventListener('keydown',e=>{
-      const step={ArrowLeft:1,ArrowRight:-1,ArrowDown:dialog.open?3:1,ArrowUp:dialog.open?-3:-1}[e.key];
+      const columns=dialog.open?getComputedStyle(nav).gridTemplateColumns.split(' ').length:1;
+      const step={ArrowLeft:1,ArrowRight:-1,ArrowDown:columns,ArrowUp:-columns}[e.key];
       if(!step && !['Home','End'].includes(e.key))return;
       const list=[...strip.children];
       const i=e.key==='Home'?0:e.key==='End'?list.length-1:(list.indexOf(e.target)+step+list.length)%list.length;

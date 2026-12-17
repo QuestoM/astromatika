@@ -79,6 +79,12 @@ async function render() {
   }
   const hash = location.hash.slice(1) || 'home';
   const id = hash.split('/')[0];
+  const arcade = id === 'arcade';
+  const game = arcade && hash.split('/')[1];
+  if (arcade && !['sky','cat','reef'].includes(game)) {
+    location.replace('#home/arcade');
+    return;
+  }
   const reading = id === 'comics' || id === 'dialogue';
   const track = Object.hasOwn(tracks, id) && tracks[id].loader ? tracks[id] : null;
   const moving = !!current && current !== hash;
@@ -92,12 +98,12 @@ async function render() {
     location.replace(area.destination);
     return;
   }
-  main.dataset.view = track ? 'game' : 'map';
+  main.dataset.view = arcade ? 'arcade' : track ? 'game' : 'map';
   document.body.classList.toggle('flight-deck', ['home', 'map', 'content', 'games', 'area', 'log'].includes(id));
   main.classList.toggle('fr-main', id === 'five');
   main.classList.toggle('kn-main', id === 'knowledge');
   main.classList.toggle('sc-main', track?.style === 'science');
-  document.body.classList.toggle('playing', !!track);
+  document.body.classList.toggle('playing', !!track || arcade);
   const atlasRoute = id === 'log' && hash.split('/')[1] === 'atlas';
   const title = atlasRoute ? 'אטלס המסעות שלי' : track?.title || area?.node.title || (id === 'passport' ? 'דרכון התגליות' : id === 'log' ? 'יומן הטיסה' : id === 'games' ? 'חיפוש משחק' : 'מפת האקדמיה');
   document.title = 'משחוק · ' + title;
@@ -120,7 +126,7 @@ async function render() {
   const map = ['home', 'map', 'content'].includes(id) ? mapSelection(hash.split('/').slice(1,3)) : null;
   const entranceVoice = map?.game.resumeHref ? 'home-resume' : 'home';
   const lobbyVoices = {home:entranceVoice, map:entranceVoice, content:entranceVoice, games:'find-game'};
-  const guideId = atlasRoute ? 'flight-orbital-atlas' : areaId ? 'area-' + areaId : lobbyVoices[id] || id;
+  const guideId = arcade ? 'arcade-' + game : atlasRoute ? 'flight-orbital-atlas' : areaId ? 'area-' + areaId : lobbyVoices[id] || id;
   const voice = window.AstroVoice;
   const guide = window.AstroVoiceLines?.[guideId];
   voice.setNarration({
@@ -129,14 +135,14 @@ async function render() {
     speaker: guide?.speaker || voice.speakerFor(areaId),
     guideId,
     text: area?.subject ? [area.node.title, area.node.description].filter(Boolean).join('. ') : guide?.text,
-    auto: !track && !reading,
+    auto: !track && !reading && !arcade,
   });
   main.removeAttribute('aria-busy');
   if (track && window.AstroAccounts?.status().restoring) {
     main.innerHTML = '<div class="st-loading" role="status">מחכות לחיבור כדי לטעון את המשחק השמור בחשבון…</div>';
     return;
   }
-  if (reading || track) rememberReading(hash);
+  if (reading || track || arcade) rememberReading(hash);
   if (track) {
     if (!(id === 'knowledge' && hash.split('/')[1] === 'middot')) save(lastKey, { track: id });
     main.innerHTML = gamePath(id);
@@ -192,6 +198,22 @@ async function render() {
         '<div class="st-loading"><h2>המשחק לא נטען</h2><p>בדקי את החיבור ונסי שוב.</p><button type="button" data-retry>טעינה מחדש</button></div>';
     }
     main.removeAttribute('aria-busy');
+  } else if (arcade) {
+    main.setAttribute('aria-busy','true');
+    main.replaceChildren();
+    try {
+      const [room] = await Promise.all([import('./arcade-room.js'),styleFor('arcade')]);
+      if (serial !== generation) return;
+      const {createGame} = await room.games[game].load();
+      if (serial !== generation) return;
+      document.title = 'משחוק · ' + room.games[game].title;
+      dispose = room.mountArcade(main,game,createGame);
+    } catch (error) {
+      if (serial !== generation) return;
+      console.error('Arcade failed to load',error);
+      main.innerHTML = '<div class="st-loading"><h1>המשחק לא נטען</h1><button type="button" data-retry>ניסיון נוסף</button><a href="#home/arcade">למפת המשחקים</a></div>';
+    }
+    main.removeAttribute('aria-busy');
   } else if (reading) {
     main.setAttribute('aria-busy','true');
     try {
@@ -225,7 +247,7 @@ async function render() {
   else
     main.innerHTML =
       '<div class="st-empty"><h1>הכתובת הזאת לא נמצאה במפה</h1><a href="#home">בחזרה למפת האקדמיה</a></div>';
-  if (!track && !reading) {
+  if (!track && !reading && !arcade) {
     const passportId = main.querySelector('[data-passport-voice]')?.dataset.passportVoice;
     if (passportId) {
       if (passportId === 'academy-stars') document.title = 'משחוק · יומן הכוכבים שלי';
@@ -264,6 +286,7 @@ window.addEventListener('academy-access-changed', render);
 window.addEventListener('hashchange', render);
 window.addEventListener('stationstorageerror', updateNote);
 function refreshOverview() {
+  if (current.startsWith('arcade/')) return;
   if (!Object.hasOwn(tracks, current.split('/')[0])) render();
 }
 // For signed-in profiles the account service reports only real progress changes.
