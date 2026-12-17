@@ -1,5 +1,4 @@
-/* The catalogue is one bounded gallery: the featured game, its two filters,
-   and a page of landscape covers. All dimensions use the space below chrome. */
+/* Search, optional filters and a page of results share the visible height. */
 .flight-library {
   --flight-text:#f4e9cf; --flight-sub:#bdc9c7; --flight-metal:#d4ac70;
   --flight-ink:#17242c; --flight-line:#62706f86;
@@ -13,14 +12,37 @@
   background:radial-gradient(ellipse at 100% 0,#29404b65,transparent 70%),linear-gradient(145deg,#182b34,#111f27 65%);
   border:1px solid #68746d75;border-radius:18px;
 }
-.flight-library-head,.flight-library-tools,.flight-filters,.flight-modes,.flight-library-journal,.flight-feature-play,
+.flight-library-head,.flight-library-tools,.flight-filters,.flight-modes,.flight-feature-play,
 .flight-preview-arrows,.flight-preview-arrows button,.flight-library .st-pager button {display:flex;align-items:center;}
 .flight-library-head {justify-content:space-between;gap:12px;min-width:0;}
 .flight-library-head h1 {
   margin:0;color:var(--flight-text);font-weight:800;letter-spacing:-.055em;font-size:clamp(24px,3.5cqw,45px);line-height:1.04;
 }
-.flight-library-journal {gap:6px;text-decoration:none;color:#e8cc97;font-size:clamp(13px,1.2cqw,17px);font-weight:650;}
-.flight-library-journal .s-icon:last-child {width:14px;}
+.flight-search {
+  min-width:0;flex:1;max-width:520px;display:flex;gap:7px;align-items:center;min-height:39px;
+  background:#fff9e9;border:2px solid transparent;border-radius:12px;padding:0 10px 0 3px;color:#255556;
+}
+.flight-search:focus-within {border-color:#f9c775;box-shadow:0 0 0 2px #172a32,0 0 0 4px #f9c775;}
+.flight-search svg {width:20px;height:20px;flex:none;}
+.flight-search input {
+  min-width:0;width:100%;flex:1;appearance:none;padding:4px 0;outline:none;border:none;
+  background:none;color:#122b39;font-size:clamp(16px,1.55cqw,20px);font-weight:550;
+}
+.flight-search input::-webkit-search-cancel-button {display:none;-webkit-appearance:none;appearance:none;}
+.flight-search input::placeholder {color:#506366;opacity:1;}
+.flight-search button {border:none;border-radius:50%;width:33px;height:33px;background:none;color:#255556;padding:0;font:24px/1 Arial,sans-serif;}
+.flight-search button:hover {background:#dfebe2;}
+.flight-search button:focus-visible {outline-color:#255556;}
+.flight-library .flight-library-shell:has(.flight-empty:not([hidden])) {
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);
+}
+.flight-library-shell:has(.flight-empty:not([hidden])) :is(.flight-shelf,.flight-spot) {display:none;}
+.flight-empty:not([hidden]) {
+  grid-row:3;grid-column:1/-1;display:grid;align-content:center;justify-items:center;text-align:center;gap:clamp(6px,1.6cqh,14px);
+}
+.flight-empty strong {font-size:clamp(18px,3cqw,34px);line-height:1.05;}
+.flight-empty span {color:#c6dad7;line-height:1.2;}
+.flight-empty a {display:flex;align-items:center;background:#f7d084;color:#162e30;padding:8px 14px;border-radius:10px;font-weight:700;text-decoration:none;}
 .flight-spot {
   position:relative;isolation:isolate;overflow:hidden;min-width:0;min-height:0;border:1px solid #bca27987;border-radius:14px;
   display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);background:#172933;
@@ -108,7 +130,10 @@
   .flight-spot-copy {padding:12px;gap:6px;}
   .flight-spot-copy h2 {font-size:clamp(21px,5.3cqw,37px);}
   .flight-spot-copy .flight-spot-description {font-size:clamp(13px,2.3cqw,16px);}
-  .flight-library-journal {font-size:13px;}
+  .flight-library-head {gap:7px;}
+  .flight-library-head h1 {white-space:nowrap;}
+  .flight-search {min-height:36px;}
+  .flight-search button {height:32px;width:32px;}
 }
 @container flight-library (max-width:510px) and (min-height:430px) {
   .flight-library .flight-library-shell {grid-template-rows:auto minmax(0,.9fr) auto minmax(0,1fr);}
@@ -120,15 +145,18 @@
   .flight-spot-copy .flight-spot-description {display:none;}
   .flight-feature-play {min-height:32px;padding:5px 12px;}
 }
-@container flight-library (max-height:430px) and (max-width:510px) {
-  .flight-library .flight-library-shell {grid-template-rows:auto auto minmax(0,1fr);}
+@container flight-library (max-height:500px) and (max-width:700px) {
+  .flight-spot-copy .flight-spot-description {display:none;}
+}
+@container flight-library (max-height:430px) and (max-width:700px) {
+  .flight-library .flight-library-shell {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);}
   .flight-spot {display:none;}
   .flight-library-head {grid-row:1;}
   .flight-library-tools {grid-row:2;}
-  .flight-shelf {grid-row:3;}
+  .flight-shelf {grid-area:3/1;}
   .flight-tile-copy {padding:5px 7px;}
 }
-@container flight-library (min-aspect-ratio:2/1) and (max-height:300px) {
+@container flight-library (min-width:500px) and (min-aspect-ratio:2/1) and (max-height:300px) {
   .flight-spot-copy .flight-spot-description {display:none;}
   .flight-spot-copy {padding:7px;gap:3px;}
   .flight-spot-copy h2 {font-size:20px;}
@@ -199,7 +227,7 @@ dialog.flight-subject-sheet {
   color:#fff4d7;background:#23373f;border-radius:50%;font:500 25px/1 Arial,sans-serif;
 }
 .flight-subject-sheet .av-label {display:none;}
-.flight-subject-sheet nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.flight-subject-sheet nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;}
 .flight-subject-sheet nav a {
   min-width:0;position:relative;display:grid;grid-template-rows:86px auto 1.3em;align-content:start;gap:3px;
   padding:5px 6px 9px;color:#edecda;text-decoration:none;background:#233a42;
@@ -214,7 +242,7 @@ dialog.flight-subject-sheet {
 .flight-subject-sheet nav small {color:#cbd6ca;font-size:13px;}
 .flight-subject-face {display:block;overflow:hidden;border-radius:6px;background:radial-gradient(ellipse at 50% 100%,#5d7770,transparent 70%),#20353d;}
 .flight-subject-face img {width:100%;height:100%;object-fit:contain;object-position:center bottom;}
-.flight-subject-sheet :is([data-flight-subject=""],[data-flight-subject="knowledge"],[data-flight-subject="body"]) img {object-fit:cover;}
+.flight-subject-sheet :is([data-flight-subject=""],[data-flight-subject="math"],[data-flight-subject="knowledge"],[data-flight-subject="body"]) img {object-fit:cover;}
 .flight-subject-sheet [data-flight-subject="body"] img {object-position:50% 42%;}
 .flight-subject-sheet [data-flight-subject="knowledge"] img {object-position:50% 20%;}
 .flight-subject-sheet a:focus-visible,.flight-subject-sheet button:focus-visible {outline:3px solid #f1ce86;outline-offset:1px;}
@@ -228,7 +256,7 @@ dialog.flight-subject-sheet {
   .flight-subject-sheet nav small {display:none;}
   .flight-subject-sheet[open] {gap:7px;}
 }
-/* A single result has one cover. Keep the tile link and the separate resume action. */
+/* A single result has one cover with identical tile and preview actions. */
 .flight-library .flight-library-shell:has(.flight-tile:only-child) {
   grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);
   grid-template-rows:auto auto minmax(0,1fr);
@@ -266,4 +294,50 @@ dialog.flight-subject-sheet {
     position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
   }
   .flight-shelf .flight-tile:only-child .flight-tile-note {padding:.7em 1em;}
+}
+@container flight-library (max-width:380px) {
+  .flight-library-head h1 {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;}
+  .flight-library-tools .flight-modes span {display:none;}
+  .flight-library-tools .flight-modes .browse-modes {width:100%;}
+  .flight-library .browse-modes a {flex:auto;padding-inline:3px;}
+  .flight-library .st-filter {flex-wrap:nowrap;}
+  .flight-library .st-filter select {min-width:0;max-width:100%;}
+}
+@container flight-library (max-width:600px) and (max-height:300px) {
+  .flight-library-tools .flight-modes .browse-modes a {padding-inline:4px;}
+  .flight-library .flight-library-tools .st-filter select {max-width:116px;}
+  .flight-library .flight-library-tools .st-filter {gap:0;}
+  .flight-empty span {display:none;}
+}
+/* The visual viewport can shrink to a strip above a software keyboard.
+   Preserve the query and a tappable result; Enter moves focus off the field. */
+@container flight-library (max-height:228px) {
+  .flight-library .flight-library-shell,
+  .flight-library .flight-library-shell:has(.flight-tile:only-child) {
+    grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);gap:4px;padding:5px;
+  }
+  .flight-library .flight-library-shell .flight-spot,
+  .flight-library .flight-library-shell:has(.flight-tile:only-child) .flight-spot {display:none;}
+  .flight-library .flight-library-shell .flight-shelf,
+  .flight-library .flight-library-shell:has(.flight-tile:only-child) .flight-shelf {grid-area:3/1;}
+  .flight-library .flight-library-shell .flight-tile:not([hidden]) {display:flex;align-items:center;flex-direction:row;gap:5px;}
+  .flight-library .flight-library-shell .flight-tile .flight-tile-copy {padding-inline:4px;}
+  .flight-library .flight-library-shell .flight-shelf .flight-tile :is(small,.flight-tile-note) {display:none;}
+  .flight-library .flight-library-shell .flight-shelf .flight-tile h3 {font-size:14px;}
+  .flight-library .flight-shelf .flight-tile-art {width:30%;height:100%;flex:none;}
+  .flight-empty span {display:none;}
+}
+@container flight-library (max-height:188px) {
+  .flight-library .flight-library-tools .flight-modes {display:none;}
+  .flight-library .flight-library-tools {display:flex;justify-content:space-between;}
+  .flight-library .flight-library-tools .st-filter {font-size:12px;}
+  .flight-library .flight-shelf .flight-tile-art {display:none;}
+  .flight-empty strong {font-size:15px;}
+  .flight-empty a {padding:5px 8px;font-size:14px;}
+}
+@container flight-library (max-height:138px) {
+  .flight-library .flight-library-tools .st-filter,.flight-library .flight-library-tools .flight-count {display:none;}
+  .flight-library .flight-library-tools {position:absolute;inset-inline-end:8px;top:7px;}
+  .flight-library .flight-library-head:has(~ .flight-library-tools .st-pager:not([hidden])) {padding-inline-end:110px;}
+  .flight-library-head h1 {display:none;}
 }

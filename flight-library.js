@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { playMode, playModes } from './learning-desk.js';
+import { playMode, playModes } from './game-directory.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -16,12 +16,23 @@ const covers = {
 
 export const flightGameCover = (track, fallback) => covers[track] || fallback;
 
+// Index only authored text. A query stays on this device, outside the URL,
+// account records, narration and any other learner's search.
+function normalizeSearch(value) {
+  return value.normalize('NFKD').toLowerCase()
+    .replace(/[\p{M}\p{Cf}״׳'"`‘’“”]/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
 function tile(game) {
-  const mode = playModes.find(item => item.id === playMode(game.track)).title;
+  const mode = playModes.find(item => item.id === (game.mode || playMode(game.id)))?.title || '';
   const note = (game.note || '').replace(/<\/?bdi>/g,'');
   const src = './assets/'+flightGameCover(game.track, game.cover);
-  return '<a class="st-card flight-tile" href="'+esc(game.href)+'" data-track="'+esc(game.track)+'"'+
-    ' data-feature-action="'+esc(game.resumeHref || game.href)+'" data-intro="'+esc(game.description)+'"'+
+  const action = esc(game.resumeHref || game.href);
+  const search = normalizeSearch([game.title,game.subject,game.description,game.keywords,game.id,game.track,mode].join(' '));
+  return '<a class="st-card flight-tile" href="'+action+'" data-game-href="'+esc(game.href)+'"'+
+    (game.track ? ' data-track="'+esc(game.track)+'"' : '')+' data-search="'+esc(search)+'"'+
+    ' data-feature-action="'+action+'" data-intro="'+esc(game.description)+'"'+
     ' data-subject="'+esc(game.subject)+'" data-mode-title="'+esc(mode)+'"'+
     (game.resumeHref?' data-resumable':'')+'>'+
     '<div class="flight-tile-art"><img alt="" decoding="async" src="'+esc(src)+'"></div>'+
@@ -30,7 +41,7 @@ function tile(game) {
 }
 
 const subjectArt = {
-  body:'area-body.webp',
+  body:'area-body.webp', math:'field-atlas/growth-mosaic.webp',
   '':'field-atlas/cabinet-night.webp', thinking:'crew-kepler.webp', skills:'crew-roni.webp', english:'crew-pip.webp',
   classroom:'crew-luma.webp', physics:'crew-nitza.webp', astronomy:'crew-lyra.webp', knowledge:'knowledge/gecko-cover.webp',
 };
@@ -60,8 +71,11 @@ function subjectControls(options) {
 export function flightLibrary(games, filters, modes) {
   const {trigger,sheet} = subjectControls(filters);
   return '<div class="st-library browse-library flight-library"><section class="flight-library-shell" aria-labelledby="deck-title">'+
-    '<header class="flight-library-head"><h1 id="deck-title">כל המשחקים</h1>'+
-    '<a class="flight-library-journal" href="#log/atlas">'+icon('orbit')+'המסע שלי '+icon('left')+'</a></header>'+
+    '<header class="flight-library-head"><h1 id="deck-title">חיפוש משחק</h1>'+
+    '<div class="flight-search" role="search">'+
+    '<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6" stroke-linecap="round"/></svg>'+
+    '<input type="search" data-flight-search dir="auto" placeholder="שם משחק או נושא" aria-label="חיפוש לפי שם משחק או נושא" aria-controls="flight-results" enterkeyhint="search" autocomplete="off" maxlength="70">'+
+    '<button type="button" data-clear-search aria-label="לנקות את החיפוש" hidden>×</button></div></header>'+
     '<article class="flight-spot" aria-labelledby="flight-feature-name">'+
     '<div class="flight-spot-picture"><img alt="" data-feature-image>'+
     '<nav class="flight-preview-arrows" aria-label="הצצה למשחקים">'+
@@ -71,11 +85,15 @@ export function flightLibrary(games, filters, modes) {
     '<p class="flight-spot-description"></p><a class="flight-feature-play"><span></span>'+icon('left')+'</a></div></article>'+
     '<div class="flight-library-tools"><div class="flight-filters">'+trigger+
     '<div class="flight-modes"><span>דרך משחק</span>'+modes+'</div></div>'+
-    '<div class="flight-count">'+(games.length===1?'משחק אחד':games.length+' משחקים')+'</div>'+
+    '<div class="flight-count"></div>'+
     '<div class="st-pager" hidden><button type="button" data-turn="-1" aria-label="העמוד הקודם">'+icon('right')+
     '</button><span dir="ltr" aria-live="polite"></span><button type="button" data-turn="1" aria-label="העמוד הבא">'+
-    icon('left')+'</button></div></div><div class="st-grid flight-shelf" aria-label="משחקים לבחירה">'+
-    games.map(tile).join('')+'</div><span class="flight-announcement" role="status"></span></section>'+sheet+'</div>';
+    icon('left')+'</button></div></div><div id="flight-results" class="st-grid flight-shelf" aria-label="משחקים לבחירה">'+
+    games.map(tile).join('')+'</div>'+
+    '<div class="flight-empty" hidden><strong>לא מצאנו משחק מתאים</strong>'+
+    '<span>נסי מילה אחרת או חפשי בכל התחומים.</span>'+
+    '<a href="#games" data-reset-search>להציג את כל המשחקים</a></div>'+
+    '<span class="flight-announcement" role="status"></span></section>'+sheet+'</div>';
 }
 
 // Keep the sizing tied to useful landscape artwork and a complete game name.
@@ -133,7 +151,9 @@ function mountSubjectPicker(gallery) {
   return () => {close();window.AstroVoice?.clearLayer(sheet);};
 }
 
-export function mountFlightPreview(gallery, tiles, reveal) {
+let nextSearch;
+
+export function mountFlightPreview(gallery, tiles, reveal, onFilter) {
   const dispose = mountSubjectPicker(gallery);
   const announcement = gallery.querySelector('.flight-announcement');
   const image = gallery.querySelector('[data-feature-image]');
@@ -149,13 +169,16 @@ export function mountFlightPreview(gallery, tiles, reveal) {
     selected = index;
     const tile = tiles[selected];
     tile.dataset.featured = 'true';
-    image.closest('.flight-spot').dataset.track = tile.dataset.track;
+    const spot = image.closest('.flight-spot');
     image.src = tile.querySelector('img').src;
     title.textContent = tile.querySelector('h3').textContent;
     intro.textContent = tile.dataset.intro;
-    meta.textContent = tile.dataset.subject+' · '+tile.dataset.modeTitle;
+    meta.textContent = [tile.dataset.subject,tile.dataset.modeTitle].filter(Boolean).join(' · ');
     play.href = tile.dataset.featureAction;
-    play.dataset.track = tile.dataset.track;
+    for (const el of [spot,play]) {
+      if (tile.dataset.track) el.dataset.track = tile.dataset.track;
+      else delete el.dataset.track;
+    }
     play.querySelector('span').textContent = tile.hasAttribute('data-resumable')?'להמשיך במשחק':'לשחק';
     play.setAttribute('aria-label',play.textContent+' · '+title.textContent);
     arrows.forEach(button => {
@@ -164,6 +187,76 @@ export function mountFlightPreview(gallery, tiles, reveal) {
     });
   }
   const shelf = gallery.querySelector('.flight-shelf');
+  const input = gallery.querySelector('[data-flight-search]');
+  const clear = gallery.querySelector('[data-clear-search]');
+  const empty = gallery.querySelector('.flight-empty');
+  const count = gallery.querySelector('.flight-count');
+  const all = tiles.slice();
+  const scope = window.AstroAccounts?.scope() || 'guest';
+  const route = location.hash;
+  function applyQuery(restore) {
+    const words = normalizeSearch(input.value).split(' ').filter(Boolean);
+    const matches = words.length ? all.filter(tile => words.every(word => tile.dataset.search.includes(word))) : all;
+    // The preview, the keyboard and the pager must all index the same list.
+    if (tiles[selected]) delete tiles[selected].dataset.featured;
+    selected = -1;
+    tiles.splice(0, tiles.length, ...matches);
+    shelf.replaceChildren(...matches);
+    clear.hidden = !input.value;
+    empty.hidden = !!matches.length;
+    count.textContent = matches.length === 1 ? 'משחק אחד' : matches.length+' משחקים';
+    const state = {...history.state};
+    if (!restore) {
+      delete state.academyDeck;
+      announcement.textContent = matches.length ? count.textContent : 'לא מצאנו משחק מתאים';
+    }
+    if (input.value) state.academySearch={scope,route,query:input.value};
+    else delete state.academySearch;
+    history.replaceState(state,'');
+    onFilter(restore);
+  }
+  function reset() {
+    input.value = '';
+    applyQuery(false);
+    input.focus({preventScroll:true});
+  }
+  const saved = nextSearch || history.state?.academySearch;
+  nextSearch = undefined;
+  if (saved?.scope === scope && saved.route === route && typeof saved.query === 'string') input.value=saved.query;
+  applyQuery(true);
+  input.addEventListener('input', () => applyQuery(false));
+  input.addEventListener('keydown',event => {
+    if (event.isComposing) return;
+    if (event.key === 'Escape' && input.value) {
+      event.preventDefault();
+      reset();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (tiles.length) reveal(0,true);
+      (tiles[0] || empty.querySelector('a')).focus({preventScroll:true});
+    }
+  });
+  clear.addEventListener('click',reset);
+  gallery.querySelector('[data-reset-search]').addEventListener('click', event => {
+    if (route === '#games') {
+      event.preventDefault();
+      reset();
+    }
+  });
+  // Carry the text only on explicit filter changes. Browser Back restores
+  // each entry's own text and page; opening Search from home starts afresh.
+  function carry(hash) {
+    if (hash !== route) nextSearch = {route:hash,scope,query:input.value};
+  }
+  gallery.querySelector('[data-library-area]').addEventListener('change', e => {
+    const hash=e.target.selectedOptions[0].dataset.href;
+    carry(hash);
+    location.hash=hash;
+  });
+  gallery.addEventListener('click',event => {
+    const link = event.target.closest('[data-flight-subject],.browse-modes a');
+    if (link && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) carry(link.hash);
+  });
   shelf.addEventListener('pointerover',event => {
     if (event.pointerType === 'touch' || !matchMedia('(any-hover:hover)').matches) return;
     const tile = event.target.closest('.flight-tile');

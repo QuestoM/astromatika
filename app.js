@@ -1,5 +1,6 @@
 import { watchPostcards, resultPostcard, openPostcard } from './passport-cue.js';
 import './viewport.js';
+import { mapSelection, rememberReading } from './game-map.js';
 import './middot-context.js';
 import { areas, tracks, catalogRoute } from './catalog.js';
 import { load, save, hasStorage } from './storage.js';
@@ -98,7 +99,7 @@ async function render() {
   main.classList.toggle('sc-main', track?.style === 'science');
   document.body.classList.toggle('playing', !!track);
   const atlasRoute = id === 'log' && hash.split('/')[1] === 'atlas';
-  const title = atlasRoute ? 'אטלס המסעות שלי' : track?.title || area?.node.title || (id === 'passport' ? 'דרכון התגליות' : id === 'log' ? 'יומן הטיסה' : id === 'games' ? 'כל המשחקים' : 'מפת האקדמיה');
+  const title = atlasRoute ? 'אטלס המסעות שלי' : track?.title || area?.node.title || (id === 'passport' ? 'דרכון התגליות' : id === 'log' ? 'יומן הטיסה' : id === 'games' ? 'חיפוש משחק' : 'מפת האקדמיה');
   document.title = 'משחוק · ' + title;
   const headerContext = area ? hash.split('/')[1] : id;
   const lastTrack = load(lastKey).track;
@@ -116,8 +117,9 @@ async function render() {
     : null;
   document.querySelector('academy-header').setContext(headerContext, resume);
   const areaId = area?.area.id || track?.area || (['morse','typing'].includes(id) ? 'skills' : null);
-  const entranceVoice = resume ? 'home' : 'workbench-home';
-  const lobbyVoices = {home:entranceVoice, map:entranceVoice, content:entranceVoice, games:'flight-catalogue'};
+  const map = ['home', 'map', 'content'].includes(id) ? mapSelection(hash.split('/').slice(1,3)) : null;
+  const entranceVoice = map?.game.resumeHref ? 'home-resume' : 'home';
+  const lobbyVoices = {home:entranceVoice, map:entranceVoice, content:entranceVoice, games:'find-game'};
   const guideId = atlasRoute ? 'flight-orbital-atlas' : areaId ? 'area-' + areaId : lobbyVoices[id] || id;
   const voice = window.AstroVoice;
   const guide = window.AstroVoiceLines?.[guideId];
@@ -134,6 +136,7 @@ async function render() {
     main.innerHTML = '<div class="st-loading" role="status">מחכות לחיבור כדי לטעון את המשחק השמור בחשבון…</div>';
     return;
   }
+  if (reading || track) rememberReading(hash);
   if (track) {
     if (!(id === 'knowledge' && hash.split('/')[1] === 'middot')) save(lastKey, { track: id });
     main.innerHTML = gamePath(id);
@@ -218,7 +221,7 @@ async function render() {
   else if (id === 'passport') main.innerHTML = passportView(hash.split('/').slice(1));
   else if (id === 'games') main.innerHTML = library(...hash.split('/').slice(1,3));
   else if (area) main.innerHTML = areaView(area);
-  else if (['home', 'map', 'content'].includes(id)) main.innerHTML = home();
+  else if (map) main.innerHTML = home(map);
   else
     main.innerHTML =
       '<div class="st-empty"><h1>הכתובת הזאת לא נמצאה במפה</h1><a href="#home">בחזרה למפת האקדמיה</a></div>';
@@ -233,7 +236,7 @@ async function render() {
       voice.setNarration({ id: passportId, speaker: window.AstroVoiceLines?.[passportId]?.speaker || speaker,
         text: main.querySelector('.pp-letter')?.innerText, guideId: 'passport' });
     }
-    dispose = fitDeck(main);
+    dispose = fitDeck(main,map);
     const crewSlot = main.querySelector('[data-area-host]');
     if (crewSlot) globalThis.AstroCrew.show(crewSlot, crewSlot.dataset.areaHost, crewSlot.hasAttribute('data-passport-crew') ? 'complete' : 'welcome', hash);
   }
@@ -249,14 +252,13 @@ document.addEventListener('click', (e) => {
     sectionFocus(main);
     return;
   }
+  if (a?.dataset.track==='math' && !e.ctrlKey && !e.metaKey) rememberReading('math');
   if (a?.dataset.track && !/^#knowledge\/middot(?:\/|$)/.test(a.hash) && window.AstroAccounts?.readyToPlay() && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey))
     save(lastKey, { track: a.dataset.track });
   if (e.target.closest('[data-retry]')) location.reload();
 });
 main.addEventListener('change', (event) => {
   if (event.target.matches('[data-star-destination]')) location.hash = event.target.value;
-  if (event.target.matches('[data-library-area]'))
-    location.hash = event.target.selectedOptions[0].dataset.href;
 });
 window.addEventListener('academy-access-changed', render);
 window.addEventListener('hashchange', render);

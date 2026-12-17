@@ -1,5 +1,7 @@
+import { checkMarket } from './market-play.mjs';
+import { checkRover } from './rover-play.mjs';
 import { checkComics } from './comic-play.mjs';
-import { checkHomeFeature, checkLearningDesk } from './home-feature-play.mjs';
+import { checkHomeFeature, checkGameDirectory } from './home-feature-play.mjs';
 import { checkFlightDesign } from './flight-design-play.mjs';
 import { checkConceptHelp } from './science-concepts-play.mjs';
 import { checkTimesRoom } from './times-play.mjs';
@@ -72,7 +74,7 @@ try {
     [568, 320],
   ];
   const routes = [
-    ['#home', '.st-grid'],
+    ['#home', '.st-home-view'],
     ['#games', '[data-library-area]'],
     ['#comics', '.cb-library'],
     ['#comics/nitza/1', '.cb-reader'],
@@ -218,18 +220,20 @@ try {
       );
       if (path === '#home') {
         if (width === viewports[0][0]) await checkHomeFeature(page, false);
-        const shown = new Set();
-        for (let i = 0; i < 12; i++) {
-          for (const href of await page
-            .locator('.st-card:visible')
-            .evaluateAll((els) => els.map((e) => e.getAttribute('href'))))
-            shown.add(href);
-          const next = page.locator('[data-turn="1"]');
-          if (!(await next.isVisible()) || (await next.getAttribute('aria-disabled')) === 'true') break;
-          await next.click();
+        const compact = await page.locator('[data-show-topics]').isVisible();
+        if (compact) await page.locator('[data-show-topics]').click();
+        const groups = page.locator('[data-home-world]:visible');
+        assert.deepEqual(await groups.evaluateAll(nodes=>nodes.map(b=>b.dataset.homeWorld)),
+          ['math','thinking','classroom','skills','english','physics','astronomy','body','knowledge']);
+        for(const b of await groups.all()) {
+          assert.ok(await b.evaluate(el=>{
+            const text=el.querySelector('span:last-of-type').getBoundingClientRect(), box=el.getBoundingClientRect();
+            return text.width>0 && text.bottom<=box.bottom+1 && text.top>=box.top-1 && text.left>=box.left-1 && text.right<=box.right+1;
+          }), 'Subject name visible '+await b.innerText());
         }
-        assert.equal(shown.size, await page.locator('.st-card').count());
-        assert.ok(shown.has('#area/thinking'));
+        if(compact) await page.keyboard.press('Escape');
+        assert.equal(await page.locator('.home-stage .st-jump:visible').count(),1);
+        assert.equal(await page.locator('.learning-desk,.st-map-links').count(),0);
       }
     }
     console.log('Verified single-screen routes at ' + width + ' × ' + height);
@@ -249,10 +253,13 @@ try {
     await page.goto(base + alias);
     await page.waitForURL((url) => url.pathname.endsWith('/math.html'));
   }
-  await checkLearningDesk(browser,base);
+  await checkGameDirectory(browser,base);
   await checkFlightDesign(browser,base);
   await checkConceptHelp(browser, base);
   if (!process.env.ACADEMY_URL) {
+    await checkMarket(browser,base);
+    const pilot = await newSignedInPage(browser,base,{viewport:{width:390,height:844},hasTouch:true});
+    try { await checkRover(pilot,base); } finally { await pilot.close(); }
     await checkComics(browser, base);
     await checkPassportArt(browser,base);
   }

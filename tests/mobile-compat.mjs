@@ -1,3 +1,4 @@
+import { subjects } from '../game-directory.js';
 import { checkHomeFeature } from './home-feature-play.mjs';
 import { checkMind } from './mind-play.mjs';
 import { checkBody } from './body-play.mjs';
@@ -159,53 +160,56 @@ async function openHelp(page, label) {
 async function inspectHome(page, base) {
   await page.goto(base + '#home');
   await page.waitForFunction(() => window.AstroAccounts?.readyToPlay(), undefined, {timeout:30_000});
-  await page.locator('.st-grid').waitFor();
+  await page.locator('[data-show-topics]').waitFor();
   await afterLayout(page);
-  const primary = page.locator('.st-home-view .st-hero .st-jump');
+  const primary = page.locator('.st-home-view .home-stage .st-jump');
   assert.equal(await primary.count(), 1, 'one starting suggestion');
-  const worlds = ['#area/skills', '#physics', '#astronomy', '#body', '#area/thinking', '#area/classroom', '#area/english'];
-  assert.equal(await page.locator('.st-home-view .st-card:visible').count(), worlds.length, 'all worlds visible together');
+  assert.equal(await page.locator('.learning-desk').count(), 0, 'no separate game desk');
   if (!await page.evaluate(() => window.AstroAccounts.load('astromatika.station.v1').track))
-    assert.equal(await primary.getAttribute('href'), './math.html?world=0');
+    assert.equal(await primary.getAttribute('href'), '#market');
   await checkHomeFeature(page, true);
-  await tap(page, '.st-map-links > [popovertarget]');
-  assert.deepEqual(await page.locator('#st-more-routes a:visible').evaluateAll(links => links.map(link => link.getAttribute('href'))),
-    ['#games', '#passport', './math.html?mode=daily']);
-  await tap(page, '#st-more-routes [popovertargetaction="hide"]');
-  const seen = new Set();
-  for (let i = 0; i < 20; i++) {
-    await fits(page, 'area map ' + i);
-    for (const href of await page
-      .locator('.st-card:visible')
-      .evaluateAll((es) => es.map((e) => e.getAttribute('href'))))
-      seen.add(href);
-    const next = page.locator('[data-turn="1"]:visible').first();
-    if (!(await next.isVisible()) || (await next.getAttribute('aria-disabled')) === 'true') break;
-    await next.tap();
+  await page.locator('academy-header [data-nav=games][href="#games"]').waitFor();
+  await page.locator('.gm-stars[href="#log/stars"]:visible').waitFor();
+  await tap(page, '[data-show-topics]');
+  await fits(page, 'topic chooser', 'dialog.gm-dialog[open]');
+  assert.deepEqual(await page.locator('.home-worlds button:visible')
+    .evaluateAll(buttons => buttons.map(b => b.dataset.homeWorld)), subjects.map(t => t.id));
+  await tap(page, '[data-hide-topics]');
+  async function chooseTopic(id) {
+    await tap(page, '[data-show-topics]');
+    await tap(page, 'dialog[open] [data-home-world="' + id + '"]');
+    await page.locator('.st-home-view[data-feature="' + id + '"] [data-show-topics][aria-expanded="false"]').waitFor();
   }
-  for (const area of worlds)
-    assert.ok(seen.has(area), area + ' missing from map');
-  const visibleAreas = () => page.locator('.st-card:visible').evaluateAll(cards => cards.map(card => card.getAttribute('href')));
-  const lastPage = await visibleAreas();
+  for (const {id, keys} of subjects) {
+    await chooseTopic(id);
+    await fits(page, id + ' on the game map');
+    assert.deepEqual(await page.locator('.gm-games [data-game]:visible')
+      .evaluateAll(buttons => buttons.map(b => b.dataset.game)), keys.length > 1 ? keys : []);
+    if (id === 'math') {
+      await tap(page, '.gm-games [data-game="daily"]');
+      assert.equal(await primary.getAttribute('href'), './math.html?mode=daily');
+    }
+  }
+  await chooseTopic('skills');
+  await tap(page, '.gm-games [data-game="typing"]');
+  const typingLaunch = page.locator('.st-home-view[data-feature="skills"][data-choice="typing"] .st-jump[href="#typing"]');
+  await typingLaunch.waitFor();
   await page.reload();
-  await page.locator('.st-grid').waitFor();
-  assert.deepEqual(await visibleAreas(), lastPage, 'refresh returns to the last page visited on the map');
-  await (await findOnPages(page, '.st-card[href="#area/skills"]', '[data-turn="-1"]')).tap();
-  await page.locator('.st-card[href="#typing"]').waitFor({ state: 'attached' });
-  await (await findOnPages(page, '.st-card[href="#typing"]', '[data-turn="1"]')).tap();
+  await typingLaunch.waitFor();
+  await typingLaunch.tap();
   await page.locator('[data-ty="practice"]').waitFor();
   await page.goBack();
-  await page.locator('.st-grid').waitFor();
-  assert.equal(new URL(page.url()).hash, '#area/skills');
-  for (const area of ['classroom', 'english']) {
+  await typingLaunch.waitFor();
+  assert.equal(new URL(page.url()).hash, '#home');
+  for (const area of ['skills', 'classroom', 'english']) {
     await page.goto(base + '#area/' + area);
     await page.locator('.st-grid').waitFor();
     await fits(page, area + ' map');
   }
   await page.goto(base + '#home');
-  await page.locator('.st-home-view .st-hero .st-jump[href="#typing"]').waitFor();
+  await typingLaunch.waitFor();
   await page.goto(base + '#log');
-  await page.locator('.st-grid').waitFor();
+  await page.locator('.st-journal-links [href="#passport"]').waitFor();
   await fits(page, 'flight journal');
 }
 async function typing(page, base, portrait, landscape) {

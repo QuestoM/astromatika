@@ -22,7 +22,7 @@ export const collections = {
   skills: {
     covers: {resume: 'passport/skills-resume.webp', explore: 'passport/skills-explore.webp'},
     guide: 'רוני',
-    goals: ['סיימי את יסודות המורס, תחנת מורס או תרגול הקלדה.', 'תרגלי בשלוש תחנות שונות במורס ובהקלדה. אימון היסודות נספר גם הוא.'],
+    goals: ['סיימי תחנה במורס או בהקלדה, או הרוויחי כוכב עם הרובוט של רוני.', 'סיימי שלוש תחנות שונות במורס, בהקלדה או בתכנות הרובוט. גם אימון היסודות במורס נחשב.'],
     cards: [
       { title: 'האור שמדבר', art: 'radio.webp', prompt: 'רוני רחוקה מכדי לשמוע אותך. איך תשלחי לחברה הבחנה בין נקודה לקו בלי להשמיע קול?',
         discovery: 'אפשר לפתוח כף יד לרגע בשביל נקודה ולהשאיר אותה פתוחה זמן ארוך פי שלושה בשביל קו. קבעו קצב, החליפו תפקידים ונסו לפענח זו את זו.', link: '#morse', action: 'לשדר בתחנת הקשר' },
@@ -67,7 +67,7 @@ export const collections = {
   classroom: {
     covers: {resume: 'passport/classroom-resume.webp', explore: 'passport/classroom-explore.webp'},
     guide: 'לומה',
-    goals: ['השלימי סיבוב בשעון השיגור או בסדנת המדידות.', 'השלימי שלושה סיבובים במשחקי הכיתה.'],
+    goals: ['סיימי סיבוב בשעון או במדידות, או הרוויחי כוכב בשוק השכונה.', 'אספי שלוש הצלחות. כל סיבוב בשעון או במדידות וכל כוכב חדש בשוק נחשבים.'],
     cards: [
       { title: 'חמש דקות לשיגור', art: 'bridge.webp', prompt: 'השעה תשע וחמישים וחמש. השיגור בשעה עשר ועשר. איזה פרק זמן נכנס ביניהם?',
         discovery: 'חמש דקות עד השעה העגולה ועוד עשר דקות עד השיגור. בסך הכול רבע שעה. ציירי שעון וכווני עליו שעת שיגור משלך.', link: '#class-clock', action: 'לתכנן שיגור' },
@@ -110,7 +110,7 @@ export function passportProgress(area, read) {
   if (area === 'skills') {
     const m = read(tracks.morse.storage), t = read(tracks.typing.storage);
     const typed = [t.practiced, t.passed].filter(Array.isArray).flat();
-    return Number(m.foundation?.completed === true) + countStages(m.completed, 6) +
+    return tracks.rover.summary(read(tracks.rover.storage)).done + Number(m.foundation?.completed === true) + countStages(m.completed, 6) +
       Math.max(countStages(typed, 8), Math.min(8, natural(t.completed)));
   }
   const r = read(tracks.analogies.storage);
@@ -123,6 +123,7 @@ export function passportProgress(area, read) {
     const atlas = read(tracks['english-vocabulary'].storage) || {};
     return rounds + Math.max(natural(atlas.stats?.rounds), Number(!!atlas.last));
   }
+  if (area === 'classroom') return rounds + tracks.market.summary(read(tracks.market.storage)).done;
   if (area !== 'thinking') return rounds;
   const math = read(tracks.math.storage);
   const road = read(fiveKey);

@@ -2,6 +2,7 @@
 (() => {
   const drawings = {
     map: '<circle cx="12" cy="12" r="6.6"/><ellipse cx="12" cy="12" rx="10.8" ry="3.7" transform="rotate(-30 12 12)"/>',
+    search: '<circle cx="10" cy="10" r="6.6"/><path d="m15 15 6 6"/>',
     games: '<path d="M8.3 6.5h7.4c2.6 0 3.7 2.2 4.4 5l1 4.8c.4 2-1.7 3.5-3.2 2.1l-3-2.9H9.1l-3 2.9c-1.5 1.4-3.6-.1-3.2-2.1l1-4.8c.7-2.8 1.8-5 4.4-5Z"/><path d="M8.2 9.3v4.2m-2.1-2.1h4.2"/><circle cx="15.4" cy="11.7" r=".65"/><circle cx="17.4" cy="9.8" r=".65"/>',
     log: '<path d="M5 4h13.5v16H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1ZM4 17h14M8 4v13M11 8h4"/>',
     down: '<path d="m6 9 6 6 6-6"/>',
@@ -31,8 +32,8 @@
         '<span class="ac-wide">מפת האקדמיה</span><span class="ac-short">מפה</span></a>' +
         '<a href="' +
         local +
-        '#games" data-nav="games" aria-label="ספריית המשחקים">' +
-        icon('games') + '<span class="ac-wide">המשחקים</span><span class="ac-short">משחקים</span></a>' +
+        '#games" data-nav="games" aria-label="חיפוש משחק">' +
+        icon('search') + '<span class="ac-wide">חיפוש משחק</span><span class="ac-short">חיפוש</span></a>' +
         '<a href="' + local +
         '#log" data-nav="log" aria-label="יומן הטיסה">' +
         icon('log') +
@@ -188,8 +189,8 @@
         if (anchor.dataset.nav === context) anchor.setAttribute('aria-current', 'page');
         else anchor.removeAttribute('aria-current');
       }
-      const daily = link('האתגר היומי במתמטיקה', './math.html?mode=daily', 'math');
-      const skills = link('מפת מעבדת המיומנויות', this.local + '#area/skills');
+      const journal = link('יומן הטיסה',this.local+'#log');
+      const skills = link('מפת תכנות ותקשורת', this.local + '#area/skills');
       const morse = link('תחנת הקשר · מורס', this.local + '#morse', 'morse');
       const typing = link('תא הטייס · הקלדה', this.local + '#typing', 'typing');
       let title = 'כלי האקדמיה',
@@ -197,20 +198,23 @@
       if (context === 'math') {
         title = 'כלי המתמטיקה';
         actions = [
-          link('מפת אתגרי החשיבה', './#area/thinking'),
+          link('משחקי מתמטיקה', './#home/math/math'),
           button('האתגר היומי במתמטיקה', 'daily'),
           button('ההישגים שלי', 'badges'),
           button('סימולציה', 'exam'),
           button('יומן המתמטיקה', 'math-pilot'),
         ];
-      } else if (['thinking', 'analogies', 'context', 'quant', 'expedition'].includes(context)) {
+      } else if (['thinking', 'analogies', 'context', 'logic', 'mind', 'expedition'].includes(context)) {
         title = 'כלי החקר של קפלר';
         actions = [
-          link('מפת אתגרי החשיבה', this.local + '#area/thinking'),
+          link('חידות והיגיון', this.local + '#home/thinking'),
           link('יומן הטיסה', this.local + '#log'),
         ];
         if (context !== 'expedition')
           actions.unshift(link('מסע משולב · 20 חידות', this.local + '#expedition', 'expedition'));
+      } else if (['five','times','quant'].includes(context)) {
+        title = 'כלי המתמטיקה';
+        actions = [link('משחקי מתמטיקה',this.local+'#home/math/'+context),journal];
       } else if (context === 'physics' || context === 'astronomy') {
         title = context === 'physics' ? 'כלי המעבדה' : 'כלי המצפה';
         actions = [link('יומן הטיסה', this.local + '#log')];
@@ -222,14 +226,14 @@
           link('קומיקס מדבר באיטלקית', this.local + '#dialogue/it'),
           link('יומן הטיסה', this.local + '#log'),
         ];
-      } else if (context === 'classroom' || context.startsWith('class-')) {
-        title = 'כלי הכיתה של לומה';
-        actions = [link('מפת הכיתה', this.local + '#area/classroom'), link('יומן הטיסה', this.local + '#log')];
+      } else if (context === 'classroom' || context === 'market' || context.startsWith('class-')) {
+        title = 'הכלים של לומה';
+        actions = [link('חיי היום־יום', this.local + '#area/classroom'), link('יומן הטיסה', this.local + '#log')];
       } else if (context === 'skills') {
-        title = 'מעבדת המיומנויות';
-        actions = [morse, typing];
-      } else if (context === 'morse' || context === 'typing') {
-        title = context === 'morse' ? 'תחנת הקשר' : 'תא הטייס';
+        title = 'תכנות ותקשורת';
+        actions = [link('הרובוט של רוני',this.local+'#rover','rover'),morse,typing];
+      } else if (context === 'rover' || context === 'morse' || context === 'typing') {
+        title = context==='rover'?'הרובוט של רוני':context === 'morse' ? 'תחנת הקשר' : 'תא הטייס';
         actions = [link('ההתקדמות שלי', this.local + '#log'), skills];
       } else if (context === 'book') {
         title = 'ספר המותג';
@@ -241,7 +245,8 @@
           ),
         ];
       } else {
-        actions = [daily, skills];
+        actions = [link('דרכון התגליות',this.local+'#passport'), link('הכוכבים שלי',this.local+'#log/stars')];
+        if (!['home','log','passport','games'].includes(context)) actions.unshift(journal);
       }
       if (resume && ['home', 'log', 'skills'].includes(context)) {
         const rest = actions.filter((a) => a.href !== resume.href);

@@ -1,4 +1,5 @@
 import { cityStops } from './vocabulary-city.js';
+import { homeFeatureVoiceLines } from './home-worlds.js';
 import { club } from './mind-prompts.js';
 // The painted landmarks are keyed by curriculum route, never by an array index.
 // Percentages use the uncropped illustration as their coordinate system.
@@ -28,10 +29,12 @@ const landmarks = {
     'logic-clues': [22, 67, 'בלשי ההיגיון', 'מי הגיעה ראשונה? סדרי את העדויות ובדקי מה אפשר לדעת בוודאות.'],
   },
   skills: {
+    programming:[50,76,'הרובוט של רוני',homeFeatureVoiceLines.find(line=>line.id==='map-pin-skills-programming').text],
     'hebrew-morse': [76, 46, 'קוד מורס', 'צליל קצר, צליל ארוך. נסי לזהות את האות ששמעת ולשדר אותה בחזרה.'],
     'touch-typing': [25, 68, 'הקלדה עיוורת', 'הניחי אצבעות על המקלדת ותרגלי שורה קצרה. בסוף תוכלי להתאמן על המקשים שבלבלו אותך.'],
   },
   classroom: {
+    shopping:[50,23,'שוק השכונה',homeFeatureVoiceLines.find(line=>line.id==='map-pin-classroom-shopping').text],
     time: [76, 58, 'שעון וזמן', 'את חוזרת מחוג, וחברה צריכה לצאת. כמה דקות באמת נשארו לכן לשחק יחד?'],
     measurement: [23, 58, 'מידות ויחידות', 'יש ליטר מיץ וכוסות קטנות. לכמה חברות הוא יספיק? נסי למדוד ולחלק.'],
   },

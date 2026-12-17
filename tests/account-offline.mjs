@@ -43,6 +43,14 @@ const bodyTours = (page, id, actions = []) => page.evaluate(async ([id,actions])
   return {tours:AstroAccounts.load(bodyKey).tours,
     stars:academyStars(AstroAccounts.load).areas.find(a=>a.id==='body').stars};
 }, [id,actions]);
+const workshop = (page, id, actions=[], n=1) => page.evaluate(async ([id,actions,n]) => {
+  const {workshops,stageState,updateStage} = await import('./workshop-progress.js');
+  const {storage,resumeHref,summary} = workshops[id];
+  const api = {workshop:id, load:()=>AstroAccounts.load(storage), save:doc=>AstroAccounts.save(storage,doc)};
+  for (const [action,value] of actions) updateStage(api,n,action,stageState(api.load(),n).seed,value);
+  const raw=api.load();
+  return {stars:summary(raw).done,href:resumeHref(raw),draft:stageState(raw,n).draft};
+}, [id,actions,n]);
 const club = (page, actions = []) => page.evaluate(async actions => {
   const {levelState,updateLevel} = await import('./mind-progress.js');
   const {academyStars} = await import('./academy-stars.js');
@@ -124,6 +132,8 @@ try {
   const guided = await club(a,['enter','demo','correct','next']);
   assert.equal(guided.fold.hits,0,'copied examples earn no star');
   assert.equal(guided.fold.seed,2);
+  for (const id of ['market','rover'])
+    assert.equal((await workshop(a,id,[['correct',0],['next']])).stars,0);
   assert.deepEqual(await dialogue(b, 'it', 'midnight'), {page: 5, seen: [5], saved: []});
   assert.deepEqual(await dialogue(b, 'en', 'radio'), {page: 48, seen: [48], saved: [48]});
   await b.goto(fixture.base + '/math.html');
@@ -168,6 +178,8 @@ try {
   await dialogue(a, 'it', 'midnight');
   await a.context().setOffline(true);
   assert.equal((await club(a,['correct'])).fold.hits,1);
+  for (const id of ['market','rover']) await workshop(a,id,[['correct',10]]);
+  await workshop(a,'rover',[['edit',[3,0,1,0]]],12);
   assert.equal((await bodyTours(a,'itch',['check','retry','correct'])).stars,1);
   await bodyTours(a,'blink',['enter','step1']);
   await bodyTours(a,'dry',['enter','step1','step2','check','correct']);
@@ -187,6 +199,9 @@ try {
   // Both devices worked on seed 2. Device A solved it independently.
   // B requested help but solved seed 3 independently after that.
   assert.equal((await club(b,['hint','correct','next','correct'])).fold.hits,1);
+  for (const id of ['market','rover'])
+    assert.equal((await workshop(b,id,[['hint'],['correct',10],['next'],['correct',11]])).stars,0);
+  await workshop(b,'market',[['edit',[0,1,2,1]]],4);
   assert.equal((await bodyTours(b,'itch',['check','correct'])).stars,1);
   await bodyTours(b,'cut',['enter','step1','step2','check','correct']);
   await bodyTours(b,'freeze',['enter','step1','step2']);
@@ -221,6 +236,8 @@ try {
     assert.equal(joined.fold.hits,2);
     assert.equal(joined.fold.seed,3);
     assert.equal(joined.fold.solved,true);
+    assert.deepEqual(await workshop(page,'market',[],4),{stars:1,href:'#market/4',draft:[0,1,2,1]});
+    assert.deepEqual(await workshop(page,'rover',[],12),{stars:1,href:'#rover/12',draft:[3,0,1,0]});
     assert.deepEqual(await bodyTours(page),{stars:3,tours:{itch:4,blink:1,cut:4,dry:4,freeze:2}},
       'old and new tours keep their progress across devices and a shared discovery counts once');
     assert.deepEqual(await dialogue(page, 'it', 'midnight'), {page: 2, seen: [2, 5, 18], saved: [2, 18]});

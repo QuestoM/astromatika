@@ -47,7 +47,7 @@ test('validated old game achievements count retroactively in every play domain a
     secrets:{found:['folded-fox','folded-fox','fake']}, station:{track:'typing'}
   };
   assert.deepEqual(groupScores(scores(docs)), {
-    knowledge:0, feelings:0, mind:0, body:0, five:0, times:0, progress:9, typing:9, morse:11, astronomy:1, physics:4, research:11, vocabulary:2, secrets:2
+    knowledge:0, feelings:0, mind:0, body:0, rover:0, market:0, five:0, times:0, progress:9, typing:9, morse:11, astronomy:1, physics:4, research:11, vocabulary:2, secrets:2
   });
   assert.equal(scores({progress:{xp:40,missions:3}}).stars, 1);
   assert.equal(scores({progress:{dailyDate:'2024-02-29'}}).stars, 3);

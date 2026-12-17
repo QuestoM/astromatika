@@ -1,3 +1,4 @@
+import { workshops } from './workshop-progress.js';
 import { practiceMastered } from './practice-memory.js';
 // Academy stars use durable learning milestones. Replaying a flight or syncing a
 // second device changes the total only when a new, distinct achievement is proved.
@@ -135,6 +136,14 @@ function mindGroup(doc) {
     rule('שלב שבו פתרת שתי חידות שונות בניסיון הראשון בלי רמז', 1, done)
   ], goal:done < mindTotal && goal('בחרי שלב בלי כוכב ופתרי בו שתי חידות שונות בלי רמז.', mindResume(doc))};
 }
+function workshopGroup(track,activity) {
+  return doc => {
+    const {done} = track.summary(doc);
+    return {title:track.title, href:track.href, rules:[
+      rule('שלב עם שתי משימות שונות שפתרת בעצמך בלי רמז', 1, done)
+    ], goal:done < track.total && goal(activity,track.resumeHref(doc))};
+  };
+}
 function bodyGroup(doc) {
   const {done} = bodySummary(doc);
   return {title:'מסע בגוף האדם', href:'#body', rules:[
@@ -166,6 +175,8 @@ function secretGroup(s) {
 // Reading the station remembers where to suggest an activity; navigation itself earns nothing.
 const groups = {
   knowledge: knowledgeGroup, feelings: feelingsGroup, progress: mathGroup, five: fiveGroup, times: timesGroup, research: researchGroup,
+  rover: workshopGroup(workshops.rover, 'תכנתי את הרובוט בשני מסלולים שונים באותו שלב בלי רמז.'),
+  market: workshopGroup(workshops.market, 'השלימי שתי קניות שונות באותו שלב בלי רמז.'),
   mind: mindGroup, body: bodyGroup, physics: s => scienceGroup(s, 'physics'), astronomy: s => scienceGroup(s, 'astronomy'),
   morse: morseGroup, typing: typingGroup, vocabulary: vocabularyGroup, secrets: secretGroup,
 };

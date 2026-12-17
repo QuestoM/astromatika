@@ -66,10 +66,15 @@ export async function checkResearch(browser, base) {
         assert.equal(await p.locator('.rq-choice bdi[lang="en"][dir="ltr"]').count(), 4);
       }
     }
-    await p.goto(base + '#home');
-    await p.locator('.st-card[href="#area/thinking"]').click();
-    await p.locator('.st-card[href="#area/thinking/verbal"]').click();
-    await p.locator('.st-card[href="#analogies"]').click();
+    async function launchThinking(game) {
+      await p.goto(base + '#home');
+      await p.locator('[data-home-world="thinking"]').click();
+      const choice = p.locator('.gm-games [data-game="' + game + '"]');
+      await choice.click();
+      assert.equal(await choice.getAttribute('aria-pressed'), 'true');
+      await p.locator('.home-stage .st-jump[href="#' + game + '"]').click();
+    }
+    await launchThinking('analogies');
     await act('start').click();
     await p.locator('.rq-play').waitFor();
     const initial = (await read()).runs.analogies.current;
@@ -104,8 +109,11 @@ export async function checkResearch(browser, base) {
     const encountered = new Set();
     let firstRound;
     for (let round = 0; round < 2; round++) {
-      await p.goto(base + '#area/thinking');
-      await p.locator('.ja-pin[href="#expedition"]').click();
+      if (round === 0) await launchThinking('expedition');
+      else {
+        await p.goto(base + '#area/thinking');
+        await p.locator('.ja-pin[href="#expedition"]').click();
+      }
       await act('start').click();
       for (let turn = 0; turn < 20; turn++) {
         await p.waitForFunction(
