@@ -320,10 +320,16 @@ async function morse(page, base, portrait, landscape, chromiumTouch) {
   assert.ok(await page.locator('academy-header .ac-trigger').isVisible(), 'navigation restored after Morse keyboard');
   await page.setViewportSize(portrait);
 }
-async function research(page, base, portrait, landscape) {
-  for (const [index, mode] of ['analogies', 'context', 'quant', 'expedition'].entries()) {
+async function research(page, base, portrait, landscape, rounds = ['analogies/measure','context','quant','expedition']) {
+  for (const [index, route] of rounds.entries()) {
+    const [mode, family] = route.split('/');
     await page.goto(base + '#' + mode);
-    await tap(page, '[data-rq="start"]');
+    // Mixed rounds can open on either format. Pick the actual lesson whose
+    // layout we are testing, keeping the random item and choice order.
+    if (family) {
+      await tap(page, '[data-rq="topics"]');
+      await tap(page, '[data-rq="start"][data-route="'+route+'"]');
+    } else await tap(page, '[data-rq="start"]');
     await page.locator('.rq-play').waitFor();
     await page.setViewportSize(index % 2 ? landscape : portrait);
     await fits(page, mode + ' prompt');
@@ -343,7 +349,10 @@ async function research(page, base, portrait, landscape) {
       await tap(page, '[data-rq="choices-next"]');
     }
     assert.equal(seen.size, 4, mode + ' must expose all four choices');
-    if (mode === 'analogies') {
+    if (family === 'missing') {
+      assert.equal(await page.locator('.rq-choice-pair').count(), 0);
+      assert.equal(await page.locator('.rq-play').getAttribute('data-instruction'), 'בחרי השלמה ששומרת על הקשר');
+    } else if (mode === 'analogies') {
       const direction = await page
         .locator('.rq-choice-pair:visible')
         .first()
@@ -566,6 +575,12 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
       typing: () => typing(page, base, portrait, landscape),
       morse: () => morse(page, base, portrait, landscape, engine === chromium),
       research: () => research(page, base, portrait, landscape),
+      ...(process.env.ACADEMY_URL ? {} : {missingWord: async () => {
+        const fresh = await newSignedInPage(browser,base,{...descriptor,viewport:portrait,screen:portrait,locale:'he-IL',reducedMotion:'reduce'});
+        fresh.on('pageerror',e=>errors.push(e.message));
+        try { await research(fresh,base,portrait,landscape,['analogies/missing']); }
+        finally { await fresh.close(); }
+      }}),
       vocabulary: () => checkVocabulary(browser, base, descriptor),
       firstReading: () => checkPhoneObservation(browser, base, descriptor),
       conceptHelp: () => checkConceptHelp(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
