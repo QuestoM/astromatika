@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import {newSignedInPage} from './signed-in-fixture.mjs';
+import {orderFor} from '../market-model.js';
+import {stageState,workshops} from '../workshop-progress.js';
+
+export async function checkMarket(browser,base) {
+  const p=await newSignedInPage(browser,base,{viewport:{width:320,height:480},hasTouch:true,reducedMotion:'reduce'});
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  const state=async n=>stageState(await p.evaluate(key=>AstroAccounts.load(key),workshops.market.storage),n);
+  const hit=selector=>p.locator(selector).tap();
+  const add=id=>hit('[data-add="'+id+'"]');
+  const action=key=>hit('[data-mk="'+key+'"]');
+  const round=phase=>p.locator('.mk-game[data-state="'+phase+'"]').waitFor();
+  const fits=async()=>assert.deepEqual(await p.evaluate(async()=>{
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    const fail=[];
+    if(document.documentElement.scrollHeight>innerHeight || document.documentElement.scrollWidth>innerWidth) fail.push('document');
+    for(const node of document.querySelectorAll('.mk :is(button,a,.mk-order h2,.mk-note p,.mk-note bdi,.mk-totals)')){
+      const {left,right,top,bottom,width,height}=node.getBoundingClientRect();
+      if(left<-.5 || top<-.5 || right>innerWidth+.5 || bottom>innerHeight+.5 || !width || !height)fail.push(node.innerText);
+      if(node.matches('button:enabled,a') && !node.contains(document.elementFromPoint(left+width/2,top+height/2)))fail.push(node.outerHTML.slice(0,80));
+    }
+    return fail;
+  }),[]);
+  const solve=async(n,seed)=>{
+    for(const id of orderFor(n,seed).answers[0])await add(id);
+    await action('check');
+    await round('win');
+    await fits();
+  };
+  try {
+    await p.goto(base+'#market');
+    await p.locator('.mk-map').waitFor();
+    assert.equal(await p.locator('.mk-step').count(),12);
+    await fits();
+    await hit('a.mk-go');
+    await round('demo');
+    await fits();
+    await action('start');
+    await round('guided');
+    await add(0);
+    await p.reload();
+    await round('guided');
+    assert.deepEqual((await state(1)).draft,[0]);
+    await hit('[data-take="0"]');
+    await solve(1,1);
+    assert.equal((await state(1)).hits,0);
+    await action('next');
+    await round('play');
+    await action('hint');
+    await round('guided');
+    await solve(1,2);
+    assert.equal((await state(1)).hits,0);
+    await action('next');
+    await add(0);
+    await action('check');
+    await round('retry');
+    await p.setViewportSize({width:480,height:320});
+    await fits();
+    await hit('[data-take="0"]');
+    await solve(1,3);
+    assert.equal((await state(1)).hits,0);
+    await action('next');
+    await solve(1,4);
+    assert.equal((await state(1)).hits,1);
+    await action('next');
+    await solve(1,5);
+    assert.equal((await state(1)).hits,2);
+    await p.reload();
+    await round('win');
+    assert.equal((await state(1)).hits,2);
+    await hit('a.mk-back');
+    await p.locator('.mk-map').waitFor();
+    await fits();
+    assert.equal(await p.locator('.mk-step').first().getAttribute('data-stars'),'2');
+    for(const n of [2,3,4,5,6,7,8,9,10,11,12]){
+      await hit('.mk-step[href="#market/'+n+'"]');
+      await round('demo');
+      await fits();
+      await p.setViewportSize({width:320,height:480});
+      await fits();
+      await action('start');
+      await round('guided');
+      await solve(n,1);
+      await action('next');
+      await round('play');
+      await p.setViewportSize({width:480,height:320});
+      await fits();
+      await solve(n,2);
+      assert.equal((await state(n)).hits,1);
+      await hit('a.mk-back');
+      await p.locator('.mk-map').waitFor();
+    }
+    assert.deepEqual(errors,[]);
+  } finally { await p.close(); }
+}

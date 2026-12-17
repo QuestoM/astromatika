@@ -1,4 +1,4 @@
-// Only the Azure account site's build calls this module. Spelling cues are
+// Only the Azure account site's build calls fitCloudAudio. Spelling cues are
 // stored in assets/english and share timing tables, so only visit assets/voices.
 import { execFile } from 'node:child_process';
 import { readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 const run = promisify(execFile);
 const byteLimit = 240_000_000;
 
-async function filesIn(directory) {
+export async function filesIn(directory) {
   const files = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);

@@ -54,7 +54,7 @@ export function mountMind(panel, api) {
     const target=info.find(x=>x.g.id===selected) || info.find(x=>x.g===recent) || info.find(x=>x.done<mindLevels) || info[0];
     const coords=key==='rules'? [[84,71],[71,31],[49,64],[25,30],[14,66]]:[[84,72],[74,32],[49,68],[27,30],[14,68]];
     panel.innerHTML=`<div class="mc-shell mc-map" data-region="${key}">
-      <header><a class="mc-back" href="#area/thinking" aria-label="חזרה לאתגרי חשיבה">${icon('right')}<span>אתגרי חשיבה</span></a>
+      <header><a class="mc-back" href="#home/thinking/mind" aria-label="חזרה לחידות והיגיון">${icon('right')}<span>חידות והיגיון</span></a>
         <h1>מועדון החידות</h1><nav aria-label="איים במועדון">${Object.keys(routes).map(k=>`<a href="#mind/map/${k}" ${k===key?'aria-current="page"':''}>${title(k)}</a>`).join('')}</nav>
         <small aria-label="${summary(raw).label}">★ ${summary(raw).done}</small>
       </header>

@@ -213,7 +213,11 @@ export async function checkKnowledge(browser, base, device = {}) {
   const caseInference = longest(cases, f => f.observation + f.inference + f.overreach);
   try {
     await page.goto(base + '#home');
-    await press(page.getByRole('link', { name: 'בית הסקרנות', exact: true }));
+    await page.locator('.st-home-view').waitFor();
+    const chooser = page.locator('[data-show-topics]');
+    if (await chooser.isVisible()) await press(chooser);
+    await press(page.locator('[data-home-world="knowledge"]'));
+    await press(page.locator('.home-stage .st-jump[href="#knowledge"]'));
     await stage('hub');
     await artwork('.kn-gate img,.kn-cover-art');
     const coverId=await room.locator('.kn-cover').getAttribute('data-cover-id');

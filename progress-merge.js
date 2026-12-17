@@ -1,3 +1,4 @@
+import { mergeWorkshop, workshops } from './workshop-progress.js';
 // Inputs are decoded JSON snapshots. The base is the last mutually acknowledged
 // snapshot, never just the last local read. This module has no storage or network side effects.
 import { progressObject as obj, progressKeys as keys, copyProgress as copy, progressSignature as signature } from './progress-snapshot.js';
@@ -14,7 +15,7 @@ import { bestCorrect } from './research-score.js';
 import { foundationPhases } from './morse-intro.js';
 import { lessonPhases } from './science-engine.js?v=5';
 
-const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times', 'comics', 'dialogue', 'mind', 'body'];
+const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times', 'comics', 'dialogue', 'mind', 'body', 'market', 'rover'];
 export const PROGRESS_KEYS = Object.freeze(domainNames.map((name) => 'astromatika.' + name + '.v1'));
 const list = (v) => (Array.isArray(v) ? v : []);
 const n = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
@@ -749,6 +750,7 @@ function mergeKey(key, base, local, remote, guest) {
     return mergeComicProgress(b, l, r);
   }
   if (domainNames[index] === 'dialogue') return mergeDialogueProgress(b, l, r);
+  if (Object.hasOwn(workshops,domainNames[index])) return mergeWorkshop(domainNames[index],b,l,r);
   if (domainNames[index] === 'mind') return mergeMind(b, l, r);
   if (domainNames[index] === 'body') return mergeBody(b, l, r);
   // Normalize compact time evidence even on the first one-sided legacy import.

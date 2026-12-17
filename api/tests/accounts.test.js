@@ -171,6 +171,27 @@ test('mind accepts bounded level evidence only for the signed-in learner',async(
   assert.deepEqual((await f.call('progress','GET',undefined,{session:other})).jsonBody.records,{});
 });
 
+test('baskets and rover programs are independent, strictly bounded and private', async()=>{
+  const f=fixture(), session=await f.account('Market player'), other=await f.account('Rover sibling');
+  const expected={};
+  for (const domain of ['market','rover']) {
+    const put=(base,value,options={session})=>f.call('progress/'+domain,'PUT',{base,value},options);
+    const draft=domain==='market'?[0,2,1]:[3,1,0,2];
+    const slot={draft,seed:4,at:10,assisted:false,solved:true,proofs:[[2,0],[4,1]]};
+    const value={slots:{12:slot}};
+    assert.equal((await put(null,value,{})).status,401);
+    assert.equal((await put(null,value,{session,expected:other.id})).status,409);
+    expected[domain]={rev:1,value};
+    assert.deepEqual((await put(null,value)).jsonBody,expected[domain]);
+    assert.equal((await put(null,value)).status,409);
+    for (const bad of [{draft:['text']},{draft:domain==='market'?[3]:[0]},{draft:Array(11).fill(1)},
+        {proofs:[[1,0]]},{proofs:[[2,1],[4,1]]},{proofs:[[4,0],[4,1]]},{assisted:true}])
+      assert.equal((await put(1,{slots:{12:{...slot,...bad}}})).status,400);
+  }
+  assert.deepEqual((await f.call('progress','GET',undefined,{session})).jsonBody.records,expected);
+  assert.deepEqual((await f.call('progress','GET',undefined,{session:other})).jsonBody.records,{});
+});
+
 test('body tours accept only lesson steps and a bounded bookmark scoped to the signed-in account', async()=>{
   const f=fixture(), session=await f.account('Body learner'), other=await f.account('Body sibling');
   const put=(base,value,options={session})=>f.call('progress/body','PUT',{base,value},options);

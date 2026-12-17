@@ -48,6 +48,9 @@ import { timesVoices } from '../times-voices.js';
 import { duoVoiceLines } from '../middot-duo-content.js';
 import { middotVoiceLines } from '../middot-cards.js';
 
+import { marketVoiceLines } from '../market-prompts.js';
+import { roverVoiceLines } from '../rover-prompts.js';
+import { directory } from '../game-directory.js';
 import { homeFeatureVoiceLines } from '../home-worlds.js';
 import { bodyLines } from '../body-prompts.js';
 import { cityPhrases } from '../vocabulary-city.js';
@@ -268,16 +271,13 @@ test('each field note, guided knowledge experiment and clock action has its own 
       assert.ok(lines['field-' + scene + '-' + part], scene + ' ' + part);
 });
 
-test('Kepler and the featured worlds use the scripts shown on the home map', () => {
-  const worlds = { thinking:'kepler', skills:'roni', physics:'nitza', astronomy:'lyra', classroom:'luma', english:'pip', body:'nitza' };
-  const expected = new Map([['home', 'kepler'], ['workbench-home', 'kepler'], ['workbench-games', 'kepler'], ...Object.entries(worlds).map(([world, speaker]) => ['home-feature-' + world, speaker])]);
-  assert.equal(homeFeatureVoiceLines.length, expected.size);
-  for (const guide of homeFeatureVoiceLines) {
-    assert.equal(guide.speaker, expected.get(guide.id), guide.id);
-    assertRecording(guide);
-    expected.delete(guide.id);
-  }
-  assert.equal(expected.size, 0);
+test('each game preview and action on the map has a cast recording', () => {
+  for(const cue of [...homeFeatureVoiceLines,...marketVoiceLines,...roverVoiceLines]) assertRecording(cue);
+  for(const group of directory(()=>({}))) for(const game of group.games)
+    assert.ok(lines[game.cue]?.src, game.id+' is missing '+game.cue);
+  assert.equal(lines['map-pin-classroom-shopping'].speaker,'luma');
+  assert.equal(lines['map-pin-skills-programming'].speaker,'roni');
+  for(const id of ['home','home-resume','find-game']) assert.equal(lines[id].speaker,'kepler');
 });
 
 test('the home, book and account guides introduce the current name using versioned speech', () => {

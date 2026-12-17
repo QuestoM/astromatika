@@ -187,7 +187,7 @@ export async function checkGuidedJourney(desktop, phone, base) {
   await checkIdentity(desktop, { metadata: true });
   await mute(desktop, false);
   const worlds = desktop.locator('.home-worlds [data-home-world]');
-  const physicsWorld = desktop.locator('[data-home-world="physics"][href="#physics"]');
+  const physicsWorld = desktop.locator('[data-home-world="physics"]');
   await desktop.locator('.home-worlds [data-home-world][aria-current="true"]').focus();
   for (let i = 0, count = await worlds.count(); i < count; i++) {
     if (await physicsWorld.evaluate(el => el === document.activeElement)) break;
@@ -195,6 +195,7 @@ export async function checkGuidedJourney(desktop, phone, base) {
   }
   assert.ok(await physicsWorld.evaluate(el => el === document.activeElement), 'The physics world is reachable by arrow keys');
   await activate(physicsWorld, false);
+  await activate(desktop.locator('.home-stage .st-jump[href="#physics"]'), false);
   await activate(desktop.locator('[data-journey-launch][href="#physics/inertia"]'), false);
   await sciencePhase(desktop, 'lesson-intro');
   await scienceAction(desktop, 'lesson-object', false);
@@ -246,7 +247,9 @@ export async function checkGuidedJourney(desktop, phone, base) {
   assert.equal(independent.mastered, true);
 
   await go(phone, base, 'home');
-  await activate(phone.locator('.st-knowledge-link:visible').first(), true);
+  await activate(phone.locator('[data-show-topics]'), true);
+  await activate(phone.locator('dialog[open] [data-home-world="knowledge"]'), true);
+  await activate(phone.locator('.home-stage .st-jump[href="#knowledge"]'), true);
   await knowledgeAction(phone, 'time', true);
   await knowledgeStage(phone, 'first-show');
   await knowledgeAction(phone, 'demo-next', true);

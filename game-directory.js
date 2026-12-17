@@ -1,0 +1,130 @@
+// The curriculum owns progress and badges. This directory owns the learner's
+// browse paths. Reading and daily activities are real destinations too, even
+// though they share a save record or don't award a score.
+import { areas, tracks, gamesIn, gameHref, recentMathMission } from './catalog.js';
+import { dialogueKey } from './dialogue-progress.js';
+import { library as books } from './dialogue-catalog.js';
+
+export const playModes = [
+  {id:'puzzle', title:'לפצח חידה'},
+  {id:'explore', title:'לחקור ולנסות'},
+  {id:'practice', title:'להתאמן'},
+];
+export function playMode(id) {
+  if (['physics','astronomy','class-measure','knowledge','body','comics','feelings','middot'].includes(id)) return 'explore';
+  if (['times','morse','typing','english-vocabulary','english-words','english-radio','class-clock','en','it'].includes(id)) return 'practice';
+  return 'puzzle';
+}
+export function browseHref(area = '', mode = '') {
+  return '#games' + (mode ? '/' + (area || 'all') + '/' + mode : area ? '/' + area : '');
+}
+
+// Keep activity names short enough to identify even on the smallest game tiles.
+// Each saved track has exactly one parent. Four mathematical planets are one
+// selectable map at home, individually searchable in the index.
+const groups = [
+  ['math','מתמטיקה','thinking',['times','math','five','quant','daily']],
+  ['thinking','חידות והיגיון','thinking',['mind','analogies','context','logic','expedition']],
+  ['classroom','חיי היום־יום','classroom',['market','class-clock','class-measure']],
+  ['skills','תכנות ותקשורת','skills',['rover','typing','morse']],
+  ['english','שפות','english',['en','it','english-vocabulary','english-words','english-radio']],
+  ['physics','פיזיקה','physics',['physics']],
+  ['astronomy','חלל','astronomy',['astronomy']],
+  ['body','גוף האדם','body',['body']],
+  ['knowledge','סקרנות וסיפורים','thinking',['knowledge','comics','feelings','middot']],
+];
+export const subjects = groups.map(([id,title,host,keys])=>({id,title,host,keys}));
+export const parentOf = key => subjects.find(subject=>subject.keys.includes(key));
+const extras = {
+  daily:['האתגר היומי','./math.html?mode=daily','field-atlas/cabinet-night.webp'],
+  en:['קומיקס באנגלית','#dialogue/en','dialogue/frame/03.webp'],
+  it:['קומיקס באיטלקית','#dialogue/it','dialogue/runway/03.webp'],
+  comics:['קומיקס יומי','#comics','comic/kepler-1.webp'],
+  feelings:['מחליפות עדשה','#knowledge/feelings','knowledge/feelings.webp'],
+  middot:['מה קרה אחר כך?','#knowledge/middot','knowledge/middot.webp'],
+};
+const cards = {
+  times:['לוח הכפל בשליפה','כמה זה שבע כפול שמונה? חזרי על המכפלות עד שהתשובה תגיע מיד.','math-times','כפולות חישוב multiplication מהיר'],
+  math:['חידות במספרים','מה מסתתר במכונת המספרים? גלי את החוק בארבעה כוכבים של חידות.','math-reasoning','סדרות פעולות מכונות מסלולים'],
+  five:['הדרך ל־5 יחידות','מי תשיג את מי במרוץ? התחילי בציור, וגלי איך לבנות ממנו משוואה.','math-five','חמש אלגברה algebra גרף מאזניים הסתברות'],
+  quant:['בעיות מילוליות','כמה ציוד אפשר לקחת בסירה? תכנני משלחת בלי לעבור את מגבלת המשקל.','math-word-problems','חשבון'],
+  daily:[null,'איזה אתגר מסתתר היום בין הכוכבים?','map-daily','מתמטיקה'],
+  mind:['מועדון החידות','קפלי נייר בדמיון, סובבי קוביות ופצחי את הקוד לכספת של קפלר.','thinking-visual','דמיון מרחבי חשיבה פסיפס קוביות גלגלי שיניים'],
+  analogies:[null,'מפתח פותח מנעול. איזה זוג מילים מתחבר באותה דרך?','verbal-word-relations','אנלוגיות חשיבה מילולית'],
+  context:[null,'מה פירוש המילה המומצאת? חפשי רמזים בתוך הודעה שקיבלת.','verbal-word-detectives','מילים שפה עברית'],
+  logic:['בלשי ההיגיון','מי הגיעה ראשונה? סדרי את העדויות ובדקי מה אפשר לדעת בוודאות.','verbal-logic-clues','הגיון לוגיקה מסקנות מרמזים'],
+  expedition:['מסע משולב','מה קורה כשמספרים ומילים נפגשים? נסי לפצח עשרים חידות במסע אחד.','thinking-expedition','חקר'],
+  'class-clock':[null,'את חוזרת מחוג, וחברה צריכה לצאת. כמה דקות באמת נשארו לכן לשחק יחד?','classroom-time','שעות דקות שעונים'],
+  'class-measure':[null,'יש ליטר מיץ וכוסות קטנות. לכמה חברות הוא יספיק? מדדי וחלקי.','classroom-measurement','מדידות נפח משקל'],
+  market:[null,'מה כדאי לקנות בכסף שבארנק? מלאי סל, השווי מחירים ובדקי את העודף.','classroom-shopping','כסף קניות תקציב shopping money budget שקלים מחיר עודף מבצעים'],
+  rover:[null,'תכנני מסלול בין הגבישים. האם הרובוט יגיע לתחנת השידור?','skills-programming','רובוט קוד פקודות לולאות robot code coding programming תכנות'],
+  typing:[null,'איזו אצבע מגיעה לכל אות? למדי להקליד הודעה בלי להביט במקלדת.','skills-touch-typing','מקלדת מחשבים'],
+  morse:[null,'צליל קצר וצליל ארוך. איזו אות רוני מנסה לשדר?','skills-hebrew-morse','קוד רדיו שידור'],
+  en:[null,'הקשיבי לדמויות ונסי לדבר במקומן באנגלית. נגיעה במילה תגלה את הפירוש.','english-en-only','english אנגלית דיבור עברית comic'],
+  it:[null,'איך נשמעת אותה שיחה באיטלקית? בחרי סיפור ונסי לדבר במקום אחת הדמויות.','english-it-only','italiano italian איטלקית דיבור עברית comic'],
+  'english-vocabulary':['העיר של פיפ','מה מבקשים ממך בשער בית הספר? הקשיבי באנגלית ובחרי איך להגיב.','english-atlas','אנגלית אטלס המילים אוצר מילים english'],
+  'english-words':[null,'מה אורזים לבית הספר? התאימי מילים לחפצים וחפשי אותן במשפטים.','english-vocabulary','english אוצר מילים'],
+  'english-radio':['שיחות באנגלית','חברה מבקשת לשאול עט באנגלית. מה תעני לה?','english-instructions','הוראות דיבור שמע english'],
+  physics:[null,'מה יקרה כשהמנוע של המעבורת יכבה? בחרי ניסוי, שני דבר אחד ובדקי מה השתנה.','area-physics','ניסויים פיסיקה חלקיקים מאזניים קלווין חשמל אור תנועה'],
+  astronomy:[null,'הירח עגול כל הזמן. למה לפעמים רואים רק סהר? הציצי בטלסקופ וחקרי את השמיים.','area-astronomy','כוכבים ירח שמש חלל אסטרונומיה space moon'],
+  body:[null,'היתושה כבר עפה. למה עדיין מגרד לי הקרסול? עקבי אחרי ההודעה שעוברת מהעור למוח.','home-feature-body','בריאות אנטומיה anatomy עור אוזניים שינה שיניים עקיצה'],
+  knowledge:[null,'איך שממית מצליחה לרוץ על התקרה? חפשי את הרמז בכפות הרגליים שלה.','map-discover','ידע כללי תגליות ראיות עובדות היסטוריה מכונת הזמן'],
+  comics:[null,'לאן יוביל הסיפור? בחרי דמות, פתחי את העמוד של היום והחליטי מה יקרה בהמשך.','comic-library','סיפורים קומיקס עברית'],
+  feelings:[null,'שתי חברות רואות אותו רגע ומרגישות אחרת. מה כל אחת חושבת שקרה?','feelings-intro','רגשות אפרת חברות'],
+  middot:[null,'לפעמים סיפור שלם משתנה בגלל משפט אחד. מה תבחרי להגיד?','middot-guide','חברות מידות סיפור ביחד'],
+};
+
+const representatives = new Map(areas.flatMap(gamesIn).map(g=>[g.track,g]));
+export function directory(read) {
+  const cache=new Map();
+  const get=key=>{ if(!cache.has(key)) cache.set(key,read(key)||{}); return cache.get(key); };
+  const rows = subjects.map(subject => {
+    const games = subject.keys.map(id=>{
+      const [label,description,cue,keywords]=cards[id];
+      const t = tracks[id];
+      const [extra,href,cover]=extras[id] || [null,t.href,t.art];
+      const state=t ? get(t.storage) : {};
+      const summary=t?.summary(state);
+      let resumeHref = summary?.resume ? t.resumeHref?.(state) || href : '';
+      let note = summary?.done || summary?.resume ? summary.label : '';
+      if (id==='math' && recentMathMission(state)==='daily') resumeHref='';
+      if (id==='daily') {
+        const math=get(tracks.math.storage);
+        if (recentMathMission(math)==='daily' && tracks.math.summary(math).resume) resumeHref='./math.html?mode=resume';
+      }
+      if (id==='it'||id==='en') {
+        const records=get(dialogueKey).books;
+        const recent=books.map(book=>{
+          const {page,seen,at}=records?.[id+'-'+book.id] || {};
+          return {...book,page,seen,at:Number.isFinite(at)?at:0};
+        }).filter(b=>Array.isArray(b.seen) && b.seen.length && Number.isInteger(b.page) && b.page>=1 && b.page<=b.pages && (b.page!==b.pages || b.seen.length<b.pages))
+          .sort((a,b)=>b.at-a.at)[0];
+        if (recent) {
+          resumeHref='#dialogue/'+id+'/'+recent.id+'/'+recent.page;
+          note=recent.he+' · עמוד '+recent.page;
+        }
+      }
+      return {id,subject:subject.title,title:label || extra || t.title,description,
+        cue:/^(math-|thinking-|classroom-|skills-|verbal-|english-)/.test(cue)?'map-pin-'+cue:cue,mode:playMode(id),
+        keywords: [keywords,t?.title,...(id==='en'||id==='it'?books.map(b=>b.he):[])].filter(Boolean).join(' '),
+        track:t?id:id==='daily'?'math':undefined,href,cover:id==='math'?'journeys/area-math.webp':representatives.get(id)?.art || cover,
+        note,resumeHref};
+    });
+    return {...subject,games};
+  });
+  return rows;
+}
+
+export function searchEntries(group,read) {
+  return group.games.flatMap(item=>{
+    if (item.id!=='math') return [item];
+    const state=read(tracks.math.storage) || {};
+    return areas.flatMap(gamesIn).filter(g=>Number.isInteger(g.world)).map(g=>{
+      const count=suffix=>Array.from({length:6},(_,n)=>state.completed?.[g.world+'-'+n+suffix]===true).filter(Boolean).length;
+      const classic=count(''),field=count('-field');
+      return {...item,id:g.id,title:g.title,cover:g.art,description:g.description,href:gameHref(g),
+        note:classic||field?'חידות '+classic+'/6 · שטח '+field+'/6':'',
+        resumeHref:String(recentMathMission(state)||'').startsWith(g.world+'-')?item.resumeHref:''};
+    });
+  });
+}

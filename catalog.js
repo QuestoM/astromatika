@@ -1,3 +1,4 @@
+import { workshops } from './workshop-progress.js';
 import { knowledgeTrack } from './knowledge-track.js';
 import { mindKey, mindTotal, summary as mindSummary, resumeHref as mindResume } from './mind-progress.js';
 import { bodyKey, bodyCount, summary as bodySummary, resumeHref as bodyResume } from './body-progress.js';
@@ -95,15 +96,16 @@ export const areas = [
   },
   {
     id: 'skills',
-    title: 'מעבדת מיומנויות',
+    title: 'תכנות ותקשורת',
     art: 'area-skills.webp',
     tint: '#27776e',
     pale: '#e1f2ec',
-    description: 'קוד מורס והקלדה בעברית.',
+    description: 'תכנות רובוט, קוד מורס והקלדה בעברית.',
     subjects: [
       {
         id: 'communication',
-        title: 'תקשורת',
+        title: 'תכנות ותקשורת',
+        map: '#morse', // Previously this branch contained only Morse. Keep its old bookmark working.
         topics: [
           {
             id: 'hebrew-morse',
@@ -119,6 +121,7 @@ export const areas = [
               },
             ],
           },
+          workshopTopic('programming', 'rover', 'הרכיבי פקודות לרובוט, אספי גבישים וגלי איך לקצר את התוכנית.'),
         ],
       },
       {
@@ -146,14 +149,15 @@ export const areas = [
   ...scienceAreas,
   {
     id: 'classroom',
-    title: 'מה לומדות בכיתה',
+    title: 'חיי היום־יום',
     art: 'area-classroom.webp',
     tint: '#376c81',
     pale: '#e2f0f4',
-    description: 'קריאת שעון, חישובי זמן ומדידות.',
-    subjects: [{ id: 'lessons', title: 'מתמטיקה בכיתה', description: 'שעון, זמנים ומדידות.', topics: [
+    description: 'קריאת שעון, מדידות וקנייה בתקציב קבוע.',
+    subjects: [{ id: 'lessons', title: 'מתמטיקה בכיתה', description: 'שעון, זמנים, מדידות וכסף.', topics: [
       researchTopic('time', 'class-clock'),
       researchTopic('measurement', 'class-measure'),
+      workshopTopic('shopping', 'market', 'מלאי את סל הקניות, השווי מחירים ושמרי על התקציב.'),
     ] }],
   },
   {
@@ -182,6 +186,38 @@ export const areas = [
 ];
 
 const count = (value, max) => (Number.isInteger(value) ? Math.max(0, Math.min(value, max)) : 0);
+// Match normalizeStats and mostRecentDraft in math.html. A daily checkpoint
+// expires at local midnight, when an older planet draft can become current.
+export function recentMathMission({ drafts, awards, lastMission } = {}) {
+  const validKey = /^(?:[0-3]-[0-5](?:-field)?|exam|daily)$/;
+  if (!drafts) {
+    // Old planet bookmarks predate the per-mission drafts.
+    if (Number.isInteger(lastMission?.world) && lastMission.world >= 0 && lastMission.world < 4)
+      return lastMission.world + '-0';
+    return typeof lastMission === 'string' && lastMission !== 'daily' && validKey.test(lastMission) ? lastMission : null;
+  }
+  let latest = null, time = -Infinity;
+  for (const [key, draft] of Object.entries(drafts)) {
+    if (!validKey.test(key) || !Number.isSafeInteger(draft?.seed)) continue;
+    const id = typeof draft.id === 'string' && /^[a-zA-Z0-9_.:-]{1,140}$/.test(draft.id) &&
+      !Object.hasOwn(Object.prototype, draft.id) ? draft.id : 'legacy-' + key + '-' + draft.seed;
+    const award = awards?.[id];
+    if (Number.isSafeInteger(award?.score) && award.score >= 0 && award.score <= 80 &&
+        ['practice','exam','daily'].includes(award.mode)) continue;
+    if (key === 'daily') {
+      const now = new Date();
+      const today = [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-');
+      if (draft.day ? draft.day !== today : draft.seed !== Number(today.replaceAll('-',''))) continue;
+    }
+    const at = Number.isFinite(draft.updatedAt) ? draft.updatedAt : 0;
+    if (at > time || (at === time && key === lastMission)) {
+      latest = key;
+      time = at;
+    }
+  }
+  return latest;
+}
+
 export const tracks = {
   knowledge: knowledgeTrack,
   five: fiveTrack,
@@ -189,6 +225,7 @@ export const tracks = {
   ...researchTracks(),
   'english-vocabulary': vocabularyTrack,
   ...scienceTracks,
+  ...workshops,
   body: {
     title:'מסע בגוף האדם', href:'#body', area:'body', storage:bodyKey, total:bodyCount,
     summary:bodySummary, resumeHref:bodyResume, style:'body', art:'area-body.webp',
@@ -203,7 +240,7 @@ export const tracks = {
     title: 'מתמטיקה',
     href: './math.html',
     storage: 'astromatika.progress.v1',
-    resumeHref: (state) => state.lastMission ? './math.html?mode=resume' : './math.html',
+    resumeHref: (state) => recentMathMission(state) ? './math.html?mode=resume' : './math.html',
     total: 48,
     art: 'world-violet.webp',
     summary(s) {
@@ -216,7 +253,7 @@ export const tracks = {
         label: done + ' מתוך 48 משימות',
         journal: classic || field ? 'חידות הכוכב · ' + classic + ' מתוך 24. משימות שטח · ' + field + ' מתוך 24.' : null,
         detail: s.xp > 0 ? count(s.xp, 1e9) + ' נקודות ניסיון' : '',
-        resume: !!s.lastMission,
+        resume: !!recentMathMission(s),
       };
     },
   },
@@ -311,4 +348,9 @@ function researchTopic(id, track) {
     description: game.intro,
     games: [{ id: track, title: game.title, description: game.intro, art: game.art, track }],
   };
+}
+
+function workshopTopic(id,track,description) {
+  const {title,art} = workshops[track];
+  return {id,title,description,games:[{id:track,track,title,art,description}]};
 }

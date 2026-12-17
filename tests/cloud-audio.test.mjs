@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fitCloudAudio } from '../scripts/cloud-guide-audio.mjs';
 import { routeCloudGuides } from '../scripts/cloud-library-guides.mjs';
+import { fitPagesArtwork } from '../scripts/pages-artwork.mjs';
 
 const revision = 'a'.repeat(40);
 const pages = 'https://questom.github.io/astromatika/';
@@ -57,6 +58,41 @@ test('a small Azure build includes the external guide registry in its measured s
 });
 
 const hasEncoder = ['ffmpeg', 'ffprobe'].every(tool => spawnSync(tool, ['-version']).status === 0);
+test('Pages keeps daily comic URLs while preserving other game artwork and original audio', {
+  skip: !hasEncoder && 'FFmpeg is required to build the Pages previews',
+}, async () => {
+  const out = await mkdtemp(join(tmpdir(), 'academy-pages-previews-'));
+  try {
+    const frames = join(out, 'assets', 'comic'), games = join(out, 'assets', 'dialogue');
+    await mkdir(frames, { recursive:true });
+    await mkdir(games, { recursive:true });
+    const source = new URL('../assets/comic/kepler-1.webp', import.meta.url);
+    const original = await readFile(source);
+    const audio = await readFile(new URL('../assets/voices/secret-two-suns.mp3', import.meta.url));
+    const copied = join(frames, 'kepler-1.webp');
+    await writeFile(copied, original);
+    await writeFile(join(games, 'panel.webp'), original);
+    await writeFile(join(games, 'speech.mp3'), audio);
+    const { bytes, saved } = await fitPagesArtwork(out);
+    const preview = await readFile(copied);
+    assert.ok(saved > 0);
+    assert.equal(saved, original.length - preview.length);
+    assert.equal(bytes, preview.length + original.length + audio.length);
+    const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height,codec_name', '-of', 'json', copied]);
+    const [stream] = JSON.parse(probe.stdout).streams;
+    assert.equal(stream.codec_name, 'webp');
+    assert.equal(stream.width, 384);
+    assert.equal(stream.height, 227);
+    assert.deepEqual(await readFile(source), original);
+    assert.deepEqual(await readFile(join(games, 'panel.webp')), original);
+    assert.deepEqual(await readFile(join(games, 'speech.mp3')), audio);
+    assert.deepEqual(await fitPagesArtwork(out), { bytes, saved: 0 });
+    await assert.rejects(fitPagesArtwork(out, bytes), /Pages build/);
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+});
+
 test('an oversized Azure site keeps old URLs playable while its published registry selects originals', {
   skip: !hasEncoder && 'FFmpeg is required to build legacy compatibility copies',
 }, async () => {

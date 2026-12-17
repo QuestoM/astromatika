@@ -4,6 +4,7 @@ import { newSignedInPage } from './signed-in-fixture.mjs';
 
 const trackPaths = new Set([
   tracks.knowledge.href, tracks.expedition.href,
+  './math.html?mode=daily', '#comics', '#dialogue/en', '#dialogue/it', '#knowledge/feelings', '#knowledge/middot',
   ...areas.flatMap(area => gamesIn(area).map(gameHref)),
 ]);
 
@@ -42,6 +43,43 @@ async function previewTile(page) {
   assert.equal(await title.textContent(), await other.locator('h3').textContent());
 }
 
+async function searchGames(page) {
+  const shelf = page.locator('.flight-library');
+  const input = shelf.locator('[data-flight-search]');
+  const play = shelf.locator('.flight-feature-play');
+  await input.fill('לוּחַ ״הַכֶּפֶל״');
+  assert.deepEqual(await visibleTilePaths(shelf),['#times']);
+  assert.equal(await play.getAttribute('href'),'#times');
+  assert.ok(await shelf.locator('.st-pager').isHidden());
+  await input.fill('ללאתוצאה');
+  assert.ok(await shelf.locator('.flight-empty').isVisible());
+  assert.ok(await play.isHidden(), 'No stale preview when no matches remain');
+  await input.press('Escape');
+  assert.equal(await input.inputValue(),'');
+  assert.equal(await shelf.locator('.flight-tile').count(),trackPaths.size);
+  await input.fill('ENGLISH');
+  const english = await visibleTilePaths(shelf);
+  assert.ok(english.includes('#dialogue/en') && !english.includes('#dialogue/it'));
+  await input.press('Enter');
+  assert.ok(await shelf.locator('.flight-tile:visible').first().evaluate(el => el === document.activeElement));
+  await shelf.locator('.flight-tile[href="#dialogue/en"]').click();
+  await page.waitForURL('**/#dialogue/en');
+  await page.goBack();
+  await shelf.locator('.flight-tile[data-featured][href="#dialogue/en"]').waitFor();
+  assert.equal(await input.inputValue(),'ENGLISH');
+  await shelf.locator('.browse-modes a[href="#games/all/practice"]').click();
+  await page.waitForURL('**/#games/all/practice');
+  await shelf.locator('[data-flight-subjects]').click();
+  await shelf.locator('[data-flight-subject="math"]').click();
+  await page.waitForURL('**/#games/math/practice');
+  await shelf.locator('.flight-empty').waitFor();
+  assert.equal(await input.inputValue(),'ENGLISH');
+  await shelf.locator('[data-reset-search]').click();
+  await page.waitForURL('**/#games');
+  await shelf.locator('.flight-tile').first().waitFor();
+  assert.equal(await input.inputValue(),'');
+}
+
 export async function checkFlightDesign(browser, base) {
   const desktop = await newSignedInPage(browser,base,{viewport:{width:1366,height:768}});
   try {
@@ -62,12 +100,17 @@ export async function checkFlightDesign(browser, base) {
     assert.ok(await subjects.evaluate(button => button === document.activeElement), 'Closing the subject palette restores focus');
     await previewTile(desktop);
     await exploreShelf(desktop);
+    await searchGames(desktop);
   } finally { await desktop.close(); }
 
   const phone = await newSignedInPage(browser,base,{viewport:{width:390,height:700},isMobile:true,hasTouch:true});
   try {
     await phone.goto(base+'#games');
     const shelf = phone.locator('.flight-library');
+    await shelf.locator('[data-flight-search]').fill('קניות');
+    assert.deepEqual(await visibleTilePaths(shelf),['#market']);
+    await shelf.locator('[data-clear-search]').tap();
+    assert.equal(await shelf.locator('[data-flight-search]').inputValue(),'');
     await shelf.locator('.browse-modes a[href="#games/all/practice"]').tap();
     await shelf.locator('.browse-modes a[href="#games/all/practice"][aria-current="page"]').waitFor();
     await shelf.locator('[data-library-area]').selectOption('english');

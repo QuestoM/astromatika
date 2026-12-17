@@ -121,7 +121,7 @@ export async function checkFiveRoad(browser, base, profile = {}) {
     await act('next');
   }
   try {
-    await page.goto(base+'#games/thinking');
+    await page.goto(base+'#games/math');
     await page.locator('.st-grid').waitFor();
     const libraryEntry=page.locator('.st-grid a[data-track="five"]');
     assert.equal(await libraryEntry.count(),1);
