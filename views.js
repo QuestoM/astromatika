@@ -247,7 +247,7 @@ export function logbook(page, section, item) {
       cover: t.art,
       description: s.journal || s.detail || (s.resume ? 'המשימה שלך שמורה כאן.' : ''),
       label: s.done ? s.label : s.resume ? 'להמשיך מהמקום ששמרת' : 'לחזור לפעילות',
-      href: s.resume && t.resumeHref?.(saved) || t.href,
+      href: t.resumeHref?.(saved) || t.href,
       track: id,
       subject: parentOf(id)?.title || area.title,
       tint: area.tint,
