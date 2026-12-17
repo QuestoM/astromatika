@@ -9,8 +9,11 @@ export const playModes = [
   {id:'puzzle', title:'לפצח חידה'},
   {id:'explore', title:'לחקור ולנסות'},
   {id:'practice', title:'להתאמן'},
+  {id:'action', title:'לשבור שיא'},
 ];
+const arcadeGames = ['sky','cat','reef'];
 export function playMode(id) {
+  if (arcadeGames.includes(id)) return 'action';
   if (['physics','astronomy','class-measure','knowledge','body','comics','feelings','middot'].includes(id)) return 'explore';
   if (['times','morse','typing','english-vocabulary','english-words','english-radio','class-clock','en','it'].includes(id)) return 'practice';
   return 'puzzle';
@@ -24,6 +27,7 @@ export function browseHref(area = '', mode = '') {
 // selectable map at home, individually searchable in the index.
 const groups = [
   ['math','מתמטיקה','thinking',['times','math','five','quant','daily']],
+  ['arcade','משחקי אקשן','skills',arcadeGames],
   ['thinking','חידות והיגיון','thinking',['mind','analogies','context','logic','expedition']],
   ['classroom','חיי היום־יום','classroom',['market','class-clock','class-measure']],
   ['skills','תכנות ותקשורת','skills',['rover','typing','morse']],
@@ -36,6 +40,9 @@ const groups = [
 export const subjects = groups.map(([id,title,host,keys])=>({id,title,host,keys}));
 export const parentOf = key => subjects.find(subject=>subject.keys.includes(key));
 const extras = {
+  sky:['מרוץ העננים','#arcade/sky','arcade-sky.webp'],
+  cat:['חתולה על הגגות','#arcade/cat','arcade-cat.webp'],
+  reef:['סודות השונית','#arcade/reef','arcade-reef.webp'],
   daily:['האתגר היומי','./math.html?mode=daily','field-atlas/cabinet-night.webp'],
   en:['קומיקס באנגלית','#dialogue/en','dialogue/frame/03.webp'],
   it:['קומיקס באיטלקית','#dialogue/it','dialogue/runway/03.webp'],
@@ -44,6 +51,9 @@ const extras = {
   middot:['מה קרה אחר כך?','#knowledge/middot','knowledge/middot.webp'],
 };
 const cards = {
+  sky:[null,'הטיסי את הרחפת דרך הטבעות והתחמקי מהמכשולים האדומים.','arcade-sky','מירוץ טיסה טבעות מהירות רחפת טורבו'],
+  cat:[null,'קפצי מגג לגג ואספי פנסים. נסי לקפוץ שוב כשאת באוויר!','arcade-cat','חתול ריצה קפיצה כפולה פלטפורמות'],
+  reef:[null,'שחי בין המדוזות ואספי פנינים. כוכב הים ייתן לך מגן.','arcade-reef','צלילה שחייה צב ים צדפה'],
   times:['לוח הכפל בשליפה','כמה זה שבע כפול שמונה? חזרי על המכפלות עד שהתשובה תגיע מיד.','math-times','כפולות חישוב multiplication מהיר'],
   math:['חידות במספרים','מה מסתתר במכונת המספרים? גלי את החוק בארבעה כוכבים של חידות.','math-reasoning','סדרות פעולות מכונות מסלולים'],
   five:['הדרך ל־5 יחידות','מי תשיג את מי במרוץ? התחילי בציור, וגלי איך לבנות ממנו משוואה.','math-five','חמש אלגברה algebra גרף מאזניים הסתברות'],
@@ -106,7 +116,8 @@ export function directory(read) {
       }
       return {id,subject:subject.title,title:label || extra || t.title,description,
         cue:/^(math-|thinking-|classroom-|skills-|verbal-|english-)/.test(cue)?'map-pin-'+cue:cue,mode:playMode(id),
-        keywords: [keywords,t?.title,...(id==='en'||id==='it'?books.map(b=>b.he):[])].filter(Boolean).join(' '),
+        keywords: [keywords,t?.title,subject.id==='arcade'?'ארקייד משחק חופשי arcade action':'',
+          ...(id==='en'||id==='it'?books.map(b=>b.he):[])].filter(Boolean).join(' '),
         track:t?id:id==='daily'?'math':undefined,href,cover:id==='math'?'journeys/area-math.webp':representatives.get(id)?.art || cover,
         note,resumeHref};
     });

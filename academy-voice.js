@@ -511,7 +511,7 @@
         face.src = './assets/crew-' + current.speaker + '.webp';
       }
       this.play.disabled = !!current.silent;
-      const playLabel = current.silent ? 'ההקראה מושהית בזמן פענוח האות' :
+      const playLabel = current.silent ? (current.id === 'arcade-live' ? 'ההקראה מושהית בזמן המשחק' : 'ההקראה מושהית בזמן פענוח האות') :
         active ? 'עצירת ההקראה' : (muted ? 'הפעלת קול והקראה' : 'להאזנה') + ' · ' + crew[current.speaker];
       this.play.querySelector('.av-label').textContent = active ? 'לעצירה' : 'להאזנה';
       this.play.title = playLabel;

@@ -224,7 +224,7 @@ try {
         if (compact) await page.locator('[data-show-topics]').click();
         const groups = page.locator('[data-home-world]:visible');
         assert.deepEqual(await groups.evaluateAll(nodes=>nodes.map(b=>b.dataset.homeWorld)),
-          ['math','thinking','classroom','skills','english','physics','astronomy','body','knowledge']);
+          ['math','arcade','thinking','classroom','skills','english','physics','astronomy','body','knowledge']);
         for(const b of await groups.all()) {
           assert.ok(await b.evaluate(el=>{
             const text=el.querySelector('span:last-of-type').getBoundingClientRect(), box=el.getBoundingClientRect();
