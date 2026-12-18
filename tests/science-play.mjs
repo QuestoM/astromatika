@@ -435,6 +435,25 @@ export async function checkScience(browser, base) {
       Number(await page.locator('.sc-visible [data-param=pulse]').inputValue()),
       held.params.pulse,
     );
+    // Starting directly keeps the first observation available at the learner's
+    // pace. Rewinding or leaving the screen cannot count as a prediction.
+    for (const [area, id, next] of [['physics', 'wave-rope', 'reading'], ['astronomy', 'rotation', 'change']]) {
+      await page.setViewportSize({width:390, height:844});
+      await page.goto(base + '#' + area + '/' + id);
+      await action('lesson-launch').click();
+      const time = page.locator('.sc-rewind [data-scrub]');
+      assert.equal(await time.inputValue(), '100');
+      const final = await page.locator('.sc-reading').innerText();
+      await time.fill('25');
+      await page.reload();
+      assert.equal(await time.inputValue(), '25');
+      await fits();
+      await action('lesson-review').click();
+      await page.locator('.sc-app[data-phase="lesson-' + next + '"]').waitFor();
+      assert.equal((await record(area, id)).discoveries, 0);
+      assert.equal(await page.locator('.sc-reading').textContent(), final);
+    }
+    await page.setViewportSize({width:1280, height:720});
     await checkHeliumPrediction(page, base);
     assert.deepEqual(errors, []);
   } finally {

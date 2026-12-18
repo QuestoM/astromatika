@@ -1,25 +1,33 @@
-// The six series unlock in parallel, one page per distinct Jerusalem calendar day.
-const jerusalemDay = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit',
-});
-const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const pagePattern = /^(?:kepler|luma|nitza|roni|pip|lyra)-([1-9]|[1-4][0-9]|50)$/;
+const books = new Set(['kepler', 'luma', 'nitza', 'roni', 'pip', 'lyra']);
+const page = n => Number.isInteger(n) && n >= 1 && n <= 50;
+const record = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
-export function validComicDocument(value, now = Date.now()) {
-  if (Object.keys(value).length === 0) return true;
-  const { days, choices } = value;
-  if (!Array.isArray(days) || days.length > 50 || !choices || typeof choices !== 'object' || Array.isArray(choices)) return false;
-  const parts = Object.fromEntries(jerusalemDay.formatToParts(now).map(p => [p.type, p.value]));
-  const today = parts.year + '-' + parts.month + '-' + parts.day;
-  for (let index = 0; index < days.length; index++) {
-    const day = days[index];
-    if (typeof day !== 'string' || !datePattern.test(day) || day > today ||
-        (index > 0 && days[index - 1] >= day)) return false;
+// An older tab can still send a pending save. Validate this legacy field,
+// but never use a date or a visit count to grant access to a page.
+function legacyDays(days) {
+  return Array.isArray(days) && days.length <= 50 && days.every((day, i) => {
+    if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+        (i && days[i-1] >= day)) return false;
     const date = new Date(day + 'T00:00:00Z');
-    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) return false;
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === day;
+  });
+}
+
+export function validComicDocument(value) {
+  if (!record(value)) return false;
+  if (!Object.keys(value).length) return true;
+  const { choices, bookmarks, days, lastBook } = value;
+  if (!record(choices)) return false;
+  if (days !== undefined) {
+    if (Object.keys(value).length !== 2 || !legacyDays(days)) return false;
+  } else {
+    if (Object.keys(value).length !== (lastBook === undefined ? 2 : 3) || !record(bookmarks)) return false;
+    if (lastBook !== undefined && (!books.has(lastBook) || !Object.hasOwn(bookmarks,lastBook))) return false;
+    if (Object.entries(bookmarks).some(([id, n]) => !books.has(id) || !page(n))) return false;
   }
   return Object.entries(choices).every(([key, choice]) => {
-    const page = pagePattern.exec(key);
-    return page !== null && Number(page[1]) <= days.length && (choice === 0 || choice === 1);
+    const [id, number] = key.split('-');
+    const n = Number(number);
+    return books.has(id) && page(n) && key === id + '-' + n && (choice === 0 || choice === 1);
   });
 }

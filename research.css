@@ -494,8 +494,9 @@
   }
 }
 
-/* Illustrated instruments identify the task. The diagram only appears in coached practice. */
-.rq-play[data-layout='wide'] .rq-source::before {
+/* Keep the same illustrated scene behind the question and the solution. */
+.rq-play[data-layout='wide'] .rq-source::before,
+.rq-recall::before {
   content: '';
   height: clamp(24px, 16cqh, 150px);
   flex: none;
@@ -943,4 +944,53 @@
 @container research (min-width:480px) and (max-height:340px) {
   .rq-play[data-layout='stacked'] { grid-template: minmax(0,1fr) / minmax(0,1fr) minmax(0,1.12fr); }
   .rq-play[data-layout='stacked'] .rq-answer-space { align-items: center; }
+}
+
+/* A solved problem stays in the same place as the question. The space
+   previously occupied by four choices is now used to explain one answer. */
+.rq-check {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.12fr);
+  grid-template-rows: minmax(0,1fr);
+  gap: clamp(8px,1.6cqw,22px);
+  padding: clamp(8px,2.5cqh,28px) clamp(8px,2.2cqw,34px);
+  min-height: 0;
+}
+.rq-check .rq-document { grid-column: 2; grid-row: 1; grid-template-columns: minmax(0,1fr); }
+.rq-check .rq-document-copy { padding: clamp(6px,1.8cqh,22px) clamp(4px,1cqw,18px); }
+.rq-recall { grid-column: 1; grid-row: 1; }
+.rq-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.rq-check :is([data-rq=recall],[data-rq=reply]) { display: none; flex: none; }
+.rq-check .rq-sheet { font-size: clamp(16px,min(1.8cqw,3.65cqh),23px); }
+.rq-check .rq-recall .rq-context .rq-trace {
+  background: #ffe094;
+  color: #35274c;
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.rq-check .rq-progress-note { font-size: max(14px,.85em); color: #375754; font-weight: 600; }
+@container research (max-width:649px) or (max-height:459px) {
+  .rq-recall::before { display: none; }
+}
+@container research (max-width:649px) {
+  .rq-check { grid-template-columns:minmax(0,1fr); padding: 0; }
+  .rq-check .rq-document { grid-column: 1; }
+  .rq-check .rq-document-copy { padding: 10px 12px; }
+  .rq-check:not(.rq-reading) .rq-recall, .rq-check.rq-reading .rq-document { display:none; }
+  .rq-check :is([data-rq=recall],[data-rq=reply]) { display: block; }
+  .rq-check button[data-rq=recall] { font-size: 14px; padding: 7px; border-radius: 12px; }
+  .rq-check .rq-recall { gap: 8px; margin: 8px; }
+  .rq-check .rq-recall button[data-rq=reply] { align-self: flex-end; }
+}
+@container research (max-height:390px) {
+  .rq-check { padding: 0; gap: 5px; }
+  .rq-check .rq-recall { padding: 6px 8px; gap: 4px; margin: 4px; }
+  .rq-check .rq-sheet { font-size: 15px; line-height: 1.36; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .rq-check .rq-heading { animation: rq-arrive .24s ease-out; }
+  .rq-check .rq-recall .rq-context .rq-trace { animation: rq-mark .55s ease-in; }
+  @keyframes rq-arrive { from { opacity: .3; transform: translateY(5px); } }
+  @keyframes rq-mark { from { background-color: transparent; } }
 }

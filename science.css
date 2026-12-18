@@ -339,7 +339,17 @@
   font-weight: 500;
 }
 .sc-target[data-reached='true'] { color: #236044; }
-.sc-target[data-reached='true']::before { content: '✓ '; }
+/* Reserve the tick before pagination. A late extra glyph can otherwise
+   push the unit onto a clipped new line on a narrow landscape screen. */
+.sc-target::before {
+  content: '✓';
+  display: inline-block;
+  width: 1.15em;
+  line-height: 1;
+  visibility: hidden;
+}
+.sc-target[data-reached='true']::before,
+.sc-control:has(.sc-dial) .sc-target::before { visibility: visible; }
 .sc-sides {
   display: inline-flex;
   gap: 3px;
@@ -1623,4 +1633,93 @@
   .sc-quiz-sheet .sc-panel { grid-template-rows: auto minmax(0,1fr) auto auto; }
   .sc-quiz-sheet .sc-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
   .sc-quiz-sheet .sc-actions button { min-height: 29px; }
+}
+
+/* First look. A direct action starts the instrument, and the same two
+   controls stay reachable while rewinding or using reduced motion. */
+.sc-app [data-sc='lesson-review'][hidden] { display: none; }
+.sc-app [data-sc='lesson-launch']::before {
+  content: '';
+  width: 0;
+  height: 0;
+  border-block: .36em solid transparent;
+  border-left: .55em solid currentColor;
+  margin-inline-end: .22em;
+}
+.sc-app [data-sc='lesson-start'] { border: 0; color: var(--science); background: transparent; }
+.sc-rewind span { white-space: nowrap; }
+.sc-rewind input { margin: 0; height: 24px; cursor: ew-resize; }
+@container science (max-height: 560px) {
+  .sc-rewind { padding: 0 8px 3px; }
+  .sc-app .sc-actions:has(:is([data-sc='lesson-launch'], [data-sc='lesson-review'])) {
+    flex-wrap: nowrap;
+  }
+  .sc-app .sc-actions :is([data-sc='lesson-launch'], [data-sc='lesson-review'], [data-sc='lesson-start']) {
+    font-size: 14px;
+    padding-inline: 7px;
+  }
+}
+
+/* The preview, invitation and next action belong together even when a
+   large monitor leaves room for several more paragraphs. */
+@container science (min-height: 561px) {
+  .sc-panel.sc-guidance:has(.sc-pages[hidden]) {
+    grid-template-rows: auto minmax(0, var(--sc-evidence-height, 1fr)) auto;
+    align-content: center;
+  }
+  .sc-guidance > h2 { text-wrap: balance; }
+  .sc-guidance .sc-sheet { font-size: clamp(17px, 1.55cqw, 21px); }
+  .sc-guidance .sc-actions button { min-height: 42px; }
+  .sc-guidance:has([data-sc='lesson-launch'], [data-sc='lesson-review']) {
+    background: radial-gradient(ellipse at 90% 0, var(--pale), transparent 55%), #fffdf8;
+  }
+}
+.sc-guidance > h2 .pal-picture {
+  padding: 0;
+  background: var(--pale);
+  border-radius: 50%;
+  border: 1px solid var(--science);
+}
+.sc-guidance > h2 .pal-picture img { margin: 0; }
+.sc-app .sc-control:has([data-reached='true']) {
+  background: #e1f6ea;
+  border-color: #338362;
+}
+.sc-dial { display: grid; position: relative; }
+.sc-dial input { margin-block: 0; height: 28px; cursor: ew-resize; }
+.sc-stop { position: absolute; inset: 0 8px; pointer-events: none; }
+.sc-stop::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: var(--sc-stop);
+  width: 15px;
+  height: 15px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 2px solid #834110;
+  border-radius: 4px;
+  background: #ffd57a;
+  box-shadow: 0 0 0 2px #fff9;
+  z-index: 1;
+}
+.sc-control:has([data-reached='true']) .sc-stop::before {
+  background: transparent;
+  border-radius: 50%;
+  border-color: #24704c;
+}
+@container science (max-height: 560px) and (max-aspect-ratio: 1.29) {
+  .sc-bench:has(.sc-rewind) .sc-guidance > h2 { display: none; }
+  .sc-bench:has(.sc-rewind) .sc-guidance { grid-template-rows: minmax(0,1fr) auto auto; }
+  .sc-bench:has(.sc-rewind) .sc-guidance:has(.sc-pages[hidden]) {
+    grid-template-rows: minmax(0,1fr) auto;
+  }
+}
+.sc-control:has(.sc-dial) .sc-target[data-reached='false']::before {
+  content: '◆ ';
+  color: #a54f0a;
+}
+.sc-guidance .sc-pages[data-expand] [data-sc='read-next'] {
+  background: var(--gold);
+  border-color: #dd934b;
+  color: #38261e;
 }

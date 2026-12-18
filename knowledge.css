@@ -277,3 +277,37 @@
  .kn-room .kn-footer .kn-next {font-size:.86rem}
  .kn-room .kn-footer {justify-content:space-between}
 }
+/* The next discovery is the reward for a finished riddle. Until then,
+   skipping stays available without competing with the current page. */
+.kn-room[data-kn-mode=cards] .kn-footer .kn-next {background:transparent;color:#3b5859;border-color:#bacbc9}
+.kn-room[data-kn-mode=cards] .kn-controls button {font-weight:720}
+.kn-room[data-kn-mode=cards] .kn-controls .kn-primary {background:#ffda7a;border-color:#cd943e;color:#253738;box-shadow:0 3px 0 #bd813b}
+.kn-room[data-kn-mode=cards] .kn-controls .kn-primary:active {box-shadow:none;transform:translateY(2px)}
+.kn-room[data-kn-mode=cards] .kn-controls .kn-quiet {color:var(--kn-green);border-color:#b7cac1}
+.kn-room[data-kn-mode=cards][data-stage=quiz] .kn-controls {justify-content:end}
+.kn-room [data-kn-option] {display:flex;align-items:center;gap:.65em;border-radius:14px;font-weight:590}
+.kn-room [data-kn-option]::before {content:attr(data-kn-option);display:grid;place-items:center;border-radius:50%;background:#e0f1e8;color:#146052;font-weight:800;flex:none;width:1.65em;height:1.65em}
+.kn-room [data-kn-option]:is(:hover,:focus-visible)::before {background:#195e54;color:white}
+.kn-room [data-kn-option]:active {background:#fff0c2}
+/* Leave the whole reading sheet to the riddle on short phones. Use the
+   space above a shorter introduction for the subject of the discovery. */
+@media(max-width:650px) and (min-height:440px) {
+ .kn-room[data-kn-mode=cards][data-stage=intro] .kn-exhibit {grid-template-rows:minmax(50px,1fr) minmax(185px,1fr)}
+ .kn-room[data-kn-id=nat-gecko-feet] .kn-plate img {object-position:center 40%}
+}
+@media(max-width:650px) and (min-height:640px) {
+ .kn-room[data-kn-mode=cards]:is([data-stage=read],[data-stage=try]) .kn-exhibit {grid-template-rows:minmax(50px,2fr) minmax(280px,3fr)}
+ .kn-room[data-kn-mode=cards][data-stage=quiz] .kn-exhibit {grid-template-rows:minmax(58px,1fr) minmax(358px,2fr)}
+ .kn-room[data-kn-mode=cards] .kn-paper h1 {font-size:clamp(1.42rem,6.3vw,1.8rem)}
+ .kn-room[data-kn-mode=cards] .kn-passage p {font-size:1.08rem;line-height:1.42}
+ .kn-room[data-kn-mode=cards] .kn-paper {padding:14px 17px}
+}
+@media(min-width:720px) and (min-height:530px) {
+ .kn-room[data-kn-mode=cards] .kn-controls {margin-top:clamp(4px,1.4vh,18px);font-size:clamp(1rem,1.45vw,1.25rem)}
+ .kn-room [data-kn-option] {font-size:clamp(1.06rem,1.4vw,1.3rem);min-height:52px}
+ .kn-room[data-kn-mode=cards][data-stage=quiz] h1 {font-size:clamp(1.45rem,min(2.6vw,4.5vh),2.5rem)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .kn-room[data-kn-mode=cards][data-stage=read] .kn-passage p {animation:kn-arrive .24s ease-out both}
+ .kn-room [data-kn-option] {transition:background .15s,border-color .15s}
+}

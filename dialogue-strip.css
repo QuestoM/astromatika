@@ -31,8 +31,6 @@
 .df-page .dt-words{font-size:clamp(18px,min(2.48cqw,5.4cqh),36px);font-weight:800;line-height:1.17;letter-spacing:-.016em;text-wrap:balance}
 .df-talk{align-self:end;justify-self:start;width:calc(var(--margin) - 1.2cqw);margin-bottom:5cqh;display:grid;gap:2cqh}
 .df-talk .dt-hint{font-size:clamp(14px,1.35cqw,19px);text-wrap:balance}
-.df-talk .dt-practice{flex-wrap:wrap}
-.df-talk .dt-phrase{max-width:100%;flex-wrap:wrap;gap:.2em}
 .df-lettering{pointer-events:none;position:absolute;top:32%;left:101%;transform:translate(-15%,-50%) rotate(-10deg) skew(-10deg);z-index:2;
   white-space:nowrap;line-height:1;font-size:min(5cqw,10cqh);font-weight:1000;letter-spacing:-.065em;color:#ffdc52;
   -webkit-text-stroke:.12em var(--navy);paint-order:stroke fill;filter:drop-shadow(.06em .07em 0 #ee5132) drop-shadow(.04em .04em 0 #151631)}
@@ -61,8 +59,6 @@
   .df-page .dt-bubble{border-radius:23px;padding:8px 10px}
   .df-page [data-slot="1"].dt-bubble{border-radius:23px}
   .df-page .dt-speaker{min-height:24px;font-size:14px;padding:2px 6px!important}
-  .df-talk .dt-phrase{font-size:15px;padding:4px 8px!important}
-  .df-talk .dt-phrase>span,.df-talk [data-studio] span{display:none}
   .df-talk .dt-hint{display:none}
 }
 @container strip (min-aspect-ratio:6/5) and (max-width:720px), strip (max-height:260px){
@@ -73,11 +69,10 @@
   .df-talk{margin-bottom:1.5cqh}
   .df-trail{display:none}
   .df-lettering{font-size:min(6cqw,13cqh)}
-  .df-talk .dt-phrase>.dt-icon:last-child{display:none}
 }
 /* On a phone the balloons read vertically, leaving the whole page visible. */
 @container strip (aspect-ratio < 6/5) and (height > 260px){
-  .df-page{grid-template-rows:auto minmax(0,100cqw) auto auto;align-content:center;gap:clamp(5px,1.4cqh,16px)}
+  .df-page{grid-template-rows:auto minmax(0,100cqw) auto;align-content:center;gap:clamp(5px,1.4cqh,16px)}
   .df-print{grid-row:2;width:100%;height:100%;container-type:size;display:grid;place-items:center}
   .df-page .df-print .dt-frame{width:min(100cqw,100cqh);height:min(100cqw,100cqh)}
   .df-page .dt-bubble,.df-page .dt-bubble[data-slot="1"]{grid-row:1;align-self:center;justify-self:start;max-width:none;
@@ -90,9 +85,7 @@
   .df-page .dt-bubble[data-slot="1"]:after{bottom:calc(100% - 6px);transform-origin:center;transform:scale(.7,.7)}
   .df-page .dt-words{font-size:clamp(16px,min(5.3cqw,3.2cqh),28px);line-height:1.14}
   .df-lettering{left:calc(50% - 49cqmin);top:calc(50% - 17cqmin);font-size:9cqmin;transform:translateY(-50%) rotate(-8deg) skew(-10deg)}
-  .df-talk{grid-row:4;align-self:end;width:100%;margin-bottom:1px}
-  .df-talk .dt-practice{flex-wrap:nowrap}
-  .df-talk .dt-hint,.df-trail{display:none}
+  .df-talk,.df-trail{display:none}
 }
 @container strip (aspect-ratio < 6/5) and (height > 565px){
   .df-page{gap:clamp(10px,2cqh,24px)}

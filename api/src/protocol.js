@@ -31,7 +31,7 @@ const topFields={
   knowledge:'explored solved proofs marks checkpoint',
   five:'completed placement slots transfers practice',
   times:'version facts sessions prefs',
-  comics:'days choices',
+  comics:'choices bookmarks lastBook days',
   dialogue:'books',
   mind:'slots',
   market:'slots', rover:'slots',

@@ -192,9 +192,12 @@ export async function checkKnowledge(browser, base, device = {}) {
     await old.dispose();
     const selected = await id();
     const item = facts.find(f => f.id === selected);
-    if (Object.hasOwn(places, value)) assert.equal(everyday[item.id].place, value);
-    else assert.equal(item.topic, value);
-    assert.equal(await room.locator('.kn-plate > img').evaluate(img => new URL(img.src).pathname.split('/').pop()), item.topic + '.webp');
+    if (Object.hasOwn(places, value)) {
+      assert.equal(everyday[item.id].place, value);
+      await stage('try');
+      assert.equal(await reading('.kn-passage p'), everyday[item.id].text);
+    } else assert.equal(item.topic, value);
+    assert.equal(await room.locator('.kn-plate > img').evaluate(img => new URL(img.src).pathname.split('/').pop()), (item.id==='nat-gecko-feet'?'gecko-cover':item.topic) + '.webp');
     await artwork('.kn-plate > img');
   }
   async function findInDeck(action, item, max) {
@@ -222,6 +225,7 @@ export async function checkKnowledge(browser, base, device = {}) {
     await artwork('.kn-gate img,.kn-cover-art');
     const coverId=await room.locator('.kn-cover').getAttribute('data-cover-id');
     const coverItem=facts.find(item=>item.id===coverId);
+    const coverArt=await room.locator('.kn-cover-art').getAttribute('src');
     assert.equal(await room.locator('#kn-cover-title').innerText(),coverItem.title);
     assert.equal(await control('cards').getAttribute('data-featured-id'),coverId);
     assert.equal(await control('resume').count(),0);
@@ -241,6 +245,7 @@ export async function checkKnowledge(browser, base, device = {}) {
     await stage('intro');
     const firstId = await id();
     assert.equal(firstId,coverId,'the cover opens the exact advertised discovery');
+    assert.equal(await room.locator('.kn-plate > img').getAttribute('src'),coverArt);
     await page.reload();
     await stage('intro');
     assert.equal(await id(), firstId, 'interruption before the first action resumes the same card');
@@ -276,6 +281,14 @@ export async function checkKnowledge(browser, base, device = {}) {
     await act(control('reveal'));
     assert.deepEqual((await raw()).explored, [firstFact.id], 'rereading a favorite is not another award');
     await act(control('quiz'));
+    await revealChoicePage(choice(1));
+    assert.equal(await choice(1).getAttribute('data-kn-option'),'2');
+    await act(control('read-again'));
+    await stage('read');
+    assert.equal(await reading('.kn-passage p'), firstFact.body);
+    assert.deepEqual((await raw()).solved, [], 'a peek does not solve the riddle');
+    await act(control('quiz'));
+    assert.equal(await id(),firstFact.id);
     await act(choice((firstFact.correct + 1) % firstFact.answers.length));
     await stage('learn');
     assert.ok((await reading('.kn-compared')).includes(firstFact.answers[(firstFact.correct+1)%firstFact.answers.length]));
@@ -287,6 +300,7 @@ export async function checkKnowledge(browser, base, device = {}) {
     await act(control('quiz'));
     await act(choice(firstFact.correct));
     await stage('correct');
+    assert.equal(await room.locator('.kn-controls [data-kn=next]').count(),1);
     assert.deepEqual((await raw()).solved, [firstFact.id]);
     await act(control('next'));
     await act(control('quiz'));

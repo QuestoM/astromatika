@@ -365,5 +365,5 @@ try {
   await fixture.close();
 }
 
-// Exercise the comic calendar with independent device clocks and cookie jars.
+// Exercise cross-device reading and offline bookmarks with independent cookie jars.
 await import('./comic-accounts.mjs');

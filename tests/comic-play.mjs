@@ -12,16 +12,17 @@ export async function checkComics(browser, base) {
   const button = id => page.locator('[data-cb="'+id+'"]');
   const stage = id => page.locator('.cb-reader[data-stage="'+id+'"]').waitFor();
   const jump = n => page.goto(base + '#comics/nitza/' + n);
-  const answer = async id => { await button(id).tap(); await stage('result'); };
+  const swipe = dx => page.locator('.cb-picture').evaluate((figure,delta)=>{
+    const pointer={bubbles:true,pointerType:'touch',pointerId:7,isPrimary:true,clientY:90};
+    figure.dispatchEvent(new PointerEvent('pointerdown',{...pointer,clientX:150}));
+    figure.dispatchEvent(new PointerEvent('pointerup',{...pointer,clientX:150+delta}));
+  },dx);
+  const answer = async id => { await button('choose').tap(); await button(id).tap(); await stage('result'); };
   const bubble = () => page.locator('.cb-bubble').innerText();
+  const result = () => page.locator('.cb-outcome span').innerText();
+  const record=() => page.evaluate(()=>AstroAccounts.load('astromatika.comics.v1'));
+  const reading=n=>page.locator('.cb-reader[data-stage="read"] .cb-page').filter({hasText:'עמוד '+n+' מתוך'}).waitFor();
   try {
-    // Change the calendar without replacing native timers. WebKit suspends
-    // animation frames while a replacement page loads. A simulated rAF
-    // spuriously wakes the outgoing document's canceled-navigation handler.
-    await page.addInitScript(() => {
-      Date.now = () => Date.parse(sessionStorage.getItem('comicFixtureDate') || '2024-06-01T20:59:59Z');
-    });
-    const visitAt = date => page.evaluate(value => sessionStorage.setItem('comicFixtureDate',value), date);
     await page.goto(base + '#comics');
     const books = page.locator('.cb-volume');
     await books.first().waitFor();
@@ -31,11 +32,39 @@ export async function checkComics(browser, base) {
     await page.locator('.cb-volume[href="#comics/nitza/1"]').tap();
     await stage('read');
     await button('index').tap();
-    assert.equal(await page.locator('.cb-pages a').count(), 1);
-    assert.equal(await page.locator('.cb-pages [aria-label="עמוד 2 נעול"]').count(), 1);
-    await jump(2);
-    await page.locator('.cb-notyet a[href="#comics/nitza/1"]').tap();
-    await stage('read');
+    assert.equal(await page.locator('.cb-pages a').count(), 5);
+    await page.locator('.cb-pages a[aria-current]').tap();
+    await reading(1);
+    const firstResponse=await result();
+    await button('choose').tap();
+    await button('cancel').tap();
+    assert.equal(await result(),firstResponse);
+    assert.deepEqual((await record()).choices,{});
+    await page.locator('.cb-next').tap();
+    await reading(2);
+    await page.keyboard.press('ArrowRight');
+    await reading(1);
+    await page.keyboard.press('ArrowLeft');
+    await reading(2);
+    await page.locator('.cb-prev').tap();
+    await reading(1);
+    await swipe(90);
+    await reading(2);
+    await swipe(-90);
+    await reading(1);
+    await button('index').tap();
+    await button('range').tap();
+    await page.locator('[data-chapter="10"]').tap();
+    await page.locator('a[data-page="50"]').tap();
+    await reading(50);
+    await page.locator('.cb-next').tap();
+    await stage('extra');
+    assert.ok((await bubble()).trim());
+    assert.equal(await page.locator('.cb-strip a').count(),0);
+    assert.deepEqual((await record()).choices,{});
+    await page.locator('.cb-next').tap();
+    await page.locator('.cb-volume[href="#comics/nitza/50"]').waitFor();
+    await jump(1); await reading(1);
 
     const peek = page.locator('[data-peek]');
     await peek.tap();
@@ -45,7 +74,7 @@ export async function checkComics(browser, base) {
       return pictures.map(img=>img.getAttribute('src'));
     });
     assert.equal(new Set(images).size, 2);
-    assert.ok(!images.includes('./assets/comic/nitza-1.webp'), 'The lens cannot show the next visit');
+    assert.ok(!images.includes('./assets/comic/nitza-1.webp'), 'The lens cannot show the next page');
     await page.locator('.cb-zoom').tap();
     assert.equal(await page.locator('dialog.cb-large img').getAttribute('src'),images[1]);
     await page.keyboard.press('Escape');
@@ -67,37 +96,40 @@ export async function checkComics(browser, base) {
     await answer('a');
     const image = () => page.locator('.cb-picture > .cb-art').getAttribute('src');
     const firstImage = await image();
-    const first = await bubble();
-    await button('retry').tap(); await answer('b');
-    const second = await bubble();
-    assert.notEqual(first,second);
+    assert.equal(await result(),firstResponse);
+    await answer('b');
+    const second = await result();
+    assert.notEqual(firstResponse,second);
     assert.notEqual(firstImage, await image());
     await page.evaluate(()=>AstroAccounts.sync());
-    await page.reload(); await stage('result');
-    assert.equal(await bubble(),second);
+    await page.reload(); await reading(1);
+    assert.equal(await result(),second);
+    await button('lab').tap();
     await page.locator('.cb-portal').tap();
     // Physics focuses its main element after its lazy import. Open Tools once that move has finished.
     await page.locator('main:not([aria-busy]) [data-journey-view="trail"]').waitFor();
     const header = page.locator('academy-header');
     await header.locator('.ac-trigger').tap();
     await header.locator('a[href="#comics/nitza/1"]').tap();
-    await stage('result');
-    assert.equal(await bubble(),second);
+    await reading(1);
+    assert.equal(await result(),second);
 
-    await visitAt('2024-06-01T21:00:00Z');
+    // Cross the chapter boundary without any decisions or game interruptions.
+    for (let n=2;n<=6;n++) {
+      await page.locator('.cb-next').tap(); await reading(n);
+      assert.ok((await result()).trim());
+    }
+    assert.deepEqual((await record()).choices,{'nitza-1':1});
+    await page.evaluate(()=>AstroAccounts.sync());
+    await page.goto(base+'#comics');
     await page.reload();
-    await jump(2); await stage('read');
-    await button('before').tap();
-    assert.equal(await bubble(),second);
+    await page.locator('.cb-volume[href="#comics/nitza/6"]').tap();
+    await reading(6);
+    await page.keyboard.press('ArrowRight');
+    await reading(5);
+    await page.locator('.cb-mast a').tap();
+    await page.locator('.cb-volume[href="#comics/nitza/5"]').waitFor();
 
-    // Give this fixture a season's worth of visits without altering its story choices.
-    await visitAt('2024-07-20T12:00:00Z');
-    await page.evaluate(async () => {
-      const key = 'astromatika.comics.v1', state = AstroAccounts.load(key);
-      const days = Array.from({length:50}, (_,i) => new Date(Date.UTC(2024,5,1+i)).toISOString().slice(0,10));
-      AstroAccounts.save(key,{...state,days}); await AstroAccounts.sync();
-    });
-    await page.reload();
     for (const n of [46,47,48,49]) {
       await jump(n); await stage('read'); await answer(n % 2 ? 'b' : 'a');
     }
@@ -107,17 +139,17 @@ export async function checkComics(browser, base) {
     const firstEnding = await image();
     assert.equal(await page.locator('.cb-strip a').count(),5);
     await page.locator('.cb-strip a').last().tap();
-    await stage('result');
+    await reading(50);
     await button('extra').tap();
     await stage('extra');
-    await page.locator('.cb-mast [data-cb="back"]').tap(); await button('retry').tap(); await answer('b');
+    await button('back').tap(); await answer('b');
     await button('extra').tap();
     assert.notEqual(await bubble(),ending);
     assert.notEqual(await image(),firstEnding);
     await page.locator('.cb-strip a').first().tap();
-    await stage('result');
+    await reading(46);
     assert.equal(new URL(page.url()).hash,'#comics/nitza/46');
-    await jump(51); await page.locator('.cb-notyet').waitFor();
+    await jump(51); await page.locator('.cb-library').waitFor();
     assert.deepEqual(errors,[]);
   } finally {
     await page.close();

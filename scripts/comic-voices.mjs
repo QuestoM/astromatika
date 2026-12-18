@@ -37,9 +37,8 @@ export function comicLines() {
   for (const [speaker,{book,echo}] of Object.entries(stories)) {
     const add=(key,text)=>lines.push({speaker,id:'comic-'+key,text});
     if (speaker==='kepler') {
-      add('library','ברוכה הבאה לספריית הקומיקס! בחרי ספר. בכל יום שתיכנסי ייפתח עמוד נוסף בכל סיפור.');
+      add('library','בחרי ספר ודפדפי בקצב שלך. אפשר גם לבחור מה יקרה בסיפור.');
       add('index','בחרי פרק ואז עמוד. סימן וי מסמן עמוד שכבר בחרת בו.');
-      add('wait','בכל יום שבו תיכנסי ייפתח עוד עמוד בכל ספר. כל מה שכבר פתחת יישמר.');
     }
     add(speaker+'-lab',labLines[speaker][0]);
     add(speaker+'-found',labLines[speaker][1]);

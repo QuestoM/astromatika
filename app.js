@@ -11,6 +11,7 @@ import { timesKey } from './times-progress.js';
 import { secretKey } from './secret-progress.js';
 import { home, areaView, library, journalEntries, logbook, passportView, gamePath, lastKey, fitDeck } from './views.js';
 
+let welcomedScope;
 const main = document.querySelector('#content');
 const styles = new Map();
 let current = '',
@@ -58,7 +59,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    const version = {body:9, dialogue:11, comic:9, research:11, science:21, times:9, vocabulary:12, knowledge:14, 'five-road':16, typing:9, morse:9}[id] || 8;
+    const version = {arcade:9, body:10, dialogue:12, comic:10, research:12, mind:9, science:22, times:9, vocabulary:12, knowledge:15, 'five-road':16, typing:9, morse:9}[id] || 8;
     link.href = './' + id + '.css?v=' + version;
     styles.set(id, ready);
     document.head.append(link);
@@ -124,7 +125,12 @@ async function render() {
   document.querySelector('academy-header').setContext(headerContext, resume);
   const areaId = area?.area.id || track?.area || (['morse','typing'].includes(id) ? 'skills' : null);
   const map = ['home', 'map', 'content'].includes(id) ? mapSelection(hash.split('/').slice(1,3)) : null;
-  const entranceVoice = map?.game.resumeHref ? 'home-resume' : 'home';
+  // On a return to the map, describe the visible game. The original welcome
+  // is useful just once per player, and never overrides a direct preview.
+  const scope = window.AstroAccounts?.scope();
+  const preview = map && (hash.includes('/') || (scope && welcomedScope === scope));
+  const entranceVoice = preview ? map.game.cue : map?.game.resumeHref ? 'home-resume' : 'home';
+  if (map) welcomedScope = scope;
   const lobbyVoices = {home:entranceVoice, map:entranceVoice, content:entranceVoice, games:'find-game'};
   const guideId = arcade ? 'arcade-' + game : atlasRoute ? 'flight-orbital-atlas' : areaId ? 'area-' + areaId : lobbyVoices[id] || id;
   const voice = window.AstroVoice;

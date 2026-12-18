@@ -64,7 +64,9 @@ export function mountBody(panel,api) {
         </div>
         <div class="ba-lab" hidden><div class="ba-sim"></div>
           <div class="ba-deck"><button data-play></button>
-            <div class="ba-range"><input type="range" min="0" max="100" step="1" value="0" dir="ltr"><div><span></span><span></span></div></div>
+            <div class="ba-range"><input type="range" min="0" max="100" step="1" value="0" dir="ltr">
+              <div><button data-moment="0"></button><button data-moment="1"></button></div>
+            </div>
           </div>
         </div>
       </div>
@@ -188,14 +190,20 @@ export function mountBody(panel,api) {
     titleFocus();
     speak(cue);
   }
+  const sim=$('.ba-sim'), moments=[...panel.querySelectorAll('[data-moment]')];
   function paint(t) {
     time=t;
-    $('.ba-sim').innerHTML=scenes[tour.id](t,Math.min(2,step));
+    sim.innerHTML=scenes[tour.id](t,Math.min(2,step));
     range.value=Math.round(t*100);
+    range.style.setProperty('--passed', range.value+'%');
+    moments.forEach((button,i)=>button.setAttribute('aria-pressed',String(t===i)));
     range.setAttribute('aria-valuetext',range.value+'% · '+(t===0?tour.from:t===1?tour.to:tour.from+' עד '+tour.to));
   }
   function playButton() {
-    $('[data-play]').innerHTML=(frame?'Ⅱ ':time===1?'↻ ':'<bdi>▶</bdi> ')+(frame?'עצירה':playLabel(time));
+    const glyph=frame?'M8 5v14M16 5v14':time===1?'M4 4v6h6M4 10a8 8 0 1 1 1 7':'M6 4l13 8-13 8Z';
+    const button=$('[data-play]'), label=frame?'עצירה':playLabel(time);
+    button.innerHTML=svg(glyph)+label;
+    button.setAttribute('aria-label',label+' · הדמיה');
   }
   function stop() {
     if(frame)cancelAnimationFrame(frame);
@@ -203,6 +211,7 @@ export function mountBody(panel,api) {
     playButton();
   }
   function play(){
+    shell.removeAttribute('data-try');
     if(frame) return stop();
     if(time===1)paint(0);
     const start=performance.now()-time*5200;
@@ -221,8 +230,8 @@ export function mountBody(panel,api) {
     const t=tour;
     $('.ba-atlas').hidden=true;
     $('.ba-lab').hidden=false;
-    $('.ba-range span').textContent=t.from;
-    $('.ba-range span:last-child').textContent=t.to;
+    moments[0].textContent=t.from;
+    moments[1].textContent=t.to;
     range.setAttribute('aria-label',t.action);
     paint(time);playButton();
   }
@@ -230,6 +239,7 @@ export function mountBody(panel,api) {
     const t=tour, key='body-tour-'+t.id+'-', {quiz:q}=t;
     const solved=result==='why',retry=result==='retry',check=step===3;
     show(solved?'won':check?'quiz':'step');
+    shell.toggleAttribute('data-try',step===0 && time===0);
     if(inspecting) camera();else lab();
     const steps=`<div class="ba-progress" aria-label="שלב ${step+1} מתוך 4">${Array.from({length:4},(_,i)=>`<i class="${i<=step?'is-lit':''}"></i>`).join('')}${fraction(step+1,4)}</div>`;
     const swap=`<button class="ba-locate" data-swap>${inspecting?'להדמיה':'איפה בגוף?'}</button>`;
@@ -251,7 +261,7 @@ export function mountBody(panel,api) {
       book.innerHTML=`${crumb}${steps}
         <h2>${step===0?t.question:t.steps[step].title}</h2>
         <p>${t.steps[step].text}</p>
-        <div class="ba-task">${svg('M3 6h18M3 17h18M8 3v6M16 14v6')}${t.action}</div>
+        ${step===0?`<div class="ba-task">${svg('M3 6h18M3 17h18M8 3v6M16 14v6')}${t.action}</div>`:''}
         <div class="ba-actions">${step?prev:''}<button class="ba-next" data-next>${['מה קורה בפנים?','מה עוד קורה?','לחידה'][step]}${icon('left')}</button></div>`;
     }
     speak(key+(result||(check?'quiz':step)));
@@ -314,6 +324,7 @@ export function mountBody(panel,api) {
     if(d.group){group=(group+Number(d.group)+groups.length)%groups.length;overview();model.reset();return;}
     if(!tour)return;
     if('play' in d) return play();
+    if('moment' in d) return seek(Number(d.moment));
     if('swap' in d) {
       stop();inspecting=!inspecting;
       if(inspecting)camera();else lab();
@@ -336,7 +347,31 @@ export function mountBody(panel,api) {
     }
   }
   panel.addEventListener('click',click,{signal});
-  range.addEventListener('input',()=>{stop();paint(Number(range.value)/100);playButton();},{signal});
+  function seek(t) {
+    shell.removeAttribute('data-try');
+    if(frame)stop();
+    paint(t);playButton();
+  }
+  range.addEventListener('input',()=>seek(Number(range.value)/100),{signal});
+  // Drag the cutaway itself to replay a tiny movement. The stable wrapper
+  // captures the pointer because each redraw replaces the SVG underneath.
+  let drag;
+  sim.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary||busy)return;
+    sim.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:e.clientX,start:time,width:sim.clientWidth};
+  },{signal});
+  sim.addEventListener('pointermove',e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const dx=e.clientX-drag.x;
+    if(!drag.moved && Math.abs(dx)<5)return;
+    drag.moved=true;
+    seek(Math.max(0,Math.min(1,drag.start+dx/(drag.width*.65))));
+  },{signal});
+  sim.addEventListener('pointerup',e=>{
+    if(drag?.id===e.pointerId&&!drag.moved)play();
+  },{signal});
+  sim.addEventListener('lostpointercapture',e=>{if(drag?.id===e.pointerId)drag=null;},{signal});
   document.addEventListener('visibilitychange',()=>{if(document.hidden) stop();},{signal});
   panel.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy&&(mode!=='start'||book.hidden)){e.preventDefault();back();}},{signal});
   const initial=find(api.path[0]);

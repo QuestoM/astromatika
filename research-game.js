@@ -124,13 +124,15 @@ function sourceLabel(q) {
   }[q.domain] || 'הסיפור';
 }
 const caption = text => '<strong class="rq-caption">' + escape(text) + '</strong> ';
-function evidence(q) {
+function evidence(q, review = false) {
   // Only the follow-up supplies this exact excerpt. Never extract or mark
   // the clue in the independent reading task.
   const [story, quote] = q.domain === 'context' ? q.context.split(' הרמז שנבדוק: ') : [q.context];
-  const content = q.domain === 'logic' || q.family === 'intent'
-    ? story.split(/(״[^״]+״)/u).map((part,i) => i % 2 ? '<em>' + ink(part,q) + '</em>' : ink(part,q)).join('')
-    : ink(story, q);
+  const cue = review && q.domain === 'context' && q.clue && story.includes(q.clue);
+  const content = cue ? story.split(q.clue).map(part => ink(part,q)).join('<em class="rq-trace">' + ink(q.clue,q) + '</em>') :
+    q.domain === 'logic' || q.family === 'intent'
+      ? story.split(/(״[^״]+״)/u).map((part,i) => i % 2 ? '<em>' + ink(part,q) + '</em>' : ink(part,q)).join('')
+      : ink(story, q);
   return '<p class="rq-context">' + caption(sourceLabel(q)) + content + '</p>' +
     (quote ? '<blockquote class="rq-evidence">' + caption(q.label ? 'ציטוט מההודעה' : 'ציטוט מתוך המברק') + '״' + ink(quote,q) + '״' + '</blockquote>' : '');
 }
@@ -182,7 +184,7 @@ export function mountResearch(root, api, mode, banks) {
     tool = '',
     reviewAt = 0;
   let topicPage = 0, scaleChanges = Promise.resolve();
-  let readPage = 0,
+  let primaryVoice,
     choicePage = 0,
     pane = 'prompt',
     disposed = false,
@@ -247,7 +249,7 @@ export function mountResearch(root, api, mode, banks) {
       '</header>'
     );
   }
-  function promptBlocks(q) {
+  function promptBlocks(q, review = false) {
     const prompt = '<p class="rq-prompt">' + caption('השאלה') + ink(ask(q), q) + '</p>';
     if (q.visual?.type === 'bars') {
       const { intro, entries } = q.visual;
@@ -259,7 +261,7 @@ export function mountResearch(root, api, mode, banks) {
       return para(intro, q) + bars + prompt;
     }
     if (q.pair) return pairHTML(q.pair) + prompt;
-    return evidence(q) + clockFace(q.dial) + prompt;
+    return evidence(q, review) + clockFace(q.dial) + (review ? fractionStrip(q) : '') + prompt;
   }
   function question(q, order) {
     return (
@@ -295,25 +297,27 @@ export function mountResearch(root, api, mode, banks) {
       '</div></section></div>'
     );
   }
-  function documentView(domain, title, blocks, actions, kind = '') {
-    return (
-      '<div class="rq-document ' +
-      kind +
-      '"><div class="rq-document-copy"><h2 tabindex="-1">' +
-      escape(title) +
-      '</h2>' +
-      sheet(blocks) +
-      '<div class="rq-actions">' +
-      actions +
-      '</div></div>' +
-      '<div class="rq-window" aria-hidden="true" style="--cover:url(' +
-      art(domain) +
-      ')"></div></div>'
-    );
+  function documentView(domain, title, blocks, actions, kind = '', question = null) {
+    const heading = '<h2 tabindex="-1">' + escape(title) + '</h2>';
+    const titleRow = question ? '<div class="rq-heading">' + heading +
+      button('recall', 'להציץ בחידה') + '</div>' : heading;
+    const copy = '<div class="rq-document-copy">' + titleRow + sheet(blocks) +
+      '<div class="rq-actions">' + actions + '</div></div>';
+    const doc = '<div class="rq-document ' + kind + '">' + copy;
+    if (!question) return doc + '<div class="rq-window" aria-hidden="true" style="--cover:url(' +
+      art(domain) + ')"></div></div>';
+
+    // Keep the evidence where it was when choosing an answer. Each side
+    // remembers its own page. Looking back never submits a second choice.
+    return '<div class="rq-check" data-domain="' + domain + '">' + doc + '</div>' +
+      '<aside class="rq-source rq-recall" aria-label="החידה">' +
+        sheet(promptBlocks(question, !!kind)) +
+        button('reply', kind ? 'בחזרה להסבר' : 'בחזרה לרמז', 'rq-primary') +
+      '</aside></div>';
   }
   function openTool(name) {
     tool = name;
-    readPage = choicePage = 0;
+    choicePage = 0;
     render(true);
   }
   const chooseLabel = mode === 'expedition' ? 'בחירת מסלול' : 'בחירת נושא';
@@ -526,6 +530,7 @@ export function mountResearch(root, api, mode, banks) {
         hintTitle,
         guideClue(current),
         button('close', 'חזרה לחידה', 'rq-primary'),
+        '', current,
       );
     } else if (tool === 'topics') {
       head = progressHeader(mode, meta.title);
@@ -577,9 +582,8 @@ export function mountResearch(root, api, mode, banks) {
         } else if (Number.isInteger(record.choice)) {
           if (c.inquiry === 'transfer') recording = recordedExplanation(bonus);
           const right = record.choice === bonus.answer;
-          body = documentView(domain, verdict(right), feedbackBlocks(bonus, record.choice) +
-            (current.instruction ? evidence(bonus) : ''),
-            button('inquiry-choose', 'לכיוון חקירה אחר', 'rq-primary'), outcome(right));
+          body = documentView(domain, verdict(right), feedbackBlocks(bonus, record.choice),
+            button('inquiry-choose', 'לכיוון חקירה אחר', 'rq-primary'), outcome(right), bonus);
         } else {
           // Give the method check its own stable order. Reusing the main
           // question's permutation can place both solutions on the same key.
@@ -603,12 +607,11 @@ export function mountResearch(root, api, mode, banks) {
         recording = recordedExplanation(current);
         const eventTitle = verdict(c.correct) + (c.correct && (c.hinted || c.guided) ? ' פתרנו יחד.' : '');
         const blocks = feedbackBlocks(current, c.choice) +
-          (current.instruction ? evidence(current) : '') +
           (c.correct && !c.guided && !c.hinted
             ? para(g.title + ' · רמה ' + current.level + ' · ' +
                 (state.skills[current.skill]?.counts[current.level] >= 2
                   ? 'השלמת את הרמה בשתי חידות שונות!'
-                  : 'פתרת חידה בעצמך. לחיזוק ננסה דוגמה נוספת.'))
+                  : 'עוד חידה אחת בעצמך להשלמת הרמה.'), null, 'rq-progress-note')
             : '');
         body = documentView(
           domain,
@@ -617,7 +620,7 @@ export function mountResearch(root, api, mode, banks) {
           button('next', run.index + 1 === run.size ? 'לתוצאות' : 'לחידה הבאה ←', 'rq-primary') +
             button('inquiry-choose', 'לחקור עוד') +
             (workshop ? button('unit-open-' + workshop.unitTopicFor(current.family), 'לחקור את יחידת המידה') : ''),
-          outcome(c.correct),
+          outcome(c.correct), current,
         );
       } else {
         body = question(current, c.order);
@@ -651,12 +654,13 @@ export function mountResearch(root, api, mode, banks) {
     if (tool === 'topics' && recording && !localWorkshop) {
       const labels = Array.from(root.querySelectorAll('.rq-topic strong'), el => el.textContent);
       const spokenAfter = spokenChoices(labels, mode === 'expedition' ? 'בחרי מסלול' : 'בחרי נושא בעמוד הזה');
-      api.setNarration?.({ ...recording, id: recording.id + '/' + mode + '/' + topicPage, recordingId: recording.id, spokenAfter });
+      primaryVoice = { ...recording, id: recording.id + '/' + mode + '/' + topicPage, recordingId: recording.id, spokenAfter };
     } else if (recording && outcomePanel) {
       const result = outcomePanel.classList.contains('rq-good') ? 'right' : 'miss';
       const cue = replyBefore(recording.speaker, result, recording);
-      api.setNarration?.({ ...cue, id: narration.id + '/' + result, recordingId: cue.id });
-    } else api.setNarration?.({ ...narration, ...(recording ? { recordingId: recording.id } : {}) });
+      primaryVoice = { ...cue, id: narration.id + '/' + result, recordingId: cue.id };
+    } else primaryVoice = { ...narration, ...(recording ? { recordingId: recording.id } : {}) };
+    api.setNarration?.(primaryVoice);
     if (focus) {
       const target = [
         qsel('.rq-scale h2'),
@@ -673,8 +677,7 @@ export function mountResearch(root, api, mode, banks) {
       }
     }
   }
-  function layoutReader() {
-    const reader = qsel('.rq-reader');
+  function layoutReader(reader = qsel('.rq-reader'), delta = 0) {
     if (!reader) return 0;
     const measure = reader.querySelector('.rq-measure'),
       target = reader.querySelector('.rq-visible'),
@@ -686,7 +689,8 @@ export function mountResearch(root, api, mode, banks) {
       nav.hidden = false;
       pages = paginateBlocks(measure, reader.querySelector('template').content.children);
     }
-    readPage = Math.max(0, Math.min(readPage, pages.length - 1));
+    const readPage = Math.max(0, Math.min(Number(reader.dataset.page || 0) + delta, pages.length - 1));
+    reader.dataset.page = String(readPage);
     target.replaceChildren(...(pages[readPage] || []).map((el) => el.cloneNode(true)));
     nav.querySelector('span').textContent = readPage + 1 + ' / ' + pages.length;
     nav.firstElementChild.disabled = readPage === 0;
@@ -735,6 +739,7 @@ export function mountResearch(root, api, mode, banks) {
     const play = qsel('.rq-play');
     if (!play) {
       layoutReader();
+      layoutReader(qsel('.rq-recall .rq-reader'));
       return;
     }
     const narrow = play.clientWidth < 650;
@@ -769,7 +774,6 @@ export function mountResearch(root, api, mode, banks) {
     layoutChoices();
   }
   function resetPanels() {
-    readPage = 0;
     choicePage = 0;
     pane = 'prompt';
   }
@@ -898,10 +902,19 @@ export function mountResearch(root, api, mode, banks) {
           layout(true);
           (pane === 'choices' ? qsel('.rq-choice:not([hidden])') : qsel('[data-rq="choices"]'))?.focus();
           break;
+        case 'recall':
+        case 'reply': {
+          const back = b.dataset.rq === 'recall';
+          const source = qsel('.rq-recall');
+          qsel('.rq-check').classList.toggle('rq-reading', back);
+          layout();
+          qsel(back ? '[data-rq=reply]' : '[data-rq=recall]').focus({preventScroll:true});
+          api.setNarration?.(back ? { ...narrateResearch(source, mode, view, 'recall', run.current.key), exactOnly: true } : primaryVoice);
+          break;
+        }
         case 'page-prev':
         case 'page-next':
-          readPage += b.dataset.rq === 'page-next' ? 1 : -1;
-          layoutReader();
+          layoutReader(b.closest('.rq-reader'), b.dataset.rq === 'page-next' ? 1 : -1);
           break;
         case 'choices-prev':
         case 'choices-next':
@@ -923,6 +936,11 @@ export function mountResearch(root, api, mode, banks) {
         e.target.closest('academy-header,input,select,textarea')
       )
         return;
+      if (e.key === 'Escape' && qsel('.rq-reading [data-rq=reply]')?.getClientRects().length) {
+        e.preventDefault();
+        qsel('[data-rq=reply]').click();
+        return;
+      }
       if (workshop && state.units?.open && e.key === 'Escape') {
         e.preventDefault();
         change(s => workshop.unitAction(s, 'close'));

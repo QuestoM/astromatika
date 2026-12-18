@@ -1,5 +1,6 @@
+import { comicTitles } from './comic-titles.js';
 export default {
-  title: 'לירה ומכתב של אור',
+  title: comicTitles.lyra,
   teaser: 'משהו קרץ לי בין הטבעות לירח. כיוונתי אליו שני טלסקופים. רק אחד ראה את הקריצה.',
   chapters: [
     'מישהו ער איתי', 'שתים עשרה שניות', 'השמיים של נוגה', 'שתי עיניים רחוקות',

@@ -47,15 +47,18 @@ test('every episode has an illustration, accessible text, two real choices and a
   assert.equal(alternatives.size,300);
 });
 
-test('visits open books equally, and a chapter responds to all 32 sequences of five choices',()=>{
+test('all books open at once, bookmarks preserve rereads, and a chapter responds to all 32 sequences of five choices',()=>{
   for(const id of featured) {
-    assert.deepEqual(nextRead(id,{days:['one'],choices:{}}),{page:1,done:0});
+    assert.deepEqual(nextRead(id,{choices:{}}),{page:1,started:false});
+    const legacy={choices:{[id+'-1']:1,[id+'-2']:0}};
+    assert.deepEqual(nextRead(id,legacy),{page:3,started:true});
+    assert.deepEqual(nextRead(id,{...legacy,bookmarks:{[id]:1}}),{page:1,started:true});
     for(let n=1;n<=50;n++) {
-      assert.equal(routeFor([id,String(n)],n).locked,false);
-      assert.equal(routeFor([id,String(n)],n-1).locked,true);
+      assert.deepEqual(routeFor([id,String(n)]),{id,page:n});
+      assert.deepEqual(nextRead(id,{choices:{},bookmarks:{[id]:n}}),{page:n,started:true});
     }
     for(const invalid of ['0','-1','2.5','NaN','51','+2','1e1','09'])
-      assert.ok(routeFor([id,invalid],100).locked);
+      assert.ok(routeFor([id,invalid]).invalid);
     for(let ch=1;ch<=10;ch++) {
       const choices={};
       for(let bits=0;bits<32;bits++){
@@ -71,7 +74,7 @@ test('visits open books equally, and a chapter responds to all 32 sequences of f
       }
     }
   }
-  assert.deepEqual(routeFor(['constructor','1'],20),{});
+  assert.deepEqual(routeFor(['constructor','1']),{});
   assert.match(textRun('נפתור 2x + 3 = 15 ביחד'),/<bdi dir="ltr">2x \+ 3 = 15<\/bdi>/);
 });
 
@@ -79,7 +82,7 @@ test('comic clips use the exact current text and speaker including both branches
   const window={};
   runInNewContext(await readFile(new URL('../voice-lines.js',import.meta.url),'utf8'),{window});
   const lines=comicLines();
-  assert.equal(new Set(lines.map(c=>c.id)).size,1335);
+  assert.equal(new Set(lines.map(c=>c.id)).size,1334);
   for(const {id,speaker,text} of lines){
     const clip=window.AstroVoiceLines[id];
     assert.equal(clip?.speaker,speaker,id);

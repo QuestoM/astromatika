@@ -18,6 +18,7 @@ const escape = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;'
 const button = (action, text, cls = '', extra = '') => '<button type="button" class="' + cls + '" data-kn="' + action + '" ' + extra + '>' + escape(text) + '</button>';
 const link = (href,text) => '<a class="kn-link" href="'+escape(href)+'">'+escape(text)+'</a>';
 const topicArt = topic => './assets/knowledge/' + topic + '.webp';
+const exhibitArt = item => topicArt(item.id==='nat-gecko-feet' ? 'gecko-cover' : item.topic);
 const variants = { cards:facts, time:timelines, case:cases };
 const modeNames = { cards:'אולם התגליות', time:'מכונת הזמן', case:'בלשיות הראיות' };
 const firstStage = { cards:'intro', time:'order', case:'investigate' };
@@ -58,7 +59,9 @@ function deck(mode, filter, salt, progress) {
   return ordered;
 }
 function makeState(mode, filter, salt, id) {
-  return {mode, filter, seed:salt, id, stage:firstStage[mode], picks:[], misses:0};
+  // Start a place-based collection with an observation before the explanation.
+  const handsOn=mode==='cards' && Object.hasOwn(places,filter) && everyday[id]?.place===filter;
+  return {mode, filter, seed:salt, id, stage:handsOn?'try':firstStage[mode], picks:[], misses:0};
 }
 function restore(raw) {
   if (!raw || !Object.hasOwn(variants,raw.mode) || !variants[raw.mode].some(i=>i.id===raw.id) ||
@@ -149,10 +152,10 @@ export function mountKnowledge(root, api) {
   const host = speaker => '<span class="kn-host" data-companion-area="'+homes[speaker]+'" data-companion-topic="knowledge"></span>';
   function hub(saved) {
     const featured=saved ? byId.get(saved.id) : coverFact(progress);
-    const coverArt=featured.id==='nat-gecko-feet' ? './assets/knowledge/gecko-cover.webp' : topicArt(featured.topic);
+    const coverArt=exhibitArt(featured);
     const coverTitle=saved?.workshop ? firstGames[saved.mode].steps[saved.workshop].title : featured.title;
     const coverAction=saved ? button('resume','המשך המשחק ←','kn-cover-open') :
-      button('cards','לפתוח את התגלית ←','kn-cover-open','data-featured-id="'+escape(featured.id)+'"');
+      button('cards','לחקור יחד ←','kn-cover-open','data-featured-id="'+escape(featured.id)+'"');
     const otherFacts=saved ? button('cards','לתגלית אחרת','kn-cover-other',
       'data-featured-id="'+escape(coverFact(progress,saved.id).id)+'"') : '';
     return '<div class="kn-hall"><header class="kn-house-head"><h1 tabindex="-1">בית הסקרנות</h1>'+
@@ -176,14 +179,15 @@ export function mountKnowledge(root, api) {
   }
   function selectTopic() {
     return '<label class="kn-select">אוסף <select data-kn-filter><option value="all">כל הנושאים</option>'+
-      '<optgroup label="איפה אפגוש את זה?">'+Object.entries(places).map(([key,name])=>'<option value="'+key+'" '+(state.filter===key?'selected':'')+'>'+name+'</option>').join('')+'</optgroup><optgroup label="נושאים">'+
+      '<optgroup label="איפה ננסה?">'+Object.entries(places).map(([key,name])=>'<option value="'+key+'" '+(state.filter===key?'selected':'')+'>'+name+'</option>').join('')+'</optgroup><optgroup label="נושאים">'+
       Object.entries(topics).map(([key,name])=>'<option value="'+key+'" '+(state.filter===key?'selected':'')+'>'+name+'</option>').join('')+
       '</optgroup>'+(state.filter==='favorites'?'<option value="favorites" selected>המדף שלי</option>':'')+'</select></label>';
   }
   function choices(options, selected = []) {
-    return '<div class="kn-options">'+options.map(({label,i}) => {
+    return '<div class="kn-options">'+options.map(({label,i},position) => {
       const rank=selected.indexOf(i)+1;
       let attrs='data-n="'+i+'"';
+      if (state.stage==='quiz') attrs+=' data-kn-option="'+(position+1)+'"';
       if (rank) {
         attrs+=' disabled';
         if (state.stage==='order') attrs+=' data-kn-position="'+rank+'" aria-label="'+escape('תחנה '+rank+' · '+label)+'"';
@@ -200,22 +204,30 @@ export function mountKnowledge(root, api) {
     let title=f.title, copy='', actions='', play='';
     if (state.stage==='intro') {
       const opened = progress.explored.includes(f.id), solved = progress.solved.includes(f.id);
-      copy=opened ? 'התגלית כבר ביומן שלך.' : 'פתיחה ראשונה מוסיפה כוכב ליומן שלך.';
-      actions=button('reveal',opened?'לקרוא שוב':'לפתוח את התגלית','kn-primary')+button('quiz',solved?'לתרגל שוב':'לקפוץ לחידה','kn-quiet');
+      copy=opened ? 'נחזור לתגלית או ננסה את החידה?' : 'אפשר לקרוא מה גילינו או לנסות לפתור את החידה לבד.';
+      actions=button('reveal',opened?'לקרוא שוב':'מה גילינו?','kn-primary')+button('quiz',solved?'לתרגל שוב':'ישר לחידה','kn-quiet');
     } else if (state.stage==='read') {
       copy=f.body; actions=button('quiz','לנסות את החידה','kn-primary')+(everyday[f.id]?button('try','לנסות '+places[everyday[f.id].place],'kn-quiet'):'');
     } else if (state.stage==='try' && everyday[f.id]) {
-      title='לנסות '+places[everyday[f.id].place];copy=everyday[f.id].text;actions=button('quiz','לנסות את החידה','kn-primary')+button('read-again','חזרה לתגלית','kn-quiet');
+      copy=everyday[f.id].text;
+      if (Object.hasOwn(places,state.filter) && !progress.explored.includes(f.id)) {
+        actions=button('read-again','מה גילינו?','kn-primary')+button('quiz','ישר לחידה','kn-quiet');
+      } else {
+        title='לנסות '+places[everyday[f.id].place];
+        actions=button('quiz','לנסות את החידה','kn-primary')+button('read-again','חזרה לתגלית','kn-quiet');
+      }
     } else if (choice) {
       title=f.question;
       play=choices(f.answers.map((label,i)=>({label,i})));
+      actions=button('read-again','להציץ בתגלית','kn-quiet');
     } else if (finished) {
       const hit=state.stage==='correct';
       title=hit?'נכון! פיצחת את החידה':'התשובה לא נכונה הפעם';
       play=(!hit && f.answers[state.picks[0]] ? '<div class="kn-compared"><b>בחרת</b> '+escape(f.answers[state.picks[0]])+'</div>' : '')+
         '<div class="kn-result-answer"><b>'+(hit?'✓ בחרת':'התשובה הנכונה')+'</b> '+escape(f.answers[f.correct])+'</div>'+
         '<p>'+escape(f.why)+'</p>';
-      if(!hit) actions=button('quiz','לנסות שוב','kn-primary');
+      const loop=state.filter==='favorites' && progress.favorites.length===1 && favorite;
+      actions=hit ? button('next',loop?'להתחלה':'לתגלית הבאה ←','kn-primary') : button('quiz','לנסות שוב','kn-primary');
       actions+=button('read-again','חזרה לתגלית','kn-quiet');
     }
     return {title,copy,play,actions,pin:fav,narration:state.stage==='intro'?guideById('knowledge-explore'):state.stage==='try'?{id:'try-'+f.id,speaker:topicSpeakers[f.topic],text:copy}:
@@ -295,14 +307,15 @@ export function mountKnowledge(root, api) {
       const specimen=table && !state.workshop && !state.clue && state.mode==='case'
         ? '<div class="kn-specimen" hidden aria-hidden="true"></div>' : '';
       const eligible = state.mode==='cards' ? !progress.solved.includes(item.id) : !progress.proofs[item.id]?.length;
-      const earning = eligible && state.stage==='quiz' ? 'שני כוכבים על פתרון ראשון' : eligible && ['order','investigate','interpret'].includes(state.stage) ? 'שלושה כוכבים על השלמה ראשונה' : '';
+      const earning = state.stage==='intro' && !progress.explored.includes(item.id) ? 'כוכב בקריאה ראשונה' :
+        eligible && state.stage==='quiz' ? 'שני כוכבים על פתרון ראשון' : eligible && ['order','investigate','interpret'].includes(state.stage) ? 'שלושה כוכבים על השלמה ראשונה' : '';
       body='<div class="kn-bar">'+button('hub','בית הסקרנות','kn-back')+
         (state.mode==='cards' ? selectTopic() : '<b>'+modeNames[state.mode]+'</b>')+
         (table && !state.workshop ? button('view-trail', state.mode==='time' ? 'רצף האירועים' : 'לוח הראיות',
           'kn-trail-toggle kn-quiet','aria-expanded="false" aria-controls="kn-trail"') : '')+
         (state.mode!=='cards' && !state.workshop && !state.clue && state.stage!=='finish' ?
           button('clue','רמז','kn-quiet') : '')+(pin||'')+'</div>'+
-        '<div class="kn-exhibit">'+(table || '<aside class="kn-plate"><img src="'+topicArt(item.topic)+'" alt=""><div><span>'+escape(sub)+'</span><small>'+names[speaker]+'</small></div>'+
+        '<div class="kn-exhibit">'+(table || '<aside class="kn-plate"><img src="'+exhibitArt(item)+'" alt=""><div><span>'+escape(sub)+'</span><small>'+names[speaker]+'</small></div>'+
         (['intro','read','finish','correct','learn'].includes(state.stage)?host(speaker):'')+'</aside>')+
         '<section class="kn-paper" aria-label="'+escape(title)+'">'+specimen+'<div class="kn-window"><div class="kn-passage">'+(lead||'')+'<h1 tabindex="-1">'+escape(title)+'</h1>'+
         (copy?'<p>'+escape(copy)+'</p>':'')+(play||'')+'</div></div>'+
@@ -313,7 +326,7 @@ export function mountKnowledge(root, api) {
           (canReplayWorkshop(state.mode,state.workshop) ? button('replay-scene','↻ שוב','kn-replay kn-quiet','aria-label="הצגה חוזרת של ההדגמה"') : '')+
           button('demo-skip','ישר למשחק ←','kn-quiet') :
           link('#log/stars',earning||'יומן הכוכבים')+(table && state.stage==='finish' ? host(speaker) : '')+
-          button('next', ['correct','learn','finish','read'].includes(state.stage)?'הבאה ←':'דלגי להבא ←','kn-next'))+'</nav>';
+          (state.stage==='correct'?'':button('next', ['learn','finish','read'].includes(state.stage)?'הבאה ←':'דלגי להבא ←','kn-next')))+'</nav>';
     }
     const attrs=screen==='play' ? ' data-kn-id="'+escape(state.id)+'" data-kn-mode="'+escape(state.mode)+'"' : '';
     root.innerHTML='<div class="kn-room" data-stage="'+visibleStage()+'"'+attrs+'>'+body+'</div>';
@@ -400,7 +413,7 @@ export function mountKnowledge(root, api) {
     if (action==='favorite') return persist({favorite:!progress.favorites.includes(item.id)});
     if (action==='reveal' && state.stage==='intro') {state.stage='read';return persist({explored:true});}
     if(action==='try' && state.stage==='read' && everyday[item.id]) {state.stage='try';return persist();}
-    if(action==='read-again' && ['try','learn','correct'].includes(state.stage)) {state.stage='read';return persist({explored:true});}
+    if(action==='read-again' && ['try','quiz','learn','correct'].includes(state.stage)) {state.stage='read';return persist({explored:true});}
     if (action==='quiz' && ['intro','read','try','learn'].includes(state.stage)) {state.picks=[];state.stage='quiz';return persist();}
     if (action!=='answer' || !Number.isInteger(number)) return;
     if (state.stage==='quiz') {

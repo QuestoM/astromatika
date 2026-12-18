@@ -61,6 +61,47 @@ const btn = (act, txt, primary = false, attrs = '') =>
   '</button>';
 const link = (href, txt, primary = false) =>
   '<a class="sc-link' + (primary ? ' sc-primary' : '') + '" href="' + href + '">' + esc(txt) + '</a>';
+// Name the physical action, so the first tap can answer the opening question.
+const launchLabels = {
+  inertia: 'שגרי את המעבורת',
+  'force-mass': 'דחפי את הגלשנים',
+  'free-fall': 'שחררי את הדפים',
+  'ramp-energy': 'שחררי את הקרונית',
+  'lever-balance': 'שחררי את הקורה',
+  'wave-rope': 'הניעי את החבל',
+  'sound-medium': 'שלחי צליל',
+  'mirror-ray': 'האירי על המראה',
+  'electric-loop': 'בדקי אם יש זרם',
+  'compass-current': 'בדקי את המצפן',
+  'thermal-particles': 'עקבי אחרי האטום',
+  'liquid-pressure': 'מדדי את הלחץ',
+  'charge-forces': 'בדקי את הכוחות',
+  collision: 'הזניקי את העגלה',
+  buoyancy: 'שחררי את הקובייה',
+  melting: 'חממי את הקרח',
+  photons: 'האירי על הלוח',
+  'spring-scale': 'תלי את הסל',
+  'gear-train': 'סובבי את הגלגל',
+  'friction-brake': 'שגרי את המזחלת',
+  'pendulum-clock': 'שחררי את המטוטלת',
+  'pulley-lift': 'משכי בחבל',
+  'echo-ranging': 'שלחי אות קולי',
+  'refraction-tank': 'שלחי קרן אור',
+  'converging-lens': 'האירי דרך העדשה',
+  'tuning-beats': 'מדדי את הפעימות',
+  'mixing-cups': 'מזגי את המים',
+  'gas-piston': 'הפעילי את הבוכנה',
+  'parallel-branches': 'מדדי את הזרם',
+  'capacitor-charge': 'טעני את הקבל',
+  rotation: 'סובבי את כדור הארץ',
+  'lunar-phases': 'עקבי אחרי הירח',
+  seasons: 'הריצי שנה שלמה',
+  'orbital-periods': 'התחילי בהקפה',
+  'light-travel': 'שלחי הבזק',
+  'stellar-spectrum': 'מדדי את אור הכוכב',
+  transit: 'עקבי אחרי האור',
+  'solar-atlas': 'מדדי את הרוחב',
+};
 const p = (content) => '<p>' + esc(content) + '</p>';
 const measured = (text) =>
   String(text).replace(/[-−+]?\d+(?:[.,:/]\d+)*(?:\s*°C|%|°)?/g, (n) => '\u2066' + n + '\u2069');
@@ -139,6 +180,7 @@ export function mountScience(root, api, area, scenes) {
   const $ = (s) => root.querySelector(s),
     teaching = () => lessonInProgress(rec.lesson),
     active = () => (mission && scene && !teaching() ? rec.run : null);
+  const exploring = () => rec.lesson?.phase === 'observe' && rec.lesson.explore === true;
   const readingInstrument = () => observation && ['reading', 'readback'].includes(rec.lesson?.phase);
   function neutralHelpOnly() {
     const run = active();
@@ -479,8 +521,29 @@ export function mountScience(root, api, area, scenes) {
     audio.resume().catch(() => { if (endSample === cancel) stopSample(); });
     sampleButton();
   }
+  // A fast event (e.g. two seconds of motion) can finish before the spoken
+  // observation. Keep the cue, timeline and keyboard focus until the learner
+  // asks to inspect the result. Only update controls, never restart narration.
+  function syncFirstLook() {
+    if (!exploring()) return;
+    const atEnd = t >= scene.duration;
+    for (const button of root.querySelectorAll('[data-sc="play"]')) {
+      button.textContent = playing ? 'השהיה' : reduced.matches
+        ? atEnd ? 'להתחלה' : 'לסוף המדידה'
+        : atEnd ? 'שוב מההתחלה' : t ? 'המשך המדידה' : 'הפעלה';
+      button.classList.toggle('sc-primary', !rec.lesson.viewed || large);
+    }
+    const inspect = $('[data-sc="lesson-review"]');
+    if (inspect) inspect.hidden = !rec.lesson.viewed;
+  }
   function ended() {
     stop();
+    if (exploring()) {
+      rec.lesson.viewed = true;
+      persist();
+      syncFirstLook();
+      return;
+    }
     if (teaching()) {
       rec.lesson.phase = rec.lesson.phase === 'observe' ? (observation ? 'reading' : 'change') : 'check';
       large = false;
@@ -540,7 +603,7 @@ export function mountScience(root, api, area, scenes) {
       return;
     }
     if (reduced.matches) {
-      if (!mission && !teaching() && t >= scene.duration) {
+      if ((exploring() || (!mission && !teaching())) && t >= scene.duration) {
         t = 0;
         paint(true);
         persist();
@@ -562,9 +625,10 @@ export function mountScience(root, api, area, scenes) {
     frame = requestAnimationFrame(tick);
   }
   function controlMarkup(c, value, target) {
-    const goal = target === undefined ? '' : '<small class="sc-target" data-target="' + target +
+    const goal = target === undefined ? '' : '<small class="sc-target" id="sc-goal-' + c.id + '" data-target="' + target +
       '" data-reached="' + (value === target) + '">יעד · ' + esc(measured(labelValue(c, target))) + '</small>';
     const label = '<span class="sc-param-label"><label for="sc-param-' + c.id + '">' + esc(c.label) + '</label>' + goal + '</span>';
+    const described = goal ? ' aria-describedby="sc-goal-' + c.id + '"' : '';
     if (c.options)
       return (
         '<div class="sc-control sc-select" data-keep-together>' +
@@ -573,7 +637,7 @@ export function mountScience(root, api, area, scenes) {
         c.id +
         '" data-param="' +
         c.id +
-        '">' +
+        '"' + described + '>' +
         c.options
           .map(
             (o) =>
@@ -598,9 +662,10 @@ export function mountScience(root, api, area, scenes) {
       '">' +
       esc(measured(labelValue(c, value))) +
       '</output></div>' +
+      (goal ? '<span class="sc-dial" style="--sc-stop:' + 100 * (target - c.min) / (c.max - c.min) + '%">' : '') +
       '<input id="sc-param-' +
       c.id +
-      '" type="range" dir="ltr" aria-valuetext="' +
+      '" type="range" dir="ltr"' + described + ' aria-valuetext="' +
       esc(labelValue(c, value)) +
       '" data-param="' +
       c.id +
@@ -612,7 +677,7 @@ export function mountScience(root, api, area, scenes) {
       (mission || teaching() ? c.missionStep || c.step : c.step) +
       '" value="' +
       value +
-      '"></div>'
+      '">' + (goal ? '<span class="sc-stop" aria-hidden="true"></span></span>' : '') + '</div>'
     );
   }
   function syncControl(c, value) {
@@ -625,7 +690,15 @@ export function mountScience(root, api, area, scenes) {
     const output = control.querySelector('output');
     writeUnitReading(output, display);
     const goal = control.querySelector('[data-target]');
-    if (goal) goal.dataset.reached = String(value === Number(goal.dataset.target));
+    if (goal) {
+      const reached = String(value === Number(goal.dataset.target));
+      if (goal.dataset.reached !== reached) {
+        goal.dataset.reached = reached;
+        if (reached === 'true' && !reduced.matches) {
+          control.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(.98)' }, { transform: 'scale(1)' }], 240);
+        }
+      }
+    }
   }
   function updateParams(patch) {
     stopSample();
@@ -644,10 +717,12 @@ export function mountScience(root, api, area, scenes) {
       values[c.id] = snap(c, patch[c.id]);
       syncControl(c, values[c.id]);
     }
-    const rerun = $('[data-sc="lesson-run"]');
-    if (rerun) rerun.textContent = lessonRunLabel();
-    const next = $('[data-sc="predict"]');
-    if (next) next.textContent = predictionLabel(r);
+    const next = $('[data-sc="lesson-run"], [data-sc="predict"]');
+    if (next) {
+      const { label, ready } = tuningAction(r);
+      next.textContent = label;
+      next.classList.toggle('sc-primary', ready);
+    }
     const compare = $('[data-sc="compare-free"]');
     if (compare) compare.disabled = !canCompareFree();
     paint(true);
@@ -699,7 +774,8 @@ export function mountScience(root, api, area, scenes) {
     const compact = bench && !large && root.clientWidth <= 560 && root.clientHeight <= 560 &&
       root.clientWidth <= 1.29 * root.clientHeight;
     const panel = v.closest('.sc-panel');
-    if (panel.classList.contains('sc-prediction-panel')) panel.style.removeProperty('--sc-evidence-height');
+    const group = panel.matches('.sc-prediction-panel, .sc-guidance');
+    if (group) panel.style.removeProperty('--sc-evidence-height');
     const choices = panel.querySelector('.sc-actions [data-choice]');
     const shortLandscapeQuiz = bench && !large && choices && root.clientWidth <= 760 && root.clientHeight <= 380 &&
       root.clientWidth >= 1.3 * root.clientHeight;
@@ -799,16 +875,21 @@ export function mountScience(root, api, area, scenes) {
     }
     readPage = clampPage(readPage, list.length);
     const shown = list[readPage] || [];
-    if (condensed && oversized && shown.some(block => block.hasAttribute('data-keep-together'))) {
-      const group = shown.find(block => block.hasAttribute('data-keep-together'));
-      v.textContent = group.getAttribute('aria-label') || group.querySelector('label')?.textContent || group.textContent;
+    if (condensed && tpl.content.querySelector('[data-param]') && shown[0]?.dataset.word !== undefined) {
+      // A single stranded word is not an instruction. Keep the full sentence
+      // on the dial sheet and use this short line for its destination.
+      const goal = tpl.content.querySelector('.sc-target');
+      v.textContent = goal && m.clientHeight >= 20 ? goal.textContent : '';
+    } else if (condensed && oversized && shown.some(block => block.hasAttribute('data-keep-together'))) {
+      const control = shown.find(block => block.hasAttribute('data-keep-together'));
+      v.textContent = control.getAttribute('aria-label') || control.querySelector('label')?.textContent || control.textContent;
     } else {
       showBlocks(v, shown);
     }
     if (move) {
       v.dataset.selectedControl = move === 'summary' ? '' : v.querySelector('[data-param]')?.dataset.param || '';
     }
-    if (panel.classList.contains('sc-prediction-panel') && n.hidden && root.clientWidth > 700) {
+    if (group && n.hidden && (panel.matches('.sc-prediction-panel') ? root.clientWidth > 700 : root.clientHeight > 560)) {
       const last = v.lastElementChild;
       const used = last ? last.getBoundingClientRect().bottom - v.getBoundingClientRect().top + 5 : 0;
       panel.style.setProperty('--sc-evidence-height', Math.ceil(used) + 'px');
@@ -835,7 +916,7 @@ export function mountScience(root, api, area, scenes) {
     return (
       (prediction
         ? '<section class="sc-panel sc-prediction-panel"><h2 class="sc-prediction-prompt" id="sc-prediction-prompt" tabindex="-1">'
-        : '<section class="sc-panel"><h2 tabindex="-1">') +
+        : '<section class="sc-panel' + (!overlay && !book && (teaching() || active()?.phase === 'tune') ? ' sc-guidance' : '') + '"><h2 tabindex="-1">') +
       (teaching() && !overlay
         ? '<img class="sc-guide-face" data-voice-speaker="' + (area === 'physics' ? 'nitza' : 'lyra') + '" alt="" src="./assets/crew-' + (area === 'physics' ? 'nitza' : 'lyra') + '.webp">'
         : '') + esc(title) +
@@ -1108,7 +1189,9 @@ export function mountScience(root, api, area, scenes) {
           ? btn('reading-caption', 'המדידה במילים', false, 'class="sc-review-first" aria-controls="sc-measurement-words" aria-expanded="' + readingCaptionOpen + '"') +
             '<span id="sc-measurement-words"' + (readingCaptionOpen ? '' : ' hidden') + '>' + measurement + '</span>'
           : measurement) + '</div>' + conceptMarker() + '</div>' +
-      (free
+      (exploring()
+        ? '<label class="sc-scrub sc-rewind"><span>חזרה בזמן</span><input dir="ltr" type="range" data-scrub min="0" max="100" step="1" value="0" aria-label="חזרה לכל רגע במדידה באחוזים"></label>'
+        : free
         ? '<label class="sc-scrub"><span>מהלך ההדמיה</span><input dir="ltr" type="range" data-scrub min="0" max="100" step="1" value="0" aria-label="מהלך ההדמיה באחוזים"></label>'
         : '') +
       (free && !large
@@ -1123,12 +1206,19 @@ export function mountScience(root, api, area, scenes) {
       '</div>'
     );
   }
-  function lessonRunLabel() {
-    const ready = demonstration.changed.every((c) => rec.lesson.params[c.id] === demonstration.b[c.id]);
-    return ready ? 'נבדוק מה השתנה' : 'כווני בשבילי ליעד והריצי';
+  // Assistance stays available, but only a learner-set dial lights up the
+  // primary action. The prediction itself is never previewed during setup.
+  function tuningAction(run) {
+    const ready = run ? prepared(scene, run) :
+      demonstration.changed.every(c => rec.lesson.params[c.id] === demonstration.b[c.id]);
+    const label = run
+      ? ready ? 'לתחזית שלי' : 'כווני בשבילי ליעד ונעבור לתחזית'
+      : ready ? 'נבדוק מה השתנה' : 'כווני בשבילי ליעד והריצי';
+    return {label, ready};
   }
-  function predictionLabel(run) {
-    return prepared(scene, run) ? 'לתחזית שלי' : 'כווני בשבילי ליעד ונעבור לתחזית';
+  function tuningButton(run) {
+    const {label, ready} = tuningAction(run);
+    return btn(run ? 'predict' : 'lesson-run', label, ready);
   }
   function replayLesson() {
     stop(true);
@@ -1155,9 +1245,15 @@ export function mountScience(root, api, area, scenes) {
     const { a, b, changed } = demonstration;
     const phase = rec.lesson.phase;
     if (phase === 'intro')
-      return panel(question, p(intro), btn('lesson-start', 'הכירי את ' + fieldNote.object, true));
+      return panel(question, p(intro),
+        btn('lesson-launch', launchLabels[scene.id] || 'הפעילי את המכשיר', true) +
+        btn('lesson-start', 'מה רואים?', false, 'aria-label="מה רואים? ' + esc(fieldNote.object) + '"'));
     if (phase === 'landmark')
       return panel(fieldNote.object, p(fieldNote.landmark), btn('lesson-observe', 'מה לחפש במדידה?', true));
+    if (exploring())
+      return panel('במה להתבונן?', p(look),
+        btn('lesson-review', observation ? 'מה ראיתי?' : 'מה עוד ננסה?', true, rec.lesson.viewed ? '' : 'hidden') +
+        btn('play', 'הפעלה'));
     if (phase === 'observe')
       return panel('במה להתבונן?', p(look), btn('play', playing ? 'השהיה' : reduced.matches ? 'הציגי את סוף המדידה' : 'התחילי מדידה ראשונה', true));
     if (phase === 'reading' && observation) {
@@ -1173,7 +1269,7 @@ export function mountScience(root, api, area, scenes) {
         p(observation.explain), btn('reading-next', 'לשנות ולמדוד שוב', true));
     if (phase === 'change')
       return panel('כווני למדידה השנייה', p(change) + changed.map((c) => controlMarkup(c, rec.lesson.params[c.id], b[c.id])).join(''),
-        btn('lesson-run', lessonRunLabel(), true));
+        tuningButton());
     if (phase === 'repeat')
       return panel('הניסוי אחרי השינוי', p('עקבי שוב אחרי אותה מדידה. מה השתנה מאז ההפעלה הראשונה?'), btn('play', playing ? 'השהיה' : 'המשיכי את המדידה', true));
     if (phase === 'check') {
@@ -1203,9 +1299,9 @@ export function mountScience(root, api, area, scenes) {
     if (r.phase === 'tune')
       return panel(
         'מכינות את מדידה ב׳',
-        p(c.task) + p('על המסך עדיין רואים את מדידה א׳. אחרי הכיוון תחזי מה יקרה במדידה ב׳, ואז נבדוק יחד.') +
+        p(c.task) + p('עד שנבדוק את התחזית שלך, המכשיר יראה את מדידה א׳.') +
           changed.map((v) => controlMarkup(v, r.params[v.id], b[v.id])).join(''),
-        btn('predict', predictionLabel(r), true),
+        tuningButton(r),
       );
     if (r.phase === 'predict') {
       const settingValue = (control, value) => {
@@ -1639,15 +1735,15 @@ export function mountScience(root, api, area, scenes) {
     const crew = $('.sc-crew');
     if (crew) api.showCrew?.(crew, 'welcome', area + '-entry');
     headerActions();
+    syncFirstLook();
     sampleButton();
     publishVoice();
     layout();
     if (focus) {
-      const node = $('.sc-panel h2') || $('.sc-map h1');
-      if (node) {
-        node.tabIndex = -1;
-        node.focus({ preventScroll: true });
-      }
+      const heading = $('.sc-panel h2') || $('.sc-map h1');
+      if (heading) heading.tabIndex = -1;
+      const target = exploring() && !heading?.offsetHeight ? $('[data-scrub]') : heading;
+      target?.focus({ preventScroll: true });
     }
   }
   function layout() {
@@ -1742,6 +1838,27 @@ export function mountScience(root, api, area, scenes) {
           break;
         case 'lesson-replay':
           replayLesson();
+          break;
+        case 'lesson-launch':
+          if (!teaching() || rec.lesson.phase !== 'intro') break;
+          rec.lesson.phase = 'observe';
+          rec.lesson.explore = true;
+          t = 0;
+          persist();
+          if (!exploring()) break;
+          if (reduced.matches) {
+            t = scene.duration;
+            rec.lesson.viewed = true;
+            persist();
+            render(true);
+          } else play();
+          break;
+        case 'lesson-review':
+          if (!exploring() || !rec.lesson.viewed) break;
+          delete rec.lesson.explore;
+          delete rec.lesson.viewed;
+          t = scene.duration;
+          ended();
           break;
         case 'lesson-start':
         case 'lesson-object':
@@ -1916,8 +2033,13 @@ export function mountScience(root, api, area, scenes) {
         t = (scene.duration * Number(e.target.value)) / 100;
         paint(true);
         deferSave();
-        const b = $('[data-sc="play"]');
-        if (b) b.textContent = freePlayLabel();
+        if (exploring()) {
+          if (t >= scene.duration) rec.lesson.viewed = true;
+          syncFirstLook();
+        } else {
+          const b = $('[data-sc="play"]');
+          if (b) b.textContent = freePlayLabel();
+        }
       }
     },
     opt,
@@ -1929,6 +2051,7 @@ export function mountScience(root, api, area, scenes) {
         updateParams({ [e.target.dataset.param]: e.target.value });
         persist();
       }
+      if (exploring() && e.target.hasAttribute('data-scrub')) persist();
     },
     opt,
   );

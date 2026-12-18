@@ -126,6 +126,9 @@
   }
   // Use separate utterances for changing option sets. Some device voices
   // ignore punctuation, so the space before each new choice is deliberate.
+  function comicSegment(id) {
+    return id.endsWith('-pick') ? 'choices' : /-[ab]$/.test(id) ? 'outcome' : 'story';
+  }
   function readOnDevice(text, token, id, english = false, done = () => finish(token)) {
     if (epoch !== token || muted || document.hidden) return;
     const label = /(אפשרות (?:ראשונה|שנייה|שלישית|רביעית|חמישית|שישית|שביעית|שמינית|תשיעית|עשירית|מספר \d+)\.)/gu;
@@ -156,7 +159,7 @@
       }
       try {
         if (next.index !== undefined) window.AstroChoiceCursor?.mark(next.index,count,id);
-        utterance = new SpeechSynthesisUtterance(next.text);
+        utterance = new SpeechSynthesisUtterance(next.en ? next.text : (globalThis.AstroHebrewSpeech?.(next.text) ?? next.text));
         utterance.voice = voice;
         utterance.lang = voice.lang;
         utterance.rate = next.en ? .87 : .94;
@@ -241,7 +244,7 @@
     function readContinuation() {
       if (epoch !== token || muted || document.hidden) return;
       clearChoices();
-      if (context.id?.startsWith('comic-')) document.documentElement.dataset.comicSpeech='choices';
+      if (context.id?.startsWith('comic-')) document.documentElement.dataset.comicSpeech=comicSegment(context.afterId);
       if (!deviceVoice() || !window.SpeechSynthesisUtterance) return finish(token, continuation.text);
       optionTimer=setTimeout(() => readOnDevice(continuation.text,token,context.afterId,false,complete),350);
     }
@@ -274,7 +277,7 @@
         clearTimeout(stall);
         if (!guide) trackOptions(extraText ? continuation : playable, extraText ? context.afterId : context.id,token);
         if (!guide && !aside && context.id?.startsWith('comic-'))
-          document.documentElement.dataset.comicSpeech = extraText ? 'choices' : 'story';
+          document.documentElement.dataset.comicSpeech = comicSegment(extraText ? context.afterId : context.id);
       };
       const failed = error => {
         if (handled || epoch !== token || utterance || !active) return;

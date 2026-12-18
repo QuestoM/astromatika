@@ -118,6 +118,9 @@
   const vocabMaps = new Set(['words', 'lists', 'parked', 'finished']);
   function envelope(id, k) {
     const doc = read(prefix(id, k), null) || empty();
+    // An old tab could cache only its calendar and first few choices under
+    // the full book's revision. Fetch the canonical record once on upgrade.
+    if (k === keyFor('comics') && doc.base?.days) return { ...doc, rev: null };
     if (k !== vocabKey || Object.hasOwn(doc, 'local')) return doc;
     const local = { ...doc.base };
     for (const field of doc.removedFields || []) delete local[field];
@@ -298,11 +301,11 @@
   }
   let mergeModule;
   const merger = () =>
-    (mergeModule ??= import('./progress-merge.js?v=16').catch((err) => {
+    (mergeModule ??= import('./progress-merge.js?v=17').catch((err) => {
       mergeModule = null;
       throw err;
     }));
-  async function acceptRemote(id, k, record, modified) {
+  async function acceptRemote(id, k, record, modified, acknowledged) {
     const epoch = scopeEpoch;
     if (!currentScope(id, epoch) || !record || !(record.rev > 0)) return;
     const helpers = await merger();
@@ -310,7 +313,8 @@
     const e = envelope(id, k);
     if (e.rev !== null && e.rev >= record.rev) return;
     const remote = json(record.value);
-    const local = e.dirty ? helpers.mergeProgressKey(k, e.base, e.local, remote) : remote;
+    const edited = acknowledged ? !same(e.local, acknowledged) : e.dirty;
+    const local = edited ? helpers.mergeProgressKey(k, acknowledged ?? e.base, e.local, remote) : remote;
     writeEnvelope(id,k,{ base: remote, local, rev: record.rev, dirty: !same(local, remote) });
     if (!same(e.local, local)) modified.push(k);
   }
@@ -385,6 +389,12 @@
               body: { base: sent.rev, value: sent.local },
             });
             if (!active()) return;
+            // Pending saves from the former daily reader receive the account's
+            // full set of choices and bookmarks in place of the old calendar.
+            if (d === 'comics' && !sent.local.bookmarks && ack.value?.bookmarks) {
+              await acceptRemote(id, k, ack, modified, sent.local);
+              break;
+            }
             const current = envelope(id, k);
             if (current.rev === null || current.rev <= ack.rev)
               writeEnvelope(id,k,{
@@ -670,7 +680,7 @@
     status,
     canPlay,
     readyToPlay,
-    // Remote receipts remain valid when another device's calendar runs behind.
+    // Expose a verified account snapshot only for supported progress keys.
     confirmedProgress: key => canPlay() && allowed.has(key) ? json(envelope(user.id, key).base) : null,
     load,
     save,
