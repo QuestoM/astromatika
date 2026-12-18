@@ -485,3 +485,27 @@ test('the puzzle club and its maps use the recorded Kepler cues',async()=>{
   const { spatial } = await import('../mind-spatial.js');
   for (const [id,clip] of Object.entries(voiceFor([...rules,...spatial]))) assertRecording({id,...clip});
 });
+
+test('the spoken form of the portal name never leaks into captions or unrelated Hebrew words', async () => {
+  const { recordingPlan } = await import('../scripts/voice-profiles.mjs');
+  const clips = Object.values(lines).filter(line => line.text.includes('משחוק'));
+  assert.ok(clips.length >= 5);
+  for (const line of clips) {
+    const { prompt } = recordingPlan(line).synthesis;
+    assert.ok(prompt.includes('מִסְחוּק'));
+    assert.ok(!prompt.includes('משחוק'));
+    assert.ok(prompt.endsWith(globalThis.AstroHebrewSpeech(line.text)));
+  }
+  const sample='משחק, במשחק, משחוקות ושחייה';
+  assert.equal(globalThis.AstroHebrewSpeech(sample),sample);
+  assert.equal(globalThis.AstroHebrewSpeech('למשחוק! במשחוק?'), 'לְמִסְחוּק! בְּמִסְחוּק?');
+  assert.ok(!Object.values(lines).some(({text})=>text.includes('מִסְחוּק')));
+});
+
+test('the arcade instructions match the recordings and the library invites continuous reading', async () => {
+  const { games } = await import('../arcade-room.js');
+  for (const [id,game] of Object.entries(games)) assert.equal(lines['arcade-'+id].text,game.goal);
+  assert.match(games.reef.goal, /לשחות אל הפנינים/);
+  assert.doesNotMatch(lines['comic-library'].text, /יום|מחר/);
+  assert.ok(!lines['comic-wait']);
+});

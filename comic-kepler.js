@@ -1,5 +1,6 @@
+import { comicTitles } from './comic-titles.js';
 export default {
-  title: "העמוד שברח בלילה",
+  title: comicTitles.kepler,
   teaser: "עמוד אחד דוהר אל מכונת מטוסי הנייר. למה דווקא לפרופסור קפלר כל כך דחוף לתפוס אותו?",
   chapters: [
     "אפצ׳י בין המדפים", "הגשר שאיבד מדרגה", "מעלית לפי משקל", "התיקים של הדוור",

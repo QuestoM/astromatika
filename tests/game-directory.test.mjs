@@ -151,3 +151,21 @@ test('reading resumes by language at the most recently opened unfinished story',
   assert.equal(card('en').resumeHref, '#dialogue/en/'+b.id+'/2');
   assert.ok(card('en').note.includes(b.he));
 });
+
+test('a comic resumes the last book, its actual chapter art and page from both entry points', async () => {
+  const { comicKey } = await import('../comic-progress.js');
+  const { stories } = await import('../comic-shelf.js');
+  for (const [id,{book}] of Object.entries(stories)) {
+    const { card, results } = snapshot({[comicKey]:{lastBook:id,bookmarks:{kepler:25,[id]:49}}});
+    for (const tile of [card('comics'), results.find(g=>g.id==='comics')]) {
+      assert.equal(tile.href, '#comics');
+      assert.equal(tile.resumeHref, '#comics/'+id+'/49');
+      assert.equal(tile.note, book.title+' · עמוד 49');
+      assert.ok(tile.keywords.includes(book.title));
+      assert.equal(tile.cover, 'comic/'+id+'-10.webp');
+      assert.ok(existsSync(new URL('../assets/'+tile.cover, import.meta.url)));
+    }
+  }
+  for (const [id,page] of [['kepler',51],['made-up',2],['nitza','4']])
+    assert.equal(snapshot({[comicKey]:{lastBook:id,bookmarks:{[id]:page}}}).card('comics').resumeHref, '');
+});

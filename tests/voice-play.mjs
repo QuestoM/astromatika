@@ -151,32 +151,37 @@ async function checkComicContinuation(page, go, waitFor) {
   await go('comics/nitza/1');
   await page.locator('.cb-reader[data-stage="read"]').waitFor();
   await waitFor(main);
+  // Reading aloud follows the story directly into its visible outcome.
+  // Only opening the branch menu should announce a numbered pair of choices.
+  await waitFor(main+'-a',25000);
+  assert.equal(await button('a').count(),0);
+  await rememberEnd();
+  await button('choose').click();
+  await waitFor(options);
+  await checkLateEnd();
   const spokenOptions = await page.evaluate(id => AstroVoiceLines[id].text, options);
   for (const id of ['a','b']) assert.ok(spokenOptions.includes((await button(id).innerText()).trim()));
-
-  // Use the real end of the recording; do not rely on a seek or a simulated event.
-  await waitFor(options, 25000);
   await rememberEnd();
   await button('a').click();
   await waitFor(main + '-a');
   await checkLateEnd();
 
-  await button('retry').click();
-  await waitFor(main);
+  await button('choose').click();
+  await waitFor(options);
   await rememberEnd();
   await button('b').click();
   await waitFor(main + '-b');
   await checkLateEnd();
 
-  await button('retry').click();
-  await waitFor(main);
+  await button('choose').click();
+  await waitFor(options);
   await rememberEnd();
   await mute.click();
   assert.equal(await page.evaluate(() => AstroVoice.muted && window.currentReader.paused), true);
   await checkLateEnd();
 
   await mute.click();
-  await waitFor(main);
+  await waitFor(options);
   await rememberEnd();
   await page.locator('.cb-mast a[href="#comics"]').click();
   await waitFor('comic-library');

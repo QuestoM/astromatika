@@ -2,6 +2,8 @@
 // browse paths. Reading and daily activities are real destinations too, even
 // though they share a save record or don't award a score.
 import { areas, tracks, gamesIn, gameHref, recentMathMission } from './catalog.js';
+import { comicKey, lastComicBookmark } from './comic-progress.js';
+import { comicTitles } from './comic-titles.js';
 import { dialogueKey } from './dialogue-progress.js';
 import { library as books } from './dialogue-catalog.js';
 
@@ -46,14 +48,14 @@ const extras = {
   daily:['האתגר היומי','./math.html?mode=daily','field-atlas/cabinet-night.webp'],
   en:['קומיקס באנגלית','#dialogue/en','dialogue/frame/03.webp'],
   it:['קומיקס באיטלקית','#dialogue/it','dialogue/runway/03.webp'],
-  comics:['קומיקס יומי','#comics','comic/kepler-1.webp'],
+  comics:['ספריית הקומיקס','#comics','comic/kepler-1.webp'],
   feelings:['מחליפות עדשה','#knowledge/feelings','knowledge/feelings.webp'],
   middot:['מה קרה אחר כך?','#knowledge/middot','knowledge/middot.webp'],
 };
 const cards = {
   sky:[null,'הטיסי את הרחפת דרך הטבעות והתחמקי מהמכשולים האדומים.','arcade-sky','מירוץ טיסה טבעות מהירות רחפת טורבו'],
   cat:[null,'קפצי מגג לגג ואספי פנסים. נסי לקפוץ שוב כשאת באוויר!','arcade-cat','חתול ריצה קפיצה כפולה פלטפורמות'],
-  reef:[null,'שחי בין המדוזות ואספי פנינים. כוכב הים ייתן לך מגן.','arcade-reef','צלילה שחייה צב ים צדפה'],
+  reef:[null,'כמה פנינים תצליחי לאסוף בין המדוזות? כוכב הים יגן עלייך.','arcade-reef','צלילה שחייה צב ים צדפה'],
   times:['לוח הכפל בשליפה','כמה זה שבע כפול שמונה? חזרי על המכפלות עד שהתשובה תגיע מיד.','math-times','כפולות חישוב multiplication מהיר'],
   math:['חידות במספרים','מה מסתתר במכונת המספרים? גלי את החוק בארבעה כוכבים של חידות.','math-reasoning','סדרות פעולות מכונות מסלולים'],
   five:['הדרך ל־5 יחידות','מי תשיג את מי במרוץ? התחילי בציור, וגלי איך לבנות ממנו משוואה.','math-five','חמש אלגברה algebra גרף מאזניים הסתברות'],
@@ -66,7 +68,7 @@ const cards = {
   expedition:['מסע משולב','מה קורה כשמספרים ומילים נפגשים? נסי לפצח עשרים חידות במסע אחד.','thinking-expedition','חקר'],
   'class-clock':[null,'את חוזרת מחוג, וחברה צריכה לצאת. כמה דקות באמת נשארו לכן לשחק יחד?','classroom-time','שעות דקות שעונים'],
   'class-measure':[null,'יש ליטר מיץ וכוסות קטנות. לכמה חברות הוא יספיק? מדדי וחלקי.','classroom-measurement','מדידות נפח משקל'],
-  market:[null,'מה כדאי לקנות בכסף שבארנק? מלאי סל, השווי מחירים ובדקי את העודף.','classroom-shopping','כסף קניות תקציב shopping money budget שקלים מחיר עודף מבצעים'],
+  market:[null,'מה אפשר לקנות בכסף שבארנק? בחרי פירות לסל ובדקי כמה עודף מגיע לך.','classroom-shopping','כסף קניות תקציב shopping money budget שקלים מחיר עודף מבצעים'],
   rover:[null,'תכנני מסלול בין הגבישים. האם הרובוט יגיע לתחנת השידור?','skills-programming','רובוט קוד פקודות לולאות robot code coding programming תכנות'],
   typing:[null,'איזו אצבע מגיעה לכל אות? למדי להקליד הודעה בלי להביט במקלדת.','skills-touch-typing','מקלדת מחשבים'],
   morse:[null,'צליל קצר וצליל ארוך. איזו אות רוני מנסה לשדר?','skills-hebrew-morse','קוד רדיו שידור'],
@@ -79,7 +81,7 @@ const cards = {
   astronomy:[null,'הירח עגול כל הזמן. למה לפעמים רואים רק סהר? הציצי בטלסקופ וחקרי את השמיים.','area-astronomy','כוכבים ירח שמש חלל אסטרונומיה space moon'],
   body:[null,'היתושה כבר עפה. למה עדיין מגרד לי הקרסול? עקבי אחרי ההודעה שעוברת מהעור למוח.','home-feature-body','בריאות אנטומיה anatomy עור אוזניים שינה שיניים עקיצה'],
   knowledge:[null,'איך שממית מצליחה לרוץ על התקרה? חפשי את הרמז בכפות הרגליים שלה.','map-discover','ידע כללי תגליות ראיות עובדות היסטוריה מכונת הזמן'],
-  comics:[null,'לאן יוביל הסיפור? בחרי דמות, פתחי את העמוד של היום והחליטי מה יקרה בהמשך.','comic-library','סיפורים קומיקס עברית'],
+  comics:[null,'בחרי ספר ודפדפי בקצב שלך. אפשר גם לבחור מה יקרה בסיפור.','comic-library','סיפורים קומיקס עברית'],
   feelings:[null,'שתי חברות רואות אותו רגע ומרגישות אחרת. מה כל אחת חושבת שקרה?','feelings-intro','רגשות אפרת חברות'],
   middot:[null,'לפעמים סיפור שלם משתנה בגלל משפט אחד. מה תבחרי להגיד?','middot-guide','חברות מידות סיפור ביחד'],
 };
@@ -102,6 +104,11 @@ export function directory(read) {
         const math=get(tracks.math.storage);
         if (recentMathMission(math)==='daily' && tracks.math.summary(math).resume) resumeHref='./math.html?mode=resume';
       }
+      const bookmark = id==='comics' && lastComicBookmark(get(comicKey));
+      if (bookmark) {
+        resumeHref='#comics/'+bookmark.id+'/'+bookmark.page;
+        note=comicTitles[bookmark.id]+' · עמוד '+bookmark.page;
+      }
       if (id==='it'||id==='en') {
         const records=get(dialogueKey).books;
         const recent=books.map(book=>{
@@ -117,8 +124,9 @@ export function directory(read) {
       return {id,subject:subject.title,title:label || extra || t.title,description,
         cue:/^(math-|thinking-|classroom-|skills-|verbal-|english-)/.test(cue)?'map-pin-'+cue:cue,mode:playMode(id),
         keywords: [keywords,t?.title,subject.id==='arcade'?'ארקייד משחק חופשי arcade action':'',
-          ...(id==='en'||id==='it'?books.map(b=>b.he):[])].filter(Boolean).join(' '),
-        track:t?id:id==='daily'?'math':undefined,href,cover:id==='math'?'journeys/area-math.webp':representatives.get(id)?.art || cover,
+          ...(id==='comics'?Object.values(comicTitles):id==='en'||id==='it'?books.map(b=>b.he):[])].filter(Boolean).join(' '),
+        track:t?id:id==='daily'?'math':undefined,href,cover:bookmark?'comic/'+bookmark.id+'-'+Math.ceil(bookmark.page/5)+'.webp':
+          id==='math'?'journeys/area-math.webp':representatives.get(id)?.art || cover,
         note,resumeHref};
     });
     return {...subject,games};

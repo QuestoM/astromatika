@@ -32,6 +32,7 @@ export function mountMind(panel, api) {
   const controller = new AbortController();
   const {signal} = controller;
   const $ = s=>panel.querySelector(s);
+  const tried = new Set();
   let busy=false, mistake=-1, reveal=false, state, puzzle, current;
   const goMap=!(game && allLevels.includes(level));
   panel.classList.add('mc');
@@ -51,7 +52,8 @@ export function mountMind(panel, api) {
       const n=g===recent ? +lastLevel : (marks.findIndex(m=>m.hits<2)+1 || 1);
       return {g,n,done,marks};
     });
-    const target=info.find(x=>x.g.id===selected) || info.find(x=>x.g===recent) || info.find(x=>x.done<mindLevels) || info[0];
+    const target=info.find(x=>x.g===current?.g) || info.find(x=>x.g.id===selected) || info.find(x=>x.g===recent) || info.find(x=>x.done<mindLevels) || info[0];
+    const keepPicker = !!$('.mc-picker:not([hidden])');
     const coords=key==='rules'? [[84,71],[71,31],[49,64],[25,30],[14,66]]:[[84,72],[74,32],[49,68],[27,30],[14,68]];
     panel.innerHTML=`<div class="mc-shell mc-map" data-region="${key}">
       <header><a class="mc-back" href="#home/thinking/mind" aria-label="חזרה לחידות והיגיון">${icon('right')}<span>חידות והיגיון</span></a>
@@ -72,9 +74,33 @@ export function mountMind(panel, api) {
         if (info[el.dataset.stop]===item) el.setAttribute('aria-current','true');
         else el.removeAttribute('aria-current');
       }
-      $('.mc-stop').innerHTML=`<div><h2>${g.title}</h2><p>${g.hook}</p></div>
-        <div class="mc-levels" role="group" aria-label="כל השלבים במשחק. מומלץ להתחיל לפי הסדר">${marks.map((m,i)=>`<a href="${route(g,i+1)}" data-hits="${m.hits}" aria-label="שלב ${i+1}${m.hits===2?', הושלם':m.seed?', בתהליך':''}" ${i+1===n?'aria-current="step"':''}>${i+1}${m.hits?`<i>${stars(m.hits)}</i>`:''}</a>`).join('')}</div>
-        <a class="mc-go" data-start href="${route(g,n)}">${marks[n-1].demo?'להתחיל':'להמשיך'} בשלב ${n} ${icon('left')}</a>`;
+      $('.mc-stop').innerHTML=`<h2>${g.title}</h2>
+        <div class="mc-preview">
+          <p>${g.hook}</p>
+          <a class="mc-go" data-start href="${route(g,n)}">${marks[n-1].demo?'להתחיל':marks[n-1].hits===2?'לשחק שוב':'להמשיך'} בשלב ${n} ${icon('left')}</a>
+        </div>
+        <button class="mc-pick" aria-controls="mc-all" aria-expanded="false">
+          <span>כל השלבים</span><span>${number(item.done,mindLevels)} ★</span>
+        </button>
+        <div id="mc-all" class="mc-picker" hidden>
+          <div class="mc-levels" role="group" aria-label="כל השלבים במשחק. מומלץ להתחיל לפי הסדר">${marks.map((m,i)=>`<a href="${route(g,i+1)}" data-hits="${m.hits}" aria-label="שלב ${i+1}${m.hits===2?', הושלם':m.seed?', בתהליך':''}" ${i+1===n?'aria-current="step"':''}>${i+1}${m.hits?`<i>${stars(m.hits)}</i>`:''}</a>`).join('')}</div>
+          <p>★ שתי חידות שונות בלי רמז באותו שלב.</p>
+        </div>`;
+      const pick = $('.mc-pick');
+      function levels(open) {
+        $('.mc-picker').hidden = !open;
+        $('.mc-preview').hidden = open;
+        pick.setAttribute('aria-expanded',String(open));
+        pick.firstElementChild.textContent = open ? 'חזרה' : 'כל השלבים';
+      }
+      pick.onclick=()=>levels($('.mc-picker').hidden);
+      $('.mc-stop').onkeydown=e=>{
+        if (e.key==='Escape' && !$('.mc-picker').hidden) {
+          levels(false);
+          pick.focus({preventScroll:true});
+        }
+      };
+      if(!speak && keepPicker) levels(true);
       if(speak) narrate(guideOf(g)+'-pin',g.hook);
     }
     choose(target,false);
@@ -106,13 +132,14 @@ export function mountMind(panel, api) {
     const wrong=mistake>=0;
     const phase=demo?'דוגמה פתורה':solved?(complete?'השלמת את השלב!':assisted?'הצלחת בתרגול!':'פתרת בעצמך!'):
       wrong?'ננסה בדרך אחרת':assisted?'מנסות יחד':'עכשיו לבד';
-    const note=shown?why:wrong ? options[mistake].retry || hint : assisted?hint:'שתי חידות שונות שתפתרי בלי רמז יזכו אותך בכוכב.';
+    const note=shown?why:wrong ? options[mistake].retry || hint : assisted?hint:'בחרי את התמונה המתאימה.';
     const guidance = reveal ? game.intro : note;
     const tip = wrong?'עוד לא. ':'';
     const prompt = demo?guideOf(game):solved? (complete ? level===mindLevels?'mind-finish':'mind-win' : assisted?'mind-ok':'mind-one')
       : wrong?'mind-wrong':assisted?(seed===1?'mind-guided':'mind-hint'):'mind-try';
     const optionsHtml=options.map(({art,label},i)=>{
-      const correct=shown&&answer===i, bad=i===mistake;
+      const correct=shown&&answer===i, bad=tried.has(i);
+      if(shown && !correct)return '';
       const tag=correct?'✓':bad?'×':i+1;
       return `<button class="mc-option" data-answer="${i}" ${shown || bad?'disabled':''} data-mark="${correct?'ok':bad?'retry':''}"
         aria-label="אפשרות ${i+1}, ${safe(label)}${correct?', התשובה הנכונה':bad?', נסי שוב':''}"><b>${tag}</b><span aria-hidden="true">${art}</span></button>`;
@@ -128,21 +155,38 @@ export function mountMind(panel, api) {
         <div class="mc-board">
           <h2>${ask}</h2>
           <div class="mc-task" role="img" aria-label="${safe(alt)}">${art}</div>
-          <div role="group" aria-label="בחרי את הציור המתאים" class="mc-answers">${optionsHtml}</div>
+          <div role="group" aria-label="${shown?'הפתרון':'בחרי את הציור המתאים'}" class="mc-answers${shown?' mc-solution':''}">
+            ${optionsHtml}${shown?'<button class="mc-compare">להשוות לחידה</button>':''}
+          </div>
         </div>
         <aside class="mc-notes" data-status="${solved?'solved':wrong?'wrong':'active'}">
           <div class="mc-copy" role="status"><h3>${reveal?'איך זה עובד?':phase}</h3>
-          <p>${reveal?'':tip}${guidance}</p></div>
+          <p>${reveal?'':tip}${guidance}</p>
+          ${!shown&&!assisted&&!reveal?'<div class="mc-keys">אפשר גם במקשים <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></div>':''}</div>
           <div class="mc-actions">${go}
           ${complete?'<button class="mc-tip" data-step="next">עוד חידה</button>':''}
           <button data-explain aria-pressed="${reveal}">${reveal?'לחזור':'איך משחקים?'}</button></div>
         </aside>
       </div>
     </div>`;
+    // Compare the *same* diagram before and after the move, even if motion
+    // is reduced. Re-inserting the solution also replays the worked steps.
+    if (shown) {
+      const compare=$('.mc-compare'), task=$('.mc-task');
+      let before=false;
+      compare.onclick=()=>{
+        before=!before;
+        task.innerHTML=before?puzzle.art:art;
+        task.setAttribute('aria-label',before?puzzle.alt:alt);
+        compare.textContent=before?'לראות שוב את הפתרון':'להשוות לחידה';
+        compare.closest('.mc-solution').classList.toggle('mc-before',before);
+        api.setNarration({id:'mind-compare-'+game.id+'-'+level+'-'+seed+'-'+before,text:before?puzzle.alt:alt,speaker:'kepler',auto:true,exactOnly:true});
+      };
+    }
     if(focus) $(focus)?.focus({preventScroll:true});
     if(reveal) narrate(guideOf(game),game.intro);
     else {
-      const narration = [tip,shown?phase:ask,shown?'':alt,guidance,shown?'':spokenChoices(options.map((x,i)=>i===mistake?'את זו כבר בדקנו':x.label),'בחרי את הציור המתאים')].filter(Boolean).join(' ');
+      const narration = [tip,shown?phase:ask,shown?'':alt,shown||assisted?guidance:'',shown?'':spokenChoices(options.map((x,i)=>tried.has(i)?'את זו כבר בדקנו':x.label),'בחרי את הציור המתאים')].filter(Boolean).join(' ');
       if(demo) api.setNarration({id:prompt,speaker:'kepler',text:game.intro,spokenAfter:ask+' '+why,auto:true});
       else narrate('mind-round-'+game.id+'-'+level+'-'+seed+'-'+prompt+'-'+mistake,narration,prompt);
     }
@@ -161,6 +205,8 @@ export function mountMind(panel, api) {
       if(signal.aborted)return;
       state=saved;
       mistake=action==='wrong' && previous===state.seed && !state.solved?Number(d.answer):-1;
+      if(mistake>=0)tried.add(mistake);
+      else tried.clear();
       reveal=false;
       render(e.detail===0 ? (state.solved?'.mc-go':'.mc-option:enabled'):null);
     } finally {busy=false}
@@ -182,7 +228,7 @@ export function mountMind(panel, api) {
     if(goMap){map();return}
     const latest=levelState(id,level);
     if(JSON.stringify(latest)!==JSON.stringify(levelStateFromView(state))){
-      state=latest; mistake=-1; reveal=false; render();
+      state=latest; mistake=-1; tried.clear(); reveal=false; render();
     }
   };
   return dispose;

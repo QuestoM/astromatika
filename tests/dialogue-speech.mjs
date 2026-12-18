@@ -77,6 +77,7 @@ try {
         assert.equal(await page.evaluate(()=>testTrack.readyState),'ended');
         await page.evaluate(()=>finishTest());
       };
+      await tap('[data-explore]');
       await tap('[data-studio]');
       await page.waitForFunction(()=>window.AstroVoice.active);
       assert.equal(await page.evaluate(()=>micRequests),0);
@@ -99,6 +100,7 @@ try {
       // Reopen the sheet to force another worker. The host now rejects
       // every model request, so a new result needs the verified cache.
       await tap('[data-close]');
+      await tap('[data-explore]');
       await tap('[data-studio]');
       await page.waitForSelector('[data-act=check][aria-pressed=true]');
       await repeat();

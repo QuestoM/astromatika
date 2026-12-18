@@ -1,3 +1,5 @@
+import '../hebrew-speech.js';
+
 // Production directions are in English. Only the line itself belongs in the
 // caption, text search, and accessibility tree. Do not synthesize private text.
 export const voiceProfiles = {
@@ -15,5 +17,5 @@ export function recordingPlan({speaker,text}, direction) {
   const tag = direction || delivery;
   if (!/^[a-z ]+$/i.test(tag)) throw new Error('Supply a short English delivery cue');
   // Creative TTS speaks prose literally. Never prepend the character biography.
-  return {description, synthesis:{model_id:'eleven_v4',voice_id,prompt:'['+tag+'] '+text}};
+  return {description, synthesis:{model_id:'eleven_v4',voice_id,prompt:'['+tag+'] '+globalThis.AstroHebrewSpeech(text)}};
 }

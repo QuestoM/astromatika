@@ -1,5 +1,6 @@
+import { comicTitles } from './comic-titles.js';
 export default {
-  title: 'ניצה והפעימה החסרה',
+  title: comicTitles.nitza,
   teaser: 'בכל ערב הלווייתן של היריד מתיז מזרקה. הערב הוא דווקא התעטש עליי.',
   chapters: [
     'שתי נקישות ואפצ׳י', 'הגלגל שבכיס שלי', 'החור הכחול', 'סרט בלי קול',

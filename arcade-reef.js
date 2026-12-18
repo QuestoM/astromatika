@@ -249,7 +249,7 @@ export function createGame({random = Math.random, sound = () => {}, reduced = fa
     get note() {
       if (messageTime>0) return message;
       if (shield) return 'המגן שלך מושך פנינים!';
-      if (shell) return 'שחי אל הצדפה הסודית';
+      if (shell) return 'אל הצדפה הסודית!';
       if (streak>=3) return 'המשיכי לאסוף ברצף!';
       return 'אספי פנינים ועקפי מדוזות';
     }

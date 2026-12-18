@@ -3,7 +3,7 @@ import { getBookmark, markPage, togglePhrase } from './dialogue-progress.js';
 import { bindArt } from './dialogue-find.js';
 import { practice } from './dialogue-studio.js';
 import { dialogueTrack, pronounce } from './dialogue-player.js';
-import { icon, shelf, reader, indexSheet, savedSheet, settingsSheet, wordSheet, phraseSheet } from './dialogue-view.js';
+import { icon, shelf, reader, exploreSheet, guessSheet, indexSheet, savedSheet, settingsSheet, wordSheet, phraseSheet } from './dialogue-view.js';
 
 // Continue only a deliberate page turn within the same account and story.
 // A deep link or an unrelated navigation never starts a listening session.
@@ -205,9 +205,39 @@ export function mountComics(root,parts) {
       show(button, 'המילה בשיחה', wordSheet(lang,entry,scene.lines[slot]), 'dt-tip');
       if (!voice.muted) pronounce(lang,entry.word);
     } else if ('isolated' in data) pronounce(lang,selectedWord);
-    else if ('phrase' in data) {
+    else if ('explore' in data) {
+      show(button,'שפה ומשחקים',exploreSheet(info),'dt-explore');
+    } else if ('guess' in data) {
+      // Mixed stories may have one line entirely in Hebrew. Always play a
+      // line containing the expression the reader just encountered.
+      const slots = [0,1].filter(i=>!book.mixed || scene.targets[i]);
+      sample = slots[Math.floor(Math.random()*slots.length)];
+      show(selected,'של מי השורה?',guessSheet(info,sample),'dt-guess');
+      if (!voice.muted) speak(sample);
+    } else if ('pick' in data) {
+      const winner = speakerAt(scene,sample);
+      const right = winner===+data.pick;
+      const result = sheet.querySelector('[role=status]');
+      if (right) {
+        result.textContent = 'נכון! זאת השורה של ' + book.names[winner] + '.';
+        sheet.querySelectorAll('[data-pick]').forEach(el=>el.disabled=true);
+        button.classList.add('dt-match');
+        const back = sheet.querySelector('[data-return]');
+        back.hidden = false;
+        back.focus({preventScroll:true});
+      } else {
+        result.textContent = 'זאת לא השורה של ' + book.names[+data.pick] + '. נסי שוב.';
+        button.disabled = true;
+        sheet.querySelector('[data-pick]:enabled').focus({preventScroll:true});
+      }
+    } else if ('return' in data) {
+      close();
+      const source = $('[data-slot="'+sample+'"] .dt-speaker');
+      source.focus({preventScroll:true});
+      if (!voice.muted) speak(sample);
+    } else if ('phrase' in data) {
       sample = phraseSlot(scene);
-      show(button,'איך משתמשים בביטוי?',phraseSheet(info),'dt-note');
+      show(selected,'איך משתמשים בביטוי?',phraseSheet(info),'dt-note');
     } else if ('save' in data) {
       const saved = togglePhrase(lang,id,page).saved.includes(page);
       button.setAttribute('aria-pressed', String(saved));
@@ -222,7 +252,7 @@ export function mountComics(root,parts) {
         prefs.role = 2;
         close();
         showSettings();
-        $('[data-config]').focus({preventScroll:true});
+        $('[data-explore]').focus({preventScroll:true});
         if (!voice.muted) voice.play(false,{speaker:'pip',id:'dialogue-quiet'});
       }
       function change(slot) {
@@ -250,7 +280,7 @@ export function mountComics(root,parts) {
         lang,id,page:n,slots:[phraseSlot(book.pages[n-1])],pace:prefs.slow?0.78:1,stage:()=>{}
       })});
     }
-    else if ('config' in data) show(button,'קול ותפקידים',settingsSheet(info,prefs),'dt-options');
+    else if ('config' in data) show(selected,'קול ותפקידים',settingsSheet(info,prefs),'dt-options');
     else if ('coach' in data) voice.play(false,{speaker:'pip',id:'dialogue-explore'});
     else if ('option' in data) {
       voice.stop();

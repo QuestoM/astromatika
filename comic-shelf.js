@@ -1,3 +1,4 @@
+import { comicPageCount } from './comic-progress.js';
 import nitza from './comic-nitza.js';
 import nitzaEcho from './comic-echo-nitza.js';
 import pip from './comic-pip.js';
@@ -18,20 +19,20 @@ export const stories = {
   roni: {book:roni, echo:roniEcho, name:'רוני', tint:'#79375e', prop:'הרדיו של רוני'},
   luma: {book:luma, echo:lumaEcho, name:'לומה', tint:'#3e7457', prop:'שעון החול של לומה'},
 };
-export function routeFor(parts,days) {
+export function routeFor(parts) {
   if (!Object.hasOwn(stories,parts[0])) return {};
   const [id,number='1']=parts;
   const page=Number(number);
-  return {id,page,locked:!Number.isInteger(page) || String(page)!==number || page<1 || page>Math.min(50,days)};
+  if (parts.length>2 || !Number.isInteger(page) || String(page)!==number || page<1 || page>comicPageCount)
+    return {id,invalid:true};
+  return {id,page};
 }
-export function nextRead(id,{days,choices}) {
-  let first, done=0;
-  const limit=Math.min(days.length,50);
-  for (let i=1;i<=limit;i++) {
-    if (choices[id+'-'+i]===undefined) first??=i;
-    else done++;
-  }
-  return {page:first || limit,done};
+export function nextRead(id,{choices,bookmarks={}}) {
+  if (bookmarks[id]) return {page:bookmarks[id],started:true};
+  // Older accounts have choices but no bookmark. Resume at the first open question.
+  let page=1;
+  while (page<comicPageCount && choices[id+'-'+page]!==undefined) page++;
+  return {page,started:page>1};
 }
 export function chapterEnd(id,n,{choices}) {
   let count=0;

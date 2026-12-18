@@ -40,6 +40,20 @@ export async function checkBody(page, base, landscape, fits) {
   const slider = room.getByRole('slider');
   const picture = room.locator('.ba-sim svg').first();
   const before = await picture.innerHTML();
+  await tap('[data-moment="1"]');
+  assert.equal(await slider.inputValue(), '100');
+  assert.equal(await room.locator('[data-moment="1"]').getAttribute('aria-pressed'), 'true');
+  assert.notEqual(await picture.innerHTML(), before);
+  await tap('[data-moment="0"]');
+  assert.equal(await picture.innerHTML(), before);
+  const stage = await room.locator('.ba-sim').boundingBox();
+  const x = stage.x + stage.width*.2, y = stage.y + stage.height*.5;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + stage.width*.3, y, {steps:4});
+  await page.mouse.up();
+  assert.ok(Math.abs(Number(await slider.inputValue()) - 46) < 2);
+  await tap('[data-moment="0"]');
   await slider.tap();
   const frame = await slider.inputValue();
   assert.ok(Number(frame) > 0 && Number(frame) < 100);
@@ -52,6 +66,7 @@ export async function checkBody(page, base, landscape, fits) {
   assert.ok((await slider.getAttribute('aria-valuetext')).includes(tour.to));
   await tap('[data-next]');
   await step(2);
+  assert.equal(await room.locator('.ba-task').count(), 0);
   await tap('[data-prev]');
   await step(1);
   await page.reload();

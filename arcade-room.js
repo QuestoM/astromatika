@@ -1,3 +1,4 @@
+import { arcadeVoiceLines } from './arcade-prompts.js';
 import { createClock } from './arcade-time.js';
 
 // Keep physics, visual effects and input local. Only elapsed play time and
@@ -5,19 +6,19 @@ import { createClock } from './arcade-time.js';
 export const games = {
   sky: {
     title:'מרוץ העננים', load:()=>import('./arcade-sky.js'),
-    goal:'נווטי בחיצים דרך טבעות הזהב. למעלה לטורבו, למטה לבלימה. עקפי את המחסומים האדומים.',
+    goal:arcadeVoiceLines.find(line => line.id === 'arcade-sky').text,
     trick:'אספי טבעות כדי לטעון את הטורבו.',
     labels:['שמאלה','ימינה','בלימה','טורבו'], meter:'טורבו',
   },
   cat: {
     title:'חתולה על הגגות', load:()=>import('./arcade-cat.js'),
-    goal:'החתולה רצה לבד. לחצי על החץ למעלה כדי לקפוץ לפנס, ושוב באוויר לקפיצה כפולה.',
+    goal:arcadeVoiceLines.find(line => line.id === 'arcade-cat').text,
     trick:'שמרי את הקפיצה השנייה לרווחים גדולים.',
     labels:['לאט','מהר','נחיתה','קפיצה'],
   },
   reef: {
     title:'סודות השונית', load:()=>import('./arcade-reef.js'),
-    goal:'שחי בחיצים ואספי פנינים. היזהרי מהמדוזות! כוכב הים יגן עלייך וימשוך פנינים.',
+    goal:arcadeVoiceLines.find(line => line.id === 'arcade-reef').text,
     trick:'אספי חמש פנינים ברצף כדי לגלות צדפה סודית.',
     labels:['שמאלה','ימינה','למטה','למעלה'], meter:'פנינים',
   },
@@ -85,7 +86,7 @@ function frame(id, cfg) {
         <div class="ar-sheet">
           <div class="ar-caption"><img src="${AstroCrew.portrait('skills')}" alt=""><span>משחקי אקשן</span><b class="ar-best"></b></div>
           <div role="status" aria-atomic="true"><h1></h1><p></p></div>
-          <div class="ar-acts"><button type="button" class="ar-start"></button><a href="#home/arcade/${id}">למפה</a></div>
+          <div class="ar-acts"><button type="button" class="ar-start"></button><button type="button" class="ar-demo">הדגמה</button><a href="#home/arcade/${id}">למפה</a></div>
           <div class="ar-cap">15 דקות ביום לכל משחקי האקשן יחד</div>
         </div>
       </div>
@@ -111,6 +112,8 @@ export function mountArcade(root,id,createGame) {
   const on=(target,event,fn)=>target.addEventListener(event,fn,{signal:ctrl.signal});
   const held=new Map(), taps=new Set(), input={};
   let state='ready', run=newRun(), width,height, token=0, raf, previous, bank=0;
+  const demo=$('.ar-demo');
+  let preview, previewFrame;
   let inspected=false, wasPlaying=false, openingBest=0, lastLives;
   const active=()=>state==='running'||state==='waiting';
   const text=(el,v)=>{if(el.textContent!==v)el.textContent=v;};
@@ -133,10 +136,51 @@ export function mountArcade(root,id,createGame) {
   function draw(){
     if(!width || !height)return;
     ctx.save();
-    run.draw(ctx,width,height);
+    (preview || run).draw(ctx,width,height);
     ctx.restore();
     hud();
   }
+  // A short, silent rehearsal with the real game engine. Its controls light up
+  // on screen, but it never owns a clock lease or writes to the player's run.
+  function finishPreview(){
+    if (!preview) return;
+    cancelAnimationFrame(previewFrame);
+    preview=undefined;
+    room.classList.remove('ar-showing');
+    text(demo,'הדגמה');
+    for(const pad of pads)pad.classList.remove('example');
+    resize();
+  }
+  function demonstrate(){
+    if (preview) return finishPreview();
+    if (state!=='ready' || document.hidden) return;
+    voice.stop();
+    preview=createGame({reduced});
+    room.classList.add('ar-showing');
+    text(demo,'סיום הדגמה');
+    resize();
+    let frame=0, last=performance.now(), elapsed=0;
+    const length=id==='cat'?165:145;
+    const tick=now=>{
+      if(!preview || stopped())return;
+      if(document.hidden || frame>=length)return finishPreview();
+      elapsed+=Math.min(100,now-last);
+      last=now;
+      while (elapsed>=1000/60) {
+        const t=frame++/60;
+        const move=id==='cat' ? {up:(t>=1.24 && t<1.41)||(t>=1.70 && t<1.87)}
+          : id==='sky' ? {right:t>=1 && t<1.32,up:t>=1.42 && t<1.91}
+          : {up:t<.4,down:t>=.68 && t<1.05,right:t>=1.12 && t<1.68};
+        for(const pad of pads)pad.classList.toggle('example',!!move[pad.dataset.pad]);
+        preview.update(1/60,move);
+        elapsed-=1000/60;
+      }
+      draw();
+      previewFrame=requestAnimationFrame(tick);
+    };
+    previewFrame=requestAnimationFrame(tick);
+  }
+  on(demo,'click',demonstrate);
   function resize(){
     width=canvas.clientWidth;
     height=canvas.clientHeight;
@@ -148,6 +192,8 @@ export function mountArcade(root,id,createGame) {
     draw();
   }
   function overlay(next,speak=true) {
+    if(next!=='ready')finishPreview();
+    demo.hidden=next!=='ready';
     state=room.dataset.state=next;
     curtain.hidden=next==='running';
     pause.disabled=next!=='running';
@@ -268,6 +314,7 @@ export function mountArcade(root,id,createGame) {
   on(window,'keydown',e=>{
     if(e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented||e.target.closest?.('input,textarea,dialog,.ac-menu,.ac-trigger,[contenteditable]'))return;
     const code=e.code||e.key;
+    if(code==='Escape'&&preview){e.preventDefault();finishPreview();return;}
     if((code==='Escape'||code==='KeyP') && (active()||state==='paused')){
       e.preventDefault();
       if(!e.repeat)active()?stop():begin();
@@ -283,7 +330,7 @@ export function mountArcade(root,id,createGame) {
     if(!active())begin();
   });
   on(window,'keyup',e=>hold(e.code||e.key,null));
-  const suspend=()=>stop('paused',false);
+  const suspend=()=>{finishPreview();stop('paused',false);};
   for(const event of ['blur','pagehide','academy-account-checkpoint'])on(window,event,suspend);
   on(window,'offline',()=>stop('offline',false));
   for(const event of ['focus','pageshow','online'])on(window,event,inspect);
@@ -299,7 +346,7 @@ export function mountArcade(root,id,createGame) {
   // A completed day can become available while the stop screen is still open.
   const midnight=setInterval(()=>{if(state==='limit')inspect();},60000);
   return ()=>{
-    ++token;ctrl.abort();clearInterval(midnight);
+    ++token;ctrl.abort();cancelAnimationFrame(previewFrame);clearInterval(midnight);
     observer.disconnect();cancelAnimationFrame(raf);fx.close();
     if(active())clock.pause(run.score);
   };

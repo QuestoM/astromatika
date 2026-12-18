@@ -29,7 +29,14 @@ export async function checkMind(page, base) {
   await tap('[data-stop][href="#mind/fold/1"]');
   await wait('[data-step=demo]');
   assert.equal(await page.locator('[data-answer]:enabled').count(), 0);
+  assert.equal(await page.locator('[data-answer]').count(), 1);
   assert.equal(await page.locator(choice(0) + '[data-mark=ok]').count(), 1);
+  const diagram = page.locator('.mc-task');
+  const solvedDiagram = await diagram.innerHTML();
+  await tap('.mc-compare');
+  assert.notEqual(await diagram.innerHTML(), solvedDiagram);
+  await tap('.mc-compare');
+  assert.equal(await diagram.innerHTML(), solvedDiagram);
   await tap('[data-step=demo]');
   await solve(1, 0);
 
@@ -38,6 +45,9 @@ export async function checkMind(page, base) {
   await tap(wrong + ':enabled');
   await wait('.mc-notes[data-status=wrong]');
   assert.equal(await page.locator(wrong + '[data-mark=retry]:disabled').count(), 1);
+  await tap(choice(2, 2) + ':enabled');
+  await wait(choice(2, 2) + '[data-mark=retry]:disabled');
+  assert.equal(await page.locator('[data-mark=retry]:disabled').count(), 2);
   await solve(2, 0);
 
   await tap('[data-step=next]');
@@ -48,6 +58,12 @@ export async function checkMind(page, base) {
   await solve(4, 2);
   assert.equal(await page.locator('a.mc-go').getAttribute('href'), '#mind/fold/2');
   await tap('.mc-play .mc-back');
+  await wait('[data-start][href="#mind/fold/2"]');
+  assert.equal(await page.locator('.mc-levels a:visible').count(), 0);
+  await tap('.mc-pick');
+  await page.keyboard.press('Escape');
+  await wait('.mc-pick[aria-expanded=false]');
+  await tap('.mc-pick');
   await wait('.mc-levels a[href="#mind/fold/1"][data-hits="2"]');
   assert.equal(await page.locator('.mc-levels a').count(), mindLevels);
   assert.equal(await page.locator('[data-start]').getAttribute('href'), '#mind/fold/2');

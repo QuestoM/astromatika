@@ -1,5 +1,6 @@
+import { comicTitles } from './comic-titles.js';
 export default {
-  title: "המטוס שהפליג",
+  title: comicTitles.pip,
   teaser: "המטוס האדום שלי נעלם. על הרצפה נשארו סימני גלגלים, ובדרך מחכה מכתב שאיחר בחמישים שנה.",
   chapters: [
     "שלושה גלגלים חסרים",

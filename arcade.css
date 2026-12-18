@@ -54,8 +54,8 @@
 .ar-sheet h1 {margin:1.9cqh 0 0;font-size:clamp(27px,3.6cqw,50px);line-height:1.1;color:#fff6dc;font-weight:820;letter-spacing:-.03em}
 .ar-sheet p {margin:1.7cqh 0 0;line-height:1.36;font-size:clamp(17px,2cqw,24px);text-wrap:pretty}
 .ar-acts {display:flex;align-items:stretch;gap:12px;margin-top:3.1cqh}
-.ar-acts a,.ar-acts .ar-start {display:flex;align-items:center;justify-content:center;border-radius:14px;min-height:clamp(44px,9cqh,60px);font-size:clamp(17px,1.82cqw,23px);font-weight:740;line-height:1;padding:7px 16px}
-.ar-acts a {border:1px solid #9ab3c4;background:#27455c}
+.ar-acts a,.ar-acts button {display:flex;align-items:center;justify-content:center;border-radius:14px;min-height:clamp(44px,9cqh,60px);font-size:clamp(17px,1.82cqw,23px);font-weight:740;line-height:1;padding:7px 16px}
+.ar-acts a,.ar-demo {border:1px solid #9ab3c4;background:#27455c}
 .ar-acts .ar-start,.ar-room[data-state=limit] .ar-acts a {
   flex:1;background:linear-gradient(#ffe799,#ffca59);color:#192c41;box-shadow:0 4px #b17026,inset 0 2px #fff1b5;
   border:1px solid #ffc352;gap:10px
@@ -92,7 +92,7 @@
   .ar-sheet h1 {margin-top:8px;font-size:26px}
   .ar-sheet p {margin-top:6px;font-size:16px}
   .ar-acts {margin-top:14px}
-  .ar-acts a,.ar-acts .ar-start {min-height:41px}
+  .ar-acts a,.ar-acts button {min-height:41px}
   .ar-cap {margin-top:11px;font-size:13px}
 }
 @media(max-width:780px) {
@@ -135,7 +135,7 @@
   .ar-sheet h1 {font-size:23px;margin-top:4px}
   .ar-sheet p {font-size:15px;margin-top:4px;line-height:1.23}
   .ar-acts {margin-top:8px}
-  .ar-acts a,.ar-acts .ar-start {min-height:36px;font-size:16px;border-radius:11px}
+  .ar-acts a,.ar-acts button {min-height:36px;font-size:16px;border-radius:11px}
   .ar-cap {margin-top:9px;font-size:13px;line-height:1.1}
 }
 @container arcade-field (max-height:188px) {
@@ -143,7 +143,7 @@
   .ar-curtain .ar-sheet {padding-block:6px}
   .ar-sheet h1 {margin:0;font-size:19px}
   .ar-sheet p {font-size:14px}
-  .ar-acts .ar-start,.ar-acts a {min-height:31px}
+  .ar-acts button,.ar-acts a {min-height:31px}
 }
 /* The initial preview has its own stage on phones. Starting expands the
    canvas into the space previously occupied by the prompt. */
@@ -167,3 +167,12 @@
   .ar-sheet .ar-acts {margin-top:10px}
   .ar-sheet .ar-cap {margin-top:7px}
 }
+
+/* Show the entire route, including the next ring or rooftop, during a demo. */
+.ar-room.ar-showing .ar-field {display:grid;grid-template: minmax(0,1fr) auto / minmax(0,1fr)}
+.ar-room.ar-showing .ar-curtain {position:static;background:none;container-type:inline-size;padding:0;justify-content:center}
+.ar-room.ar-showing .ar-curtain .ar-sheet {width:min(100%,420px);padding:5px 10px 9px;border:none;box-shadow:none;background:none}
+.ar-showing .ar-sheet > :not(.ar-acts) {display:none}
+.ar-showing .ar-sheet .ar-acts {margin:0}
+.ar-showing .ar-acts button {font-size:16px;min-height:36px;padding:6px 12px}
+.ar-showing .ar-pad button.example {box-shadow:0 0 0 3px #ffe59d,inset 0 0 0 2px #7f5316;background:#ffcf63;color:#102844}

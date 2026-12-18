@@ -1,5 +1,6 @@
+import { comicTitles } from './comic-titles.js';
 export default {
-  title: "מי גנב עשר דקות?",
+  title: comicTitles.luma,
   teaser: "בחממה הסודית של בית הספר ניגנה תזמורת מול כיסאות ריקים. מישהו גנב עשר דקות, ועל השריון שלי מטפטף רמז.",
   chapters: [
     "צליל מתוך הקיר", "עשר דקות אבודות", "איך מנגנים במים", "שעון בתוך כיס",

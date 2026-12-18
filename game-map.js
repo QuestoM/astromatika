@@ -41,9 +41,9 @@ export function mapSelection(route) {
 const defaultGame=(topic,recent)=>topic.games.find(g=>g.id===recent)||topic.games.find(g=>g.resumeHref)||topic.games[0];
 
 function stage(topic,game) {
-  const saved=!!game.resumeHref, label=saved?'להמשיך':game.id==='comics'||['en','it'].includes(game.id)?'לבחירת סיפור':
+  const saved=!!game.resumeHref, label=saved?(game.id==='comics'?'להמשך הקריאה':'להמשיך'):game.id==='comics'||['en','it'].includes(game.id)?'לבחירת סיפור':
     ['physics','astronomy'].includes(game.id)?'למפת המסע':game.id==='body'?'לבחירת סיור':'לשחק';
-  const secondary = ['en','it'].includes(game.id)?'לכל הסיפורים':
+  const secondary = game.id==='comics'?'לכל הספרים':['en','it'].includes(game.id)?'לכל הסיפורים':
     ['physics','astronomy','market','rover','five','math'].includes(game.id)?'למפת המשחק':'למסך הפתיחה';
   const entry = game.id==='rover'?'#rover/levels':game.href;
   const track=game.track?' data-track="'+game.track+'"':'';
@@ -102,10 +102,10 @@ export function mountHome(view, {rows,recent}) {
   choices.set(topic.id,game.id);
   let timer;
   const byIndex=(i)=>rows[(i+rows.length)%rows.length];
-  function announce() {
-    $('.gm-status').textContent=topic.title+' · '+game.title+' · '+game.description;
+  function announce(auto) {
+    if (auto) $('.gm-status').textContent=topic.title+' · '+game.title+' · '+game.description;
     const line=window.AstroVoiceLines?.[game.cue];
-    if(line)window.AstroVoice?.setNarration({id:game.cue,speaker:line.speaker,text:line.text,auto:true});
+    if(line)window.AstroVoice?.setNarration({id:game.cue,speaker:line.speaker,text:line.text,auto});
   }
   function remember(){
     choices.set(topic.id,game.id);
@@ -133,14 +133,17 @@ export function mountHome(view, {rows,recent}) {
       games.innerHTML=shelf(topic,item);
       games.hidden=topic.games.length===1;
     }
-    if (game!==item) {
+    const changed=game!==item;
+    if (changed) {
       game=item;
       view.dataset.choice=game.id;
       hero.innerHTML=stage(topic,game);
       for (const b of games.children) b.setAttribute('aria-pressed',String(b.dataset.game===game.id));
     }
     if (commit) remember();
-    if (spoken) announce();
+    // A preview updates the Listen button without starting narration. Keep
+    // keyboard focus following a click from cancelling that click's audio.
+    if (changed || spoken) announce(spoken);
   }
   const close=()=>{dialog.close();rail.append(nav);toggle.setAttribute('aria-expanded','false');};
   toggle.onclick=()=>{

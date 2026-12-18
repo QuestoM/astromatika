@@ -1,147 +1,141 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chooseComic, comicKey, comicState, visitComics } from '../comic-progress.js';
+import { bookmarkComic, chooseComic, comicKey, comicState, lastComicBookmark } from '../comic-progress.js';
+import { comicTitles } from '../comic-titles.js';
+import { validComicDocument } from '../api/src/comic-document.js';
 import { importGuestProgress, mergeProgressKey } from '../progress-merge.js';
 
-const empty = () => ({ days: [], choices: {} });
-const crew = ['kepler', 'luma', 'roni', 'nitza', 'pip', 'lyra'];
+const empty = () => ({ choices: {}, bookmarks: {} });
+const crew = Object.keys(comicTitles);
 const merge = (base, left, right) => mergeProgressKey(comicKey, base, left, right);
 
 function accounts(t) {
   const previous = globalThis.window;
   t.after(() => { if (previous === undefined) delete globalThis.window; else globalThis.window = previous; });
-  const profiles = new Map(), receipts = new Map();
+  const profiles = new Map();
   let current = 'first', verified = true, supports = true, reads = 0, writes = 0;
   globalThis.window = {AstroAccounts:{
     canPlay: () => verified && current !== 'guest',
-    confirmedProgress: key => supports && verified && current !== 'guest' && key === comicKey ? receipts.get(current) || {} : null,
+    confirmedProgress: key => supports && verified && current !== 'guest' && key === comicKey ? {} : null,
     load(key) { assert.equal(key, comicKey); reads++; return structuredClone(profiles.get(current) ?? {}); },
     save(key, value) { assert.equal(key, comicKey); writes++; profiles.set(current, structuredClone(value)); },
   }};
   return {
-    profiles, receipts, setProfile(id) { current = id; }, confirm(value) { verified = value; },
+    profiles, setProfile(id) { current = id; }, confirm(value) { verified = value; },
     compatible(value) { supports = value; }, counts: () => [reads, writes],
   };
 }
 
-test('Jerusalem login days unlock the six series together across gaps, refreshes and midnight', t => {
+test('all six books allow any page immediately, without visits or implicit answers', t => {
   const device = accounts(t);
-  const first = Date.parse('2024-06-01T20:59:59.999Z');
-  t.mock.timers.enable({apis:['Date'], now:first});
   assert.deepEqual(comicState(), empty());
-  assert.deepEqual(chooseComic('nitza', 1, 1), empty());
-  assert.deepEqual(visitComics().days, ['2024-06-01']);
-  visitComics();
-  assert.equal(device.counts()[1], 1);
+  assert.equal(lastComicBookmark(), undefined);
+  assert.equal(device.counts()[1], 0);
   for (const speaker of crew) {
-    assert.equal(chooseComic(speaker, 1, 0).choices[speaker + '-1'], 0);
-    assert.equal(chooseComic(speaker, 2, 1).choices[speaker + '-2'], undefined);
+    assert.equal(bookmarkComic(speaker, 49).bookmarks[speaker], 49);
+    assert.equal(chooseComic(speaker, 50, 0).choices[speaker + '-50'], 0);
+    assert.equal(chooseComic(speaker, 50, 1).choices[speaker + '-50'], 1);
+    bookmarkComic(speaker, 50);
+    chooseComic(speaker, 50, 1);
   }
-  t.mock.timers.tick(1);
-  assert.deepEqual(visitComics().days, ['2024-06-01','2024-06-02']);
-  assert.equal(chooseComic('nitza', 2, 1).choices['nitza-2'], 1);
-  assert.equal(chooseComic('nitza', 2, 0).choices['nitza-2'], 0);
-  t.mock.timers.setTime(Date.parse('2024-12-01T21:59:59.999Z'));
-  assert.deepEqual(visitComics().days, ['2024-06-01','2024-06-02','2024-12-01']);
-  t.mock.timers.tick(1);
-  assert.equal(visitComics().days.at(-1), '2024-12-02');
-  assert.equal(comicState().choices['nitza-2'], 0);
-  const writes = device.counts()[1];
-  for (const params of [['unknown',1,1], ['nitza',0,0], ['nitza','1',1], ['nitza',1,2], ['nitza',3.2,0]]) {
-    chooseComic(...params);
-  }
-  assert.equal(device.counts()[1], writes);
+  assert.equal(device.counts()[1], crew.length * 3);
+  const saved = {
+    choices:Object.fromEntries(crew.map(s => [s + '-50', 1])),
+    bookmarks:Object.fromEntries(crew.map(s => [s, 50])), lastBook:crew.at(-1),
+  };
+  assert.deepEqual(device.profiles.get('first'), saved);
+  assert.deepEqual(comicState(), saved);
+  assert.deepEqual(lastComicBookmark(), {id:crew.at(-1),page:50});
+  assert.deepEqual(bookmarkComic('nitza', 3), {...saved, bookmarks:{...saved.bookmarks,nitza:3},lastBook:'nitza'});
+  assert.deepEqual(lastComicBookmark(), {id:'nitza',page:3});
+  // Returning to a book at its unchanged page still changes the map shortcut.
+  bookmarkComic('pip', 50);
+  assert.deepEqual(lastComicBookmark(), {id:'pip',page:50});
 });
 
-test('visits and choices only access the current verified account, including during cache upgrades', t => {
+test('bookmarks and choices only access the current verified account, including during cache upgrades', t => {
   const device = accounts(t);
-  visitComics(); chooseComic('roni', 1, 1);
+  chooseComic('roni', 1, 1);
   const first = comicState();
-  first.days.length = 0;
-  assert.equal(comicState().days.length, 1);
+  first.bookmarks.roni = 3;
+  assert.equal(comicState().bookmarks.roni, 1);
   const before = device.counts();
   device.setProfile('guest');
-  assert.deepEqual(visitComics(), empty());
+  assert.deepEqual(bookmarkComic('pip', 1), empty());
   device.setProfile('second'); device.confirm(false);
   assert.deepEqual(chooseComic('pip', 1, 0), empty());
   device.confirm(true); device.compatible(false);
-  assert.deepEqual(visitComics(), empty());
+  assert.deepEqual(bookmarkComic('pip', 3), empty());
   assert.deepEqual(device.counts(), before);
   device.compatible(true);
   assert.deepEqual(comicState(), empty());
-  visitComics(); chooseComic('roni', 1, 0);
+  chooseComic('roni', 1, 0);
+  bookmarkComic('roni', 16);
   device.setProfile('first');
-  assert.equal(comicState().choices['roni-1'], 1);
+  assert.deepEqual(comicState(), {choices:{'roni-1':1}, bookmarks:{roni:1},lastBook:'roni'});
   device.setProfile('second');
-  assert.equal(comicState().choices['roni-1'], 0);
+  assert.deepEqual(comicState(), {choices:{'roni-1':0}, bookmarks:{roni:16},lastBook:'roni'});
 });
 
-test('valid login dates survive two-device merges; independent answers and a later reversal are preserved', () => {
-  const base = {days:['2024-02-01'], choices:{'roni-1':1}};
-  const left = {days:[...base.days,'2024-02-06'], choices:{'roni-1':0,'pip-2':1}};
-  const right = {days:[...base.days,'2024-02-07'], choices:{'roni-1':1,'lyra-2':0}};
-  const expected = {days:['2024-02-01','2024-02-06','2024-02-07'], choices:{'roni-1':0,'pip-2':1,'lyra-2':0}};
+test('legacy answers survive without manufacturing bookmarks from sign-in dates', t => {
+  const device = accounts(t);
+  const legacy = {days:['2024-02-29'], choices:{'roni-1':1,'pip-1':0}};
+  device.profiles.set('first', legacy);
+  assert.deepEqual(comicState(), {choices:legacy.choices, bookmarks:{}});
+  assert.equal(device.counts()[1], 0);
+  const updated = {choices:legacy.choices, bookmarks:{lyra:44},lastBook:'lyra'};
+  assert.deepEqual(bookmarkComic('lyra', 44), updated);
+  assert.deepEqual(device.profiles.get('first'), updated);
+  assert.deepEqual(merge(legacy, updated, legacy), updated);
+  assert.deepEqual(importGuestProgress({[comicKey]:legacy}, {[comicKey]:updated})[comicKey], updated);
+  assert.equal(importGuestProgress({[comicKey]:updated}, {})[comicKey], undefined);
+});
+
+test('invalid bookmarks, pages and answers never become reading progress', t => {
+  const device = accounts(t);
+  const damaged = {lastBook:'other',bookmarks:{pip:12,roni:0,luma:51,lyra:'3',nitza:1.5,other:4},
+    choices:{'pip-50':0,'nitza-51':1,'missing-1':1,'roni-1':'no','luma-00':1,'pip-05':1,'pip-1-2':1}};
+  device.profiles.set('first', damaged);
+  const state = {choices:{'pip-50':0}, bookmarks:{pip:12}};
+  assert.deepEqual(comicState(), state);
+  assert.deepEqual(merge({}, damaged, {}), state);
+  assert.equal(lastComicBookmark(damaged), undefined);
+  assert.equal(lastComicBookmark({...damaged,lastBook:'luma'}), undefined);
+  assert.equal(lastComicBookmark({...damaged,lastBook:'kepler'}), undefined);
+  for (const params of [['unknown',1], ['nitza',0], ['nitza','1'], ['nitza',51], ['nitza',3.2]]) {
+    assert.deepEqual(bookmarkComic(...params), state);
+    assert.deepEqual(chooseComic(...params,0), state);
+  }
+  for (const answer of [2,-1,null,undefined,'1']) assert.deepEqual(chooseComic('pip', 6, answer), state);
+  assert.equal(device.counts()[1], 0);
+});
+
+test('two devices keep independent answers, conflicting bookmarks converge and rereading can move back', () => {
+  const base = {lastBook:'roni',bookmarks:{roni:8}, choices:{'roni-1':1}};
+  const left = {lastBook:'pip',bookmarks:{roni:4,pip:2,nitza:24}, choices:{'roni-1':0,'pip-2':1}};
+  const right = {lastBook:'roni',bookmarks:{roni:8,lyra:2,nitza:31}, choices:{'roni-1':1,'lyra-2':0}};
+  const expected = {lastBook:'pip',bookmarks:{roni:4,pip:2,lyra:2,nitza:31}, choices:{'roni-1':0,'pip-2':1,'lyra-2':0}};
   assert.deepEqual(merge(base, left, right), expected);
   assert.deepEqual(merge(base, right, left), expected);
   assert.deepEqual(merge(base, left, expected), expected);
-  const competing = {...right, choices:{...right.choices,'pip-2':0}};
+  const competing = {...right, lastBook:'lyra',choices:{...right.choices,'pip-2':0}};
   const resolved = merge(base, left, competing);
   assert.deepEqual(merge(base, competing, left), resolved);
   const flipped = {...resolved, choices:{...resolved.choices,'pip-2':1-resolved.choices['pip-2']}};
   assert.deepEqual(merge(resolved, flipped, resolved), flipped);
-  assert.deepEqual(importGuestProgress({[comicKey]:left}, {[comicKey]:right})[comicKey], right);
-  assert.equal(importGuestProgress({[comicKey]:left}, {})[comicKey], undefined);
 });
 
-test('legacy or malformed records cannot unlock fake dates, unknown characters, or page 51', t => {
-  const device = accounts(t);
-  const current = Date.parse('2024-12-01T12:00:00Z');
-  t.mock.timers.enable({apis:['Date'], now:current});
-  const dates = Array.from({length:51}, (_, i) => new Date(Date.UTC(2024, 0, i+1)).toISOString().slice(0,10));
-  const damaged = {days:[...dates.reverse(),dates[0],null,'2023-02-29','2030-01-01','not a day'],
-    choices:{'pip-50':0,'nitza-51':1,'missing-1':1,'roni-1':'no','luma-00':1}};
-  device.profiles.set('first', damaged);
-  const state = comicState();
-  assert.deepEqual(state.days, [...new Set(dates)].sort().slice(0, 50));
-  assert.deepEqual(state.choices, {'pip-50':0});
-  assert.deepEqual(merge({}, damaged, {}), state);
-  assert.equal(chooseComic('nitza', 51, 1).choices['nitza-51'], undefined);
-  assert.deepEqual(visitComics(), state);
-  assert.deepEqual(device.profiles.get('first'), state, 'Oversized pending records are compacted on first visit');
-  const writes = device.counts()[1];
-  t.mock.timers.tick(7 * 86400000);
-  assert.deepEqual(visitComics(), state);
-  assert.equal(device.counts()[1], writes, 'Later visits have nothing to save');
-  assert.equal(chooseComic('nitza', 50, 1).choices['nitza-50'], 1);
-});
-
-test('offline devices retain the earliest 50 days and all 300 answers regardless of sync order', () => {
-  const days = Array.from({length:52}, (_, i) => new Date(Date.UTC(2024, 0, i+1)).toISOString().slice(0,10));
-  const base = {days:days.slice(0, 48), choices:{}};
-  const left = {days:[...base.days, days[48], days[51]], choices:{}};
-  const right = {days:[...base.days, days[49], days[50]], choices:{}};
-  for (let page = 1; page <= 50; page++) {
-    for (const [i, speaker] of crew.entries())
-      (i < 3 ? left : right).choices[speaker + '-' + page] = (i + page) % 2;
+test('two offline devices can fill all 300 pages in a single sitting', () => {
+  const left = empty(), right = empty();
+  for (const [i, speaker] of crew.entries()) {
+    const device = i < 3 ? left : right;
+    device.bookmarks[speaker] = 50;
+    for (let page = 1; page <= 50; page++) device.choices[speaker + '-' + page] = (i + page) % 2;
   }
-  const expected = {days:days.slice(0,50), choices:{...left.choices,...right.choices}};
-  assert.equal(Object.keys(expected.choices).length, 300);
-  assert.deepEqual(merge(base, left, right), expected);
-  assert.deepEqual(merge(base, right, left), expected);
-  assert.deepEqual(merge(base, left, expected), expected);
-});
-
-test('an account-confirmed date survives sync and a visit from a device whose clock is behind', t => {
-  const device = accounts(t);
-  t.mock.timers.enable({apis:['Date'], now:Date.parse('2024-06-03T12:00:00Z')});
-  const base = {days:['2024-06-01'], choices:{}};
-  const local = {days:[...base.days,'2024-06-03'], choices:{'pip-2':1}};
-  const remote = {days:[...base.days,'2024-06-05'], choices:{'lyra-2':0}};
-  const merged = merge(base, local, remote);
-  assert.deepEqual(merged.days, ['2024-06-01','2024-06-03','2024-06-05']);
-  assert.deepEqual(merged.choices, {'pip-2':1,'lyra-2':0});
-  device.receipts.set('first',remote);
-  device.profiles.set('first',remote);
-  assert.deepEqual(visitComics().days, merged.days);
-  assert.equal(comicState().choices['lyra-2'], 0);
+  const expected = {bookmarks:{...left.bookmarks,...right.bookmarks}, choices:{...left.choices,...right.choices}};
+  assert.equal(Object.keys(expected.choices).length, crew.length * 50);
+  assert.ok(validComicDocument(expected), 'Every listed book is supported in account storage');
+  assert.deepEqual(merge({}, left, right), expected);
+  assert.deepEqual(merge({}, right, left), expected);
+  assert.deepEqual(merge({}, left, expected), expected);
 });

@@ -56,6 +56,16 @@ async function play(engine) {
       const preview = await p.locator('.ar-canvas').boundingBox();
       const prompt = await p.locator('.ar-sheet').boundingBox();
       assert.ok(preview.height>100 && preview.y+preview.height<=prompt.y+1,'The phone preview must show the entire scene');
+      const timeBefore=await time();
+      const usedBefore=row()?.used;
+      const demo=p.locator('.ar-demo');
+      await demo.tap();
+      await p.waitForFunction(()=>document.querySelector('.ar-showing .ar-pad .example'));
+      await fits();
+      assert.equal(await time(),timeBefore);
+      assert.equal(row()?.used,usedBefore);
+      if(game==='cat') await demo.tap();
+      if(game==='reef') await p.locator('.ar-showing').waitFor({state:'detached'});
       if(game==='sky') {
         assert.equal(await time(),'15:00');
         await p.keyboard.down('ArrowRight');
@@ -69,6 +79,7 @@ async function play(engine) {
         await state('running');
       }
       await fits();
+      assert.equal(await p.locator('.ar-showing,.example,.ar-demo:visible').count(),0);
       const changed = p.locator('canvas.ar-canvas').evaluate(async c=>{
         const frame=c.toDataURL();
         await new Promise(done=>setTimeout(done,180));

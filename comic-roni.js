@@ -1,5 +1,6 @@
+import { comicTitles } from './comic-titles.js';
 export default {
-  title: "שידור מהגג השלושה עשר",
+  title: comicTitles.roni,
   teaser: "מישהי עונה לי מתוך הרדיו עוד לפני שעליתי לשידור. מה מחפשת פיראטית על גג באמצע העיר?",
   chapters: [
     "מישהו השתלט על השקיעה",

@@ -86,6 +86,10 @@ export async function checkResearch(browser, base) {
     const message = presented(index, (await read()).runs.context.current);
     await (await openAnswer(message.answer)).click();
     await checkOutcome(true);
+    assert.ok(await p.locator('.rq-recall .rq-visible').isVisible());
+    if (message.clue && message.context.includes(message.clue))
+      assert.equal(await p.locator('.rq-recall .rq-visible .rq-trace').first().textContent(), message.clue);
+    assert.equal(await act('recall').isVisible(), false);
     await act('inquiry-choose').click();
     await act('inquiry-reason').click();
     await p.locator('.rq-visible .rq-evidence').waitFor();
@@ -190,6 +194,15 @@ export async function checkResearch(browser, base) {
     await act('next').waitFor();
     assert.equal((await read()).runs.quant.current.correct, true);
     const beforeInquiry = (await read()).answers;
+    await act('recall').click();
+    assert.equal(await act('next').isVisible(), false);
+    assert.equal(await p.locator('.rq-recall template').evaluate(el => el.content.querySelectorAll('.rq-bar').length), 3);
+    await p.keyboard.press('Escape');
+    await act('next').waitFor();
+    await act('recall').click();
+    await act('reply').click();
+    await checkOutcome(true);
+    assert.equal((await read()).answers, beforeInquiry);
     await act('inquiry-choose').click();
     await act('inquiry-reason').click();
     await p.locator('.rq-play').waitFor();

@@ -1,6 +1,6 @@
 import { address, books, covers, image, labels, speakerAt, tokens } from './dialogue-books.js';
 import { getBookmark } from './dialogue-progress.js';
-import { sceneArt } from './dialogue-find.js';
+import { faces, sceneArt } from './dialogue-find.js';
 import { editions } from './dialogue-catalog.js';
 import { soundCue } from './dialogue-accents.js';
 
@@ -57,7 +57,7 @@ export function shelf(lang,bridge=false,leaf) {
 
 // The balloons stay live (words, roles and pronunciation). Only the art is
 // printed on the page. The beat between speakers belongs to the kitten.
-function strip(info, speech, practice) {
+function strip(info, speech) {
   const {page,lang} = info;
   const sounds = ['CLICK!', 'FLASH!', 'MRRP?', 'ZIP!', 'TAP TAP', 'SNAP!', 'SWISH!', 'POOF!',
     'PFFT!', 'BOOP!', 'SCRITCH', lang==='it'?'TOC TOC':'KNOCK!', 'WHOOSH!', 'CLICK!', '…', 'SKRIT!', 'BUMP!', lang==='it'?'MIAOOO!':'MEOWWW!'];
@@ -70,10 +70,9 @@ function strip(info, speech, practice) {
     </div>
     ${speech[1]}
     <div class="df-trail" aria-hidden="true">${[1,2,3,4].map(()=>'<svg viewBox="0 0 40 36">'+paw+'</svg>').join('')}</div>
-    <div class="df-talk" dir="rtl">
+    ${page===1?`<div class="df-talk" dir="rtl">
       <p class="dt-hint">געי במילה כדי לשמוע אותה ולגלות את הפירוש. מה מסתתר בכוכב?</p>
-      ${practice}
-    </div>
+    </div>`:''}
   </div></div>`;
 }
 
@@ -98,22 +97,16 @@ export function reader(info) {
         <div class="dt-words" dir="${book.mixed?'rtl':'ltr'}" lang="${book.mixed?'he':lang}">${words}</div></section>`;
   });
   const end = page === book.pages.length;
-  const practice = `<div class="dt-practice">
-          <button data-phrase class="dt-phrase">${icon('chat')}<span>בשיחה</span> ${foreign(lang,scene.phrase[0])} ${icon('left')}</button>
-          <button data-studio aria-label="לשמוע ולתרגל בקול" aria-haspopup="dialog">${icon('mic')}<span>לדבר</span></button>
-        </div>`;
   return `<header class="dt-head">
       <a data-back href="${back}" aria-label="לכל הסיפורים">${icon('right')} <span>לסיפורים</span></a>
       <h1>${book.he}</h1>
-      ${languages(info)}
-      <button data-config aria-label="משחק תפקידים, האזנה ודיבור">${icon('more')}<span>קול ותפקידים</span></button>
+      <button data-explore aria-haspopup="dialog">${icon('more')} שפה ומשחקים</button>
     </header>
-    ${id==='frame'?strip(info,speech,practice):`<div class="dt-stage">
+    ${id==='frame'?strip(info,speech):`<div class="dt-stage">
       ${sceneArt(info)}
       <div class="dt-script">
-        <p class="dt-hint">${book.mixed?'געי במילה הצבעונית כדי לשמוע ולגלות מה היא אומרת':'לחצי על מילה כדי לשמוע אותה ולגלות את הפירוש'}</p>
+        ${page===1?`<p class="dt-hint">${book.mixed?'געי במילה הצבעונית כדי לשמוע ולגלות מה היא אומרת':'לחצי על מילה כדי לשמוע אותה ולגלות את הפירוש'}</p>`:''}
         ${speech.join('')}
-        ${practice}
       </div>
     </div>`}
     <footer class="dt-rail">
@@ -122,6 +115,35 @@ export function reader(info) {
       <button class="dt-listen" data-play></button>
       <a class="dt-forward" href="${end?back:address(lang,id,page+1)}">${end?'לסיפורים':'הבא'} ${icon('left')}</a>
     </footer><div class="dt-meter" aria-hidden="true"><i style="width:${100*page/book.pages.length}%"></i></div>`;
+}
+
+export function exploreSheet(info) {
+  const {book,page,lang} = info;
+  return `${languages(info)}
+    <button data-guess>${icon('voice')}<span>של מי השורה?<small>משחק זיהוי קולות</small></span>${icon('left')}</button>
+    <button data-phrase>${icon('chat')}<span>הביטוי בעמוד<small>${foreign(lang,book.pages[page-1].phrase[0])}</small></span>${icon('left')}</button>
+    <button data-studio>${icon('mic')}<span>תורי לדבר<small>לשמוע משפט ולתרגל בקול</small></span>${icon('left')}</button>
+    <button data-config>${icon('more')}<span>קול ותפקידים<small>קצב, דפדוף ומשחק תפקידים</small></span>${icon('left')}</button>`;
+}
+
+// No recording or microphone here. The exact line also works as a
+// reading-memory game when the sound is off or playback is unavailable.
+export function guessSheet({book,id,page,lang},slot) {
+  const [line] = book.pages[page-1].lines[slot];
+  // The same portraits stay recognizable on pages with off-screen speakers.
+  const cast = faces[id].findIndex(pair=>pair.every(Boolean));
+  const choices = book.names.map((name,actor)=>{
+    const [x,y] = faces[id][cast]?.[actor] || [];
+    const portrait = cast<0?'':`<i style="--portrait:url('${image(id,cast+1)}');--x:${x}%;--y:${y}%"></i>`;
+    return `<button data-pick="${actor}">${portrait}${name}</button>`;
+  });
+  return `<div class="dt-mystery">
+      <p dir="${book.mixed?'rtl':'ltr'}" lang="${book.mixed?'he':lang}">${book.mixed?mixed(lang,line):escape(line)}</p>
+      <button data-sample aria-label="לשמוע את השורה שוב">${icon('speaker')}</button>
+    </div>
+    <div class="dt-actions">${choices.join('')}</div>
+    <p role="status">בחרי את הדמות שאמרה את המשפט.</p>
+    <button data-return hidden>בחזרה לסיפור ${icon('left')}</button>`;
 }
 
 export function indexSheet({lang,id,book,page},chapter=Math.floor((page-1)/8)) {

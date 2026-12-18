@@ -3,7 +3,7 @@ import { mergeWorkshop, workshops } from './workshop-progress.js';
 // snapshot, never just the last local read. This module has no storage or network side effects.
 import { progressObject as obj, progressKeys as keys, copyProgress as copy, progressSignature as signature } from './progress-snapshot.js';
 import { reviewDue, wordCounts } from './vocabulary-engine.js';
-import { mergeComicProgress } from './comic-progress.js';
+import { mergeComicProgress } from './comic-progress.js?v=2';
 import { mergeDialogueProgress } from './dialogue-progress.js';
 import { mergeMind } from './mind-progress.js';
 import { mergeBody } from './body-progress.js';
@@ -745,7 +745,7 @@ function mergeKey(key, base, local, remote, guest) {
     l = keys(local).length ? obj(local) : b,
     r = keys(remote).length ? obj(remote) : b;
   if (domainNames[index] === 'comics') {
-    // Comic visits belong only to a signed-in profile, including during a guest import.
+    // Comic bookmarks and choices belong only to a signed-in profile, including during a guest import.
     if (guest) return keys(remote).length ? mergeComicProgress({}, {}, remote) : undefined;
     return mergeComicProgress(b, l, r);
   }
