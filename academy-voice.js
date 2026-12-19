@@ -41,6 +41,10 @@
   }
   const audio = new Audio();
   audio.preload = 'none';
+  // Only a negative codec probe warrants browser advice. Download failures,
+  // autoplay restrictions and missing device voices have separate fallbacks.
+  const noMP3 = audio.canPlayType?.('audio/mpeg') === '';
+  const playbackHelp = 'הדפדפן לא תומך בהקלטות. אפשר לעדכן אותו או לפתוח את משחוק בגרסה עדכנית של Chrome.';
   const line = (id) => Object.hasOwn(window.AstroVoiceLines || {}, id) ? window.AstroVoiceLines[id] : null;
   function changed() {
     if (!active) delete document.documentElement.dataset.comicSpeech;
@@ -121,7 +125,8 @@
     audio.onplaying = audio.onended = audio.onerror = null;
     active = false;
     utterance = null;
-    notice = message;
+    // Let the learner dismiss the advice even after a short synthesized word.
+    if (notice !== playbackHelp) notice = message;
     changed();
   }
   // Use separate utterances for changing option sets. Some device voices
@@ -186,7 +191,7 @@
   }
   // A first discovery can make one sound. Speech always has priority over it.
   function effect(id, narrateAfter = false) {
-    if (!Object.hasOwn(encounterSounds, id) || !follow || muted || active || !audio.paused ||
+    if (noMP3 || !Object.hasOwn(encounterSounds, id) || !follow || muted || active || !audio.paused ||
         current.silent || document.hidden || document.documentElement.dataset.crewQuiet === 'true') return false;
     // Use the same player and cancellation token as narration. A new step,
     // dismissal or mute invalidates the queued explanation, even on a late error.
@@ -257,6 +262,13 @@
       readOnDevice(text,token,context.id,english,continuation?.text ? readContinuation : complete);
     }
     if (!playable?.src) return speak();
+    if (noMP3) {
+      // An explicit replay can explain the missing character voice. Screen
+      // changes and companion asides should never interrupt a game with it.
+      if (!automatic && !aside) notice = playbackHelp;
+      if (voice && text && window.SpeechSynthesisUtterance) return speak();
+      return finish(token);
+    }
     active = true;
     if (!guide && playable !== exact && text) notice = 'הסבר קולי על הפעילות';
     changed();

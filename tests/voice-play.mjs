@@ -53,7 +53,7 @@ export async function checkVoice(browser, base) {
         await find.locator('.av-play').click();
         await page.waitForFunction(expected => {
           const audio = window.testAcademyAudio;
-          return !audio.paused && audio.currentTime > 0 && audio.currentSrc.endsWith('/' + expected + '.mp3');
+          return !audio.paused && audio.currentTime > 0 && new URL(audio.currentSrc).pathname.endsWith('/' + expected + '.mp3');
         }, id);
       }
       await hear('secret-' + secret);
@@ -87,6 +87,7 @@ export async function checkVoice(browser, base) {
       const audio = window.testAcademyAudio;
       return !audio.paused && audio.currentSrc === url && audio.currentTime > 0;
     }, backup);
+    assert.doesNotMatch(await page.evaluate(() => AstroVoice.notice), /Chrome/, 'A missing file is not a codec issue');
     await hdr.locator('.av-mute').click();
     await page.goto(base + 'math.html?world=0');
     const panel = page.locator('dialog[open]');
@@ -124,6 +125,35 @@ export async function checkVoice(browser, base) {
       return window.AstroVoice.effect('encounter-kepler');
     }), false, 'Quiet companions');
     assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+  await checkMissingMP3(browser, base);
+}
+
+async function checkMissingMP3(browser, base) {
+  const page = await newSignedInPage(browser, base, { viewport:{width:320,height:480} });
+  try {
+    await page.addInitScript(() => {
+      const native = HTMLMediaElement.prototype.canPlayType;
+      HTMLMediaElement.prototype.canPlayType = function(type) {
+        return type === 'audio/mpeg' ? '' : native.call(this, type);
+      };
+      Object.defineProperty(window, 'speechSynthesis', {value:undefined, configurable:true});
+    });
+    await page.goto(base + '#area/thinking');
+    const controls = page.locator('academy-header academy-voice');
+    const notice = controls.locator('.av-notice');
+    const mute = controls.locator('.av-mute');
+    await controls.locator('img[data-speaker="kepler"]').waitFor();
+    await mute.click();
+    await mute.click();
+    assert.equal(await notice.isVisible(), false);
+    await controls.locator('.av-play').click();
+    await notice.waitFor();
+    assert.match(await notice.textContent(), /לעדכן.*Chrome/);
+    assert.ok(await notice.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight));
+    await notice.getByRole('button').click();
+    assert.equal(await notice.isVisible(), false);
+    assert.ok(await controls.locator('.av-play').evaluate(button => button === document.activeElement));
   } finally { await page.close(); }
 }
 

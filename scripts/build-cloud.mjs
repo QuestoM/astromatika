@@ -1,6 +1,6 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { resolve, join, dirname, basename } from 'node:path';
-import { academyGuide, routeCloudGuides } from './cloud-library-guides.mjs';
+import { resolve, join } from 'node:path';
+import { copyAcademyAssets, routeCloudGuides } from './cloud-library-guides.mjs';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -12,12 +12,7 @@ for (const f of await readdir(root, { withFileTypes: true })) {
   if (f.isFile() && /\.(?:html|css|js)$/.test(f.name) && f.name !== 'brand.js')
     await cp(join(root, f.name), join(out, f.name));
 }
-const library = join(root, 'assets', 'guides');
-await rm(join(out, 'assets', 'guides'), { recursive:true, force:true });
-await cp(join(root, 'assets'), join(out, 'assets'), {
-  recursive: true,
-  filter: source => dirname(source) !== library || academyGuide(basename(source)) !== pages,
-});
+await copyAcademyAssets(join(root, 'assets'), join(out, 'assets'), pages);
 await mkdir(join(out, 'original'), { recursive:true });
 await cp(join(root, 'scripts/legacy-entry.html'), join(out, 'original/AstroMatika.html'));
 for (const doc of [
@@ -61,7 +56,7 @@ if (!pages) {
 } else {
   await rm(join(out, 'staticwebapp.config.json'), { force: true });
   const registryPath = join(out,'voice-lines.js');
-  await writeFile(registryPath,routeCloudGuides(await readFile(registryPath,'utf8'), revision, new Set(), true));
+  await writeFile(registryPath,routeCloudGuides(await readFile(registryPath,'utf8'), revision, true));
   const { fitPagesArtwork } = await import('./pages-artwork.mjs');
   await fitPagesArtwork(out);
 }
