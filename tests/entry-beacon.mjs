@@ -131,7 +131,8 @@ export async function checkEntryBeacon(browser, base, compact = false) {
     await checkRepeatedEscapes(page);
     assert.equal(await page.evaluate(()=>AstroAccounts.canPlay()),false);
     assert.deepEqual(await page.evaluate(()=>[localStorage,sessionStorage].map(store=>Object.entries(store).sort())),before);
-    assert.deepEqual(writes,[]);assert.deepEqual(audio,[]);
+    assert.deepEqual(writes,[]);
+    assert.deepEqual(audio.filter(src=>!/\/account\.[a-f0-9]+\.mp3$/.test(src)),[], 'only the sign-in guide may play before requesting the beacon guide');
     if (!compact) {
       await offer.click();
       const recording=page.waitForResponse(response=>/\/entry-beacon\.[a-f0-9]+\.mp3$/.test(new URL(response.url()).pathname) && response.ok());

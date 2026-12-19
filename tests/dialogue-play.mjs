@@ -70,6 +70,12 @@ export async function checkDialogue(page,base,portrait,landscape) {
   await tap('.cb-talk');
   await tap('.dt-volume[data-book=frame]');
   await visible('.df-page');
+  // Entering from the shelf should play the dialogue without a second
+  // request. The bubble lights up on the real player's playing event.
+  await page.locator('[data-slot="0"].dt-speaking').waitFor();
+  await tap('[data-play]');
+  assert.equal(await active(),false);
+  assert.equal(await page.locator('.dt-lit,.dt-speaking').count(),0);
   await tap('[data-play]');
   await page.locator('.dt-reader[data-panel="beat"]').waitFor();
   await page.locator('[data-slot="1"].dt-speaking').waitFor();
@@ -83,10 +89,12 @@ export async function checkDialogue(page,base,portrait,landscape) {
   await page.waitForURL('**/#dialogue/en/frame/2');
   await page.setViewportSize(landscape);
   await visible('.df-page');
+  await page.locator('[data-slot="0"].dt-speaking').waitFor();
   await tap('[data-explore]');
   await visible('.dt-explore');
   await tap('.dt-langs a[href*="/it/"]');
   await page.waitForURL('**/#dialogue/it/frame/2');
+  await page.locator('[data-slot="0"].dt-speaking').waitFor();
   await tap('[data-back]');
   await tap('.dt-langs a[href*="/en"]');
   await page.setViewportSize(portrait);
@@ -186,6 +194,7 @@ export async function checkDialogue(page,base,portrait,landscape) {
   await tap('.dt-volume[data-book=radio]');
   await page.waitForURL('**/#dialogue/it/radio/1');
   await visible('.dt-words[dir=rtl] bdi[lang=it]');
+  await page.locator('[data-slot="0"].dt-speaking').waitFor();
   await tap('[data-pages]');
   await tap('[data-chapter="5"]');
   await visible('.dt-directory');

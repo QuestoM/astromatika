@@ -79,7 +79,7 @@ function openRecoveryContact(opener) {
     dialog.toggleAttribute('data-has-beacon', hadBeacon);
     dialog.setAttribute('aria-labelledby', 'aa-title');
   }};
-  window.AstroVoice?.setNarration({id:'account-recovery', speaker:'roni', auto:false}, dialog);
+  window.AstroVoice?.setNarration({id:'account-recovery', speaker:'roni'}, dialog);
   contact.querySelector('h2').focus({preventScroll:true});
   compact();
 }
@@ -254,8 +254,11 @@ function paint(focus = false) {
     '</header>' +
     body + (hasBeacon ? beaconInvite() : '') +
     '<button type="button" data-aa="key-next" class="aa-key-next">הבא ←</button></div>';
-  const narration = mode === 'gate' ? 'account-gate' : 'account';
-  window.AstroVoice?.setNarration({ id: narration, speaker: 'roni', auto: false }, dialog);
+  const narration = mode === 'gate' ? 'account-gate' : mode === 'register' ? 'account-register' : 'account';
+  // Speak the public welcome or sign-in instructions once. Profile details,
+  // typed fields and account management are never read automatically.
+  const welcome = mode === 'gate' || mode === 'register' || (mode === 'login' && dialog.hasAttribute('data-entry-required'));
+  window.AstroVoice?.setNarration({ id: narration, speaker: 'roni', auto: welcome }, dialog);
   if (mode === 'profile') {
     const imp = dialog.querySelector('[data-aa=import]');
     imp.hidden = true;

@@ -7,7 +7,7 @@ import radio from '../dialogue-radio.js';
 import balloon from '../dialogue-balloon.js';
 import { faces, finds, sceneArt } from '../dialogue-find.js';
 import { propIcon } from '../dialogue-props.js';
-import { clip, segment } from '../dialogue-player.js';
+import { clip, dialogueTrack, segment } from '../dialogue-player.js';
 import { indexSheet, reader, shelf } from '../dialogue-view.js';
 import frameTimes from '../dialogue-frame-times.js';
 import frameWords from '../dialogue-frame-words.js';
@@ -25,6 +25,27 @@ const root = new URL('../', import.meta.url);
 const number = page => String(page).padStart(2, '0');
 const key = word => word.toLowerCase().replaceAll('’', "'");
 const wordsIn = s => s.match(/\p{Script=Latin}+(?:['’]\p{Script=Latin}+)*/gu) ?? [];
+
+test('a blocked dialogue delegates to the shared first-gesture handler only while the page is current', async t => {
+  const old = globalThis.cancelAnimationFrame;
+  globalThis.cancelAnimationFrame = () => {};
+  t.after(() => {
+    if (old) globalThis.cancelAnimationFrame=old;
+    else delete globalThis.cancelAnimationFrame;
+  });
+  const track = dialogueTrack({id:'frame', lang:'it', page:1, slots:[0,1], pace:1, stage:()=>{}});
+  const audio = {play:()=>Promise.reject(new DOMException('Gesture required','NotAllowedError')), pause(){}};
+  const events = [];
+  const open = () => track(audio, () => events.push('done'), () => events.push('blocked'));
+  const cancel = open();
+  await Promise.resolve();
+  cancel();
+  assert.deepEqual(events,['blocked']);
+  const leave = open();
+  leave();
+  await Promise.resolve();
+  assert.deepEqual(events,['blocked']);
+});
 
 function tuple(value, length, where) {
   assert.ok(Array.isArray(value), where);

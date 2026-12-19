@@ -15,14 +15,18 @@
   const muteKey = 'astromatika.audio.muted.v1';
   const followKey = 'astromatika.audio.follow.v1';
   function stored(key) {
-    try { return localStorage.getItem(key) === '1'; } catch { return false; }
+    const initial = key === followKey;
+    try {
+      const value = localStorage.getItem(key);
+      return value === null ? initial : value === '1';
+    } catch { return initial; }
   }
   function store(key, value) {
     try { localStorage.setItem(key, value ? '1' : '0'); } catch {}
   }
   let muted = stored(muteKey), follow = stored(followKey), active = false, epoch = 0, timer;
   let page = { id: 'home', speaker: 'kepler' }, layers = new Map(), current = page;
-  let notice = '', utterance, asideSpeaker, stall, lastGuide;
+  let notice = '', utterance, asideSpeaker, stall, lastGuide, waitingForGesture = false;
   // Coalesce render bursts (for example, a route, then its restored exercise).
   // A hover preview, pointer drag and a scored typing run are not screen changes.
   const transitionDelay = 125;
@@ -79,6 +83,7 @@
   // A voiced conversation uses the same player and interruption rules as a guide.
   let cancelPerformance;
   function stop() {
+    waitingForGesture = false;
     cancelPerformance?.();
     cancelPerformance = undefined;
     clearChoices();
@@ -214,6 +219,17 @@
     const context = aside || current;
     asideSpeaker = aside?.speaker;
     const token = epoch;
+    const blocked = () => {
+      if (epoch !== token) return;
+      // A browser can require a gesture on a fresh visit or a direct link.
+      // Keep only the current screen eligible. stop() clears this flag when
+      // navigating, disabling follow, muting or starting another sound.
+      stop();
+      if (automatic && shouldFollow()) {
+        waitingForGesture = true;
+        changed();
+      } else if (!aside) finish(epoch, 'אפשר ללחוץ על הדמות כדי להתחיל להאזין.');
+    };
     if (context.perform && !guide) {
       active = true;
       changed();
@@ -223,7 +239,7 @@
         cancelPerformance = undefined;
         finish(token, message);
       };
-      cancelPerformance = context.perform(audio, done);
+      cancelPerformance = context.perform(audio, done, blocked);
       return;
     }
     const exact = line(context.recordingId) || line(context.id);
@@ -298,8 +314,7 @@
         clearChoices();
         audio.onplaying = audio.onerror = null;
         audio.pause();
-        if (aside && error?.name === 'NotAllowedError') finish(token);
-        else if (error?.name === 'NotAllowedError') finish(token, 'אפשר ללחוץ על הדמות כדי להתחיל להאזין.');
+        if (error?.name === 'NotAllowedError') blocked();
         else if (backupSrc) startRecording(backupSrc, undefined, extraText);
         else if (extraText) readContinuation();
         else speak();
@@ -438,6 +453,17 @@
     if (muted) mute(false);
     play();
   }
+  function activate(event) {
+    if (!waitingForGesture || !event.isTrusted || !shouldFollow() || event.defaultPrevented) return;
+    if (event.type === 'keydown' && (event.repeat || event.isComposing || event.altKey ||
+        event.metaKey || event.ctrlKey || ['Escape','Control','Alt','Meta','Shift'].includes(event.key))) return;
+    // The audio controls handle their own activation. A navigation/action
+    // button may be replacing this screen, so never read its old prompt.
+    if (event.target.closest?.('academy-voice,#voice-follow,a,button,[role="button"]')) return;
+    play(false, undefined, true);
+  }
+  window.addEventListener('click', activate);
+  window.addEventListener('keydown', activate, true);
   function refresh(allowAutoplay = true) {
     const next = [...layers.values()].at(-1) || page;
     if (['id','text','speaker','guideId','recordingId','silent','auto','exactOnly','afterId','spokenAfter','perform'].every(k => next[k] === current[k])) return;
@@ -528,7 +554,7 @@
       this.play.disabled = !!current.silent;
       const playLabel = current.silent ? (current.id === 'arcade-live' ? 'ההקראה מושהית בזמן המשחק' : 'ההקראה מושהית בזמן פענוח האות') :
         active ? 'עצירת ההקראה' : (muted ? 'הפעלת קול והקראה' : 'להאזנה') + ' · ' + crew[current.speaker];
-      this.play.querySelector('.av-label').textContent = active ? 'לעצירה' : 'להאזנה';
+      this.play.querySelector('.av-label').textContent = active ? 'לעצירה' : waitingForGesture ? 'להשמעה' : 'להאזנה';
       this.play.title = playLabel;
       this.play.setAttribute('aria-label', playLabel);
       this.play.setAttribute('aria-pressed', String(active));

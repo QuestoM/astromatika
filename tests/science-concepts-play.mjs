@@ -23,6 +23,8 @@ async function exerciseConceptHelp(page, base, touch) {
   const card = page.locator('dialog.concept-card[open]');
   const marker = app.locator('button.concept-point[data-concept="thermometer"]');
   await marker.waitFor();
+  // Test on-demand playback and passive hover independently of the automatic guide.
+  await page.evaluate(() => AstroVoice.setFollow(false));
   const voiceMute = page.locator('academy-header academy-voice .av-mute');
   const wasMuted = await page.evaluate(() => AstroVoice.muted);
   if (!wasMuted) await voiceMute.click();

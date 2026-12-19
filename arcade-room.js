@@ -7,23 +7,28 @@ export const games = {
   sky: {
     title:'מרוץ העננים', load:()=>import('./arcade-sky.js'),
     goal:arcadeVoiceLines.find(line => line.id === 'arcade-sky').text,
-    trick:'אספי טבעות כדי לטעון את הטורבו.',
+    pace:'מהירות',
+    modes:{easy:'מחסומים בודדים ומרווחים',normal:'שש טבעות ברצף מחזקות את הטורבו',hard:'זינוק מהיר ומעברים צרים'},
     labels:['שמאלה','ימינה','בלימה','טורבו'], meter:'טורבו',
   },
   cat: {
     title:'חתולה על הגגות', load:()=>import('./arcade-cat.js'),
     goal:arcadeVoiceLines.find(line => line.id === 'arcade-cat').text,
-    trick:'שמרי את הקפיצה השנייה לרווחים גדולים.',
+    pace:'קצב ריצה',
+    modes:{easy:'קפיצה אוטומטית בשלושת הפערים הראשונים',normal:'קפיצה אוטומטית רק בפער הראשון',hard:'כל הקפיצות בידיים שלך מהגג הראשון'},
     labels:['לאט','מהר','נחיתה','קפיצה'],
   },
   reef: {
     title:'סודות השונית', load:()=>import('./arcade-reef.js'),
     goal:arcadeVoiceLines.find(line => line.id === 'arcade-reef').text,
-    trick:'אספי חמש פנינים ברצף כדי לגלות צדפה סודית.',
+    pace:'קצב המדוזות',
+    modes:{easy:'מדוזות איטיות ומגן ל־8 שניות',normal:'מגן ל־6 שניות ומדוזות שמאיצות',hard:'מדוזות מזנקות ומגן ל־4 שניות'},
     labels:['שמאלה','ימינה','למטה','למעלה'], meter:'פנינים',
   },
 };
 const dirs = ['left','right','down','up'];
+const modes = {easy:'רגוע',normal:'מהיר',hard:'מאתגר'};
+const preferences = new Map();
 const keys = {ArrowLeft:'left', ArrowRight:'right', ArrowDown:'down', ArrowUp:'up',
   KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',Space:'up'};
 const glyph = d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -69,6 +74,10 @@ const interruptions = {
   limit:['סיימת להיום','שיחקת היום רבע שעה במשחקי האקשן. מחר תוכלי לשחק שוב. שאר המשחקים במפה פתוחים כרגיל.'],
 };
 function frame(id, cfg) {
+  const choices=Object.entries(modes).map(([key,label],i)=>`
+    <button type="button" data-mode="${key}" aria-label="${label}" aria-description="${cfg.modes[key]}">
+      <span aria-hidden="true">${'<i></i>'.repeat(i+1)}</span>${label}
+    </button>`).join('');
   const pads=dirs.map((dir,i)=>`<button type="button" data-pad="${dir}" aria-label="${cfg.labels[i]}" aria-keyshortcuts="Arrow${dir[0].toUpperCase()+dir.slice(1)}">
     ${arrow}<span>${cfg.labels[i]}</span></button>`);
   return `<section class="ar-room" data-game="${id}" aria-label="${cfg.title}" data-state="ready">
@@ -76,18 +85,24 @@ function frame(id, cfg) {
       <a class="ar-back" href="#home/arcade/${id}" aria-label="חזרה למשחקי אקשן">${glyph('M4 12h16m-7-7 7 7-7 7')}<span>${cfg.title}</span></a>
       <div class="ar-score"><span>ניקוד</span><bdi>0</bdi></div>
       <div class="ar-lives" role="img">${heart.repeat(3)}</div>
+      <div class="ar-pace"><span>${cfg.pace}</span> <bdi dir="ltr"></bdi></div>
       <div class="ar-extra"><span class="ar-level"></span> <b class="ar-streak"></b></div>
       <div class="ar-time" title="הזמן שנותר היום לכל משחקי האקשן">${glyph('M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18M12 7v5l3 2')}<bdi dir="ltr">––:––</bdi></div>
       <button type="button" class="ar-pause" aria-label="הפסקה" aria-keyshortcuts="Escape P" disabled>${glyph('M8 5v14M16 5v14')}</button>
     </div>
     <div class="ar-field">
       <canvas class="ar-canvas" aria-label="${cfg.title}. ${cfg.goal}" role="img"></canvas>
+      <div class="ar-impact" role="status" aria-atomic="true"></div>
       <div class="ar-curtain">
         <div class="ar-sheet">
           <div class="ar-caption"><img src="${AstroCrew.portrait('skills')}" alt=""><span>משחקי אקשן</span><b class="ar-best"></b></div>
           <div role="status" aria-atomic="true"><h1></h1><p></p></div>
+          <div class="ar-modes" role="group" aria-label="בחירת רמת קושי">
+            <div>${choices}</div>
+            <span id="ar-mode-hint" aria-live="polite"></span>
+          </div>
           <div class="ar-acts"><button type="button" class="ar-start"></button><button type="button" class="ar-demo">הדגמה</button><a href="#home/arcade/${id}">למפה</a></div>
-          <div class="ar-cap">15 דקות ביום לכל משחקי האקשן יחד</div>
+          <div class="ar-cap">3 לבבות בסיבוב · 15 דקות ביום למשחקי אקשן</div>
         </div>
       </div>
     </div>
@@ -100,7 +115,9 @@ function frame(id, cfg) {
 export function mountArcade(root,id,createGame) {
   const cfg=games[id], clock=createClock(id), fx=sounds(), voice=window.AstroVoice;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const newRun=()=>createGame({sound:fx.play,reduced});
+  const preferenceKey=window.AstroAccounts.scope()+':'+id;
+  let difficulty=preferences.get(preferenceKey)||'normal';
+  const newRun=()=>createGame({sound:fx.play,reduced,difficulty});
   root.innerHTML=frame(id,cfg);
   const $=s=>root.querySelector(s);
   const room=$('.ar-room'), canvas=$('canvas'), ctx=canvas.getContext('2d',{alpha:false});
@@ -108,29 +125,46 @@ export function mountArcade(root,id,createGame) {
   const title=$('.ar-sheet h1'), desc=$('.ar-sheet p'), best=$('.ar-best'), timer=$('.ar-time bdi');
   const lives=$('.ar-lives'), score=$('.ar-score bdi'), level=$('.ar-level'), streak=$('.ar-streak');
   const note=$('.ar-note'), meter=$('meter'), pads=[...room.querySelectorAll('[data-pad]')];
+  const choices=[...room.querySelectorAll('[data-mode]')], pace=$('.ar-pace bdi'), impact=$('.ar-impact');
   const ctrl=new AbortController();
   const on=(target,event,fn)=>target.addEventListener(event,fn,{signal:ctrl.signal});
   const held=new Map(), taps=new Set(), input={};
   let state='ready', run=newRun(), width,height, token=0, raf, previous, bank=0;
   const demo=$('.ar-demo');
   let preview, previewFrame;
-  let inspected=false, wasPlaying=false, openingBest=0, lastLives;
+  let inspected=false, wasPlaying=false, openingBest=0, lastLives, impactTimer;
   const active=()=>state==='running'||state==='waiting';
   const text=(el,v)=>{if(el.textContent!==v)el.textContent=v;};
   const stopped=()=>ctrl.signal.aborted;
+  function clearImpact(){
+    clearTimeout(impactTimer);
+    text(impact,'');
+    room.classList.remove('ar-hit');
+  }
   function hud(){
-    text(score,String(run.score));
-    text(level,'שלב '+run.level);
-    text(streak,run.streak>1?'רצף '+run.streak:'');
-    if(lastLives!==run.lives){
-      lastLives=run.lives;
+    const current=preview||run;
+    text(score,String(current.score));
+    text(level,'שלב '+current.level);
+    text(streak,current.streak>1?'רצף '+current.streak:'');
+    if(pace.textContent!==current.speedLabel){
+      text(pace,current.speedLabel);
+      pace.setAttribute('aria-label',cfg.pace+' פי '+current.speedLabel.slice(1));
+    }
+    if(lastLives!==current.lives){
+      if(state==='running' && lastLives>current.lives && !current.over){
+        clearImpact();
+        text(impact,current.damageReason+(current.lives===1?' נשאר לב אחד.':' נשארו שני לבבות.'));
+        room.classList.add('ar-hit');
+        impactTimer=setTimeout(clearImpact,1750);
+      }
+      lastLives=current.lives;
       [...lives.children].forEach((icon,i)=>icon.classList.toggle('spent',i>=lastLives));
       lives.setAttribute('aria-label','לבבות שנותרו '+lastLives);
     }
     text(timer,inspected?clockText(clock.remaining):'––:––');
     timer.parentElement.classList.toggle('short',clock.remaining<=60000);
-    text(note,run.note || cfg.meter || 'אספי פנסים ברצף');
-    if(meter && meter.value!==run.meter)meter.value=run.meter;
+    text(note,current.note || cfg.meter || 'אספי פנסים ברצף');
+    if(meter && meter.value!==current.meter)meter.value=current.meter;
     text(best,clock.best?'שיא אישי '+clock.best:'');
   }
   function draw(){
@@ -155,22 +189,20 @@ export function mountArcade(root,id,createGame) {
     if (preview) return finishPreview();
     if (state!=='ready' || document.hidden) return;
     voice.stop();
-    preview=createGame({reduced});
+    preview=createGame({reduced,difficulty});
     room.classList.add('ar-showing');
     text(demo,'סיום הדגמה');
     resize();
     let frame=0, last=performance.now(), elapsed=0;
-    const length=id==='cat'?165:145;
+    const length=252;
     const tick=now=>{
       if(!preview || stopped())return;
       if(document.hidden || frame>=length)return finishPreview();
       elapsed+=Math.min(100,now-last);
       last=now;
       while (elapsed>=1000/60) {
-        const t=frame++/60;
-        const move=id==='cat' ? {up:(t>=1.24 && t<1.41)||(t>=1.70 && t<1.87)}
-          : id==='sky' ? {right:t>=1 && t<1.32,up:t>=1.42 && t<1.91}
-          : {up:t<.4,down:t>=.68 && t<1.05,right:t>=1.12 && t<1.68};
+        frame++;
+        const move=preview.demoInput();
         for(const pad of pads)pad.classList.toggle('example',!!move[pad.dataset.pad]);
         preview.update(1/60,move);
         elapsed-=1000/60;
@@ -181,6 +213,21 @@ export function mountArcade(root,id,createGame) {
     previewFrame=requestAnimationFrame(tick);
   }
   on(demo,'click',demonstrate);
+  function showMode(){
+    for(const button of choices)button.setAttribute('aria-pressed',String(difficulty===button.dataset.mode));
+    text($('#ar-mode-hint'),cfg.modes[difficulty]);
+  }
+  for(const button of choices)on(button,'click',()=>{
+    if(preview||!['ready','end'].includes(state)||difficulty===button.dataset.mode)return;
+    difficulty=button.dataset.mode;
+    preferences.set(preferenceKey,difficulty);
+    showMode();
+    if(state==='ready'){
+      run=newRun();
+      draw();
+    }
+  });
+  showMode();
   function resize(){
     width=canvas.clientWidth;
     height=canvas.clientHeight;
@@ -193,6 +240,8 @@ export function mountArcade(root,id,createGame) {
   }
   function overlay(next,speak=true) {
     if(next!=='ready')finishPreview();
+    clearImpact();
+    $('.ar-modes').hidden=next!=='ready' && next!=='end';
     demo.hidden=next!=='ready';
     state=room.dataset.state=next;
     curtain.hidden=next==='running';
@@ -204,14 +253,14 @@ export function mountArcade(root,id,createGame) {
     const ended=next==='end', paused=next==='paused', locked=next==='limit';
     const message=interruptions[next];
     text(title,message?.[0] || (ended ? (run.score>openingBest?'שיא אישי חדש!':'הסיבוב הסתיים') : paused?'המשחק בהפסקה':cfg.title));
-    text(desc,message?.[1] || (ended ? `צברת ${run.score} נקודות בשלב ${run.level}. ${cfg.trick}` : cfg.goal));
+    text(desc,message?.[1] || (ended ? `${run.damageReason} זה היה הלב האחרון. צברת ${run.score} נקודות בשלב ${run.level}.` : cfg.goal));
     start.hidden=locked;
     start.disabled=next==='waiting';
     text(start,next==='waiting'?'מתחברות…':paused||next==='day'?'המשך':ended?'עוד סיבוב':message?'ניסיון נוסף':'לשחק');
     $('.ar-acts a').hidden=next==='ready'||next==='waiting';
     $('.ar-cap').hidden=locked || !!message;
     hud();
-    const cue='arcade-'+(message||ended||paused?next:id);
+    const cue='arcade-'+(ended?id+'-end':message||paused?next:id);
     if(next==='waiting')voice.stop();
     else voice.setNarration({id:cue,guideId:cue,speaker:'roni',text:message&&!locked?message.join('. '):window.AstroVoiceLines?.[cue]?.text,
       auto:speak && (!message || locked), exactOnly:true});
@@ -346,7 +395,7 @@ export function mountArcade(root,id,createGame) {
   // A completed day can become available while the stop screen is still open.
   const midnight=setInterval(()=>{if(state==='limit')inspect();},60000);
   return ()=>{
-    ++token;ctrl.abort();cancelAnimationFrame(previewFrame);clearInterval(midnight);
+    ++token;ctrl.abort();cancelAnimationFrame(previewFrame);clearInterval(midnight);clearImpact();
     observer.disconnect();cancelAnimationFrame(raf);fx.close();
     if(active())clock.pause(run.score);
   };

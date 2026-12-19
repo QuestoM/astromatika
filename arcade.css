@@ -176,3 +176,89 @@
 .ar-showing .ar-sheet .ar-acts {margin:0}
 .ar-showing .ar-acts button {font-size:16px;min-height:36px;padding:6px 12px}
 .ar-showing .ar-pad button.example {box-shadow:0 0 0 3px #ffe59d,inset 0 0 0 2px #7f5316;background:#ffcf63;color:#102844}
+
+.ar-pace {color:#9ae7fb;gap:.32em;font-variant-numeric:tabular-nums}
+.ar-pace span {font-size:.73em}
+.ar-pace bdi {min-width:3.6ch}
+.ar-modes {margin-top:clamp(10px,2.7cqh,20px)}
+.ar-modes>div {
+  display:grid;grid-template-columns:repeat(3,1fr);gap:4px;
+  background:#081c30;border:1px solid #55718b;border-radius:15px;padding:4px;
+}
+.ar-modes button {
+  display:flex;justify-content:center;align-items:center;gap:.36em;
+  padding:4px 0;min-height:clamp(36px,6cqh,48px);font-size:clamp(15px,1.4cqw,19px);
+  border-radius:10px;font-weight:670;background:transparent;color:#cde6fa;line-height:1.15;
+}
+.ar-modes button span {display:flex;gap:2px;align-items:end;direction:ltr;transform:skew(-12deg)}
+.ar-modes i {width:.22em;background:currentColor;border-radius:2px;height:.5em}
+.ar-modes i:nth-child(2) {height:.74em}
+.ar-modes i:nth-child(3) {height:1em}
+.ar-modes button:hover {background:#254665}
+.ar-modes [aria-pressed=true] {color:#113248;background:var(--mint);box-shadow:inset 0 2px #cafef4}
+.ar-modes>span {display:block;color:#c6f7ef;font-size:clamp(14px,1.27cqw,17px);margin-top:6px;text-align:center;line-height:1.25}
+.ar-modes+.ar-acts {margin-top:clamp(10px,2.5cqh,20px)}
+.ar-sheet {width:clamp(345px,38cqw,465px)}
+.ar-impact {
+  position:absolute;left:50%;top:clamp(5px,1.4vh,14px);transform:translateX(-50%);
+  width:max-content;max-width:95%;padding:.38em .8em;direction:rtl;text-align:center;
+  font-size:clamp(14px,1.65vw,21px);line-height:1.2;font-weight:680;pointer-events:none;
+  background:#471d37f7;border:1px solid #ffa6ac;border-radius:14px;color:#fff;
+  box-shadow:0 4px 12px #160e2b40;
+}
+.ar-impact:empty {display:none}
+.ar-hit .ar-lives {box-shadow:0 0 0 5px #733044;border-radius:8px;background:#733044}
+@media(prefers-reduced-motion:no-preference) {
+  .ar-hit .ar-field::after {
+    content:'';position:absolute;inset:0;pointer-events:none;
+    animation:ar-hit .55s ease-out forwards;
+  }
+  @keyframes ar-hit {from {box-shadow:inset 0 0 22px 6px #ff4777bb} to {box-shadow:inset 0 0 0 #ff477700}}
+}
+@media(max-width:940px) {
+  .ar-pace span {display:none}
+  .ar-bar .ar-extra {gap:6px}
+}
+@media(max-width:610px) {
+  .ar-modes {margin-top:9px}
+  .ar-modes>span {margin-top:4px}
+  .ar-room .ar-acts button,.ar-room .ar-acts a {padding-inline:10px}
+}
+@container arcade-field (height<430px) {
+  .ar-curtain .ar-sheet {width:min(370px,100%);padding:12px 16px}
+  .ar-sheet .ar-caption img {height:30px;width:30px}
+  .ar-sheet h1 {font-size:25px;margin-top:4px}
+  .ar-sheet p {margin-top:5px;font-size:16px;line-height:1.25}
+  .ar-modes,.ar-sheet .ar-acts {margin-top:9px}
+  .ar-acts a,.ar-acts button {min-height:38px;font-size:16px}
+  .ar-cap {margin-top:10px;font-size:14px}
+}
+@container arcade-field (height<315px) {
+  .ar-sheet .ar-caption {display:none}
+  .ar-sheet h1 {margin:0;font-size:21px}
+  .ar-sheet p {font-size:15px}
+  .ar-modes>div {padding:2px}
+  .ar-modes button {min-height:32px}
+  .ar-modes>span {font-size:13px;margin-top:3px}
+}
+@media(max-height:560px) and (max-aspect-ratio:6/5) {
+  .ar-room .ar-sheet .ar-caption {display:none}
+  .ar-room:is([data-state=ready],[data-state=waiting]) .ar-sheet {padding:5px 9px 0}
+  .ar-sheet h1 {font-size:19px}
+  .ar-sheet p {margin-top:3px;font-size:14px}
+  .ar-sheet .ar-acts,.ar-modes {margin-top:5px}
+  .ar-sheet .ar-acts button,.ar-sheet .ar-acts a {min-height:34px;font-size:16px}
+  .ar-modes>div {padding:2px}
+  .ar-modes button {min-height:32px;font-size:14px}
+  .ar-modes>span {font-size:13px}
+  .ar-sheet .ar-cap {font-size:12px;line-height:1.2;margin-top:6px}
+}
+@media(max-height:485px) and (min-aspect-ratio:6/5) {
+  .ar-room:is([data-state=ready],[data-state=end]):not(.ar-showing) .ar-pad {display:none}
+  .ar-room:is([data-state=ready],[data-state=end]):not(.ar-showing) .ar-curtain {justify-content:center}
+  .ar-room .ar-curtain .ar-sheet {padding:8px 12px}
+  .ar-room .ar-caption {display:none}
+  .ar-room .ar-acts button,.ar-room .ar-acts a {min-height:33px;border-radius:10px}
+  .ar-sheet .ar-cap {font-size:13px;line-height:1.15}
+  .ar-room .ar-sheet .ar-acts,.ar-modes {margin-top:6px}
+}

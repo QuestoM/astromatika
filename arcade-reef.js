@@ -6,7 +6,15 @@ const routes = [
   [[.37,.5],[.49,.5],[.61,.5],[.73,.5],[.84,.41],[.86,.25],[.77,.16],[.64,.19]],
   [[.14,.66],[.22,.45],[.31,.29],[.44,.33],[.56,.56],[.68,.7],[.81,.64],[.87,.42]],
   [[.32,.25],[.5,.18],[.68,.25],[.79,.48],[.68,.71],[.5,.78],[.32,.71],[.21,.48]],
-  [[.14,.38],[.28,.24],[.4,.41],[.47,.69],[.58,.81],[.71,.63],[.77,.35],[.87,.2]]
+  [[.14,.38],[.28,.24],[.4,.41],[.47,.69],[.58,.81],[.71,.63],[.77,.35],[.87,.2]],
+  // Later trails fold back on themselves: a spiral, switchbacks, a
+  // figure eight, a fork, two staggered crescents, and a closing loop.
+  [[.13,.55],[.22,.24],[.48,.16],[.78,.24],[.86,.62],[.61,.83],[.35,.68],[.49,.42]],
+  [[.13,.8],[.13,.47],[.13,.18],[.38,.18],[.62,.18],[.62,.51],[.62,.8],[.87,.8]],
+  [[.15,.5],[.26,.19],[.43,.34],[.71,.78],[.85,.5],[.71,.19],[.43,.65],[.26,.78]],
+  [[.16,.17],[.32,.33],[.5,.45],[.68,.33],[.84,.17],[.5,.66],[.5,.83],[.74,.83]],
+  [[.33,.18],[.2,.32],[.16,.58],[.31,.8],[.69,.18],[.84,.42],[.8,.68],[.67,.82]],
+  [[.2,.24],[.5,.21],[.8,.24],[.66,.5],[.8,.76],[.5,.79],[.2,.76],[.34,.5]]
 ];
 const waters = [
   ['#34ddd8','#0889b2','#09518b','#102758'],
@@ -15,12 +23,63 @@ const waters = [
   ['#fdc59d','#c16daa','#5a4191','#181a51']
 ];
 
-export function createGame({random = Math.random, sound = () => {}, reduced = false} = {}) {
+const tides = {
+  easy:   {swim:280, start:.72, top:1.9, shield:8, recovery:3,   max:4},
+  normal: {swim:310, start:1.1, top:3.2, shield:6, recovery:3,   max:6},
+  hard:   {swim:405, start:2.3, top:4.5, shield:4, recovery:1.6, max:8}
+};
+const shieldRadius = 54;
+
+// One curve per arm. Both the brush and the collision test use its control points.
+function tentacle(i, phase) {
+  const x = i*8;
+  const y = 38-4*Math.abs(i) + 5*Math.cos(phase+i);
+  const bend = Math.sin(phase+i*.78)*7;
+  return {x, y, a:x+9+bend, b:x-12-bend, end:x+2+bend, radius:i%2 ? 2 : 3};
+}
+
+// Turtle centre relative to the jellyfish, in the same units as the artwork.
+// Keep a small margin inside the shell and cheek. The flippers are decorative.
+export function jellyContact(x,y,phase,{face=1,tilt=0}={},shielded=false) {
+  if (x*x+y*y > 105*105) return null;
+  const cos = Math.cos(tilt), sin = Math.sin(tilt);
+  function touches(px,py,r) {
+    if (shielded) return (px-x)**2+(py-y)**2 <= (shieldRadius+r)**2;
+    const dx = (px-x)*face, dy = py-y;
+    const u = dx*cos+dy*sin, v = dy*cos-dx*sin;
+    return (u-22)**2+(v+6)**2 <= (19+r)**2 ||
+           (u+11)**2+v*v <= (20+r)**2 ||
+           (u+26)**2+(v-3)**2 <= (9+r)**2;
+  }
+  const sx = 1-.09*Math.sin(phase);
+  if (touches(0,-8,18) || touches(-14*sx,-3,12*sx) || touches(14*sx,-3,12*sx)) return 'bell';
+  for (let i=-2; i<=2; i++) {
+    const {x:base,y:tip,a,b,end,radius} = tentacle(i,phase);
+    for (let k=1; k<=9; k++) {
+      const t=k/9, q=1-t;
+      const px=q**3*base+3*q*q*t*a+3*q*t*t*b+t**3*end;
+      const py=3*q*q*t*17+3*q*t*t*(tip-10)+t**3*tip;
+      if (touches(px,py,radius)) return 'arm';
+    }
+  }
+  return null;
+}
+
+export function createGame({random = Math.random, sound = () => {}, reduced = false, difficulty='normal'} = {}) {
+  const tide = Object.hasOwn(tides,difficulty) ? tides[difficulty] : tides.normal;
   const turtle = {x:.22, y:.5, dx:0, dy:0, face:1, tilt:0};
   const jellies = [
     {x:.51, y:.76, dx:-42, dy:-42, phase:0},
     {x:.57, y:.24, dx:-70, dy:24, phase:2}
   ];
+  if (difficulty==='easy') jellies.pop();
+  if (difficulty==='hard') jellies.push(
+    {x:.79, y:.77, dx:-66, dy:-39, phase:3},
+    {x:.92, y:.21, dx:37, dy:55, phase:5}
+  );
+  const initialCount = jellies.length;
+  let dash, nextDash = 1.2;
+  let damageReason = '', impact, graceDuration = 1;
   let width = 980, height = 500, elapsed = 0, distanceSwum = 0;
   let score = 0, lives = 3, level = 1, streak = 0, chainTime = 0, caught = 0;
   let shield = 0, grace = 0, message = '', messageTime = 0;
@@ -71,22 +130,33 @@ export function createGame({random = Math.random, sound = () => {}, reduced = fa
     const dy = below ? Math.max(0,gap)+66 : Math.min(0,gap)-54;
     effects.push({x,y,colour,points,dx,dy,age:0});
   }
+  function protect(seconds) {
+    if (seconds>grace) grace = graceDuration = seconds;
+  }
   function advance() {
     level++;
     caught = 0;
     pearls = [...formation(), ...pearls.filter(p=>p.gold)];
-    if (jellies.length < Math.min(6, 2+Math.floor(level/2))) {
+    if (jellies.length < Math.min(tide.max, initialCount+Math.floor(level/2))) {
       const sign = random()>.5 ? 1 : -1;
       jellies.push({...freeSpot(), dx:sign*70, dy:55, phase:random()*TAU});
     }
-    grace = Math.max(grace, 1);
+    protect(1);
     sound('level');
     say('שונית חדשה! חפשי את הפנינים');
+  }
+  // A little time to line up the first pearls, then rising pressure even
+  // when the player stays on the same reef. Both curves are capped.
+  function pace() {
+    return Math.min(tide.top,tide.start+(level-1)*.21+Math.max(0,elapsed-4)*.032);
+  }
+  function swimSpeed() {
+    return (tide.swim+(shield ? 50 : 0)) * (1+Math.min(.25,Math.max(0,elapsed-5)*.008));
   }
   function swim(dt, input) {
     const x = (input.right?1:0) - (input.left?1:0);
     const y = (input.down?1:0) - (input.up?1:0);
-    const speed = (shield ? 360 : 310) / (Math.hypot(x,y) || 1);
+    const speed = swimSpeed() / (Math.hypot(x,y) || 1);
     const ease = 1-Math.exp(-dt*18);
     if (x) turtle.face = x;
     turtle.dx += (x*speed - turtle.dx)*ease;
@@ -102,9 +172,9 @@ export function createGame({random = Math.random, sound = () => {}, reduced = fa
       burst(star,'#6dfff0',50);
       star = null;
       score += 50;
-      shield = 6;
-      starDelay = 16;
-      say('המגן שלך מושך פנינים!');
+      shield = tide.shield;
+      starDelay = tide.shield+10;
+      say('המגן הכחול דוחה מדוזות ומושך פנינים!');
       sound('boost');
     }
     if (shell && distance(turtle,shell)<50) {
@@ -149,35 +219,73 @@ export function createGame({random = Math.random, sound = () => {}, reduced = fa
     }
     if (caught===routes[0].length) advance();
   }
+  // One crossing jelly at a time aims at a snapshot of the turtle's
+  // position. The rose track is a promise: it cannot re-aim mid-dash.
+  function planDash() {
+    if (dash || elapsed<nextDash || difficulty==='easy' || (difficulty!=='hard' && level<4)) return;
+    nextDash = elapsed + .5;
+    const jelly = jellies.find((j,i)=>i>0 && distance(j,turtle)>185);
+    if (!jelly) return;
+    dash = {jelly,x:turtle.x,y:turtle.y,go:elapsed+1};
+    nextDash = elapsed + Math.max(3.4,6.2-pace()*.5);
+  }
   function drift(dt) {
-    const pace = Math.min(1.95, 1+(level-1)*.11);
+    const speed = pace();
+    planDash();
     for (const [i,j] of jellies.entries()) {
       j.phase += dt*(2.9+i*.25);
       const pulse = Math.sin(j.phase);
-      // The first drifter slowly follows. Others cross the reef in
+      // The first drifter follows. Others cross the reef in
       // oscillating lanes, changing direction visibly at the edges.
       if (i===0) {
         const d = Math.max(1,distance(turtle,j));
-        const chase = (52*pace+10*pulse)/d;
+        const chase = (52*speed+10*pulse)/d;
         j.dx += ((turtle.x-j.x)*width*chase - j.dx)*dt*1.4;
         j.dy += ((turtle.y-j.y)*height*chase - j.dy)*dt*1.4;
       }
-      const step = i===0 ? dt : dt*pace*(1+.32*pulse);
-      j.x += (j.dx + (i%2 ? 0 : 18*pulse))*step/width;
-      j.y += (j.dy + (i%2 ? 22*pulse : 0))*step/height;
+      if (j===dash?.jelly) {
+        // A turtle can swim closer to the floor than a long-tentacled
+        // jelly. Keep its destination reachable even after rotation.
+        dash.x = clamp(dash.x,32/width,1-32/width);
+        dash.y = clamp(dash.y,34/height,1-48/height);
+        if (elapsed>=dash.go) {
+          const step = Math.min(1,dt*(275+speed*65)/Math.max(1,distance(j,dash)));
+          j.x += (dash.x-j.x)*step;
+          j.y += (dash.y-j.y)*step;
+          if (step===1) dash = null;
+        }
+      } else {
+        const step = i===0 ? dt : dt*speed*(1+.32*pulse);
+        j.x += (j.dx + (i%2 ? 0 : 18*pulse))*step/width;
+        j.y += (j.dy + (i%2 ? 22*pulse : 0))*step/height;
+      }
       if (j.x<32/width || j.x>1-32/width) j.dx *= -1;
       if (j.y<34/height || j.y>1-48/height) j.dy *= -1;
       j.x = clamp(j.x,32/width,1-32/width);
       j.y = clamp(j.y,34/height,1-48/height);
-      if (grace || distance(turtle,j) > (shield ? 71 : 38)) continue;
+
+      const contact = jellyContact((turtle.x-j.x)*width,(turtle.y-j.y)*height,j.phase,turtle,shield>0);
+      if (!contact) continue;
+      if (j===dash?.jelly) dash = null;
+      if (grace && !shield) {
+        // A recovering player should never be trapped inside the pursuer
+        // when protection ends. Push outward without rewarding a second hit.
+        const push = dt*185/Math.max(1,distance(turtle,j));
+        j.x = clamp(j.x+(j.x-turtle.x)*push,32/width,1-32/width);
+        j.y = clamp(j.y+(j.y-turtle.y)*push,34/height,1-48/height);
+        continue;
+      }
       if (shield) {
         burst(j,'#67f6ff',25);
         score += 25;
         Object.assign(j,freeSpot());
         sound('bounce');
+        if (shield>2.3 && !shell && level===1) say('המגן הרחיק מדוזה!');
       } else {
         lives--;
-        grace = 2.4;
+        damageReason = contact==='arm' ? 'זרוע של מדוזה פגעה בצב בלי מגן.' : 'הצב נגע במדוזה בלי מגן.';
+        impact = {jelly:j,x:turtle.x,y:turtle.y,below:j.y<turtle.y,time:elapsed};
+        if (lives) protect(tide.recovery);
         streak = 0;
         burst(turtle,'#ff79b1');
         // Give the player an open lane to escape the pursuing jellyfish.
@@ -187,7 +295,7 @@ export function createGame({random = Math.random, sound = () => {}, reduced = fa
           j.dy = (j.y-turtle.y)*height*push;
         }
         sound('crash');
-        say('עקפי את המדוזות הוורודות');
+        messageTime = 0;
         break;
       }
     }
@@ -206,6 +314,16 @@ export function createGame({random = Math.random, sound = () => {}, reduced = fa
     swim(dt,input);
     treasures(dt);
     drift(dt);
+  }
+  // Follow a route, not a recorded sequence of keys. This also works when
+  // the preview is a tall phone, or the player switches speed.
+  const preview = [[.22,.22],[.75,.22],[.75,.5],[.37,.5],[.37,.72],[.22,.5]];
+  let target = 0;
+  function demoInput() {
+    const [x,y] = preview[target];
+    const dx = (x-turtle.x)*width, dy = (y-turtle.y)*height;
+    if (Math.hypot(dx,dy)<32) target=(target+1)%preview.length;
+    return {up:dy< -18,down:dy>18,left:dx< -18,right:dx>18};
   }
   function draw(ctx,w,h) {
     if (w<=0 || h<=0) return;
@@ -233,13 +351,22 @@ export function createGame({random = Math.random, sound = () => {}, reduced = fa
     if (shell) at(shell,()=>clam(ctx,t));
     if (star) at(star,()=>starfish(ctx,t));
     for (const p of pearls) at(p,()=>pearl(ctx,t,p));
-    for (const j of jellies) at(j,()=>jelly(ctx,reduced ? 0 : j.phase));
-    at(turtle,()=>swimmer(ctx,t,turtle,reduced ? 0 : distanceSwum,shield,grace));
+    if (dash) at(dash.jelly,()=>dashTrack(ctx,(dash.x-dash.jelly.x)*width,(dash.y-dash.jelly.y)*height));
+    for (const j of jellies) {
+      const hit = j===impact?.jelly && elapsed-impact.time<.85;
+      const near = !grace && !shield && (distance(turtle,j)<120+pace()*15 || j===dash?.jelly);
+      const below = j.y*height<69 || (j.y>=turtle.y && (1-j.y)*height>78);
+      at(j,()=>jelly(ctx,j.phase,hit,near,below));
+    }
+    at(turtle,()=>swimmer(ctx,t,turtle,reduced ? 0 : distanceSwum,shield,shield/tide.shield || grace/graceDuration));
     for (const e of effects) at(e,()=>splash(ctx,e,reduced,width,height));
+    if (impact && elapsed-impact.time<.95) at(impact,()=>lostHeart(ctx,impact,width,height));
     ctx.restore();
   }
   return {
-    draw,update,
+    draw,update,demoInput,
+    get damageReason() {return damageReason;},
+    get speedLabel() {return '×'+pace().toFixed(1);},
     get score() {return score;},
     get lives() {return lives;},
     get over() {return lives===0;},
@@ -247,11 +374,16 @@ export function createGame({random = Math.random, sound = () => {}, reduced = fa
     get streak() {return streak;},
     get meter() {return caught/routes[0].length;},
     get note() {
+      if (!lives) return damageReason;
+      if (shield && shield<=1) return 'המגן עומד להיעלם!';
+      if (grace && !shield && graceDuration===tide.recovery) return 'הטבעת הזהובה מגינה עלייך לרגע';
+      if (dash && !shield && elapsed<dash.go) return 'מדוזה בדרך! זוזי מהקו הוורוד';
       if (messageTime>0) return message;
-      if (shield) return 'המגן שלך מושך פנינים!';
+      if (shield) return 'מגן כחול לעוד '+Math.ceil(shield)+' שנ׳';
       if (shell) return 'אל הצדפה הסודית!';
       if (streak>=3) return 'המשיכי לאסוף ברצף!';
-      return 'אספי פנינים ועקפי מדוזות';
+      if (starDelay>0) return 'כוכב ים חדש בעוד '+Math.ceil(starDelay)+' שנ׳';
+      return 'התרחקי מהמדוזות ומהזרועות שלהן';
     }
   };
 }
@@ -556,20 +688,50 @@ function clam(c,t) {
   paint(c,'M-32 7 Q0 19 32 7 Q26 25 0 24 Q-26 25-32 7Z',wash(c,8,24,'#fff8a1','#ff9a34'),'#fff8ac',2.5);
 }
 
-function jelly(c,phase) {
+function dashTrack(c,dx,dy) {
+  const length = Math.hypot(dx,dy);
+  if (length<55) return;
+  c.rotate(Math.atan2(dy,dx));
+  c.setLineDash([10,12]);
+  const line = new Path2D();
+  line.moveTo(0,0);
+  line.lineTo(length-22,0);
+  paint(c,line,null,'#6f1848',7);
+  paint(c,line,null,'#ff8fb3',4);
+  c.setLineDash([]);
+  c.translate(length,0);
+  oval(c,0,0,15,15,'#dc19555c','#801744',6);
+  oval(c,0,0,15,15,null,'#ffd8df',2.5);
+  paint(c,'M-7 0 H7 M0 7 V-7',null,'#ffd8df',3.5);
+}
+
+function lostHeart(c,{x,y,below},width,height) {
+  below = y*height<98 || (below && (1-y)*height>98);
+  c.translate(clamp(0,41-x*width,width*(1-x)-41),below ? 77 : -77);
+  paint(c,'M-21-18 H21 A18 18 0 0 1 21 18 H-21 A18 18 0 0 1 -21-18Z','#501638','#ffced8',2.5);
+  paint(c,'M-15-6 C-25-19-39-3-15 11 C9-3-5-19-15-6Z','#ff3865','#fff',2);
+  paint(c,'M4 1 H13 M19-4 L25-9 V9 M19 9 H31',null,'#fff',3.6);
+}
+
+function jelly(c,phase,hit,near,below) {
   const pulse = Math.sin(phase);
-  glow(c,0,0,55+6*pulse,'#ff66cfb3');
+  glow(c,0,0,hit||near ? 75 : 55+6*pulse,hit||near ? '#ff193dea' : '#ff66cfb3');
+  if (hit || near) {
+    c.save();
+    c.translate(0,below ? 60 : -48);
+    paint(c,'M-4-14 Q0-20 4-14 L18 9 Q21 15 13 15 H-13 Q-21 15-18 9Z',hit?'#ff2454':'#ffda5e','#501638',3);
+    paint(c,'M0-6 V3 M0 9 V9.2',null,hit?'#fff':'#501638',4.7);
+    c.restore();
+  }
   // Each arm has a travelling bend that lags the bell contraction.
   for (let i=-2; i<=2; i++) {
-    const x = i*8;
-    const y = 38-4*Math.abs(i) + 5*Math.cos(phase+i);
-    const bend = Math.sin(phase+i*.78)*7;
+    const {x,y,a,b,end,radius}=tentacle(i,phase);
     const arm = new Path2D();
     arm.moveTo(x,0);
-    arm.bezierCurveTo(x+9+bend,17,x-12-bend,y-10,x+2+bend,y);
-    paint(c,arm,null,'#b32685',i%2===0 ? 6:4);
+    arm.bezierCurveTo(a,17,b,y-10,end,y);
+    paint(c,arm,null,hit||near ? '#701044':'#b32685',radius*2);
     paint(c,arm,null,i%2===0 ? '#ff9bdb':'#fe5ab3',i%2===0 ? 4:2.5);
-    oval(c,x+2+bend,y,2.5,2.5,'#ffced8');
+    oval(c,end,y,2.5,2.5,hit||near ? '#ffef7d':'#ffced8');
   }
   c.scale(1-.09*pulse,1+.07*pulse);
   oval(c,0,3,24,9,'#931570','#9d297a',3);
@@ -591,17 +753,19 @@ function jelly(c,phase) {
 }
 
 const ink = '#07375a';
-function swimmer(c,t,player,distanceSwum,shield,grace) {
+function swimmer(c,t,player,distanceSwum,shield,protection) {
   const stroke = Math.sin(3*t+distanceSwum*.024);
-  const pulse = Math.sin(3*t);
   const dash = Math.min(1,Math.hypot(player.dx,player.dy)/310);
-  c.translate(0,pulse*2);
-  if (shield || grace) {
-    glow(c,0,0,83,shield?'#86fff49c':'#ffe8dc8f');
-    bubble(c,0,0,54,.68);
+  if (protection) {
+    c.save();
+    glow(c,0,0,83,shield?'#46c1ffb0':'#ffd55399');
+    if (shield) bubble(c,0,0,shieldRadius,.8);
+    else c.setLineDash([8,6]);
+    oval(c,0,0,shieldRadius,shieldRadius,null,shield?'#00479b':'#8d481b',8);
     const countdown = new Path2D();
-    countdown.arc(0,0,54,-TAU/4,TAU*((shield?shield/6:grace/2.4)-.25));
-    paint(c,countdown,null,shield?'#a4fff3':'#ffe6b0',4);
+    countdown.arc(0,0,shieldRadius,-TAU/4,TAU*(protection-.25));
+    paint(c,countdown,null,shield?'#64edff':'#ffde62',5);
+    c.restore();
   }
   glow(c,-4,-4,70,'#b5ffffa6');
   c.scale(player.face,1);

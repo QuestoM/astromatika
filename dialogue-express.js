@@ -44,7 +44,7 @@ function hebrewVoice() {
 // Each numbered reply keeps its own recording, even after a retry or shuffle.
 // Cancellation also clears buffered speaker highlights.
 function soundtrack(host,clips,pace=1) {
-  return (audio,done)=>{
+  return (audio,done,blocked)=>{
     let stopped=false,timer,watchdog,spoken;
     let i=0;
     const clear=()=>{
@@ -86,19 +86,25 @@ function soundtrack(host,clips,pace=1) {
         return;
       }
       let retried=false;
-      const fail=()=>{
+      const fail=err=>{
         if(stopped||clips[i-1]!==item)return;
+        if(err?.name==='NotAllowedError' && blocked)return blocked();
         if(item.backupSrc && !retried) {
           retried=true;
           audio.src=item.backupSrc;
-          audio.play().catch(()=>{if(!stopped)done('ההקלטה לא נטענה. אפשר להמשיך בקריאה.');});
+          audio.play().catch(fail);
         } else done('ההקלטה לא נטענה. אפשר להמשיך בקריאה.');
       };
       audio.onplaying=()=>{
+        if(stopped||clips[i-1]!==item)return;
         clearTimeout(watchdog);
         light();
       };
-      audio.onended=()=>{clear();timer=setTimeout(next,300);};
+      audio.onended=()=>{
+        if(stopped||clips[i-1]!==item)return;
+        clear();
+        timer=setTimeout(next,300);
+      };
       audio.onerror=fail;
       audio.src=item.src;
       audio.playbackRate=pace;

@@ -39,8 +39,47 @@ function setup(mp3='probably') {
     timers.delete(match[0]);
     match[0]();
   }
-  return {mute:()=>{muted=true;handlers.storage({key:'astromatika.audio.muted.v1',newValue:'1'});},voice:window.AstroVoice,calls,audio,cursor,timers,advance};
+  return {mute:()=>{muted=true;handlers.storage({key:'astromatika.audio.muted.v1',newValue:'1'});},voice:window.AstroVoice,calls,audio,cursor,timers,advance,handlers};
 }
+
+test('a fresh player retries only the blocked screen, and only on a real gesture',async()=>{
+  const {voice,audio,advance,handlers,mute}=setup();
+  assert.equal(voice.follow,true);
+  const attempt=audio.play.bind(audio);
+  audio.play=async()=>{throw Object.assign(new Error(),{name:'NotAllowedError'});};
+  voice.setNarration({id:'story'});
+  advance(125);
+  await Promise.resolve();
+  assert.equal(voice.active,false);
+  assert.equal(voice.notice,'');
+  audio.play=attempt;
+  const gesture={isTrusted:true,target:{closest:()=>false}};
+  handlers.click({...gesture,isTrusted:false});
+  assert.equal(voice.active,false);
+  handlers.click(gesture);
+  assert.equal(audio.src,'story.mp3');
+  assert.equal(voice.active,true);
+  audio.onended();
+  handlers.click(gesture);
+  assert.equal(voice.active,false,'already read this page');
+  let blocked, runs=0;
+  voice.setNarration({id:'reader',perform:(_audio,_done,retry)=>{blocked=retry;runs++;}});
+  advance(125);
+  blocked();
+  handlers.keydown({...gesture,key:'Tab'});
+  assert.equal(runs,2);
+  blocked();
+  voice.setNarration({id:'silent-game',silent:true});
+  handlers.click(gesture);
+  assert.equal(runs,2);
+  voice.setNarration({id:'reader-again',perform:(_audio,_done,retry)=>{blocked=retry;runs++;}});
+  advance(125);
+  blocked();
+  mute();
+  handlers.click(gesture);
+  assert.equal(runs,3);
+  assert.equal(voice.active,false);
+});
 
 test('Hebrew option prompts preserve the order, a real question mark, and decimal values',()=>{
   assert.equal(spokenChoices(['עוד סיבוב?','3.5 מטרים','שתי שניות!'],'בחרי איך להמשיך'),
@@ -62,7 +101,7 @@ test('device speech separates the task, ordinals and choices and forgets them on
   assert.deepEqual(cursor.at(-1),[1,2,'q']);
   calls[3].onend();
   voice.setNarration({id:'next',speaker:'roni',text:'הגענו'});
-  assert.equal(timers.size,0);
+  assert.deepEqual([...timers.values()],[125],'only the next screen is queued');
   assert.equal(cursor.at(-1),null);
   assert.equal(voice.active,false);
 });
@@ -135,7 +174,7 @@ test('a public word or an explicit city replay can be followed by numbered meani
     assert.deepEqual(cursor.at(-1),[0,2,id]);
     calls.at(-1).onend();
     voice.setNarration({id,speaker:'pip',spokenAfter:spokenChoices(['אי','גל'])});
-    assert.equal(timers.size,0);
+    assert.deepEqual([...timers.values()],[125],'stale choice timers must be canceled');
     assert.equal(cursor.at(-1),null);
   }
 });

@@ -9,6 +9,9 @@ export async function checkVoice(browser, base) {
     page.on('pageerror', error => errors.push(error.message));
     // Observe real HTMLMediaElement playback even though the player doesn't add it to the DOM.
     await page.addInitScript(() => {
+      // Exercise the explicit opt-out and manual play controls in this journey.
+      if (localStorage.getItem('astromatika.audio.follow.v1') === null)
+        localStorage.setItem('astromatika.audio.follow.v1', '0');
       const RealAudio = window.Audio;
       window.Audio = class extends RealAudio {
         constructor(...args) {
@@ -35,7 +38,10 @@ export async function checkVoice(browser, base) {
       await page.goto(base + '#' + route);
       await page.waitForFunction(() => !document.querySelector('main[aria-busy]'));
       await hdr.locator('img[data-speaker="' + speaker + '"]').waitFor();
-      if (speaker === 'kepler') assert.equal(requests.length, 0, 'A first visit is quiet and downloads no recordings');
+      if (speaker === 'kepler') {
+        await page.waitForTimeout(250);
+        assert.equal(requests.length, 0, 'An explicit opt-out stays quiet and downloads no recordings');
+      }
       await hdr.locator('.av-play').click();
       await page.waitForFunction(() => window.testAcademyAudio?.currentTime > 0 && !window.testAcademyAudio?.paused);
       const recording = route.startsWith('area/') ? route.replace('/', '-') : 'voyage-' + route + '-1';
@@ -247,7 +253,11 @@ export async function checkFollow(browser, base) {
     };
     const go = route => page.evaluate(hash => { window.heard = []; location.hash = hash; }, route);
     await page.goto(base+'#area/english');
-    await follow.click();
+    // A clean browser profile can require one ordinary gesture. Wait for
+    // playback or its refusal first and leave the voice controls untouched.
+    await page.waitForFunction(() => window.heard.length ||
+      document.querySelector('academy-header .av-label')?.textContent === 'להשמעה');
+    if (!await page.evaluate(() => window.heard.length)) await page.keyboard.press('Tab');
     await waitFor('area-english');
     assert.equal(await follow.getAttribute('aria-checked'), 'true');
 
@@ -315,6 +325,7 @@ export async function checkFollow(browser, base) {
     await setting.click();
     await waitFor('typing-ready-0');
     await page.reload();
+    await page.keyboard.press('Tab');
     await waitFor('typing-ready-0');
     await header.locator('.av-play').click();
     assert.equal(await page.evaluate(()=>window.currentReader.paused),true);
@@ -335,5 +346,10 @@ export async function checkFollow(browser, base) {
     await go('area/english');
     await page.waitForTimeout(300);
     assert.deepEqual(await page.evaluate(()=>window.heard),[]);
+    await page.reload();
+    await follow.waitFor({state:'attached'});
+    assert.equal(await follow.getAttribute('aria-checked'),'false');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await page.evaluate(()=>window.heard),[],'Opt-out survives a reload');
   } finally { await page.close(); }
 }

@@ -1,12 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createGame} from '../arcade-reef.js';
+import {createGame, jellyContact} from '../arcade-reef.js';
 
 // Replay held arrows against the default 980 × 500 reef at 60 Hz.
 // Use a constant random source to exercise placement on crowded levels.
-function replay(reduced=false) {
+function replay(reduced=false,difficulty='normal') {
   const sounds = [];
-  const game = createGame({reduced, random:()=>.5, sound:name=>sounds.push(name)});
+  const game = createGame({reduced, difficulty, random:()=>.5, sound:name=>sounds.push(name)});
   function hold(frames, direction) {
     const keys = direction ? {[direction]:true} : {};
     for (let i=0; i<frames; i++) game.update(1/60,keys);
@@ -85,4 +85,94 @@ test('there is time to start and recover, and the third hit ends the round', () 
   assert.deepEqual(sounds,['crash','crash','crash']);
   assert.equal(game.score,0);
   assert.equal(game.lives,0);
+});
+
+test('the illustrated dome, moving arm tips and shield have separate boundaries', () => {
+  assert.equal(jellyContact(0,0,0),'bell');
+  // The head faces towards the pink dome, then away at the same position.
+  assert.equal(jellyContact(62,0,0,{face:-1}),'bell');
+  assert.equal(jellyContact(62,0,0,{face:1}),null);
+  // An extended tentacle brushes the head, then contracts clear of it.
+  assert.equal(jellyContact(-22,68,0),'arm');
+  assert.equal(jellyContact(-22,68,Math.PI),null);
+  // The ring catches the arm before it can reach the shell.
+  assert.equal(jellyContact(0,85,0),null);
+  assert.equal(jellyContact(0,85,0,{},true),'arm');
+  assert.equal(jellyContact(0,105,0,{},true),null);
+});
+
+test('the first touch explains the lost heart and gives a protected escape window', () => {
+  for (const difficulty of ['easy','normal','hard']) {
+    const {game,hold,sounds} = replay(false,difficulty);
+    assert.equal(game.damageReason,'');
+    for (let i=0;i<480 && game.lives===3;i++) hold(1,'down');
+    assert.equal(game.lives,2);
+    assert.match(game.damageReason,/זרוע של מדוזה/);
+    const reason = game.damageReason;
+    assert.match(game.note,/הטבעת הזהובה/);
+    hold(75);
+    assert.match(game.note,/הטבעת הזהובה/);
+    assert.equal(game.lives,2);
+    assert.equal(game.damageReason,reason);
+    assert.deepEqual(sounds,['crash']);
+  }
+});
+
+test('hard opens fast, telegraphs its first dash and rewards sidestepping it', () => {
+  const {game,hold} = replay(false,'hard');
+  hold(78);
+  assert.match(game.note,/הקו הוורוד/);
+  hold(90,'left');
+  assert.equal(game.lives,3);
+  assert.equal(game.damageReason,'');
+  assert.equal(game.score,0);
+});
+
+test('the star route is playable at each pace and reduced motion keeps the same outcomes', () => {
+  const openings = [];
+  for (const difficulty of ['easy','normal','hard']) {
+    const results = [true,false].map(reduced=>{
+      const {game,sounds} = replay(reduced,difficulty);
+      const speed = ()=>Number(game.speedLabel.slice(1));
+      const initial = speed();
+      if (!reduced) openings.push(initial);
+      for (let i=0;i<240;i++) game.update(1/60,game.demoInput());
+      assert.equal(sounds[0],'boost');
+      assert.ok(sounds.includes('bounce'));
+      assert.equal(game.lives,3);
+      assert.equal(game.damageReason,'');
+      assert.ok(game.level>=2);
+      assert.ok(speed()>initial);
+      return [game.level,game.score,game.meter,sounds];
+    });
+    assert.deepEqual(results[0],results[1]);
+  }
+  const [easy,normal,hard] = openings;
+  assert.ok(easy<1 && normal>1 && hard>=normal*2);
+});
+
+test('star protection counts down, then expires and allows hits again', () => {
+  const {game,hold} = replay();
+  hold(28,'up');
+  hold(300);
+  assert.match(game.note,/המגן עומד להיעלם/);
+  hold(60);
+  assert.match(game.note,/כוכב ים חדש/);
+  assert.equal(game.lives,3);
+  hold(420,'right');
+  assert.ok(game.lives<3);
+  assert.match(game.damageReason,/בלי מגן/);
+});
+
+test('a star picked up during recovery repels immediately without costing another heart', () => {
+  const {game,hold,sounds} = replay();
+  for (let i=0;i<300 && game.lives===3;i++) hold(1);
+  assert.equal(game.lives,2);
+  const reason = game.damageReason;
+  hold(36,'up');
+  assert.match(game.note,/מגן/);
+  hold(50,'down');
+  assert.deepEqual(sounds.slice(0,3),['crash','boost','bounce']);
+  assert.equal(game.lives,2);
+  assert.equal(game.damageReason,reason);
 });

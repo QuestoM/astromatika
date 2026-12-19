@@ -7745,9 +7745,9 @@ window.AstroVoiceLines = Object.freeze({
   "map-pin-skills-programming": {"speaker":"roni","text":"שישה רובוטים נתקעו בדרך. תוכלי לחלץ אותם? נתחיל בפקודה אחת.","src":"./assets/guides/map-pin-skills-programming.dc0ac8595fcf4677.mp3"},
   "map-daily": {"speaker":"kepler","text":"איזה אתגר מסתתר היום בין הכוכבים? בואי לנסות את חידת היום במתמטיקה.","src":"./assets/guides/map-daily.451bcca6094e9e60.mp3"},
   "map-discover": {"speaker":"kepler","text":"איך שממית מצליחה לרוץ על התקרה? בואי לחפש רמזים ולגלות מה מסתתר בכפות הרגליים שלה.","src":"./assets/guides/map-discover.796b3107af43a5ec.mp3"},
-  "arcade-sky": {"speaker":"roni","text":"טוסי בין טבעות הזהב ועקפי מחסומים אדומים. חץ למעלה לטורבו, חץ למטה לבלימה.","src":"./assets/guides/arcade-sky.357abd5239437c5e.mp3"},
-  "arcade-cat": {"speaker":"roni","text":"החתולה רצה מעצמה. לחצי למעלה כדי לקפוץ, ועוד פעם באוויר לקפיצה כפולה. אספי פנסים בדרך!","src":"./assets/guides/arcade-cat.42f00ec0b73387aa.mp3"},
-  "arcade-reef": {"speaker":"roni","text":"לחצי על החיצים כדי לשחות אל הפנינים. היזהרי מהמדוזות! כוכב הים יגן עלייך וימשוך פנינים.","src":"./assets/guides/arcade-reef.79115b42c1fd12e1.mp3"},
+  "arcade-sky": {"speaker":"roni","text":"החליפי נתיב בחיצים ימינה ושמאלה. טבעות זהב טוענות טורבו. פגיעה במחסום אדום מורידה לב.","src":"./assets/guides/arcade-sky.863d156d5b273f9d.mp3"},
+  "arcade-cat": {"speaker":"roni","text":"החתולה רצה לבד. בקצה הגג לחצי למעלה. שני חצים? לחצי שוב באוויר. נפילה בין הגגות מורידה לב.","src":"./assets/guides/arcade-cat.0762a7b31c5c60d2.mp3"},
+  "arcade-reef": {"speaker":"roni","text":"הובילי את הצב לפנינים. בלי מגן, נגיעה במדוזה או בזרועות שלה מורידה לב. כוכב ים נותן מגן כחול.","src":"./assets/guides/arcade-reef.eb106a2a0fead612.mp3"},
   "arcade-limit": {"speaker":"roni","text":"שיחקת היום רבע שעה במשחקי האקשן. מחר תוכלי לשחק שוב. שאר המשחקים במפה פתוחים כרגיל.","src":"./assets/guides/arcade-limit.b14fb975ee38eff3.mp3"},
   "arcade-paused": {"speaker":"roni","text":"המשחק בהפסקה. גם השעון עצר. כשתהיי מוכנה, לחצי על המשך.","src":"./assets/guides/arcade-paused.a6b05a5672574016.mp3"},
   "arcade-end": {"speaker":"roni","text":"הסיבוב הסתיים. אפשר לצאת לעוד סיבוב או לחזור למפה.","src":"./assets/guides/arcade-end.526037cefc5c664e.mp3"},
@@ -7877,5 +7877,9 @@ window.AstroVoiceLines = Object.freeze({
   "body-model-pupil": {"speaker":"nitza","text":"אישון. העיגול הכהה שבמרכז העין הוא פתח. בחושך הוא מתרחב ומאפשר ליותר אור להיכנס.","src":"./assets/guides/body-model-pupil.e3af25ceb9766f52.mp3"},
   "body-model-nose": {"speaker":"nitza","text":"נחיריים. כשאת מריחה נענע, חלקיקים זעירים מהעלים נכנסים עם האוויר דרך שני הפתחים שבאף ומגיעים לקולטני הריח.","src":"./assets/guides/body-model-nose.65fb19c65afba777.mp3"},
   "body-model-elbow": {"speaker":"nitza","text":"מרפק. יש מקומות שבהם העור יוצר קפלים. נסי לכופף את המרפק ואז ליישר אותו ולראות איך הקפלים משתנים.","src":"./assets/guides/body-model-elbow.3773ed99759517c0.mp3"},
-  "body-model-shoulder": {"speaker":"nitza","text":"שריר הכתף. כשאת מרימה את היד הצידה, השריר שעוטף את הכתף מתכווץ ומושך את עצם הזרוע כלפי מעלה.","src":"./assets/guides/body-model-shoulder.b6adb0bd30535518.mp3"}
+  "body-model-shoulder": {"speaker":"nitza","text":"שריר הכתף. כשאת מרימה את היד הצידה, השריר שעוטף את הכתף מתכווץ ומושך את עצם הזרוע כלפי מעלה.","src":"./assets/guides/body-model-shoulder.b6adb0bd30535518.mp3"},
+  "arcade-sky-end": {"speaker":"roni","text":"במחסום האדום איבדת את הלב האחרון. בסיבוב הבא, נסי לבלום לפני מעבר צפוף.","src":"./assets/guides/arcade-sky-end.9cde03e276e0e18c.mp3"},
+  "arcade-cat-end": {"speaker":"roni","text":"בנפילה בין הגגות איבדת את הלב האחרון. נסי לקפוץ כשהחתולה מגיעה לקצה המואר.","src":"./assets/guides/arcade-cat-end.34a25fede8ee7814.mp3"},
+  "arcade-reef-end": {"speaker":"roni","text":"המדוזה פגעה בצב בלי מגן. זה היה הלב האחרון. בפעם הבאה, חפשי את כוכב הים.","src":"./assets/guides/arcade-reef-end.0103b981b5477568.mp3"},
+  "account-register": {"speaker":"roni","text":"בחרי כינוי, ואז סיסמה שיש בה לפחות שישה תווים. זכרי אותם כדי שתוכלי לחזור למשחק.","src":"./assets/guides/account-register.d6c59d3d1fa85f87.mp3"}
 });

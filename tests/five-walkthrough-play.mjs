@@ -5,6 +5,8 @@ import { newSignedInPage } from './signed-in-fixture.mjs';
 // model, caption and data attributes. A stale illustration used to pass while
 // the accompanying text said weights had been removed from both pans.
 function observeLesson() {
+  // Follow is explicitly off for this silent, manual-replay journey.
+  localStorage.setItem('astromatika.audio.follow.v1','0');
   const NativeAudio = window.Audio;
   window.lessonAudioStarts=0;
   window.Audio = class extends NativeAudio {

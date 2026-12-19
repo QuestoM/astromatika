@@ -6,8 +6,8 @@ import { practice } from './dialogue-studio.js';
 import { dialogueTrack, pronounce } from './dialogue-player.js';
 import { icon, shelf, reader, exploreSheet, guessSheet, indexSheet, savedSheet, settingsSheet, wordSheet, phraseSheet } from './dialogue-view.js';
 
-// Continue only a deliberate page turn within the same account and story.
-// A deep link or an unrelated navigation never starts a listening session.
+// The academy follows each open page. Only a deliberate turn in this
+// account and story can carry a role or automatic page turning with it.
 let continuation;
 const quietSessions = new Map();
 function preference(scope, value) {
@@ -56,7 +56,9 @@ export function mountComics(root,parts) {
     markPage(lang,id,page);
     showSettings();
     voice.setNarration({id:speechId,speaker:'pip',perform:performanceFor()});
-    if (shared && previous.play && !voice.muted) voice.play();
+    // Following is already scheduled by setNarration. A reader who turned
+    // that off can still explicitly request continuous listening.
+    if (shared && previous.play && !voice.follow && !voice.muted) voice.play();
   }
 
   function setMeter() {
@@ -64,8 +66,12 @@ export function mountComics(root,parts) {
     const play = $('[data-play]');
     const title = resume ? 'אמרתי, נמשיך' : voice.active ? 'לעצור' : voice.muted ? 'להפעיל קול' :
       prefs.role !== 2 ? 'לשחק' : prefs.continuous ? 'לשמוע ברצף' : 'לשמוע';
-    play.innerHTML = icon(voice.active && !resume?'stop':'play') + '<span>' + title + '</span>';
-    play.setAttribute('aria-label',title);
+    // A word highlight can arrive between touch-down and release. Leave
+    // the button being tapped intact unless the action actually changed.
+    if (play.getAttribute('aria-label') !== title) {
+      play.innerHTML = icon(voice.active && !resume?'stop':'play') + '<span>' + title + '</span>';
+      play.setAttribute('aria-label',title);
+    }
     if (sheet) {
       sheet.querySelectorAll('[data-sample],[data-isolated],[data-coach],[data-recall]').forEach(btn => {
         btn.disabled = voice.muted;
@@ -94,16 +100,16 @@ export function mountComics(root,parts) {
     setMeter();
   }
   function performanceFor(only) {
-    return (audio,done) => {
+    return (audio,done,blocked) => {
       const part = [0,1].find(slot=>speakerAt(scene,slot)===prefs.role);
       return dialogueTrack({
         lang,id,page,slots:only===undefined?[0,1]:[only],stage,
         role:only===undefined?part:undefined,pace:prefs.slow?0.78:1,
         complete: only===undefined && prefs.continuous && !end && !sheet ? () => {
-          if (!document.hidden && !voice.muted && !sheet) go(page+1,true);
+          if (!document.hidden && !voice.muted && !sheet) go(page+1,!voice.follow);
           else done();
         } : null
-      })(audio,done);
+      })(audio,done,blocked);
     };
   }
   function go(n,play=false,nextLang=lang) {
