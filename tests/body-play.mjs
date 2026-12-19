@@ -63,6 +63,9 @@ export async function checkBody(page, base, landscape, fits) {
   assert.match(await room.locator('.bo-tag b').textContent(),/משלוח 2 מתוך/);
   await tap('header [data-back]');
   await pin.waitFor();
+  // The resume label must not squeeze the atlas until pins hit the edges.
+  await checkFit('return from oxygen practice');
+  assert.ok(await room.locator('.ba-space').evaluate(el=>el.clientHeight>=140));
   const top = await pin.evaluate(el => parseFloat(el.style.top));
   await tap('[data-tool=in]');
   await page.waitForFunction(y => parseFloat(document.querySelector('[data-pin=belly]').style.top) < y - 1, top);

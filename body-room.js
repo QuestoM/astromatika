@@ -160,8 +160,10 @@ export function mountBody(panel,api) {
   }
   function oxygenCard(){
     const record=api.load()?.oxygen;
-    const lead=!record?'לשחק':record.cleared===circuitCount?'לשחק שוב':'להמשך משלוח '+(record.cleared+1);
-    return `<button class="ba-special" data-oxygen>${courier}<span><strong>שליחות החמצן</strong><small>ציירי דרך לכדורית דם</small></span><b>${lead} ←</b></button>`;
+    const resume=record && record.cleared<circuitCount;
+    const lead=!record?'לשחק':resume?'להמשיך':'שוב';
+    const detail=resume?'משלוח '+(record.cleared+1)+' מתוך '+circuitCount:'ציירי דרך לכדורית דם';
+    return `<button class="ba-special" data-oxygen>${courier}<span><strong>שליחות החמצן</strong><small>${detail}</small></span><b>${lead} ←</b></button>`;
   }
   function startOxygen(){
     history.replaceState(history.state,'','#body/oxygen');
@@ -189,7 +191,7 @@ export function mountBody(panel,api) {
       const t=recent&&group===groups.findIndex(g=>g.includes(recent.anchor))?recent:options.find(o=>!stored(o.id).solved)||options[0];
       book.innerHTML=`<div class="ba-kicker">מעבדת הגוף של ניצה</div><h2><span>מה קורה בפנים?</span></h2>
         ${oxygenCard()}
-        <p>סובבי את הדגם וגעי באיבר. החליפי שכבה כדי להציץ פנימה.</p>
+        <p>סובבי את הדגם וגעי באיבר.<span> החליפי שכבה כדי להציץ פנימה.</span></p>
         <div class="ba-flip">${nav('group',-1,'לאיברים הקודמים')}<b>איברים בגוף · ${fraction(group+1,groups.length)}</b>${nav('group',1,'לעוד איברים')}</div>
         ${ticket(t,t===recent?'להמשך הסיור שלך':'לסיור · '+names[t.anchor])}`;
       speak('body-start');

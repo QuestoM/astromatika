@@ -228,12 +228,6 @@
   .ba-shell .ba-book{font-size:13px;gap:4px}
   .ba-shell .ba-book h2{font-size:16px}
 }
-@container body (height<461px) and (aspect-ratio<6/5){
-  .ba [data-mode=start] .ba-book p{display:none}
-  .ba [data-mode=start] .ba-book h2{display:block;font-size:15px}
-  .ba [data-mode=start] .ba-book h2 span{display:none}
-  .ba [data-mode=start] .ba-book h2::before{content:"סובבי את הדגם ובחרי איבר"}
-}
 .ba-mark{display:none}
 .ba [data-explain]{display:none}
 @container body (height<461px){
@@ -329,4 +323,23 @@
 }
 @media(prefers-reduced-motion:no-preference){
   .ba-special:is(:hover,:focus-visible) svg{animation:bo-rise .5s ease infinite alternate}
+}
+
+/* Protect the camera and its labels when an oxygen route is waiting. */
+@container body (width<350px) {
+  .ba header [data-directory]{padding-inline:5px}
+  .ba header .ba-count{padding-inline:4px;font-size:13px}
+  .ba header h1{font-size:16px}
+}
+@container body (width<720px) and (height<660px) and (aspect-ratio<1.2) {
+  .ba [data-mode=start] .ba-book{padding:7px 9px 9px;gap:6px}
+  .ba [data-mode=start] .ba-book h2,.ba [data-mode=start] .ba-book p span{display:none}
+  .ba [data-mode=start] .ba-book p{text-align:center;font-weight:650}
+  .ba [data-mode=start] .ba-flip{padding:2px 4px}
+  .ba [data-mode=start] .ba-ticket{padding:5px 9px}
+  .ba .ba-special{gap:6px;padding:4px 7px}
+  .ba .ba-special svg{width:36px}
+  .ba .ba-special strong{font-size:16px}
+  .ba .ba-special b{white-space:nowrap;max-width:none}
+  .ba .ba-special small{font-size:13px}
 }
