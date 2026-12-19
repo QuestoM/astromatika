@@ -1,5 +1,5 @@
-// These cues describe the action. The current number and unit are appended
-// locally by the Hebrew device reader, including on a repeated round.
+// The recorded cues describe the action. The changing numbers and units
+// remain available in the exercise and through the optional device reader.
 const generic = {
   start: 'ננסה לקלוע למטרה? הזיזי את המחוון עד שהסמן יגיע לדגל. אז לחצי על כפתור ההפעלה.',
   again: 'הדגל זז! כווני שוב ובדקי אם הסמן מגיע אליו.',
@@ -8,6 +8,7 @@ const generic = {
   low: 'התוצאה נמוכה מהמטרה. הזיזי קצת את המחוון ובדקי אם התקרבת.',
   high: 'התוצאה גבוהה מהמטרה. נסי לשנות את הכיוון ובדקי מה קורה.',
   hit: 'בול! אור אחד נדלק. יש לך מטרה חדשה.',
+  practice: 'בול! פגעת במטרה. רוצה לנסות עוד אחת?',
   finish: 'כל האורות דולקים! את יכולה לצאת לאתגר נוסף או לחזור לניסוי.',
   help: 'הנה דרך אחת להגיע לדגל. עקבי אחרי הסמן, ואז נסי בעצמך במטרה חדשה.',
 };

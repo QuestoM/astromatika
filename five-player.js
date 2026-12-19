@@ -5,6 +5,7 @@ import { fiveAlgebra, fiveSubstitution, fiveChoiceTask } from './five-algebra.js
 import { fiveWalkthrough, fiveLabCue, walkthroughVoiceLines } from './five-walkthrough.js';
 import { balanceAlgebraView, balanceModelVoice, balanceVoiceLines } from './five-balance.js';
 import { fiveVoices } from './five-voices.js';
+import { fiveQuestionVoiceLines } from './five-question-voices.js';
 import { fiveOrientation, orientationVoiceLines } from './five-orientation.js';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12,7 +13,36 @@ const math=s=>'<bdi dir="ltr">'+esc(s)+'</bdi>';
 const button=(action,label,cls='')=>'<button type="button" data-five-act="'+action+'" class="'+cls+'">'+esc(label)+'</button>';
 const entropy=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const phases=new Set(['intro','model','equation','operation','value','proof','summary']);
-const voiceById=new Map([...fiveVoices,...walkthroughVoiceLines,...balanceVoiceLines,...orientationVoiceLines].map(line=>[line.id,line]));
+const voiceById=new Map([...fiveVoices,...fiveQuestionVoiceLines,...walkthroughVoiceLines,...balanceVoiceLines,...orientationVoiceLines].map(line=>[line.id,line]));
+// A changing seed selects quantities and shuffles buttons, never the clip.
+// The prompt describes the same physical action across all valid values.
+const equationCues = {
+  linear:['fare','race','rate'], balance:['balance','balance','balance'],
+  graph:['shift','shift','midpoint'], scale:['scale','scale','scale'],
+  chance:['bag','bag','pair'], growth:['tiles','tiles','tiles']
+};
+const operationCues = {
+  linear:['fare','race','rate'], balance:['weights','boxes','boxes'],
+  graph:['shift','shift','midpoint'], scale:['scale','scale','area'],
+  chance:['denominator','denominator','denominator'], growth:['start','corner','yard']
+};
+const valueCues = {balance:'balance', graph:'axis'};
+
+export function fiveQuestionNarration(p, algebra, phase) {
+  const choice = phase==='equation' || phase==='operation';
+  const cue = choice ? (phase==='equation' ? equationCues : operationCues)[p.id][p.level] : valueCues[p.id];
+  const recordingId = cue ? 'five-ask-'+phase+'-'+cue : 'five-phase-value';
+  const line = voiceById.get(recordingId);
+  // Keep the complete option order available for an explicit device read.
+  // Automatic playback and normal replay use only Kepler's short recording.
+  const text = choice ? fiveChoiceTask(algebra,phase,p.seed).text : line.text;
+  return {
+    id:'five-question-'+p.id+'-'+p.level+'-'+p.seed+'-'+phase,
+    recordingId, guideId:recordingId, speaker:'kepler', exactOnly:true, text,
+    ...(choice ? {deviceText:text} : {})
+  };
+}
+
 const stages=['foundation','bridge','challenge'];
 const taskStages = {
   model:'בניית הדגם', equation:'כתיבת משוואה', operation:'שינוי המשוואה', value:'מציאת הנעלם', proof:'בדיקה בהצבה'
@@ -146,7 +176,11 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
     else if(help==='peek'||help==='guided')id='five-phase-'+help;
     else if(help==='feedback')id='five-phase-retry';
     else if(help==='tip')id='five-phase-tip';
-    else if(['equation','operation','value'].includes(phase))id='five-phase-'+phase;
+    else if(['equation','operation','value'].includes(phase)){
+      api.setNarration?.(fiveQuestionNarration(p,algebra,phase));
+      return;
+    }
+    else if(phase==='proof' && gameId==='balance')id='five-balance-step-verify';
     else if(phase==='proof'||phase==='summary')id='five-phase-'+phase;
     else if(free)id='five-'+gameId+'-intro';
     else id='five-'+gameId+'-'+stages[level];
@@ -154,13 +188,8 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
       if(p.g.race&&!help)id='five-linear-race';
       if(!help&&gameId==='balance')id=balanceModelVoice(p);
     }
-    if(id==='five-phase-equation'||id==='five-phase-operation'){
-      const {text}=fiveChoiceTask(algebra,phase,p.seed);
-      api.setNarration?.({id:'five-question-'+gameId+'-'+level+'-'+p.seed+'-'+phase,guideId:id,speaker:'kepler',text});
-      return;
-    }
     const line=voiceById.get(id) || window.AstroVoiceLines?.[id];
-    if(line)api.setNarration?.({id,speaker:'kepler',text:line.text,guideId:'five-'+gameId+'-intro'});
+    if(line)api.setNarration?.({id,speaker:'kepler',text:line.text,guideId:id,exactOnly:true});
   }
   function header() {
     const atTask=!run.orientation&&!viewingExample()&&!free&&Object.hasOwn(taskStages,run.phase);

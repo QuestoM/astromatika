@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execute, missionAt, missions } from '../rover-model.js';
 import { stageCount } from '../workshop-progress.js';
-import { field } from '../rover-art.js';
+import { field, previewMotion } from '../rover-art.js';
 
 test('every board works in rotation, has distinct consecutive tasks and a path within memory',()=>{
   assert.equal(missions.length, stageCount);
@@ -127,6 +127,51 @@ test('later stages require the new skill and repeating stages cannot be brute-fo
           assert.notEqual(execute(b,code,count).result,'ok','stage '+level+', seed '+seed+', shortcut '+code+count);
         }
       }
+    }
+  }
+});
+
+test('blue rover turns in place via the short arc and reverses the changed suffix on deletion',()=>{
+  const board=missionAt(3,1);
+  const step=execute(board,'F',1).frames;
+  const turn=execute(board,'FL',1).frames;
+  const keys=previewMotion(board.start,step,turn);
+  assert.equal(keys.length,2);
+  assert.equal(keys[0].transform.split(' rotate')[0],keys[1].transform.split(' rotate')[0]);
+  assert.match(keys[0].transform,/rotate\(0deg\)/);
+  assert.match(keys[1].transform,/rotate\(-90deg\)/);
+  const undo=previewMotion(board.start,turn,step);
+  assert.match(undo[0].transform,/rotate\(270deg\)/);
+  assert.match(undo[1].transform,/rotate\(360deg\)/);
+  assert.equal(previewMotion(board.start,step,step).length,1);
+});
+
+test('extending a loop previews only the added lap, including sign reads and glides',()=>{
+  for (const level of [9,16,18,20,23,24]) {
+    const board=missionAt(level,1);
+    const one=execute(board,board.code,1).frames;
+    const all=execute(board,board.code,board.times).frames;
+    const extra=all.slice(one.length);
+    const movement=previewMotion(board.start,one,all);
+    assert.equal(movement.length,1+extra.length+extra.filter(f=>f.over).length);
+    const position=frame=>'translate('+(80*frame.x+40)+'px,'+(74*frame.y+37)+'px)';
+    assert.ok(movement[0].transform.startsWith(position(one.at(-1))));
+    assert.ok(movement.at(-1).transform.startsWith(position(board.goal)));
+  }
+});
+
+test('every rendered preview stops at the actual last reachable cell, including bad landings',()=>{
+  for(let level=1;level<=24;level++) {
+    const board=missionAt(level,2);
+    for(const cmd of board.moves) {
+      const frames=execute(board,cmd.repeat(board.limit),board.repeat?3:1).frames;
+      const end=frames.at(-1);
+      const keys=previewMotion(board.start,[],frames);
+      const last=keys.at(-1).transform;
+      assert.ok(last.startsWith('translate('+(80*end.x+40)+'px,'+(74*end.y+37)+'px)'));
+      const angle=Number(last.match(/rotate\((-?\d+)deg\)/)[1]);
+      assert.equal((angle%360+360)%360,end.d*90);
+      if (end.blocked) assert.deepEqual(keys.at(-1),keys.at(-2));
     }
   }
 });

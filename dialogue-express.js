@@ -33,28 +33,25 @@ const line=(text,lang)=>{
     `<bdi dir="ltr" lang="${lang}">${value}</bdi>`;
 };
 
-function hebrewVoice() {
-  try {
-    if(window.SpeechSynthesisUtterance) {
-      return window.speechSynthesis?.getVoices().find(v=>v.localService && /^(he|iw)(-|_|$)/i.test(v.lang));
-    }
-  } catch {}
+// Keep available replies in display order. Picture labels, questions and
+// hints are Hebrew text for the optional device reader, never automatic audio.
+export function deliveryScript(task,options,guided,ordinal=cue) {
+  const prompt=[task.job,guided?task.tip:''].filter(Boolean).join(' ');
+  const text=spokenChoices(options.map(option=>option.text),prompt);
+  const reply=task.kind==='reply';
+  const recordings=reply?options.flatMap((option,i)=>[ordinal('choice-'+(i+1)),option]):[];
+  return {text,deviceText:reply?prompt:text,recordings};
 }
 
 // Each numbered reply keeps its own recording, even after a retry or shuffle.
 // Cancellation also clears buffered speaker highlights.
 function soundtrack(host,clips,pace=1) {
   return (audio,done,blocked)=>{
-    let stopped=false,timer,watchdog,spoken;
+    let stopped=false,timer,watchdog;
     let i=0;
     const clear=()=>{
       clearTimeout(timer);
       clearTimeout(watchdog);
-      if(spoken) {
-        spoken.onstart=spoken.onend=spoken.onerror=null;
-        spoken=null;
-        try { window.speechSynthesis.cancel(); } catch {}
-      }
       host.querySelectorAll('.dx-talking').forEach(el=>el.classList.remove('dx-talking'));
       audio.onended=audio.onplaying=audio.onerror=null;
     };
@@ -64,27 +61,6 @@ function soundtrack(host,clips,pace=1) {
       const item=clips[i++];
       if(!item)return done();
       const light=()=>{if(item.target)host.querySelector(item.target)?.classList.add('dx-talking');};
-      // Only authored Hebrew goes to the local reader, never user data.
-      // The prerecorded comic clips stand alone
-      // when Hebrew synthesis is missing, interrupted or unavailable.
-      if(item.local) {
-        const local=hebrewVoice();
-        if(!local)return next();
-        try {
-          spoken=new window.SpeechSynthesisUtterance(item.local);
-          spoken.voice=local;
-          spoken.lang=local.lang;
-          spoken.onstart=light;
-          spoken.onend=spoken.onerror=()=>{
-            spoken=null;
-            clear();
-            timer=setTimeout(next,250);
-          };
-          watchdog=setTimeout(next,Math.max(3500,item.local.length*170));
-          window.speechSynthesis.speak(spoken);
-        } catch { next(); }
-        return;
-      }
       let retried=false;
       const fail=err=>{
         if(stopped||clips[i-1]!==item)return;
@@ -175,7 +151,7 @@ export function mountDispatch(root,parts) {
   }
   function playlist(items,pace) {
     return {id:'dialogue-express-'+lang+'-'+(district?.id||'route')+'-'+index,speaker:'pip',
-      perform:soundtrack(wrap,items.filter(Boolean),pace)};
+      perform:soundtrack(wrap,items.filter(item=>item?.src),pace)};
   }
   const listen=(data,pace)=>{
     if(voice.muted)voice.enableSound();
@@ -263,7 +239,10 @@ export function mountDispatch(root,parts) {
         <button data-send="${i}" ${sending?'':'aria-label="לשלוח '+names[value]+'"'} ${value===chosen?'disabled':''}>
           ${label}${sending?icon('left'):''}</button></div>`;
     }).join('');
-    const detail = attempt.miss ? (sending?'התשובה חזרה. ':'החבילה חזרה. ')+task.tip :
+    const retry=attempt.miss ? cue('retry') : null;
+    // On short displays give the specific hint priority over the generic invitation to retry.
+    const detail = attempt.miss ? note('retry','המשלוח חזר.').replace(/^([^.]+\.)\s*(.*)$/u,
+      '$1 <span class="dx-retry-more">$2 </span>')+task.tip :
       attempt.help ? task.tip : sending ? 'שמעי ברמקול. נגיעה במשפט שולחת אותו.' :
       (hidden?'שמעי את ההודעה ובחרי ציור.':'נגיעה בציור שולחת אותו.');
     const hint=attempt.help ? '' : `<button data-hint>${attempt.miss?'להראות לי':'רמז מפיפ'} ?</button>`;
@@ -282,25 +261,20 @@ export function mountDispatch(root,parts) {
         </section>
       </div>`);
     const sounds=[];
-    if(drill && !guided)sounds.push(cue(task.kind));
+    if(retry)sounds.push(retry);
+    else if(drill && !guided)sounds.push(cue(task.kind));
     else if(!attempt.miss && (!guided || attempt.help===2)) {
       if(index===0 && attempt.round===1)sounds.push(cue(d));
       if(attempt.round>1 && (!byEar || index===0))sounds.push(cue('repeat'));
       if(!attempt.miss && (index===0||index===4))sounds.push(cue(task.kind));
     }
-    sounds.push({...mail,target:'[data-audio]'},{local:task.job});
-    if(guided)sounds.push({local:detail});
+    sounds.push({...mail,target:'[data-audio]'});
     const options=choices.map((c,i)=>({
       value:c, target:`[data-send="${i}"]`,
-      ...(sending?message(lang,d,c):{text:names[c],local:names[c]}),
+      ...(sending?message(lang,d,c):{text:names[c]}),
     })).filter(option=>option.value!==chosen);
-    // Use the same ordered, available choices for the text transcript and
-    // the bilingual performance. Each line keeps its original actor.
-    const text=spokenChoices(options.map(option=>option.text),task.job);
-    if(sending || hebrewVoice()) {
-      options.forEach((option,i)=>sounds.push(cue('choice-'+(i+1)),option));
-    }
-    voice.setNarration({...playlist(sounds,attempt.miss ? .85 : 1),text});
+    const {recordings,...script}=deliveryScript(task,options,guided);
+    voice.setNarration({...playlist([...sounds,...recordings],attempt.miss ? .85 : 1),...script});
   }
   function outcome() {
     const d=district.id, task=job(), attempt=attemptNow();
@@ -325,23 +299,23 @@ export function mountDispatch(root,parts) {
           <button data-next class="dx-gold">${index===7||reviewing?'לסיום':'למשלוח הבא'} ${icon('left')}</button></div>
       </section>
     </div>`);
-    sounds.push({local:task.payoff});
-    voice.setNarration(playlist(sounds));
+    voice.setNarration({...playlist(sounds),deviceText:task.payoff});
     justSent=true;
   }
   function finish() {
     const {solo,stamped}=dispatchStatus(route,district.id);
     const last=district===districts.at(-1);
     const request=solo[0]<2?'עוד חבילה':'עוד תשובה';
+    const title=note('delivered','כל המשלוחים הגיעו! אפשר לצאת לעוד סיבוב.');
     const body=stamped?'הבול שלך! שלחת לפחות שתי חבילות ושתי תשובות בלי עזרה.' :
-      'כל המשלוחים הגיעו! לבול צריך לשלוח בלי עזרה שתי חבילות ושתי תשובות.';
+      'לבול צריך לשלוח בלי עזרה שתי חבילות ושתי תשובות.';
     change('finish',`${mast()}<section class="dx-final">
       <div class="dx-stamp">${parcel(stamped?district.badge:'gift')}<b>${stamped?'בדואר מהיר':'נמסר'}</b></div>
-      <p>${body}</p>
+      <p>${title}</p><p>${body}</p>
       <p>בלי עזרה · ${solo[0]} חבילות · ${solo[1]} תשובות</p>
       <div>${stamped?'<button data-listen-run>סיבוב בהאזנה</button>':`<button data-review>לנסות ${request}</button>`}
         <button data-next-stop class="dx-gold">${last?'לאוסף שלי':'ליעד הבא'} ${icon('left')}</button></div></section>`);
-    voice.setNarration({id:'express-delivered',speaker:'pip',exactOnly:true,text:body});
+    voice.setNarration({id:'express-delivered',speaker:'pip',exactOnly:true,text:title,deviceText:body});
   }
   function send(btn) {
     const i=+btn.dataset.send;

@@ -23,7 +23,6 @@ function mapArt(track, index, stats) {
     ${track.skills.map(pin).join('')}</div>`;
 }
 const steps = ['דוגמה ותרגול','כבר פתרתי לבד','מתקרבת לשליטה','שני כוכבים'];
-const modeName = {demo:'דוגמה',guided:'ננסה יחד',solo:'עכשיו תורך'};
 
 function board(q,step){
   return `<div class="pr-diagram"><svg viewBox="0 0 320 116" dir="ltr" direction="ltr" aria-hidden="true">${q.art(step)}</svg></div>`;
@@ -75,10 +74,12 @@ export function mountPractice(root,api) {
   let playing=Boolean(draft && api.path[1]==='resume');
   const image=`<img class="pr-owl" alt="" src="${portrait}">`;
   const node=s=>root.querySelector(s);
-  function say(key, words='',id=key) {
-    const recorded='practice-'+key;
+  const introductions = new Set();
+  function say(key, words='',id=key,auto=true) {
+    const reply = key==='correct'?'reply-kepler-right':key==='missed'?'reply-kepler-miss':'';
+    const recorded=reply && window.AstroVoiceLines?.[reply]?.src ? reply : 'practice-'+key;
     const text=window.AstroVoiceLines?.[recorded]?.text||instructions[key]||byId[key]?.intro||'';
-    api.setNarration({speaker:'kepler',id:'practice-'+id,recordingId:recorded,exactOnly:true,text,spokenAfter:words});
+    api.setNarration({speaker:'kepler',id:'practice-'+id,recordingId:recorded,exactOnly:true,text,spokenAfter:words,auto});
   }
   function home(){
     const track=tracks[tab], skill=track.skills[pin], state=stats.byId[skill.id];
@@ -116,13 +117,17 @@ export function mountPractice(root,api) {
     const step = res?2:clue?1:0;
     const next=draft.items[draft.index+1];
     let panel;
-    if (res) panel=solution(q,res,demo,!!practiceLab(item,q),earned)+action('next', !next?'לסיכום':next.mode==='guided'?'ננסה יחד ←':next.mode==='demo'?'לדוגמה הבאה ←':'לחידה הבאה ←','pr-primary');
+    if (res) {
+      const proceed = next ? action('next',next.mode==='demo'?'לדוגמה הבאה ←':'לחידה הבאה ←','pr-primary')
+        : '<div class="pr-method">'+action('again','עוד סיבוב ←','pr-primary')+action('next','לסיכום','pr-link')+'</div>';
+      panel=solution(q,res,demo,!!practiceLab(item,q),earned)+proceed;
+    }
     else if (demo) panel=`<div class="pr-demo">${image}<p>דמייני איך היית מתחילה. נפתח את הציור ונראה דרך לפתרון.</p></div>`+action('solve','איך פותרים?','pr-primary');
     else panel=keypad(q.unit);
     return `<section class="pr-task" data-solved="${!!res}" data-mode="${item.mode}">
       <header class="pr-bar">${action('map','→ למפה')}<h1 tabindex="-1">${skill.title}</h1>${progress(draft)}</header>
       <div class="pr-play">
-        <div class="pr-problem"><div class="pr-label"><b>${modeName[item.mode]}</b><small>${count(draft.index+1,draft.items.length)}</small>
+        <div class="pr-problem"><div class="pr-label"><b>${demo?'דוגמה':'חידה'}</b><small>${count(draft.index+1,draft.items.length)}</small>
         ${!res&&!demo?action(clue?'example':'hint',clue?'דוגמה פתורה':'רמז','pr-hint'):''}</div>
         <h2>${escape(q.question)}</h2>
         ${board(q,step)}
@@ -130,13 +135,14 @@ export function mountPractice(root,api) {
         <div class="pr-answer">${panel}</div></div></section>`;
   }
   function summary(){
-    const done=draft.results.filter(r=>r.correct&&!r.hint).length;
+    const done=draft.results.filter(r=>r.correct).length;
+    const questions=draft.items.filter(item=>item.mode!=='demo').length;
     const series=draft.items.map((s,i)=>{
       const r=draft.results[i], demo=s.mode==='demo';
-      return `<li><b>${demo?'✦':r.correct?'✓':'↻'}</b>${byId[s.skill].title}<span>${demo?'דוגמה':!r.correct?'לחזרה':r.hint?'עם עזרה':'פתרת לבד'}</span></li>`;
+      return `<li><b>${demo?'✦':r.correct?'✓':'↻'}</b>${byId[s.skill].title}<span>${demo?'דוגמה':!r.correct?'לחזרה':r.hint?'עם רמז':'נפתרה'}</span></li>`;
     }).join('');
     return `<section class="pr-end">${image}<div><h1 tabindex="-1">סיום האימון</h1>
-      <p>${done?'פתרת לבד '+done+' מתוך '+draft.results.filter((r,i)=>draft.items[i].mode==='solo').length+' חידות עצמאיות.':'התרגול נשמר. אפשר לנסות שוב עם מספרים חדשים.'}</p></div>
+      <p>${done?'חידות שפתרת · '+count(done,questions):'התרגול נשמר. אפשר לנסות שוב עם מספרים חדשים.'}</p></div>
       <ol>${series}</ol>
       <div class="pr-launch">${action('again','עוד אימון','pr-primary')}${action('done','למפת האימונים','pr-mix')}</div></section>`;
   }
@@ -203,11 +209,16 @@ export function mountPractice(root,api) {
     }
     if (item.mode==='demo') return say(item.skill+(r?'-solve':'-demo'));
     const q=byId[item.skill].make(item.context,item.variant);
-    const line = earned?'earned':reached?'later':r ? (r.correct ? r.hint?'helped':'correct' : 'missed') :
+    const line = earned?'earned':reached?'later':r ? (r.correct ? 'correct' : 'missed') :
       item.mode==='guided'?'guided':draft.hint?'clue':'solo';
     const why = !r?.correct && q.trap && r?.answer===q.trap.value ? q.trap.why+' ' : '';
     const words = r ? why+q.work+' '+q.equation : q.question+(draft.hint?' '+q.hint:'');
-    say(line, spokenMath(words),line+'-'+draft.id+'-'+draft.index);
+    // Keep the current prompt available for replay. Do not repeat the same
+    // keypad instructions at every new set of numbers or after closing help.
+    const introId = item.skill+'-'+line;
+    const auto = !!r || !introductions.has(introId);
+    if (!r) introductions.add(introId);
+    say(line, spokenMath(words),line+'-'+draft.id+'-'+draft.index,auto);
   }
   function syncInput(){
     if (!node('.pr-pad')) return;
@@ -272,7 +283,8 @@ export function mountPractice(root,api) {
     working=true;
     try {
       const previous=value;
-      const changed=action==='start'?await startPractice(ids,arg):await practiceAction(draft,action,arg);
+      const changed=action==='start' ? await startPractice(ids,arg)
+        : action==='again' ? await startPractice(ids,draft.focus,draft) : await practiceAction(draft,action,arg);
       if (gone) return;
       const skill=draft?.items[draft.index]?.skill;
       const earlier=stats.byId[skill]?.level;
@@ -340,7 +352,7 @@ export function mountPractice(root,api) {
       case 'solve':write('answer',null);break;
       case 'check':check();break;
       case 'hint':write('hint');break;
-      case 'again':write('start',draft.focus);break;
+      case 'again':write('again');break;
       case 'done':write('next');break;
       case 'next':write('next');break;
     }

@@ -1,4 +1,5 @@
 import { spokenChoices } from './spoken-choices.js';
+import { replyBefore } from './answer-voices.js';
 
 const instructions = {
   analogies: 'בחרי זוג עם אותו קשר ובאותו כיוון',
@@ -11,7 +12,18 @@ const instructions = {
   'class-measure': 'שימי לב ליחידות המידה ובחרי תשובה',
 };
 
+// A changing item gets a strategy, never an example from another question.
+// The two short verdicts refer to the explanation visible on the result card.
+export const researchFieldRecordings = [
+  {id:'research-field-analogies', speaker:'kepler', text:'נסי לחבר את שתי המילים במשפט קצר. איזה זוג אחר מתאים לאותו משפט, באותו סדר?'},
+  {id:'research-field-context', speaker:'kepler', text:'דמייני שהמילה המוזרה נמחקה. מה היית שמה במקומה? חפשי משפט שבו הפירוש הזה מתאים.'},
+  {id:'research-field-quant', speaker:'kepler', text:'מה ביקשו למצוא? חפשי בסיפור אילו מספרים יעזרו לך לחשב את זה.'},
+  {id:'research-field-right', speaker:'kepler', text:'נכון! איזה פרט בחידה עזר לך לגלות את זה?'},
+  {id:'research-field-miss', speaker:'kepler', text:'הפעם זה לא התאים. השווי את שתי התשובות. מה ההבדל ביניהן?'},
+];
+
 export const researchRecordings = [
+  ...researchFieldRecordings,
   { id: 'research-analogies-welcome', speaker: 'kepler', text: 'במכחול מציירים, ובמסרק מסתרקים. חפשי זוג מילים עם אותו קשר או השלימי את המילה החסרה.' },
   { id: 'research-context-welcome', speaker: 'kepler', text: 'מה פירוש המילה המוזרה? למה התכוונה החברה שכתבה לך? חפשי רמזים בהודעה ובחרי תשובה שמתאימה למה שקראת.' },
   { id: 'research-quant-welcome', speaker: 'kepler', text: 'כמה ציוד צריך לארוז? איזו תוכנית תתאים למשלחת? שימי לב למספרים ולכל התנאים בסיפור.' },
@@ -55,8 +67,14 @@ export function narrateResearch(root, mode, view, phase, itemId) {
   }
   const choices = Array.from(root.querySelectorAll('.rq-choice'), button =>
     button.querySelector('span')?.textContent.replaceAll('←', ', ואז '));
+  let guideId;
   if (choices.length) {
     const {domain = mode, instruction} = root.querySelector('.rq-play')?.dataset || {};
+    // In a mixed flight the visible question decides which strategy fits.
+    // A method check can ask about a different task, even in the same domain.
+    if (!instruction && (phase === 'question' || phase === 'transfer')) {
+      guideId = researchFieldRecordings.find(line => line.id === 'research-field-' + domain)?.id;
+    }
     parts.push(spokenChoices(choices, phase === 'reason' ? 'בחרי את ההסבר המתאים' : instruction || instructions[domain]));
   }
   if (phase === 'choose') {
@@ -67,7 +85,22 @@ export function narrateResearch(root, mode, view, phase, itemId) {
   const text = parts.filter(Boolean).join('. ').replace(/([.!?])\s*\./g, '$1').trim();
   const hash = Array.from(text).reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 0);
   return { id: ['research', mode, itemId || view, phase || view, hash.toString(36)].join('/'),
-    speaker: welcome?.speaker || 'kepler', guideId: 'research-' + mode + '-welcome', text };
+    speaker: welcome?.speaker || 'kepler', text, guideId, exactOnly: !guideId };
+}
+
+export function researchFeedback(narration, right, explanation) {
+  const result = right ? 'right' : 'miss';
+  const id = narration.id + '/' + result;
+  if (explanation) {
+    const reply = replyBefore(explanation.speaker, result, explanation);
+    return { ...reply, id, recordingId: reply.id };
+  }
+  // For a generated solution the feedback card shows the pupil's choice,
+  // the correct choice and the working. Keep that exact text available on demand.
+  const reply = narration.speaker === 'kepler'
+    ? researchFieldRecordings.find(line => line.id === 'research-field-' + result)
+    : replyBefore(narration.speaker, result);
+  return { ...reply, id, recordingId: reply.id, deviceText: narration.text };
 }
 
 const recordedStations = new Set(['logic', 'english-words', 'english-radio', 'class-clock', 'class-measure']);
@@ -91,7 +124,8 @@ export function stableOrder(q) {
 // read that card from its buttons instead of playing an incompatible clip.
 export function recordedQuestion(q, displayedOrder) {
   const order = recordedOrder(q);
-  if (!order || (displayedOrder && order.some((n,i) => displayedOrder[i] !== n))) return null;
+  if (!order || (displayedOrder && (displayedOrder.length !== order.length ||
+      order.some((n,i) => displayedOrder[i] !== n)))) return null;
   let dial = '';
   if (Number.isInteger(q.dial)) {
     const h = Math.floor(q.dial / 60) % 12, minute = q.dial % 60;

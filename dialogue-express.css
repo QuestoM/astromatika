@@ -133,6 +133,9 @@
   @keyframes dx-return{25%,75%{translate:-4px}50%{translate:4px}}
 }
 
+@container story (max-height:570px) or (max-width:680px){
+  .dx-post .dx-retry-more{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
 @container story (max-width:650px){
   .dt a[data-express]{font-size:14px;padding-inline:6px;gap:3px}
   .dt-modes a[data-express] span{display:none}
@@ -271,16 +274,16 @@
   .dx-post .dx-window[data-type=reply]{
     background:linear-gradient(to left,#d8f8ef 0 42%,var(--foam) 42%);
     grid-template-columns:42% 58%;grid-template-rows:auto auto auto auto;
-    grid-template-areas:"msg opts" "audio opts" "job opts" "hint opts";align-items:center;align-content:center;row-gap:4px}
+    grid-template-areas:"msg opts" "audio opts" "job opts" "hint opts";align-items:center;align-content:center;row-gap:3px}
   .dx-post [data-type=reply] :is(.dx-work,.dx-inbox){display:contents}
   .dx-post [data-type=reply] .dx-inbox:after,.dx-post [data-type=reply] .dx-caller{display:none}
-  .dx-post [data-type=reply] .dx-message{grid-area:msg;margin-inline:5px;font-size:15px;padding:3px 4px;gap:4px}
+  .dx-post [data-type=reply] .dx-message{grid-area:msg;margin-inline:5px;font-size:15px;padding:2px 4px;gap:4px;line-height:1.04}
   .dx-post [data-type=reply] .dx-belt{grid-area:audio}
   .dx-post [data-type=reply] .dx-belt button{min-height:28px;font-size:14px;padding:2px 6px}
   .dx-post [data-type=reply] h2{grid-area:job;padding-inline:6px}
   .dx-post [data-type=reply] .dx-hint{grid-area:hint;padding-inline:6px}
-  .dx-post [data-type=reply] .dx-options{grid-area:opts;padding:6px}
-  .dx-post [data-type=reply] [data-send]{font-size:15px}
+  .dx-post [data-type=reply] .dx-options{grid-area:opts;padding:4px 6px;gap:5px}
+  .dx-post [data-type=reply] [data-send]{font-size:15px;padding-block:2px}
   .dx-post [data-type=reply] [data-send] svg{display:none}
   .dx-post [data-type=reply] .dx-choice{gap:6px}
   .dx-post [data-type=reply] .dx-choice[data-bounced]:after{display:none}

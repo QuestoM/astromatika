@@ -1,4 +1,4 @@
-@import "./dialogue-express.css?v=2";
+@import "./dialogue-express.css?v=3";
 @import "./dialogue-strip.css?v=2";
 /* The two languages share the same artwork. Text stays live, selectable by
    word, and in listening order on either side of a phone rotation. */

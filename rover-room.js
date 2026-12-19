@@ -26,8 +26,9 @@ function program(board,draft) {
   return {code,times:board.repeat?draft[0]:1};
 }
 
-function instruction(b) {
-  if (b.level===1) return (b.seed===1?'שישה רובוטים נותקו מהשידור! ':'')+'הוסיפי צעד לכל משבצת עד טבעת הזהב. לחצי על הפעלה.';
+function instruction(b,live) {
+  if (b.level===1) return live ? 'הוסיפי צעד לכל משבצת. כשהרובוט הכחול בטבעת, לחצי על הפעלה.' :
+    'הוסיפי צעד לכל משבצת עד טבעת הזהב. לחצי על הפעלה.';
   if (b.broken) return 'הפעילי ומצאי צעד מיותר. לחצי עליו למחיקה. '+(b.gems.length?'אספי את הגבישים בדרך לטבעת.':'הגיעי לטבעת הזהב.');
   if (b.prompt==='jump') return 'קפיצה מדלגת מעל משבצת אחת. אספי את הגבישים בדרך לטבעת.';
   if (b.prompt==='jumploop') return 'קפצי מעל סלעים בדרך לגבישים ולטבעת. כמה חזרות צריך בלולאה?';
@@ -35,7 +36,7 @@ function instruction(b) {
   if (b.prompt==='signloop') return 'בכל חזרה ״כיוון״ מסובב רק על חץ. תכנני דרך לגבישים ולטבעת.';
   if (b.prompt==='glide') return 'גלישה נעצרת לפני סלע או בקצה. '+(b.repeat?'מצאי דרך חוזרת לגבישים ולטבעת.':'אספי את הגבישים בדרך לטבעת.');
   if (b.prompt==='mix') return 'גלישה, חץ וקפיצה. איזה קטע חוזר יאסוף את הגבישים ויביא אותך לטבעת?';
-  if (b.repeat) return 'לחצי על הלולאה כדי לחזור על הפקודות. '+(b.gems.length?'אספי את הגבישים והגיעי לטבעת.':'הגיעי לטבעת הזהב.');
+  if (b.repeat) return 'הלולאה חוזרת על כל הפקודות. '+(b.gems.length?'אספי את הגבישים והגיעי לטבעת.':'הגיעי לטבעת הזהב.');
   if (b.gems.length) return 'אספי את כל הגבישים בדרך לטבעת הזהב. עקפי את הסלעים.';
   return 'המשולש מראה לאן הרובוט פונה. סובבי אותו במקום והתקדמי עד טבעת הזהב.';
 }
@@ -102,7 +103,11 @@ export function mountRover(panel,api) {
   const progress = data();
   const level = missions[requested-1] ? requested : progress.last || missions.findIndex((_,i)=>!progress.stars.includes(i+1))+1 || 1;
   let state = byStage ? stageState(api.load(),level) : updateStage(api,level,'enter');
-  let board, code, times, timer, animation, verdict, inspected;
+  let board, code, times, timer, animation, verdict, inspected, projected;
+  // This display preference is local to the tab and never a progress event.
+  const previewKey='rover.livePreview';
+  let live=true;
+  try {live=sessionStorage.getItem(previewKey)!=='off';} catch {}
   panel.classList.add('rv');
 
   function narrate(key) {
@@ -138,6 +143,7 @@ export function mountRover(panel,api) {
     clearTimeout(timer);
     animation = null;
     inspected = false;
+    projected = [];
     board = missionAt(level,state.seed);
     ({code,times}=program(board,state.draft));
     verdict = state.solved && code ? execute(board,code,times) : null;
@@ -151,7 +157,9 @@ export function mountRover(panel,api) {
       <div class="rv-area">
         <div class="rv-sky">
           <div class="rv-link"><div class="rv-crew"></div>
-          ${board.gems.length?`<span aria-label="גבישים שנאספו" class="rv-meter"><bdi dir="ltr" class="rv-cargo">0 / ${board.gems.length}</bdi></span>`:''}</div>
+          <button type="button" data-rv="preview" aria-label="תצוגה חיה של התוכנית" aria-pressed="${live}">
+            <span aria-hidden="true"></span>תצוגה חיה</button>
+          ${board.gems.length?`<span aria-label="גבישים שנאספו" class="rv-meter"><bdi dir="ltr" class="rv-cargo">0 / ${board.gems.length}</bdi><span class="rv-estimate" hidden></span></span>`:''}</div>
           <div class="rv-field">${field(board)}</div>
         </div>
         <div class="rv-controls">
@@ -160,6 +168,7 @@ export function mountRover(panel,api) {
           </div>
           <div class="rv-program">
             <div class="rv-status"></div>
+            <span class="rv-spoken" role="status" aria-atomic="true"></span>
             <div class="rv-flex">
               <div class="rv-strip" role="group" aria-label="הפקודות לפי הסדר מימין לשמאל. לחצי על פקודה למחיקה"></div>
               ${board.repeat?'<button data-rv="loop">לולאה<bdi dir="ltr"></bdi></button>':''}
@@ -174,15 +183,17 @@ export function mountRover(panel,api) {
     update();
     if (verdict) drawStep(panel,board,verdict.frames,verdict.frames.length-1);
     if (byStage) levels();
-    else narrate(state.solved?describeResult():level===1&&state.seed===1?'launch':board.prompt);
+    else narrate(state.solved?describeResult():live&&level===1&&state.seed===1?'launch':board.prompt);
   }
   function setCopy(topic,title,text) {
-    $('.rv-copy small').textContent=topic;
-    $('.rv-copy h2').textContent=title;
-    $('.rv-copy p').textContent=text;
+    // Rewriting an unchanged live region repeats the mission on each tap.
+    for(const [tag,value] of [['small',topic],['h2',title],['p',text]]) {
+      const el=$('.rv-copy '+tag);
+      if(el.textContent!==value) el.textContent=value;
+    }
   }
 
-  function update() {
+  function update(edited=false) {
     const {assisted,solved,done,hits} = state;
     const showing = !!animation;
     const demo = animation?.demo;
@@ -195,17 +206,32 @@ export function mountRover(panel,api) {
       const skipped=f=>board.gems.includes(f.over) && !last.picked.includes(f.over);
       mark=(verdict.result==='skipped'?verdict.frames.find(skipped):last).i;
     }
-    const guide = assisted && !solved && !showing ? hint(board,code,times,inspected) : null;
-    const preview = guide && code && !bad && (!board.broken || state.draft.length)
-      ? execute(board,code,times).frames : [];
-    projection(panel,board,preview);
-    const phase = done?'תרגול נוסף':assisted?'תרגול מודרך':'תכנון עצמאי';
+    const editing = !solved && !showing && !bad;
+    const guide = assisted && editing && !done ? hint(board,code,times,inspected) : null;
+    const preview = live && editing && code ? execute(board,code,times).frames : [];
+    const end = preview.at(-1);
+    projection(panel,board,preview,edited ? projected : null);
+    projected=preview;
+    const toggle=$('[data-rv=preview]');
+    toggle.hidden=!editing;
+    toggle.setAttribute('aria-pressed',String(live));
+    if (board.gems.length) {
+      const meter=$('.rv-meter'), estimate=$('.rv-estimate');
+      meter.setAttribute('aria-label',end?'גבישים בתכנון':'גבישים שנאספו');
+      $('.rv-cargo').hidden=!!end;
+      estimate.hidden=!end;
+      if (end) estimate.innerHTML='צפי '+counter(end.picked.length,board.gems.length);
+    }
+    const spoken = $('.rv-spoken');
+    const position = end ? 'בתכנון, שורה '+(end.y+1)+' עמודה '+(end.x+1)+' משמאל. '+reading(end,board) : '';
+    if(spoken.textContent!==position) spoken.textContent=position;
+    const phase = done?'תרגול נוסף':assisted?'תרגול':'מסלול לכוכב';
     $('.rv-base').dataset.state = solved?'won':showing?'running':bad?'retry':'edit';
     $('.rv-stars').innerHTML='★ '+counter(hits,2);
     $('.rv-stars').setAttribute('aria-label',hits+' מתוך שני פתרונות עצמאיים לכוכב');
     $('.rv-strip').innerHTML = Array.from({length:board.limit},(_,i)=>{
       const cmd=source[i];
-      return cmd ? `<button data-rv="slot${i}" data-index="${i}" data-op="${cmd}" aria-label="פקודה ${i+1}, ${commands[cmd]}${showing||solved?'':', לחצי למחיקה'}" ${showing||solved?'disabled':''} class="${mark===i?'rv-error':''}">${glyph(cmd)}</button>`
+      return cmd ? `<button data-rv="slot${i}" data-index="${i}" data-op="${cmd}" aria-label="פקודה ${i+1}, ${commands[cmd]}${showing||solved?'':', לחצי למחיקה'}" ${showing||solved?'disabled':''} class="${mark===i?'rv-error':end?.blocked && end.i===i?'rv-obstacle':''}">${glyph(cmd)}</button>`
         : `<span aria-hidden="true">${i+1}</span>`;
     }).join('');
     if (board.repeat) {
@@ -221,11 +247,11 @@ export function mountRover(panel,api) {
     const action = $('.rv-actions');
     if (solved) {
       radio();
-      const stageWon=state.awarded?'הכוכב שלך!':done?'הגעת לתחנה!':assisted?'התרגול הצליח!':'פתרת בעצמך!';
+      const stageWon=state.awarded?'הכוכב שלך!':'הגעת לתחנה!';
       action.innerHTML=done
         ? advance(true)+`<button data-rv="next" class="rv-practice" aria-label="עוד תרגול במסלול חדש בשלב ${level}">עוד תרגול בשלב ${level}</button>`
-        : `<button data-rv="next" class="rv-go">${assisted?'עכשיו לבד':'למסלול הבא'}</button>`;
-      $('.rv-status').textContent=done?'הכוכב שמור. אפשר לנסות מסלול חדש.':'שני מסלולים שונים בלי עזרה מזכים בכוכב';
+        : `<button data-rv="next" class="rv-go">למסלול הבא ${icon('left')}</button>`;
+      $('.rv-status').textContent=done?'הכוכב שמור. אפשר לנסות מסלול חדש.':hits?'עוד מסלול אחד לכוכב!':'התרגול הושלם. שני מסלולים לכוכב.';
       const reason = verdict?.result==='ok' ? outcome(board,verdict) :
         'השלמת את המסלול הזה. אפשר לתכנן מסלול חדש.';
       if (state.awarded && restored()) {
@@ -236,17 +262,21 @@ export function mountRover(panel,api) {
       controls();
     } else {
       if (bad) setCopy(phase,verdict.result==='blocked'?'הדרך חסומה':'כמעט שם',outcome(board,verdict));
-      else if (preview.length && board.code.startsWith(code) && level<=12) {
-        const goal = board.gems.length?'אספי את הגבישים וסיימי בתחנה.':'הגיעי לטבעת הזהב.';
-        setCopy(phase,board.title,'המשולש הכחול מראה היכן תסתיים התוכנית. '+goal);
-      } else setCopy(phase,board.title,instruction(board));
-      if (guide) $('.rv-status').textContent=guide[1];
+      else setCopy(phase,board.title,instruction(board,live));
+      if (end?.blocked && guide?.[0]!=='run') {
+        const lap = board.repeat?' בחזרה '+end.lap:'';
+        $('.rv-status').textContent='הדרך חסומה בפקודה '+(end.i+1)+lap;
+      } else if (guide) $('.rv-status').textContent=guide[1];
+      else if (end) {
+        const lap=board.repeat?' · חזרה '+end.lap:'';
+        $('.rv-status').textContent='בתכנון'+lap+' · פונה '+directions[end.d];
+      }
       action.innerHTML=`<button class="rv-go" data-rv="run" ${!code?'disabled':''}>▶ הפעלה</button>
         <button data-rv="demo" aria-label="${done?'הדגמה':'הדגמה, מעבירה את המסלול לתרגול בלי כוכב'}">${assisted||done?'הדגמה':'הדגמה לתרגול'}</button>
         ${done?advance(false):''}`;
     }
     $('.rv-point')?.classList.remove('rv-point');
-    if (guide) $('[data-rv="'+guide[0]+'"]')?.classList.add('rv-point');
+    if (guide && (!end?.blocked || guide[0]==='run')) $('[data-rv="'+guide[0]+'"]')?.classList.add('rv-point');
   }
 
   function edit(sequence,count,focus) {
@@ -261,7 +291,7 @@ export function mountRover(panel,api) {
     times=count;
     verdict=null;
     drawStep(panel,board,[],-1);
-    update();
+    update(true);
     if (focus) ($('[data-rv="'+focus+'"]') || $('[data-rv=F]')).focus({preventScroll:true});
   }
 
@@ -421,6 +451,12 @@ export function mountRover(panel,api) {
         init();
         $('[data-rv=F]').focus({preventScroll:true});
       }
+      return;
+    }
+    if (action==='preview') {
+      live=!live;
+      try {sessionStorage.setItem(previewKey,live?'on':'off');} catch {}
+      update();
       return;
     }
     if ((action==='run' && code) || action==='demo') run(action==='demo');

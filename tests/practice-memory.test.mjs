@@ -137,7 +137,7 @@ test('two offline copies of one question answered on different days are still on
   assert.deepEqual(practiceOverview(ids).byId[first],{wins:4,days:2,level:3,due:false,next:'2026-03-30'});
 });
 
-test('guided misses and independent hints call for fresh support, never independent credit',async t => {
+test('a miss gets fresh support, a successful hint gets a solo turn and never earns credit',async t => {
   device(t);
   let run = await startPractice(ids,first);
   run = await play(run);
@@ -153,18 +153,16 @@ test('guided misses and independent hints call for fresh support, never independ
   assert.equal(run.results[3].hint,true,'an old copy cannot cancel a hint');
   assert.deepEqual(practiceOverview(ids).byId[first],{wins:0,days:0,level:0,due:true,next:'2026-03-26'});
   const review = await startPractice(ids);
-  assert.deepEqual(review.items.map(i => i.skill),[first,first,second,second]);
-  assert.deepEqual(review.items.map(i => i.mode),['guided','solo','demo','guided']);
+  assert.deepEqual(review.items.map(i => i.skill),[first,second,second,second]);
+  assert.deepEqual(review.items.map(i => i.mode),['solo','demo','guided','solo']);
   assert.ok(!run.items.map(code).includes(code(current(review))));
   const completed = await finish(review);
   assert.equal(practiceOverview(ids).byId[first].wins,1);
-  assert.equal(practiceOverview(ids).byId[second].wins,0);
-  assert.equal(practiceOverview(ids).due,1);
+  assert.equal(practiceOverview(ids).byId[second].wins,1);
+  assert.equal(practiceOverview(ids).due,0);
   const check = await startPractice(ids);
-  assert.equal(current(check).skill,second);
-  assert.equal(current(check).mode,'solo');
-  assert.equal(check.items[1].skill,third);
-  assert.equal(check.items[1].mode,'demo');
+  assert.equal(current(check).skill,third);
+  assert.deepEqual(check.items.slice(0,3).map(i=>i.mode),['demo','guided','solo']);
   assert.deepEqual(await next(completed),check,'a stale summary cannot close a newer run');
 });
 
@@ -313,4 +311,42 @@ test('a pending workshop answer survives a reload, honours account switches and 
     if (previous) Object.defineProperty(navigator,'locks',previous);
     else delete navigator.locks;
   }
+});
+
+test('a requested clue is not followed by another forced clue, even after reload',async t => {
+  device(t);
+  let run = await play(await play(await startPractice(ids,first)));
+  const hinted = current(run);
+  run = await practiceAction(run,'hint');
+  assert.equal(practiceOverview(ids).draft.hint,true);
+  run = await answer(run);
+  assert.equal(run.results.at(-1).hint,true);
+  assert.equal(practiceOverview(ids).byId[first].wins,0);
+  run = await next(practiceOverview(ids).draft);
+  assert.equal(current(run).mode,'solo');
+  assert.equal(run.hint,false);
+  assert.notEqual(current(run).context,hinted.context);
+  assert.notEqual(current(run).variant,hinted.variant);
+  run = await answer(run);
+  assert.equal(practiceOverview(ids).byId[first].wins,1);
+  const again = await startPractice(ids,first,run);
+  assert.notEqual(again.id,run.id);
+  assert.equal(current(again).mode,'solo');
+  assert.deepEqual(await startPractice(ids,first,run),again,'stale continue cannot replace a new exercise');
+});
+
+test('continuing from a mixed final clue keeps the topic first without repeating its answer',async t => {
+  device(t);
+  let run=await startPractice(ids);
+  while (run.index<3) run=await play(run);
+  const last=current(run);
+  run=await answer(await practiceAction(run,'hint'));
+  const again=await startPractice(ids,null,run);
+  assert.equal(again.focus,null);
+  assert.equal(current(again).skill,last.skill);
+  assert.equal(current(again).mode,'solo');
+  assert.equal(again.hint,false);
+  assert.notEqual(code(current(again)),code(last));
+  assert.deepEqual(again.items.slice(1).map(i=>i.mode),['demo','guided','solo']);
+  assert.equal(practiceOverview(ids).byId[first].wins,1);
 });

@@ -58,6 +58,8 @@ import { homeFeatureVoiceLines } from '../home-worlds.js';
 import { bodyLines } from '../body-prompts.js';
 import { cityPhrases } from '../vocabulary-city.js';
 import { vocabularyRecordings } from '../vocabulary-narration.js';
+import { fiveQuestionVoiceLines } from '../five-question-voices.js';
+import { targetVoices } from '../science-target-voice.js';
 
 const sandbox = {window:{}};
 runInNewContext(await readFile(new URL('../voice-lines.js', import.meta.url), 'utf8'), sandbox);
@@ -70,6 +72,13 @@ function assertRecording({ id, text, speaker }) {
   assert.equal(clip.text, text, id);
   assert.equal(clip.speaker, speaker, id);
 }
+
+test('changing questions have matching recorded guidance and delivery feedback', () => {
+  for (const cue of fiveQuestionVoiceLines) assertRecording(cue);
+  for (const [id, cue] of Object.entries(targetVoices)) assertRecording({id, ...cue});
+  assertRecording({id:'express-retry', speaker:'pip', text:'המשלוח חזר. הקשיבי שוב להודעה ונסי אפשרות אחרת.'});
+  assertRecording({id:'express-delivered', speaker:'pip', text:'כל המשלוחים הגיעו! אפשר לצאת לעוד סיבוב.'});
+});
 
 test('the atlas, its layers, organ questions, quiz choices and feedback match Nitza’s recordings',()=>{
   for (const [id,text] of Object.entries(bodyLines)) assertRecording({id,text,speaker:'nitza'});

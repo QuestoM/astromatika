@@ -200,7 +200,8 @@ export function mountTarget(root, api, area, scene) {
   function speak(auto = true) {
     if (round.variant && hit) {
       const text = 'בול גם בתרגול! ' + round.why + ' אפשר להמשיך או לנסות עוד תרגול.';
-      api.setNarration?.({id:'target-'+area+'-practice-'+id, text:speech(text), speaker:physics?'nitza':'lyra', exactOnly:true, auto});
+      const recordingId = 'target-'+area+'-practice';
+      api.setNarration?.({id:recordingId+'-'+id, recordingId, ...targetVoices[recordingId], deviceText:speech(text), exactOnly:true, auto});
       return;
     }
     const special = round.stage === 0 && targetVoices['target-' + area + '-' + id];

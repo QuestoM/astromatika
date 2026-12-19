@@ -1,17 +1,27 @@
 import assert from 'node:assert/strict';
-import { missionAt } from '../rover-model.js';
+import { execute, missionAt } from '../rover-model.js';
 
 // Use a fresh signed-in profile for each pass. Animations run in real time.
 export async function checkRover(page, base) {
   const button = key => page.locator('[data-rv="'+key+'"]');
   const tap = key => button(key).tap();
   const wait = state => page.locator('.rv-base[data-state="'+state+'"]').waitFor({timeout:12000});
+  const ghost = page.locator('.rv-projection');
+  async function planned(board,code,times=1) {
+    const end=execute(board,code,times).frames.at(-1);
+    assert.equal(await ghost.getAttribute('opacity'),'1');
+    assert.equal(await ghost.getAttribute('transform'),`translate(${80*end.x+40} ${74*end.y+37}) rotate(${end.d*90})`);
+    assert.equal(await page.locator('.rv-picked').count(),0);
+  }
   const solve = async (level,seed) => {
-    const {code,times} = missionAt(level,seed);
+    const board=missionAt(level,seed);
+    const {code,times} = board;
     for(const cmd of code) await tap(cmd);
     for(let i=1; i<times; i++) await tap('loop');
+    await planned(board,code,times);
     await tap('run');
     await wait('won');
+    assert.equal(await ghost.getAttribute('opacity'),'0');
   };
   const progress = async hits => assert.match(await page.locator('.rv-stars').innerText(),new RegExp(hits+' / 2'));
   await page.goto(base+'#rover');
@@ -34,7 +44,20 @@ export async function checkRover(page, base) {
   await tap('run');
   await wait('won');
   await progress(0); // Repairing an incomplete program is practice.
+  assert.match(await button('next').innerText(),/למסלול הבא/);
   await tap('next');
+  // Previewing a self-authored program is still independent work.
+  await tap('F');
+  await planned(missionAt(1,3),'F');
+  const saved = () => page.evaluate(()=>AstroAccounts.load('astromatika.rover.v1').slots[1]);
+  const draft=await saved();
+  assert.equal(draft.assisted,false);
+  await tap('preview');
+  assert.equal(await ghost.getAttribute('opacity'),'0');
+  await tap('preview');
+  assert.deepEqual(await saved(),draft);
+  await tap('slot0');
+  assert.equal(await ghost.getAttribute('opacity'),'0');
   await solve(1,3);
   await progress(1);
   await page.reload();
@@ -97,6 +120,7 @@ export async function checkRover(page, base) {
   await page.locator('.rv-level-list a[href="#rover/13"]').tap();
   await wait('edit');
   await tap('J');
+  assert.equal(await page.locator('.rv-obstruction').getAttribute('opacity'),'1');
   await tap('run');
   await wait('retry');
   assert.match(await page.locator('.rv-copy p').innerText(),/לנחיתה/);

@@ -133,6 +133,43 @@ export async function checkVoice(browser, base) {
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
   await checkMissingMP3(browser, base);
+  await checkDeviceReader(browser, base);
+}
+
+// Even when the OS offers a Hebrew voice, an automatic explanation is a real
+// recording. A separate, reachable action can read the exact changing values.
+export async function checkDeviceReader(browser, base) {
+  const page = await newSignedInPage(browser, base, {viewport:{width:320,height:480},hasTouch:true});
+  try {
+    await page.addInitScript(() => {
+      window.said = [];
+      Object.defineProperty(window, 'speechSynthesis', {configurable:true,value:{
+        getVoices:()=>[{lang:'he-IL',localService:true}],
+        speak:utterance=>window.said.push(utterance.text), cancel(){}
+      }});
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text=text; } };
+    });
+    await page.goto(base+'#area/thinking');
+    await page.locator('academy-header .av-play img[data-speaker=kepler]').waitFor();
+    await page.mouse.click(1,1);
+    const guide = await page.evaluate(() => new URL(AstroVoiceLines['five-phase-equation'].src,location.href).href);
+    const request = page.waitForResponse(r=>r.url()===guide && r.ok());
+    await page.evaluate(()=>AstroVoice.setNarration({id:'dynamic',speaker:'kepler',
+      guideId:'five-phase-equation',text:'המספר שבחרת הוא תשע.'}));
+    await request;
+    const controls = page.locator('academy-header academy-voice');
+    const device = controls.getByRole('button',{name:'הקראה בקול המכשיר'});
+    assert.equal(await device.count(),0);
+    assert.deepEqual(await page.evaluate(()=>window.said),[]);
+    const play=controls.locator('.av-play');
+    await play.tap();
+    await play.tap();
+    await device.tap();
+    assert.deepEqual(await page.evaluate(()=>window.said),['המספר שבחרת הוא תשע.']);
+    assert.equal(await device.count(),0);
+    await controls.locator('.av-mute').tap();
+    assert.equal(await page.evaluate(()=>AstroVoice.active),false);
+  } finally { await page.close(); }
 }
 
 async function checkMissingMP3(browser, base) {

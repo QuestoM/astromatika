@@ -22,6 +22,7 @@ function setup(mp3='probably') {
     SpeechSynthesisUtterance:class{constructor(text){this.text=text;}},
     AstroVoiceLines:{
       story:{src:'story.mp3',text:'רוח חזקה'},
+      'area-physics':{src:'welcome.mp3',text:'ברוכה הבאה'},
       pick:{src:'options.mp3',text:'בחרי איך להמשיך',marks:[2,5]},
       'city-pip-wave':{src:'word.mp3',text:'wave'}
     },
@@ -90,6 +91,8 @@ test('device speech separates the task, ordinals and choices and forgets them on
   const {voice,calls,cursor,advance,timers}=setup();
   voice.setNarration({id:'q',speaker:'pip',text:spokenChoices(['rain','sun'],'בחרי את המילה')});
   voice.play();
+  assert.equal(calls.length,0);
+  voice.playDevice();
   assert.equal(calls[0].text,'בחרי את המילה.');
   calls[0].onend(); advance(430);
   assert.equal(calls[1].text,'אפשרות ראשונה.');
@@ -106,35 +109,99 @@ test('device speech separates the task, ordinals and choices and forgets them on
   assert.equal(voice.active,false);
 });
 
-test('MP3 guidance is manual only and preserves device narration, options and custom performances',()=>{
+test('follow and asides stay recorded even after an error, on a device with voices',async()=>{
+  const {voice,audio,calls,advance}=setup();
+  for(const fail of ['none','story','continuation']) {
+    voice.setNarration({id:'comic-nitza-'+fail,recordingId:'story',afterId:'pick',spokenAfter:'עוד משפט'});
+    advance(125);
+    assert.equal(audio.src,'story.mp3');
+    if(fail==='story') audio.onerror();
+    else {
+      audio.onended();
+      assert.equal(audio.src,'options.mp3');
+      if(fail==='continuation')audio.onerror();
+      else audio.onended();
+    }
+    assert.equal(voice.active,false);
+    assert.equal(voice.notice,'');
+    voice.playDevice();
+    assert.equal(calls.length,0);
+  }
+  voice.tryAside({id:'story'});
+  audio.onerror();
+  assert.equal(voice.notice,'');
+  assert.equal(await voice.playEnglish('wave','עוד משפט',{automatic:true}),false);
+  assert.equal(calls.length,0);
+});
+
+test('a relevant guide plays once between dynamic turns while exact recordings always play',()=>{
+  const {voice,audio,calls,advance}=setup();
+  function turn(id,options) {
+    voice.setNarration({id,text:'כמה זה?',guideId:'story',...options});
+    advance(125);
+    assert.equal(voice.notice,'');
+    assert.deepEqual(calls,[]);
+  }
+  turn('generated-1');
+  assert.equal(audio.src,'story.mp3');
+  audio.onended();
+  turn('feedback',{recordingId:'pick'});
+  assert.equal(audio.src,'options.mp3');
+  audio.onended();
+  turn('generated-2');
+  assert.equal(voice.active,false);
+  voice.play();
+  assert.equal(audio.src,'story.mp3','manual replay still works');
+  assert.equal(calls.length,0);
+  voice.playDevice();
+  assert.equal(audio.paused,true);
+  assert.equal(calls[0].text,'כמה זה?');
+  calls.length=0;
+  turn('no-guide',{guideId:'area-physics'});
+  assert.equal(voice.active,false);
+  turn('exact-1',{exactOnly:true,recordingId:'story',deviceText:'התרגיל המלא'});
+  assert.equal(audio.src,'story.mp3');
+  audio.onended();
+  turn('exact-2',{exactOnly:true,recordingId:'story',deviceText:'התרגיל הבא'});
+  assert.equal(voice.active,true);
+  audio.onended();
+  voice.play();
+  voice.playDevice();
+  assert.equal(calls[0].text,'התרגיל הבא');
+});
+
+test('manual device reading is never implicit and respects mute and screen changes',()=>{
   const {voice,audio,calls,advance,mute}=setup('');
   voice.setNarration({id:'comic-nitza-1',speaker:'nitza',recordingId:'story',afterId:'pick'});
+  advance(125);
+  assert.equal(voice.notice,'');
   voice.play();
   assert.match(voice.notice,/Chrome/);
   assert.equal(audio.src,undefined);
-  assert.equal(calls[0].text,'רוח חזקה');
-  calls[0].onend();advance(350);
-  assert.equal(calls[1].text,'בחרי איך להמשיך');
-  calls[1].onend();
-  voice.play(false,undefined,true);
-  assert.equal(voice.notice,'');
-  assert.equal(calls.length,3);
+  assert.equal(calls.length,0);
+  voice.setNarration({id:'other',text:'תוכן אחר'});
+  voice.playDevice();
+  assert.equal(calls.length,0);
   voice.play(false,{id:'custom',perform(player){assert.equal(player,audio);return ()=>{};}});
   assert.equal(voice.active,true);
   assert.equal(voice.notice,'');
-  mute();
   voice.play();
+  mute();
+  voice.playDevice();
+  assert.equal(calls.length,0);
   assert.equal(voice.notice,'');
   assert.equal(voice.active,false);
 });
 
-test('a failed request on a browser with possible MP3 support tries device speech without upgrade advice',()=>{
-  const {voice,audio,calls}=setup('maybe');
-  voice.setNarration({id:'story'});
+test('an exact-only dynamic prompt must not be replaced by a fallback recording',()=>{
+  const {voice,audio,advance,calls}=setup();
+  voice.setNarration({id:'dynamic',guideId:'story',exactOnly:true,text:'המספר החדש'});
+  advance(125);
   voice.play();
-  audio.onerror();
-  assert.equal(calls.length,1);
-  assert.equal(voice.notice,'');
+  assert.equal(audio.src,undefined);
+  assert.equal(calls.length,0);
+  voice.playDevice();
+  assert.equal(calls[0].text,'המספר החדש');
 });
 
 test('a comic continuation follows actual playback time and clears on mute',()=>{
@@ -154,7 +221,7 @@ test('a comic continuation follows actual playback time and clears on mute',()=>
   assert.equal(audio.ontimeupdate,null);
 });
 
-test('a public word or an explicit city replay can be followed by numbered meanings',async()=>{
+test('the learner may request numbered meanings separately after an English word or city recording',async()=>{
   for(const word of [true,false]) {
     const {voice,audio,cursor,calls,advance,timers}=setup();
     const spokenAfter=spokenChoices(['גל','אי'],'בחרי את הפירוש');
@@ -165,11 +232,13 @@ test('a public word or an explicit city replay can be followed by numbered meani
       assert.equal(calls.at(-1).lang,'en-US');
       calls.at(-1).onend();
     } else {
-      voice.play(false,{id,speaker:'pip',spokenAfter});
+      voice.play();
       assert.equal(audio.src,'word.mp3');
       audio.onended();
     }
-    advance(350);assert.equal(calls.at(-1).text,'בחרי את הפירוש.');
+    assert.equal(calls.length,word?1:0);
+    voice.playDevice();
+    assert.equal(calls.at(-1).text,'בחרי את הפירוש.');
     calls.at(-1).onend();advance(430);
     assert.deepEqual(cursor.at(-1),[0,2,id]);
     calls.at(-1).onend();
@@ -179,23 +248,20 @@ test('a public word or an explicit city replay can be followed by numbered meani
   }
 });
 
-test('if either half of a comic fails, the decision is read once without replaying the story',()=>{
+test('manual replay after a failed recording offers just the unread part and distinguishes a network error',()=>{
   for(const storyFailed of [false,true]) {
     const {voice,audio,calls,advance}=setup();
     voice.setNarration({id:'comic-nitza-1',speaker:'nitza',recordingId:'story',afterId:'pick'});
     voice.play();
-    if(storyFailed) {
-      audio.onerror();
-      assert.equal(calls[0].text,'רוח חזקה');
-      calls[0].onend();
-    } else {
-      audio.onended();
-      audio.onerror();
-    }
-    advance(350);
-    assert.equal(calls.at(-1).text,'בחרי איך להמשיך');
-    assert.equal(calls.length,storyFailed?2:1);
-    calls.at(-1).onend();
+    if(!storyFailed) audio.onended();
+    audio.onerror();
+    assert.match(voice.notice,/נטענה/);
+    assert.doesNotMatch(voice.notice,/Chrome/);
+    assert.equal(calls.length,0);
+    voice.playDevice();
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].text,storyFailed?'רוח חזקה בחרי איך להמשיך':'בחרי איך להמשיך');
+    calls[0].onend();
     assert.equal(voice.active,false);
   }
 });

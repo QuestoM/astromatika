@@ -182,10 +182,11 @@ export async function checkPracticeRoom(browser, base, device = {}, landscape) {
     assert.notEqual(retry.question, solo.question);
     if (landscape) await rotate(portrait);
     await answer(retry);
+    assert.ok(await at('[data-pr=again]').isVisible(), 'last solution can flow directly to more practice');
     await act('next');
     await at('.pr-end ol').waitFor();
     await fits(page, 'first summary');
-    assert.deepEqual(await at('.pr-end li span').allInnerTexts(), ['דוגמה','עם עזרה','לחזרה','עם עזרה']);
+    assert.deepEqual(await at('.pr-end li span').allInnerTexts(), ['דוגמה','עם רמז','לחזרה','עם רמז']);
     assert.equal(await stars(), initialStars);
 
     await act('again');
@@ -201,7 +202,7 @@ export async function checkPracticeRoom(browser, base, device = {}, landscape) {
     await tap('.pr-answer [data-pr=return]');
     await answer(assisted);
     assert.deepEqual((await saved()).run.results[0], {answer:assisted.answer,correct:true,hint:true});
-    for (const mode of ['guided','solo','solo']) {
+    for (const mode of ['solo','solo','solo']) {
       await act('next');
       const q = await problem(mode);
       assert.notEqual(q.question, assisted.question);
@@ -210,7 +211,7 @@ export async function checkPracticeRoom(browser, base, device = {}, landscape) {
     await act('next');
     await at('.pr-end ol').waitFor();
     const receipt = await at('.pr-end li span').allInnerTexts();
-    assert.deepEqual(receipt, ['עם עזרה','עם עזרה','פתרת לבד','פתרת לבד']);
+    assert.deepEqual(receipt, ['עם רמז','נפתרה','נפתרה','נפתרה']);
     const summary = await saved();
     if (landscape) await rotate(landscape);
     await resumeAfterReload();
@@ -222,7 +223,7 @@ export async function checkPracticeRoom(browser, base, device = {}, landscape) {
     assert.equal(await at('[data-pr=resume]').count(), 0, 'closing the summary finishes this run');
     const completed = await saved();
     assert.equal(completed.run.closed, true);
-    assert.equal(completed.skills['n-part'].wins.length, 2, 'only unassisted answers count');
+    assert.equal(completed.skills['n-part'].wins.length, 3, 'only unassisted answers count');
     assert.equal(await stars(), initialStars, 'one day of practice cannot earn spaced mastery');
     await act('mix');
     await at('.pr-task').waitFor();

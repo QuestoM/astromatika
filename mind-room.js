@@ -130,8 +130,8 @@ export function mountMind(panel, api) {
     const alt=shown && puzzle.solutionAlt || puzzle.alt;
     const complete=hits===2 && solved;
     const wrong=mistake>=0;
-    const phase=demo?'דוגמה פתורה':solved?(complete?'השלמת את השלב!':assisted?'הצלחת בתרגול!':'פתרת בעצמך!'):
-      wrong?'ננסה בדרך אחרת':assisted?'מנסות יחד':'עכשיו לבד';
+    const phase=demo?'דוגמה פתורה':solved?(complete?'השלמת את השלב!':'פיצחת את החידה!'):
+      wrong?'מה אפשר לשנות?':assisted?'רמז קטן':'החידה שלך';
     const note=shown?why:wrong ? options[mistake].retry || hint : assisted?hint:'בחרי את התמונה המתאימה.';
     const guidance = reveal ? game.intro : note;
     const tip = wrong?'עוד לא. ':'';
@@ -145,7 +145,7 @@ export function mountMind(panel, api) {
         aria-label="אפשרות ${i+1}, ${safe(label)}${correct?', התשובה הנכונה':bad?', נסי שוב':''}"><b>${tag}</b><span aria-hidden="true">${art}</span></button>`;
     }).join('');
     const go=complete ? `<a class="mc-go" href="${level===mindLevels?mapRoute(game):route(game,level+1)}">${level===mindLevels?'בחזרה למפה':'לשלב הבא'} ${icon('left')}</a>` :
-      shown ? `<button class="mc-go" data-step="${demo?'demo':'next'}">${demo?'ננסה יחד':assisted?'עכשיו לבד':'לחידה חדשה'} ${icon('left')}</button>` :
+      shown ? `<button class="mc-go" data-step="${demo?'demo':'next'}">${demo?'לחידה הראשונה':'לחידה הבאה'} ${icon('left')}</button>` :
       !assisted?'<button class="mc-tip" data-step="hint">רמז קטן</button>':'';
     panel.innerHTML=`<div class="mc-shell mc-play">
       <header><a class="mc-back" href="${mapRoute(game)}" aria-label="מפת המועדון">${icon('right')}<span>למפה</span></a>
@@ -188,7 +188,9 @@ export function mountMind(panel, api) {
     else {
       const narration = [tip,shown?phase:ask,shown?'':alt,shown||assisted?guidance:'',shown?'':spokenChoices(options.map((x,i)=>tried.has(i)?'את זו כבר בדקנו':x.label),'בחרי את הציור המתאים')].filter(Boolean).join(' ');
       if(demo) api.setNarration({id:prompt,speaker:'kepler',text:game.intro,spokenAfter:ask+' '+why,auto:true});
-      else narrate('mind-round-'+game.id+'-'+level+'-'+seed+'-'+prompt+'-'+mistake,narration,prompt);
+      else api.setNarration({id:'mind-round-'+game.id+'-'+level+'-'+seed+'-'+prompt+'-'+mistake,
+        speaker:'kepler', guideId:prompt, recordingId:complete?prompt:undefined,
+        text:narration, deviceText:narration, auto:true});
     }
   }
   async function act(e){

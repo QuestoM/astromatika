@@ -5,9 +5,9 @@ import { basename, dirname, join, resolve } from 'node:path';
 // while a new recording is waiting for the Pages deployment to finish.
 const pages = 'https://questom.github.io/astromatika/';
 const academy = 'https://agreeable-stone-0f5f9ac0f.8.azurestaticapps.net/';
-// Keep new long-form tours with the application. The older guide library
+// Keep body tours and maths question prompts with the application. The older guide library
 // stays on Pages, which is close to its published site size limit.
-export const academyGuide = name => /^body-tour-[a-z0-9-]+\.[a-f0-9]{16}\.mp3$/.test(name);
+export const academyGuide = name => /^(?:body-tour|five-ask)-[a-z0-9-]+\.[a-f0-9]{16}\.mp3$/.test(name);
 const source = 'https://raw.githubusercontent.com/QuestoM/astromatika/';
 const localGuide = /"src"\s*:\s*"\.\/(assets\/(?:guides\/[a-z0-9-]+\.[a-f0-9]{16}|voices\/[a-zA-Z0-9_.-]+)\.mp3)"/g;
 
