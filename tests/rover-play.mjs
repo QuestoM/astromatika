@@ -43,6 +43,27 @@ export async function checkRover(page, base) {
   await tap('next');
   await solve(1,4);
   await progress(2);
+  const slot = () => page.evaluate(()=>AstroAccounts.load('astromatika.rover.v1').slots[1]);
+  const proofs = (await slot()).proofs;
+  for(const seed of [5,6]) {
+    assert.match(await button('next').innerText(),/עוד תרגול בשלב 1/);
+    const before = await page.locator('.rv-field svg').getAttribute('aria-label');
+    await tap('next');
+    await wait('edit');
+    assert.notEqual(await page.locator('.rv-field svg').getAttribute('aria-label'),before);
+    assert.equal((await slot()).seed,seed);
+    assert.ok(await page.locator('.rv-exit[href="#rover/2"]').isVisible());
+    if(seed===5) {
+      await page.reload();
+      await wait('edit');
+      assert.equal(await page.locator('.rv-base').getAttribute('data-level'),'1');
+    }
+    await solve(1,seed);
+    await progress(2);
+    assert.deepEqual((await slot()).proofs,proofs);
+    assert.match(await page.locator('.rv-status').innerText(),/הכוכב שמור/);
+    assert.doesNotMatch(await page.locator('.rv-copy h2').innerText(),/הכוכב שלך/);
+  }
   await page.locator('.rv-go[href="#rover/2"]').tap();
   await wait('edit');
   await tap('levels');

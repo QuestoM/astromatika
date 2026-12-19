@@ -91,6 +91,8 @@
 .rv .rv-actions>*{font-size:clamp(17px,min(1.75cqw,4cqh),25px);min-height:clamp(42px,8cqh,64px)}
 .rv .rv-go{background:linear-gradient(155deg,#ffe599,#ffbf59);box-shadow:0 4px #c77635;color:var(--ink);flex:1}
 .rv .rv-go:disabled{opacity:.68}
+.rv .rv-practice {background:#1a435b;border-color:#96e9e2;color:#e1fff9}
+.rv .rv-exit {border-color:#ffd780;color:#ffe699}
 .rv .rv-point{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 20px #ffc24688}
 .rv .rv-current{background:var(--gold);box-shadow:0 0 16px #ffcc64;transform:translateY(-3px)}
 .rv .rv-error{background:#ffab88;box-shadow:0 3px #c44727}
@@ -259,6 +261,10 @@
   .rv-base .rv-pad:has([data-op=J]) button svg,
   .rv-base .rv-pad:has([data-op=G]) button svg {width:14px}
   .rv-station.rv-on b{display:none}
+}
+@container rover (max-width: 385px) or ((max-width:620px) and (aspect-ratio > 1/1)) {
+  .rv .rv-actions:has(.rv-practice,.rv-exit)>*{padding-inline:.35em;font-size:14px}
+  .rv .rv-actions:has(.rv-practice,.rv-exit) .s-icon{display:none}
 }
 @container rover (max-aspect-ratio: 4/5) and (min-height:540px) {
   .rv-levels .rv-chart {

@@ -12,6 +12,14 @@ export async function checkScienceTargets(browser, base, device = {}) {
   page.setDefaultTimeout(30000);
   const go = page.locator('.tg-go');
   const game = page.locator('.tg-game');
+  const practice = game.locator('.tg-practice');
+  const layout = async () => {
+    const clipped = await game.evaluate(el=>[...el.querySelectorAll('.tg-actions button:not([hidden])')].some(button=>{
+      const rect=button.getBoundingClientRect(), deck=el.querySelector('.tg-deck').getBoundingClientRect();
+      return rect.x<deck.x || rect.right>deck.right || rect.bottom>deck.bottom || button.scrollWidth>button.clientWidth+1;
+    }));
+    assert.equal(clipped,false);
+  };
   const attempt = () => page.evaluate(() => window.AstroAccounts.load('astromatika.physics.v1').scenes.inertia);
   try {
     await page.goto(new URL('#physics/map/1', base).href);
@@ -41,8 +49,32 @@ export async function checkScienceTargets(browser, base, device = {}) {
         await go.waitFor();
         await page.waitForFunction(()=>!document.querySelector('.tg-go')?.disabled);
         assert.equal((await attempt()).target.best,1);
+        await layout();
+        const earned=(await attempt()).target;
+        await practice.click();
+        await page.locator('.tg-game[data-practice=true][data-hit=false]').waitFor();
+        await layout();
+        await go.click();
+        await page.locator('.tg-game[data-miss=true]').waitFor();
+        await game.locator('.tg-help').click();
+        await go.click();
+        await page.locator('.tg-game[data-practice=true][data-hit=true]').waitFor();
+        assert.deepEqual((await attempt()).target,earned);
+        assert.equal(await game.locator('.tg-lights .lit').count(),1);
+        await practice.click();
+        await dial.waitFor();
+        await page.reload();
+        await page.locator('.tg-game[data-practice=false][data-hit=true]').waitFor();
+        assert.equal((await attempt()).target.best,1);
       }
-      await go.click();
+      if (n===roundLength-1) {
+        await layout();
+        await practice.click();
+        await dial.waitFor();
+        await layout();
+        assert.equal(await game.locator('.tg-lights .lit').count(),roundLength);
+        await practice.click(); // Exit an unfinished rehearsal into the next cycle.
+      } else await go.click();
     }
     assert.equal((await attempt()).target.hit,false);
     assert.ok(!(await attempt()).mastered);
@@ -58,6 +90,15 @@ export async function checkScienceTargets(browser, base, device = {}) {
     await game.locator('.tg-help').click();
     await go.click();
     await page.locator('.tg-game[data-hit=true]').waitFor();
+    await practice.click();
+    await game.locator('.tg-help').click();
+    await go.click();
+    await page.locator('.tg-game[data-practice=true][data-hit=true]').waitFor();
+    await layout();
+    await go.click();
+    await page.locator('.tg-game[data-practice=false][data-hit=false]').waitFor();
+    const moon=await page.evaluate(()=>window.AstroAccounts.load('astromatika.astronomy.v1').scenes['lunar-phases']);
+    assert.equal(moon.target.best,1);
     assert.deepEqual(errors,[]);
   } finally {
     await page.close();

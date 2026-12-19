@@ -1,4 +1,4 @@
-import { boardFor, circuits, circuitCount, destinations, guide, legFor, near, oxygenTurn, side } from './body-oxygen.js';
+import { boardFor, circuits, circuitCount, destinations, guide, legFor, near, nextPracticeVariant, oxygenTurn, side } from './body-oxygen.js';
 import { oxygenBriefs, oxygenEvents, soloEvents } from './body-oxygen-lines.js';
 import { mergeBody, storeOxygen } from './body-progress.js';
 import { courier, organIcon, wholeHeart } from './body-oxygen-art.js';
@@ -62,7 +62,7 @@ export function launchOxygen(el,{api,speak,chartButton,goTour}){
   const $=s=>el.querySelector(s);
   let snapshot=original||{cleared:0,variant:0,trail:[],help:false};
   let board,trail,mode,event,assisted=false,showClue=false,drag,timer,demoBack,sequence;
-  let replayVariant=0, suspended;
+  let suspended;
   const saved=()=>mergeBody(api.load()).oxygen||snapshot;
   const cancel=()=>{clearTimeout(timer);drag=null;};
   function persist(value){
@@ -120,7 +120,7 @@ export function launchOxygen(el,{api,speak,chartButton,goTour}){
   function frame(){
     // The first, uncluttered board has room to show both halves of the
     // *same* heart. Later boards use this space for game junctions.
-    const key=board.index===0?
+    const key=board.index===0&&board.variant===0?
       `<div class="bo-key">
         ${wholeHeart}
         <strong>לב אחד, שני צדדים</strong><small>כל נקודה בלב מסמנת צד אחר</small>
@@ -182,7 +182,8 @@ export function launchOxygen(el,{api,speak,chartButton,goTour}){
       b.classList.toggle('bo-lit',next===n);
       b.tabIndex=mode==='play'&&near(now,n)?0:-1;
     }
-    $('[data-type]').textContent=mode==='demo'?'':!solo(board)?'ביחד':assisted?'אימון עם רמז':'בעצמך';
+    const repeating=board.index<snapshot.cleared&&mode==='play';
+    $('[data-type]').textContent=mode==='demo'?'':assisted?'אימון עם רמז':repeating?'תרגול נוסף':!solo(board)?'ביחד':'בעצמך';
     $('.bo-fill').textContent=stage<2?'הרבה חמצן':'פחות חמצן';
     $('.bo-fill').classList.toggle('bo-low',stage>1);
     $('.bo-steps').textContent='תחנות בדרך · '+leg+' מתוך 4';
@@ -191,16 +192,17 @@ export function launchOxygen(el,{api,speak,chartButton,goTour}){
   function end(){
     cancel();
     mode='win';
-    const practice=solo(board)&&assisted;
-    replayVariant=practice?(board.variant+1)%4:0;
+    // Hints on a replay cannot revoke a previously earned unlock.
+    const retry=board.index===snapshot.cleared&&solo(board)&&assisted;
     const last=board.index===circuitCount-1;
-    const reward=practice?'practice':!solo(board)?'guided':last?'finish':'win';
+    const reward=retry?'practice':!solo(board)?'guided':last?'finish':'win';
     if(board.index===snapshot.cleared) {
-      persist({cleared:board.index+Number(!practice),variant:replayVariant,trail:[],help:false});
+      persist({cleared:board.index+Number(!retry),variant:retry?(board.variant+1)%4:0,trail:[],help:false});
     }
     const tour=last?'pulse':destinations[board.organ].tour;
     const label={effort:'איך שריר מקבל אנרגיה?',elbow:'איך היד מתכופפת?',memory:'איך נוצר זיכרון?',pulse:'מה קורה לדופק בריצה?'}[tour];
-    $('.bo-actions').innerHTML=`<button class="bo-cta" data-bo="continue">${practice?'לנסות במפה חדשה':last?'למפת המשלוחים':'למשלוח הבא ←'}</button>
+    $('.bo-actions').innerHTML=`<button class="bo-cta" data-bo="continue">${retry?'לנסות במפה חדשה':last?'למפת המשלוחים':'למשלוח הבא ←'}</button>
+      ${retry?'':'<button data-bo="practice">עוד תרגול במפה חדשה</button>'}
       <button data-visit="${tour}">${label}</button>`;
     trace();
     announce(reward);
@@ -255,7 +257,8 @@ export function launchOxygen(el,{api,speak,chartButton,goTour}){
     if(d.level!==undefined)return mode==='chart'&&begin(Number(d.level));
     if(d.site!==undefined){if(e.detail===0||!suppressClick)move(Number(d.site));return;}
     switch(d.bo){
-      case 'continue': return event==='practice'?begin(board.index,replayVariant):board.index===circuitCount-1?chart():begin(board.index+1);
+      case 'practice':return begin(board.index,nextPracticeVariant(board));
+      case 'continue': return event==='practice'?begin(board.index):board.index===circuitCount-1?chart():begin(board.index+1);
       case 'reset':return reset(firstStep(board));
       case 'undo':return reset(trail.slice(0,-1));
       case 'clue':return clue();

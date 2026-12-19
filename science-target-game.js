@@ -1,6 +1,6 @@
 import { initialScience, controlLabel } from './science-engine.js';
 import { physicsAccess } from './physics-progression.js';
-import { targetRound, roundLength } from './science-targets.js';
+import { targetRound, practiceRound, roundLength } from './science-targets.js';
 import { targetVoices } from './science-target-voice.js';
 import { markUnitText, writeUnitReading, unitReadingParts } from './science-unit-readings.js';
 import { scienceUnits } from './science-units.js';
@@ -114,12 +114,14 @@ export function mountTarget(root, api, area, scene) {
         <div class="tg-pad"><p class="tg-fixed"></p><div class="tg-dials"></div></div>
         <div class="tg-actions">
           <button type="button" class="tg-go"></button>
+          <button type="button" class="tg-practice" hidden></button>
           <button type="button" class="tg-help">הדגמה</button>
         </div>
       </section>
     </div>
   </section>`;
   const shell = $('.tg-game'), canvas = $('canvas'), go = $('.tg-go'), help = $('.tg-help');
+  const practice = $('.tg-practice');
   const ctx = canvas.getContext('2d');
   const glossary = mountConceptHelp(root, {
     entries, fallbackFocus: () => go,
@@ -135,6 +137,9 @@ export function mountTarget(root, api, area, scene) {
     const other = state.scenes[id] || {};
     // A concurrent attempt on another device may be ahead of this one.
     if (newer(other.target)) return restore(other.target);
+    // The saved checkpoint stays on the completed flag. Reload, leaving the
+    // game and a remote save can never turn practice into an earned flag.
+    if (round.variant) return;
     const run = other.run && ['tune','predict'].includes(other.run.phase) ?
       {...other.run, helped:true} : other.run;
     updated = Math.max(Date.now(), updated + 1);
@@ -164,6 +169,7 @@ export function mountTarget(root, api, area, scene) {
   function restore(record = {}) {
     cancelAnimationFrame(frame);
     running = false;
+    delete shell.dataset.ghost;
     best = count(record.best);
     updated = count(record.updated);
     fromMission = !!record.fromMission;
@@ -192,6 +198,11 @@ export function mountTarget(root, api, area, scene) {
     return String(n) + (round.unit ? ' ' + round.unit : '');
   }
   function speak(auto = true) {
+    if (round.variant && hit) {
+      const text = 'בול גם בתרגול! ' + round.why + ' אפשר להמשיך או לנסות עוד תרגול.';
+      api.setNarration?.({id:'target-'+area+'-practice-'+id, text:speech(text), speaker:physics?'nitza':'lyra', exactOnly:true, auto});
+      return;
+    }
     const special = round.stage === 0 && targetVoices['target-' + area + '-' + id];
     const key = hit ? round.stage === roundLength - 1 ? 'finish' : 'hit' :
       lastShot !== null ? lastShot < round.goal ? 'low' : 'high' :
@@ -209,8 +220,10 @@ export function mountTarget(root, api, area, scene) {
     return shortLabels[id]?.[c.id] || c.label;
   }
   function render() {
+    shell.dataset.practice = String(!!round.variant);
     $('.tg-step span').textContent = 'סבב ' + level(round.number);
-    $('.tg-step bdi').textContent = (round.stage + 1) + '/' + roundLength;
+    $('.tg-host span').textContent = round.variant ? 'תרגול נוסף' : 'קליעה למטרה';
+    $('.tg-step bdi').textContent = round.variant ? 'תרגול' : (round.stage + 1) + '/' + roundLength;
     $('.tg-objective').textContent = round.label + ' למטרה';
     writeUnitReading($('.tg-goal'), quantity(round.goal));
     $('.tg-zone').style.left = position(round.goal);
@@ -268,7 +281,7 @@ export function mountTarget(root, api, area, scene) {
     const visible = measured || (!running && (round.forecast || helped));
     shell.dataset.hit = String(hit);
     $('.tg-lights').querySelectorAll('i').forEach((lamp, i) => {
-      lamp.className = i < round.stage + Number(hit) ? 'lit' : i === round.stage ? 'current' : '';
+      lamp.className = i < round.stage + Number(hit || !!round.variant) ? 'lit' : i === round.stage ? 'current' : '';
     });
     shell.dataset.running = String(running);
     shell.dataset.miss = String(!hit && measured);
@@ -279,7 +292,7 @@ export function mountTarget(root, api, area, scene) {
     rider.style.left = position(value);
     const ghost = $('.tg-last');
     ghost.hidden = measured || !attempts || lastShot !== null || shell.dataset.ghost === undefined;
-    $('.tg-intro h2').textContent = hit ? (finish ? 'כל האורות דולקים!' : 'בול!') : round.task;
+    $('.tg-intro h2').textContent = hit ? (round.variant ? 'בול גם בתרגול!' : finish ? 'כל האורות דולקים!' : 'בול!') : round.task;
     const message = $('.tg-message');
     const line = feedback();
     if (message.dataset.line !== line) {
@@ -301,6 +314,10 @@ export function mountTarget(root, api, area, scene) {
     go.textContent = hit ? (finish ? 'סבב נוסף' : 'לדגל הבא ←') :
       running ? 'בדרך לדגל…' : startButton[id] || 'הפעילי ובדקי';
     go.disabled = running;
+    practice.hidden = !hit && !round.variant;
+    practice.disabled = running;
+    practice.textContent = hit ? 'עוד תרגול' : round.stage === roundLength-1 ? 'לסבב הבא' : 'לדגל הבא';
+    practice.setAttribute('aria-label',hit ? 'עוד תרגול באותה רמה' : practice.textContent+' · סיום התרגול');
     help.textContent = hit ? (finish ? 'בחזרה לתחנה' : 'הילוך חוזר') : 'הדגמה';
     help.disabled = running;
     draw();
@@ -375,7 +392,7 @@ export function mountTarget(root, api, area, scene) {
         attempts++;
         lastShot = round.result(settings);
         hit = lastShot === round.goal;
-        if (hit) best++;
+        if (hit && !round.variant) best++;
       }
       update();
       save();
@@ -384,14 +401,34 @@ export function mountTarget(root, api, area, scene) {
     };
     frame = requestAnimationFrame(step);
   }
+  function advance() {
+    restore({best, updated, fromMission});
+    save();
+    $('[data-tg]').focus({preventScroll:true});
+  }
   go.addEventListener('click',() => {
     if (running) return;
-    if (hit) {
-      delete shell.dataset.ghost;
-      restore({best, updated, fromMission});
-      save();
-      $('[data-tg]').focus({preventScroll:true});
-    } else launch();
+    if (hit) advance();
+    else launch();
+  },opt);
+  practice.addEventListener('click',() => {
+    if (running) return;
+    if (!hit) {
+      if (round.variant) advance();
+      return;
+    }
+    // A setting different from our example may have reached the same
+    // measurement (e.g. morning and evening sun at the same altitude).
+    round = practiceRound(scene,round,settings);
+    settings = {...round.start};
+    attempts = 0;
+    helped = hit = false;
+    lastShot = null;
+    t = 0;
+    delete shell.dataset.ghost;
+    render();
+    speak();
+    $('[data-tg]').focus({preventScroll:true});
   },opt);
   help.addEventListener('click',() => {
     if (running) return;

@@ -330,3 +330,12 @@
 @container (min-height:620px) and (min-width:870px){
  .pz-after{display:block;text-align:center;color:#793810;font-size:clamp(16px,1.6cqw,20px)}
 }
+
+/* A practice order can be left at any time for the next stage. */
+.mk-advance{min-height:34px; padding:0 .55em; border:1px solid currentColor; border-radius:12px; font-size:clamp(15px,1.65cqw,21px); white-space:nowrap}
+.mk-advance:is(:hover,:focus-visible){background:var(--gold);color:var(--ink)}
+@container shop (max-width:460px) or (max-height:360px){
+ .mk-advance{font-size:14px;min-height:29px;padding-inline:.35em}
+ .mk-frame header:has(.mk-advance){gap:5px}
+ .mk-frame header:has(.mk-advance) h1{font-size:clamp(15px,4.7cqw,18px)}
+}

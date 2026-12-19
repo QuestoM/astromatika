@@ -19,6 +19,10 @@ export const circuits=[
   ['סיבוב מהזיכרון','brain',3,'0oooo/oo2o3/1oooo/ooo##'],
 ].map(([title,organ,start,rows],index)=>({title,organ,start,rows,index}));
 export const circuitCount=circuits.length;
+// Practice cycles through the ten layouts with two different rotations
+// of the stops. Only variants 0–3 of an unfinished level are persisted.
+export const practiceCount=circuitCount*2;
+export const nextPracticeVariant=board=>(board.variant+1)%practiceCount;
 export const side=5;
 export const near=(a,b)=>Math.abs(a%side-b%side)+Math.abs(Math.floor(a/side)-Math.floor(b/side))===1;
 
@@ -28,7 +32,7 @@ export function boardFor(level,variant=0){
   const round=circuits[level];
   const shape=variant ? circuits[(level+variant*3)%circuitCount] : round;
   const rows=shape.rows.split('/').map(s=>variant%2?[...s].reverse().join(''):s);
-  if(variant>1)rows.reverse();
+  if(variant%4>1)rows.reverse();
   const tiles=rows.join('').split('').map(x=>x==='#'?-2:x==='o'?-1:(Number(x)+level+variant)%4);
   const stops=[0,1,2,3,4].map(offset=>tiles.indexOf((round.start+offset)%4));
   const names=stations.slice();

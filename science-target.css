@@ -246,3 +246,19 @@
 @container science (max-height:430px) {
   .tg-pilot .tg-recap {display:none;}
 }
+
+/* A practice flag inherits the lights that were already earned. */
+.tg-game[data-practice=true][data-hit=true] .tg-lights i.lit:last-child,
+.tg-game[data-practice=true][data-hit=true] .tg-lights i.lit:not(:has(+ .lit)) {animation:none;}
+.tg-actions .tg-practice {
+  background:#e1f1ec; color:#174d4e; border-color:#98bcb6;
+}
+.tg-actions:has(.tg-practice:not([hidden])) {gap:6px;}
+.tg-actions:has(.tg-practice:not([hidden])) button {
+  padding-inline:.48em; min-width:0; text-wrap:balance;
+}
+.tg-actions:has(.tg-practice:not([hidden])) :is(.tg-help,.tg-practice) {max-width:31%;}
+@container science (max-width:680px) or (max-height:400px) {
+  .tg-actions:has(.tg-practice:not([hidden])) {gap:4px;}
+  .tg-actions:has(.tg-practice:not([hidden])) button {padding-inline:4px;line-height:1.07;}
+}

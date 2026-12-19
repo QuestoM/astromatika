@@ -68,6 +68,19 @@ export async function checkMarket(browser,base) {
     await action('next');
     await solve(1,5);
     assert.equal((await state(1)).hits,2);
+    const saved=await state(1);
+    for(const i of [1,2]) {
+      await action('practice');
+      await round('play');
+      assert.equal(await p.locator('.mk-advance').getAttribute('href'),'#market/2');
+      await fits();
+      if(i===1) await action('hint');
+      await solve(1,saved.seed+i);
+      assert.equal(await p.locator('a.mk-go').getAttribute('href'),'#market/2');
+      assert.deepEqual(await state(1),saved);
+    }
+    await action('practice');
+    await add(0);
     await p.reload();
     await round('win');
     assert.equal((await state(1)).hits,2);
@@ -144,6 +157,25 @@ export async function checkMarket(browser,base) {
         await p.locator('.pz[data-status="sent"]').waitFor();
         await fits();
         assert.equal((await state(n)).hits,turn);
+      }
+      const savedPizza=await state(n);
+      const advance=n===24?'#market/pizza':'#market/'+(n+1);
+      for(const i of [1,2]){
+        await hit('[data-pz=practice]');
+        await p.locator('.pz[data-status="baking"]').waitFor();
+        await fits();
+        assert.equal(await p.locator('.mk-advance').getAttribute('href'),advance);
+        const o=pizzaOrder(n,savedPizza.seed+i);
+        let index=0;
+        for(const t of o.toppings){
+          await hit('[data-food="'+t.food+'"]');
+          for(let j=0;j<t.count;j++)await slice(index++);
+        }
+        await serve();
+        await p.locator('.pz[data-status="sent"]').waitFor();
+        assert.deepEqual(await state(n),savedPizza);
+        assert.equal(await p.locator('a.mk-go').getAttribute('href'),advance);
+        await fits();
       }
       await p.reload();
       await p.locator('.pz[data-status="sent"]').waitFor();

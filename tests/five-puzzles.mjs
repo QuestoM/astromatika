@@ -81,6 +81,7 @@ function missingValue(series, turn) {
 async function mathFlight(page, base, requestHint) {
   await page.goto(base + 'math.html?world=0');
   await page.locator('[data-level="0"]').click();
+  const opening = await page.locator('.flight-equation').innerText();
   for (let turn = 0; turn < 5; turn++) {
     const hint = page.locator('[data-action=hint]');
     assert.equal(await hint.getAttribute('aria-expanded'), 'false');
@@ -103,6 +104,9 @@ async function mathFlight(page, base, requestHint) {
   assert.match(await total.innerText(), /תשובות נכונות/);
   assert.equal(await page.locator('.flight-hint-note').count(), Number(requestHint));
   assert.equal(await page.locator('.flight-result .ac-postcard').count(), 0, 'The second thinking round does not repeat the first invitation');
+  await page.locator('[data-action=replay]').click();
+  assert.notEqual(await page.locator('.flight-equation').innerText(), opening);
+  assert.equal(await page.locator('[data-action=hint]').getAttribute('aria-expanded'), 'false');
 }
 
 export async function checkFivePuzzles(browser, base) {

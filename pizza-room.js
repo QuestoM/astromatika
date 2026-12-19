@@ -1,6 +1,8 @@
 import { stageState, updateStage, report } from './workshop-progress.js';
 import { flavours, pizzaOrder, recipeLine, pizzaCheck, pizzaHelp, pizzaFeedback, pizzaCoach, pizzaLines, pizzaEnd } from './pizza-orders.js';
 
+import { practiceOrder } from './market-model.js';
+
 const colours=['#e3a02f','#564172','#cd432d','#85512c'];
 const garnish=[
   '',
@@ -76,7 +78,13 @@ function worked(o){
 export function mountPizzeria(frame,api,n,back){
   const ctrl=new AbortController(),opts={signal:ctrl.signal};
   let state=stageState(api.load(),n),demo=!api.load()?.slots?.[n],chosen,updating=false,error;
+  const nextStage=n===pizzaEnd?'#market/pizza':'#market/'+(n+1);
+  const nextLabel=n===pizzaEnd?'לכל השולחנות':'לשולחן הבא';
   const update=(op,value)=>{
+    if(state.practice || op==='practice'){
+      state=practiceOrder(state,op,value);
+      return;
+    }
     updating=true;
     try{state=updateStage(api,n,op,state.seed,value)}finally{updating=false}
   };
@@ -94,22 +102,23 @@ export function mountPizzeria(frame,api,n,back){
     const complete=state.solved && state.done;
     const all=complete&&report(api.load(),'market').done===pizzaEnd;
     const ready=ok&&state.assisted;
-    const won=complete?(all?'finish':state.awarded?'star':'replay'):state.assisted?'practice':'first';
+    const won=complete?(state.awarded?(all?'finish':'star'):'replay'):state.assisted?'practice':'first';
     const intro=o.kind==='שארית'?'left':o.toppings[1]?.special==='double'?'twice':o.toppings.length===3?'three':o.toppings.length===2?'both':'part';
     const cue=demo?'demo':state.solved?won:error?error.now<error.count?'more':'less':ready?'check':guide?(state.seed===1?'guide':'hint'):intro;
     const response=demo||state.solved?worked(o):error?pizzaFeedback(o,error):ready?'מוכן! עכשיו שלחי לשולחן.':
       guide?guide.remove?'געי בפרוסה המסומנת כדי להוריד את התוספת.':'געי בפרוסה המסומנת. '+pizzaHelp(o,guide.entry):intro==='part'?'געי בפרוסה כדי להוסיף או להסיר.':intro==='left'?'השאירי את החלק המבוקש ריק.':'בחרי תוספת ואז געי בפרוסות.';
     const buttons=demo?act('start','תורי להכין',true):state.solved?complete?
-      (n===pizzaEnd?'<a class="mk-go" href="#market/pizza">לכל השולחנות</a>':'<a class="mk-go" href="#market/'+(n+1)+'">לשולחן הבא ←</a>')+act('next','עוד הזמנה')
+      '<a class="mk-go" href="'+nextStage+'">'+nextLabel+' ←</a>'+act('practice','עוד תרגול')
       :act('next',state.assisted?'עכשיו בעצמי':'להזמנה הבאה ←',true):
       act('serve','לשלוח לשולחן',true)+(guide||ready?act('reset','לנקות'):act('hint','רמז'));
-    const progress=demo?'דוגמה':complete?'★ הצלחת':state.solved?state.assisted?'תרגול':'אחת משתיים':state.seed===1?'ננסה יחד':state.assisted?'עם עזרה':state.hits?'שנייה לכוכב':'בעצמי';
+    const progress=state.practice?(complete?'✓ תרגול '+state.practice:
+      '<a class="mk-advance" href="'+nextStage+'">'+nextLabel+' ←</a>'):demo?'דוגמה':complete?'★ הצלחת':state.solved?state.assisted?'תרגול':'אחת משתיים':state.seed===1?'ננסה יחד':state.assisted?'עם עזרה':state.hits?'שנייה לכוכב':'בעצמי';
     frame.innerHTML=`<header>${back('#market/pizza','לשלבים')}<h1>${n} · ${o.title}</h1><strong class="mk-stars">${progress}</strong></header>
     <section class="pz" data-status="${demo?'demo':state.solved?'sent':'baking'}">
       <div class="pz-board">${wheel(o,draft,guide?.index,frozen)}</div>
       <div class="pz-ticket">
        <div class="pz-person"><img alt="" src="./assets/crew-${crew[customer]}.webp">
-         <h2>${state.solved?'בתיאבון, '+family[customer]+'!':'ההזמנה של '+family[customer]}</h2>
+         <h2>${state.solved?'בתיאבון, '+family[customer]+'!':state.practice?'תרגול '+state.practice+' · '+family[customer]:'ההזמנה של '+family[customer]}</h2>
          <span>${o.slices} פרוסות</span>
        </div>
        <div class="pz-flavours" role="group" aria-label="התוספות בהזמנה">
@@ -139,6 +148,7 @@ export function mountPizzeria(frame,api,n,back){
       auto=true;
       error=undefined;
       if(pz==='start'){demo=false;update('enter');chosen=undefined}
+      if(pz==='practice'){update('practice');chosen=undefined}
       if(pz==='next'){update('next',pizzaOrder(n,state.seed+1).proof);chosen=undefined}
       if(pz==='reset')update('edit',[]);
       if(pz==='hint')update('hint');
@@ -173,7 +183,7 @@ export function mountPizzeria(frame,api,n,back){
   },opts);
   function dispose(){ctrl.abort()}
   dispose.refreshProgress=()=>{
-    if(updating||ctrl.signal.aborted)return;
+    if(updating||ctrl.signal.aborted||state.practice)return;
     const current=stageState(api.load(),n);
     if(current.seed===state.seed&&current.hits===state.hits&&current.assisted===state.assisted&&current.solved===state.solved&&current.draft.join()===state.draft.join())return;
     state=current;demo=false;error=chosen=undefined;draw();

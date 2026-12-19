@@ -594,7 +594,7 @@ main.wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content
 </style>
 <link rel="stylesheet" href="./academy-header.css?v=11">
 <script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><link rel="stylesheet" href="./entry.css?v=2"><script src="./accounts.js?v=23"></script><script defer src="./academy-entry.js?v=1"></script>
-<script src="./voice-lines.js?v=32"></script><link rel="stylesheet" href="./choice-cursor.css?v=1"><script src="./choice-cursor.js?v=1"></script><script src="./hebrew-speech.js?v=2"></script><script src="./academy-voice.js?v=13"></script><script src="./academy-header.js?v=20"></script>
+<script src="./voice-lines.js?v=33"></script><link rel="stylesheet" href="./choice-cursor.css?v=1"><script src="./choice-cursor.js?v=1"></script><script src="./hebrew-speech.js?v=2"></script><script src="./academy-voice.js?v=14"></script><script src="./academy-header.js?v=20"></script>
 <link rel="stylesheet" href="./crew.css?v=3">
 <script src="./crew.js?v=6"></script>
 <link rel="stylesheet" href="./companion.css?v=3">
@@ -1412,6 +1412,24 @@ import { flightQuestionText, readEquation } from "./math-speech.js";
     return { ...content, options, answer: options.indexOf(correctLabel) };
   }
 
+  // Compare what is shown, not answer order. Keep a single seed so that
+  // saved flights restore identically even after an optional practice round.
+  function replaySeed(world, level, field, previous, candidate) {
+    const visible = (seed, i) => {
+      const q = getQuestion(world, level, i, seed, field);
+      return JSON.stringify([q.prompt, q.display, q.diagram, q.pairs]);
+    };
+    const before = Array.from({ length: 5 }, (_, i) => visible(previous, i));
+    let best = candidate, fewest = 6;
+    for (let i = 0; i < 32; i++) {
+      const duplicates = before.filter((old, pos) => old === visible(candidate, pos)).length;
+      if (!duplicates) return candidate;
+      if (duplicates < fewest) { best = candidate; fewest = duplicates; }
+      candidate = (candidate + 7919) % 2147483647;
+    }
+    return best;
+  }
+
   // work/offline-src/play.js
   var worlds2 = ["\u05DB\u05D5\u05DB\u05D1 \u05D4\u05E1\u05D3\u05E8\u05D5\u05EA", "\u05DB\u05D5\u05DB\u05D1 \u05D4\u05E4\u05E2\u05D5\u05DC\u05D5\u05EA", "\u05DB\u05D5\u05DB\u05D1 \u05D4\u05DE\u05DB\u05D5\u05E0\u05D5\u05EA", "\u05DB\u05D5\u05DB\u05D1 \u05D4\u05DE\u05E1\u05DC\u05D5\u05DC\u05D9\u05DD"];
   var levels = window.AstroDeepMath.labels;
@@ -1772,8 +1790,10 @@ import { flightQuestionText, readEquation } from "./math-speech.js";
         <div class="flight-totals"><div><strong><bdi dir="ltr">${correct} / ${total}</bdi></strong><span>תשובות נכונות</span></div><div><strong dir="ltr">+${score}</strong><span>נקודות ניסיון</span></div></div>
         ${recap}
         ${hinted && history.every(item => typeof item.usedHint === "boolean") ? `<p class="flight-hint-note">${hintNote}</p>` : ""}
-        <div class="flight-actions result-tools"><button data-action="${exam ? "review" : "quit"}" class="flight-primary">${exam ? "מחברת הפתרונות" : "למפת הכוכבים"} ${icon("back", 18)}</button><button data-action="${exam ? "quit" : "landing"}" class="flight-secondary">${exam ? "למפת הכוכבים" : "נחיתת בונוס"}</button></div>
-        ${recap && independent < 4 ? '<button data-action="replay" class="flight-secondary">עוד סיבוב עם מספרים חדשים</button>' : ""}
+        <div class="flight-actions result-tools"><button data-action="${exam ? "review" : "quit"}" class="flight-primary">${exam ? "מחברת הפתרונות" : "למפת הכוכבים"} ${icon("back", 18)}</button>
+        ${mode === "practice" ? '<button data-action="replay" class="flight-secondary">עוד 5 חידות באותו שלב</button>' : ""}
+        ${exam ? '<button data-action="quit" class="flight-secondary">למפת הכוכבים</button>' : ""}</div>
+        ${exam ? "" : '<button data-action="landing" class="flight-secondary">נחיתת בונוס</button>'}
         ${exam ? "" : '<button data-action="review" class="flight-secondary">מחברת הפתרונות</button><div data-completion-crew></div>'}
         <middot-invitation data-mid-slot="thinking" data-mid-context="${hinted ? 'after-help' : 'after-round'}" data-mid-return="./math.html"></middot-invitation>
         </section></div></div>`;
@@ -2326,8 +2346,8 @@ import { flightQuestionText, readEquation } from "./math-speech.js";
       notice.hidden = false;
     }
   }
-  function start(world = 0, level = 0, mode = "practice", field = false) {
-    if (switching || waitingForProfile(() => start(world, level, mode, field))) return;
+  function start(world = 0, level = 0, mode = "practice", field = false, previousSeed) {
+    if (switching || waitingForProfile(() => start(world, level, mode, field, previousSeed))) return;
     if (visibleScope !== scope()) { changedScope(); return; }
     if (active?.open) { active.focus(); return; }
     if (!temporary) notice.hidden = true;
@@ -2336,7 +2356,8 @@ import { flightQuestionText, readEquation } from "./math-speech.js";
     const key = draftKey(world, level, mode, field);
     const savedDraft = stats.drafts[key];
     const draft = mode === "daily" && savedDraft?.day !== day ? null : savedDraft;
-    const seed = draft?.seed ?? (mode === "daily" ? Number(day.replaceAll("-", "")) : Math.floor(Math.random() * 2147483647));
+    const candidate = mode === "daily" ? Number(day.replaceAll("-", "")) : Math.floor(Math.random() * 2147483647);
+    const seed = draft?.seed ?? (previousSeed == null ? candidate : replaySeed(world, level, field, previousSeed, candidate));
     const id = draft?.id || newId();
     const binding = { scope:visibleScope, epoch:scopeEpoch, key, marker:draftMarker(savedDraft), finished:false };
     flight = binding;
@@ -2355,7 +2376,7 @@ import { flightQuestionText, readEquation } from "./math-speech.js";
     launchMission({world, level, mode, field, seed, draft, sound:stats.sound,
       firstCompletion: !stats.completed[key],
       replay() {
-        if (binding.scope === scope() && binding.epoch === scopeEpoch) start(world,level,mode,field);
+        if (binding.scope === scope() && binding.epoch === scopeEpoch) start(world,level,mode,field,seed);
       },
       onCheckpoint(snapshot) {
         if (!unchanged()) return false;

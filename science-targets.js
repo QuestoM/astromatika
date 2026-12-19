@@ -150,13 +150,22 @@ export function targetRound(scene, number) {
   return round;
 }
 
-function newTarget(scene, number, previous) {
+// A rehearsal belongs to the flag just reached, even after the fifth light.
+// Vary its givens and target, without introducing a new control or removing
+// the forecast. For a seesaw the goal is always balance, so vary the load.
+export function practiceRound(scene, previous, settings=previous.solution) {
+  const next=targetRound(scene,previous.number+1);
+  return newTarget(scene,previous.number,new Set([previous.goal]),{previous,next,settings});
+}
+
+function newTarget(scene, number, previous, practice) {
+  const variant=practice ? practice.previous.variant+1 : 0;
   const {id}=scene;
   const [task,label,unit,why,read,precision=2]=experiments[id];
   const result=params=>Number(read(params,scene.duration).toFixed(precision));
   const sample = temporal.has(id) ? (p,t) => Number(read(p,t).toFixed(precision)) :
     timedFinish.has(id) ? (p,t) => Math.min(result(p), Number(t.toFixed(precision))) : null;
-  const stage=number%roundLength, cycle=Math.floor(number/roundLength);
+  const stage=number%roundLength, cycle=Math.floor(number/roundLength)+variant;
   const start={...defaults(scene), ...specialSetup[id]};
   const dials=scene.controls.map(c=>({...c, values:steps(id,c)}));
   if(secondaryFirst.has(id)) dials.reverse();
@@ -180,7 +189,8 @@ function newTarget(scene, number, previous) {
   // The seesaw starts with equal masses. Each following attempt must balance
   // a different load. In the final two trials the distance is fixed instead.
   if (id==='lever-balance') {
-    const mass=pick([2,1,3],stage+cycle);
+    const mass=practice ? [2,1,3].find(m=>m!==practice.previous.solution.mass && m!==practice.next.solution.mass)
+      : pick([2,1,3],stage+cycle);
     start.mass=mass;
     start.arm=10;
     if(double) {
@@ -195,10 +205,22 @@ function newTarget(scene, number, previous) {
     adjustable[0].values.map(x=>({...start,[adjustable[0].id]:x})) : values;
   const measured=configurations.map(params=>({params,value:result(params)}));
   const range=measured.map(row=>row.value);
+  // For a one-dial rehearsal, start from the last working setting.
+  // This also frees the normal starting value for a new three-tick puzzle.
+  if(practice && id!=='lever-balance' && !double) {
+    const carry=practice.settings[first.id];
+    const at=result({...start,[first.id]:carry});
+    if(measured.some(row=>row.value>0 && row.value!==at && !previous.has(row.value))) start[first.id]=carry;
+  }
   const initial=result(start);
   let options=measured.filter(({value})=>value!==initial && (id==='lever-balance' ? value===0 : value>0));
   const fresh = options.filter(a=>!previous.has(a.value));
   if (fresh.length) options = fresh;
+  // Avoid rehearsing the exact answer to the next scored challenge.
+  if(practice) {
+    const distinct=options.filter(a=>a.value!==practice.next.goal);
+    if(distinct.length) options=distinct;
+  }
   // When there are two dials, prefer a destination that really needs both.
   if(double) {
     const both=options.filter(a=>!measured.some(b=>b.value===a.value&&dials.some(c=>b.params[c.id]===start[c.id])));
@@ -209,7 +231,7 @@ function newTarget(scene, number, previous) {
   const chosen=pick(options,stage + cycle * (stage+1) + 1);
   const fixed=second && dials.find(d=>!adjustable.includes(d));
   return {
-    id, task, label, unit, why, stage, number, result, sample, adjustable, initial, start,
+    id, task, label, unit, why, stage, number, variant, result, sample, adjustable, initial, start,
     fixed:fixed ? fixed.label+' · '+controlLabel(fixed,start[fixed.id]) : '',
     forecast:stage<2||stage===3, goal:chosen.value, solution:chosen.params,
     // A balanced seesaw always sits at the center, including a trial where

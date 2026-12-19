@@ -34,6 +34,33 @@ export async function checkBody(page, base, landscape, fits) {
   assert.equal(await room.locator('.bo-here').getAttribute('data-site'),'2');
   await tap('[data-bo=undo]');
   assert.equal(await room.locator('.bo-here').getAttribute('data-site'),'1');
+  const finishGuided = async () => {
+    await field.evaluate(board => {
+      for(let i=0;i<20&&board.querySelector('.bo-lit');i++)board.querySelector('.bo-lit').click();
+    });
+    await room.locator('[data-bo=continue]').waitFor();
+  };
+  const route = () => field.locator('.bo-site').evaluateAll(sites=>sites.map(site=>site.dataset.site+site.textContent));
+  const oxygen = () => page.evaluate(()=>window.AstroAccounts.load('astromatika.body.v1').oxygen);
+  const maps = [await route()];
+  await finishGuided();
+  const unlock = await oxygen();
+  assert.equal(unlock.cleared,1);
+  await checkFit('optional oxygen practice');
+  for(const size of [landscape,portrait]){
+    await page.setViewportSize(size);
+    await tap('[data-bo=practice]');
+    assert.equal(await room.locator('[data-type]').textContent(),'תרגול נוסף');
+    const layout=await route();
+    for(const previous of maps) assert.notDeepEqual(layout,previous);
+    maps.push(layout);
+    await finishGuided();
+    assert.deepEqual(await oxygen(),unlock);
+    assert.equal(await stars(),0);
+    await checkFit('practice complete');
+  }
+  await tap('[data-bo=continue]');
+  assert.match(await room.locator('.bo-tag b').textContent(),/משלוח 2 מתוך/);
   await tap('header [data-back]');
   await pin.waitFor();
   const top = await pin.evaluate(el => parseFloat(el.style.top));

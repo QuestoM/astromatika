@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boardFor, circuits, guide, legFor, near, oxygenTurn, validTrail } from '../body-oxygen.js';
+import { boardFor, circuits, guide, legFor, near, nextPracticeVariant, oxygenTurn, practiceCount, validTrail } from '../body-oxygen.js';
 import { bodyKey, mergeBody, resumeHref, storeOxygen } from '../body-progress.js';
 import { validateDoc } from '../api/src/protocol.js';
 import { mergeProgressKey } from '../progress-merge.js';
@@ -36,6 +36,22 @@ test('all ten deliveries and fresh maps can be completed in blood-flow order',()
       assert.equal(validTrail(board,path),false);
     }
     assert.equal(layouts.size,4);
+  }
+});
+
+test('optional practice keeps each skill and cycles through distinct solvable routes',()=>{
+  for(const {index} of circuits){
+    let board=boardFor(index);
+    const {organ,start,title}=board;
+    const layouts=new Set();
+    for(let turn=0;turn<practiceCount;turn++){
+      layouts.add(board.tiles.join(','));
+      assert.deepEqual([board.organ,board.start,board.title],[organ,start,title]);
+      assert.ok(guide(board,[board.stops[0]]).length>5);
+      board=boardFor(index,nextPracticeVariant(board));
+    }
+    assert.equal(layouts.size,practiceCount);
+    assert.deepEqual(board,boardFor(index));
   }
 });
 

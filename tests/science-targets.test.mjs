@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { science, scienceTracks } from '../science-tracks.js';
 import { settings, initialScience, sceneRecord } from '../science-engine.js';
-import { targetRound, roundLength } from '../science-targets.js';
+import { targetRound, practiceRound, roundLength } from '../science-targets.js';
 import { targetVoices } from '../science-target-voice.js';
 import { physicsAccess } from '../physics-progression.js';
 import { scienceMapView, launchStation } from '../science-voyage-map.js';
@@ -101,4 +101,42 @@ test('each replay cue belongs to the same host as the instrument', () => {
       assert.ok(line.text.length > 20);
     }
   }
+});
+
+test('extra practice changes the flag or seesaw load while preserving the exact skill', () => {
+  for (const scene of byId.values()) {
+    for (let n=0;n<roundLength;n++) {
+      const earned=targetRound(scene,n);
+      let previous=earned;
+      for (let i=0;i<8;i++) {
+        const extra=practiceRound(scene,previous);
+        const key=scene.id+' #'+n+' rehearsal '+i;
+        assert.equal(extra.variant,i+1,key);
+        assert.equal(extra.number,n,key);
+        assert.equal(extra.forecast,earned.forecast,key);
+        assert.deepEqual(extra.adjustable.map(c=>c.id),earned.adjustable.map(c=>c.id),key);
+        assert.ok(extra.goal!==previous.goal || extra.fixed!==previous.fixed,key);
+        assert.notEqual(extra.result(extra.start),extra.goal,key);
+        const attempt={...extra.start};
+        for(const c of extra.adjustable) {
+          assert.ok(c.values.includes(extra.solution[c.id]),key);
+          attempt[c.id]=extra.solution[c.id];
+        }
+        assert.equal(extra.result(attempt),extra.goal,key);
+        previous=extra;
+      }
+      assert.equal(earned.goal,targetRound(scene,n).goal);
+    }
+  }
+});
+
+test('a new one-dial practice starts from the actual successful setting', () => {
+  const scene=byId.get('rotation');
+  const trial=targetRound(scene,0);
+  const settings={hour:24-trial.solution.hour};
+  assert.notEqual(settings.hour,trial.solution.hour);
+  assert.equal(trial.result(settings),trial.goal);
+  const extra=practiceRound(scene,trial,settings);
+  assert.equal(extra.start.hour,settings.hour);
+  assert.notEqual(extra.goal,targetRound(scene,1).goal);
 });

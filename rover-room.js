@@ -106,8 +106,11 @@ export function mountRover(panel,api) {
   panel.classList.add('rv');
 
   function narrate(key) {
-    const id = 'rover-'+key;
-    api.setNarration({id, text:roverPrompts[key], speaker:'roni',guideId:id,auto:true,exactOnly:true});
+    // Roni's existing radio handoff acknowledges arrival without announcing
+    // another star for a replayed route.
+    const id = key==='arrival'?'typing-passed':'rover-'+key;
+    const text = key==='arrival'?window.AstroVoiceLines?.[id]?.text:roverPrompts[key];
+    api.setNarration({id,text,speaker:'roni',guideId:id,auto:true,exactOnly:true});
   }
   const index = band(level), channel=channels[index];
   const lights = () => bar(index,data().stars);
@@ -121,7 +124,15 @@ export function mountRover(panel,api) {
   }
   function describeResult() {
     if (state.awarded && restored()) return 'signal'+index;
-    return state.done?'star':state.assisted?'practice':'one';
+    if (state.done) return state.awarded?'star':'arrival';
+    return state.assisted?'practice':'one';
+  }
+  function advance(primary) {
+    const stars=data().stars;
+    const pending=missions.map((_,i)=>(level+i)%missions.length+1).find(n=>!stars.includes(n));
+    const style=primary?'rv-go':'rv-exit';
+    if(!pending) return `<button data-rv="all" class="${style}">${primary?'לכל השידורים':'למפה'}</button>`;
+    return `<a class="${style}" href="#rover/${pending}">לשלב ${pending} ${icon('left')}</a>`;
   }
   function init() {
     clearTimeout(timer);
@@ -188,7 +199,7 @@ export function mountRover(panel,api) {
     const preview = guide && code && !bad && (!board.broken || state.draft.length)
       ? execute(board,code,times).frames : [];
     projection(panel,board,preview);
-    const phase = done?'הכוכב שלך':assisted?'תרגול מודרך':'תכנון עצמאי';
+    const phase = done?'תרגול נוסף':assisted?'תרגול מודרך':'תכנון עצמאי';
     $('.rv-base').dataset.state = solved?'won':showing?'running':bad?'retry':'edit';
     $('.rv-stars').innerHTML='★ '+counter(hits,2);
     $('.rv-stars').setAttribute('aria-label',hits+' מתוך שני פתרונות עצמאיים לכוכב');
@@ -205,16 +216,16 @@ export function mountRover(panel,api) {
     }
     for (const el of panel.querySelectorAll('.rv-pad button')) el.disabled=showing||solved;
     $('.rv-pad').hidden=solved;
-    $('.rv-status').textContent=source?'למחיקה לחצי על פקודה':'הפקודות שלך מתחילות מימין';
+    $('.rv-status').textContent=source?'למחיקה לחצי על פקודה':
+      done?'תרגול נוסף · הכוכב שלך שמור':'הפקודות שלך מתחילות מימין';
     const action = $('.rv-actions');
     if (solved) {
       radio();
-      const stageWon=done?'הכוכב שלך!':assisted?'התרגול הצליח!':'פתרת בעצמך!';
-      const stars=data().stars;
-      const pending=missions.map((_,i)=>(level+i)%missions.length+1).find(n=>!stars.includes(n));
-      const next = !pending ? '<button data-rv="all" class="rv-go">לכל השידורים</button>' : `<a class="rv-go" href="#rover/${pending}">לשלב ${pending} ${icon('left')}</a>`;
-      action.innerHTML= (done?next:'')+`<button data-rv="next" class="${done?'':'rv-go'}">${done?'עוד מסלול':assisted?'עכשיו לבד':'למסלול הבא'}</button>`;
-      $('.rv-status').textContent=done?'שני מסלולים עצמאיים':'שני מסלולים שונים בלי עזרה מזכים בכוכב';
+      const stageWon=state.awarded?'הכוכב שלך!':done?'הגעת לתחנה!':assisted?'התרגול הצליח!':'פתרת בעצמך!';
+      action.innerHTML=done
+        ? advance(true)+`<button data-rv="next" class="rv-practice" aria-label="עוד תרגול במסלול חדש בשלב ${level}">עוד תרגול בשלב ${level}</button>`
+        : `<button data-rv="next" class="rv-go">${assisted?'עכשיו לבד':'למסלול הבא'}</button>`;
+      $('.rv-status').textContent=done?'הכוכב שמור. אפשר לנסות מסלול חדש.':'שני מסלולים שונים בלי עזרה מזכים בכוכב';
       const reason = verdict?.result==='ok' ? outcome(board,verdict) :
         'השלמת את המסלול הזה. אפשר לתכנן מסלול חדש.';
       if (state.awarded && restored()) {
@@ -231,7 +242,8 @@ export function mountRover(panel,api) {
       } else setCopy(phase,board.title,instruction(board));
       if (guide) $('.rv-status').textContent=guide[1];
       action.innerHTML=`<button class="rv-go" data-rv="run" ${!code?'disabled':''}>▶ הפעלה</button>
-        <button data-rv="demo" aria-label="הדגמה, מעבירה את המסלול לתרגול בלי כוכב">${assisted?'הדגמה':'הדגמה לתרגול'}</button>`;
+        <button data-rv="demo" aria-label="${done?'הדגמה':'הדגמה, מעבירה את המסלול לתרגול בלי כוכב'}">${assisted||done?'הדגמה':'הדגמה לתרגול'}</button>
+        ${done?advance(false):''}`;
     }
     $('.rv-point')?.classList.remove('rv-point');
     if (guide) $('[data-rv="'+guide[0]+'"]')?.classList.add('rv-point');
@@ -400,6 +412,12 @@ export function mountRover(panel,api) {
       if (action==='next') {
         const nextVariant=(board.variant+1)%board.paths.length;
         state=updateStage(api,level,'next',state.seed,nextVariant);
+        // #rover resumes the next unearned stage. Pin an optional replay
+        // to its own route so a refresh restores this exact program.
+        if (state.done && requested!==level) {
+          location.replace('#rover/'+level);
+          return;
+        }
         init();
         $('[data-rv=F]').focus({preventScroll:true});
       }

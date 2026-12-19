@@ -5,6 +5,7 @@ import { faces } from './dialogue-find.js';
 import { icon } from './dialogue-view.js';
 import { deliveryKey, dispatchStatus, rotateChoices, updateAttempt } from './dialogue-dispatch.js';
 import { readDeliveries, recordDelivery } from './dialogue-progress.js';
+import { practiceCard, practiceRound } from './dialogue-drills.js';
 import { districts, message } from './dialogue-deliveries.js';
 
 const extras = {
@@ -15,7 +16,7 @@ const extras = {
   slow:'<path fill="#84dcd1" d="M14 80Q12 69 23 67H64Q62 55 65 40Q93 34 87 62L77 80Z"/><circle cx="39" cy="50" r="27" fill="#ffcc71"/><path d="M38 49Q49 37 50 52Q44 67 29 57Q14 36 38 30M70 40L66 22M80 40L87 22" fill="none"/><circle cx="65" cy="22" r="5" fill="#fff"/><circle cx="88" cy="22" r="5" fill="#fff"/>',
   stop:'<path fill="#ee526d" d="M32 7L68 7L93 32L93 68L68 93L32 93L7 68L7 32Z"/><path fill="white" d="M33 33H67V67H33Z"/>',
 };
-const names={ice:'גביע גלידה',cup:'כוס גלידה',spoon:'כפית',lemon:'לימון',berry:'תות',fish:'דג',hat:'כובע',shell:'צדף',camera:'מצלמה',slow:'לאט',spin:'סיבוב',stop:'עצירה',dog:'כלב',kitten:'חתול',owl:'ינשוף',pen:'עט',clock:'שעון',door:'דלת',book:'מחברת',key:'מפתח',moon:'ירח',star:'כוכב',feather:'נוצה',ribbon:'סרט',paw:'כף רגל',left:'שמאלה',right:'ימינה',straight:'ישר',radio:'רדיו',wheel:'גלגל ענק',cloud:'ענן',whale:'לווייתן',kite:'עפיפון',ticket:'כרטיס',up:'למעלה',down:'למטה'};
+const names={crab:'סרטן',pencil:'עיפרון',lantern:'עששית',ice:'גביע גלידה',cup:'כוס גלידה',spoon:'כפית',lemon:'לימון',berry:'תות',fish:'דג',hat:'כובע',shell:'צדף',camera:'מצלמה',slow:'לאט',spin:'סיבוב',stop:'עצירה',dog:'כלב',kitten:'חתול',owl:'ינשוף',pen:'עט',clock:'שעון',door:'דלת',book:'מחברת',key:'מפתח',moon:'ירח',star:'כוכב',feather:'נוצה',ribbon:'סרט',paw:'כף רגל',left:'שמאלה',right:'ימינה',straight:'ישר',radio:'רדיו',wheel:'גלגל ענק',cloud:'ענן',whale:'לווייתן',kite:'עפיפון',ticket:'כרטיס',up:'למעלה',down:'למטה'};
 function parcel(id) {
   const rotation={left:-90,right:90,straight:0,up:0,down:180}[id];
   if (!extras[id] && rotation===undefined) return propIcon(id);
@@ -124,10 +125,29 @@ export function mountDispatch(root,parts) {
   const $=selector=>wrap.querySelector(selector);
   const course=()=>districts.map(d=>dispatchStatus(route,d.id));
   let route=readDeliveries(lang),district,index,mode,flyer,choices,mail,sending,justSent,reviewing;
-  let byEar=false;
+  let byEar=false,drill=null,turn=0;
   const state=()=>route[deliveryKey(district.id,index)];
-  const job=()=>district.jobs[index];
+  const job=()=>drill?.card || district.jobs[index];
+  const attemptNow=()=>drill?.attempt || state();
+  // A side trip never becomes an account attempt. Keep the successful
+  // district, index and review state intact, including after a wrong answer.
+  function extra() {
+    const card=practiceCard(district.id,index,turn);
+    drill={card,attempt:{help:0,miss:0,done:false,best:0,round:practiceRound(turn),at:Date.now()}};
+    turn++;
+    justSent=false;
+    paint();
+  }
+  function backToReceipt() {
+    drill=null;
+    mail=message(lang,district.id,job().request);
+    outcome();
+  }
   function record(action) {
+    if(drill) {
+      drill.attempt=updateAttempt(drill.attempt,index,action,Date.now());
+      return;
+    }
     const key=deliveryKey(district.id,index);
     const saved=recordDelivery(lang,district.id,index,action);
     if(saved[key])route=saved;
@@ -139,6 +159,7 @@ export function mountDispatch(root,parts) {
     flyer=null;
     mode=kind;
     wrap.dataset.mode=kind;
+    wrap.toggleAttribute('data-practicing',!!drill);
     wrap.innerHTML=markup;
     wrap.tabIndex=-1;
     const title=$('h1');
@@ -157,6 +178,7 @@ export function mountDispatch(root,parts) {
   const link=`<a href="${back}" class="dx-exit">${icon('right')} ${source.book?'לסיפור':'לסיפורים'}</a>`;
   const backMap=`<button data-map>${icon('right')} למסלול</button>`;
   function home() {
+    drill=null;
     byEar=false;
     const stats=course();
     const count=stats.filter(s=>s.stamped).length;
@@ -191,6 +213,8 @@ export function mountDispatch(root,parts) {
     voice.setNarration({id:title,speaker:'pip',exactOnly:true,text:story});
   }
   function open(i,n) {
+    drill=null;
+    turn=0;
     district=districts[i];
     const stats=dispatchStatus(route,district.id);
     reviewing=stats.delivered===8 && !stats.stamped;
@@ -202,6 +226,7 @@ export function mountDispatch(root,parts) {
   const progress=()=>`<div class="dx-route" aria-label="משלוח ${index+1} מתוך 8">${district.jobs.map((_,n)=>
     `<i ${n===index?'aria-current="step"':''} data-level="${route[deliveryKey(district.id,n)]?.best||0}">${n+1}</i>`).join('')}</div>`;
   function mast() {
+    if(drill)return `<header><button data-end-practice>${icon('right')} חזרה</button><h1>עוד תרגול</h1><b>${labels[lang]}</b></header>`;
     const count=`<b>${labels[lang]} · <bdi dir="ltr">${index+1}/8</bdi></b>`;
     return `<header>${backMap}<h1>${district.title}</h1>${source.book?link:count}</header>`;
   }
@@ -215,7 +240,7 @@ export function mountDispatch(root,parts) {
   }
   function paint() {
     const d=district.id;
-    const task=job(), attempt=state();
+    const task=job(), attempt=attemptNow();
     choices=rotateChoices(task.choices,index,attempt.round,d);
     mail=message(lang,d,task.request);
     sending=task.kind==='reply';
@@ -247,11 +272,12 @@ export function mountDispatch(root,parts) {
           <h2>${task.job}</h2>
           <p role="status" class="dx-hint ${guided?'dx-highlight':''}">${detail}</p>
           <div class="dx-options">${choicesUI}</div>
-          <div class="dx-info"><span>${attempt.help===2?'ניסיון יחד עם פיפ':attempt.miss||attempt.help?'תרגול בעזרה':sending?'שליחת תשובה':'שליחת חבילה'}</span></div>
+          <div class="dx-info"><span>${drill?'תרגול חופשי · ההתקדמות שלך שמורה':attempt.help===2?'ניסיון יחד עם פיפ':attempt.miss||attempt.help?'תרגול בעזרה':sending?'שליחת תשובה':'שליחת חבילה'}</span></div>
         </section>
       </div>`);
     const sounds=[];
-    if(!attempt.miss && (!guided || attempt.help===2)) {
+    if(drill && !guided)sounds.push(cue(task.kind));
+    else if(!attempt.miss && (!guided || attempt.help===2)) {
       if(index===0 && attempt.round===1)sounds.push(cue(d));
       if(attempt.round>1 && (!byEar || index===0))sounds.push(cue('repeat'));
       if(!attempt.miss && (index===0||index===4))sounds.push(cue(task.kind));
@@ -271,7 +297,7 @@ export function mountDispatch(root,parts) {
     voice.setNarration({...playlist(sounds,attempt.miss ? .85 : 1),text});
   }
   function outcome() {
-    const d=district.id, task=job(), attempt=state();
+    const d=district.id, task=job(), attempt=attemptNow();
     const response=sending?message(lang,d,task.choices[0]):null;
     const photo=response?.page||mail.page;
     const delivered=sending?line(response.text,lang):parcel(task.choices[0]);
@@ -281,7 +307,7 @@ export function mountDispatch(root,parts) {
     change('win',`${mast()}
     <div class="dx-window" data-place="${d}">
       <div class="dx-reveal"><img src="${image(d,photo)}" alt="${books[lang][d].pages[photo-1].alt.replaceAll('"','&quot;')}">
-        <strong>✓ המשלוח הגיע!</strong>
+        <strong>✓ ${drill?'התרגול הצליח!':'המשלוח הגיע!'}</strong>
         <a href="${address(lang,d,photo)}" data-open-story>לעמוד ${photo} בסיפור ${icon('left')}</a></div>
       <section class="dx-receipt">
         <button data-audio class="dx-message">${icon('speaker')}<span>${line(mail.text,lang)}</span></button>
@@ -289,6 +315,7 @@ export function mountDispatch(root,parts) {
           `<span class="dx-token">${delivered}</span>`}
         <p role="status">${task.payoff}</p>
         <div class="dx-next"><small>${practice?'עם עזרה':'בעצמך'} ✓</small>
+          <button data-extra>${drill?'עוד אחד':'עוד תרגול'}</button>
           <button data-next class="dx-gold">${index===7||reviewing?'לסיום':'למשלוח הבא'} ${icon('left')}</button></div>
       </section>
     </div>`);
@@ -341,7 +368,9 @@ export function mountDispatch(root,parts) {
     if(!btn||btn.disabled)return;
     const data=btn.dataset;
     const i=districts.indexOf(district);
-    if('map' in data)home();
+    if('extra' in data && mode==='win')extra();
+    else if('endPractice' in data && drill)backToReceipt();
+    else if('map' in data)home();
     else if('route' in data)open(+data.route);
     else if('audio' in data || 'slow' in data)listen([{...mail,target:'[data-audio]'}],'slow' in data ? .78 : 1);
     else if('reveal' in data) {
@@ -355,6 +384,7 @@ export function mountDispatch(root,parts) {
     else if('hear' in data)listen([{...message(lang,district.id,choices[+data.hear]),target:`[data-send="${data.hear}"]`}]);
     else if('send' in data && mode==='game')send(btn);
     else if('next' in data && justSent) {
+      drill=null;
       const status=dispatchStatus(route,district.id);
       if(status.delivered===8 && (index===7||reviewing)) finish();
       else open(i,index<7?index+1:status.next);
@@ -377,7 +407,9 @@ export function mountDispatch(root,parts) {
     const prev=district && state();
     route=latest;
     if(mode==='map')home();
+    else if(drill && state()?.done)return;
     else if(state()?.at!==prev?.at){
+      drill=null;
       if(!state())home();
       else if(state().done)outcome();
       else paint();

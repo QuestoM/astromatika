@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { books, image } from '../dialogue-books.js';
+import { practiceCard, practiceRound } from '../dialogue-drills.js';
 import { districts, message } from '../dialogue-deliveries.js';
 import { deliveryKey, dispatchStatus, rotateChoices, updateAttempt } from '../dialogue-dispatch.js';
 import { dialogueKey, mergeDialogueProgress, readDeliveries, recordDelivery } from '../dialogue-progress.js';
@@ -91,4 +92,37 @@ test('only valid delivery IDs and counters may be saved, never recordings or tra
     {...value,done:true},{...value,best:3},{...value,words:'private'}])
     assert.throws(()=>check('radio-3',forged));
   for(const bad of ['radio-0','radio-9','invented-1'])assert.throws(()=>check(bad,value));
+});
+test('optional between-delivery practice uses distinct voiced scenes of the same skill in EN and IT',()=>{
+  const seen=new Set();
+  for(const {id,jobs} of districts) {
+    jobs.forEach(({kind},index)=>{
+      const cycle=[0,1,2].map(turn=>practiceCard(id,index,turn));
+      assert.equal(new Set(cycle.map(task=>task.request)).size,3);
+      assert.equal(practiceCard(id,index,3),cycle[0]);
+      const position=turn=>{
+        const {choices}=practiceCard(id,index,turn);
+        return rotateChoices(choices,index,practiceRound(turn),id).indexOf(choices[0]);
+      };
+      for(let turn=0;turn<9;turn++){
+        assert.notEqual(position(turn),position(turn+1));
+        assert.notEqual(position(turn),position(turn+3));
+      }
+      for(const task of cycle){
+        assert.equal(task.kind,kind);
+        assert.ok(!jobs.some(job=>job.request===task.request));
+        assert.equal(new Set(task.choices).size,3);
+        seen.add(task);
+        for(const lang of ['en','it']) {
+          const clips=[task.request,...(kind==='reply'?task.choices:[])].map(ref=>message(lang,id,ref));
+          assert.equal(new Set(clips.map(clip=>clip.text)).size,clips.length);
+          for(const clip of clips) {
+            assert.ok(clip.text?.trim());
+            assert.ok(existsSync(new URL('../'+clip.src,import.meta.url)),clip.src);
+          }
+        }
+      }
+    });
+  }
+  assert.equal(seen.size,36);
 });
