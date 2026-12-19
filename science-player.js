@@ -774,11 +774,11 @@ export function mountScience(root, api, area, scenes) {
     const compact = bench && !large && root.clientWidth <= 560 && root.clientHeight <= 560 &&
       root.clientWidth <= 1.29 * root.clientHeight;
     const panel = v.closest('.sc-panel');
-    const group = panel.matches('.sc-prediction-panel, .sc-guidance');
-    if (group) {
-      panel.removeAttribute('data-fit-group');
-      panel.style.removeProperty('--sc-evidence-height');
-    }
+    // The final comparison has several live measurements and unit links.
+    // Reserve the full reading area above its action: during rotation, line
+    // wrapping can change before a measured group height is recalculated.
+    const group = !panel.closest('[data-phase=lesson-explain]') && panel.matches('.sc-prediction-panel, .sc-guidance');
+    if (group) panel.style.removeProperty('--sc-evidence-height');
     const choices = panel.querySelector('.sc-actions [data-choice]');
     const shortLandscapeQuiz = bench && !large && choices && root.clientWidth <= 760 && root.clientHeight <= 380 &&
       root.clientWidth >= 1.3 * root.clientHeight;
@@ -893,16 +893,9 @@ export function mountScience(root, api, area, scenes) {
       v.dataset.selectedControl = move === 'summary' ? '' : v.querySelector('[data-param]')?.dataset.param || '';
     }
     if (group && n.hidden && (panel.matches('.sc-prediction-panel') ? root.clientWidth > 700 : root.clientHeight > 560)) {
-      // Let line wrapping and late font changes move the actions in the
-      // same paint. A cached pixel height can cover the final unit links.
-      if (!tpl.content.querySelector('[data-param]')) panel.setAttribute('data-fit-group','');
-      else {
-        // Form controls size themselves against the available space. Keep
-        // their sheet out of the intrinsic sizing loop during a drag.
-        const last = v.lastElementChild;
-        const used = last ? last.getBoundingClientRect().bottom - v.getBoundingClientRect().top + 5 : 0;
-        panel.style.setProperty('--sc-evidence-height', Math.ceil(used) + 'px');
-      }
+      const last = v.lastElementChild;
+      const used = last ? last.getBoundingClientRect().bottom - v.getBoundingClientRect().top + 5 : 0;
+      panel.style.setProperty('--sc-evidence-height', Math.ceil(used) + 'px');
     }
     previous.textContent = taskReading && !readPage ? '↩ לתקציר' : '→ הקודם';
     status.textContent = readPage + 1 + ' / ' + list.length;

@@ -1568,19 +1568,9 @@
   :is(.concept-preview, .concept-card) { --help-edge: CanvasText; --help-paper: Canvas; }
   .sc-app :is(.unit-term, .concept-term):is(:focus-visible, [aria-describedby]) { outline: 2px solid Highlight; }
 }
-/* Measure pages at full capacity first. Once one page fits, keep its text
-   in normal flow so the buttons follow it even during a viewport change. */
-.sc-app .sc-panel[data-fit-group]:has(.sc-pages[hidden]) {
-  grid-template-rows: auto minmax(0, max-content) auto;
-}
-.sc-panel[data-fit-group] .sc-visible {
-  position: relative;
-  inset: auto;
-  max-height: 100%;
-}
 /* The question, measured change, and possible answers form one reading group. */
 .sc-panel.sc-prediction-panel:has(.sc-pages[hidden]) {
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, var(--sc-evidence-height, 1fr)) auto;
   align-content: start;
 }
 .sc-bench .sc-prediction-panel > h2.sc-prediction-prompt {
