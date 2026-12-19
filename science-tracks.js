@@ -99,15 +99,25 @@ export const scienceTracks = Object.fromEntries(
         area: id,
         resumeHref: (state) =>
           canResume(state)
-            ? '#' + id + '/' + state.last + (state.lastMode === 'mission' ? '/mission' : '')
+            ? '#' + id + '/' + state.last + (state.lastMode === 'mission' ? '/mission' :
+              state.lastMode === 'target' && state.scenes?.[state.last]?.target ? '/target' : '')
             : '#' + id,
         style: 'science',
         storage: 'astromatika.' + id + '.v1',
         total,
         art: v.art,
         loader: async () => {
-          const [library, scenes] = await Promise.all([import('./science-player.js'), v.load()]);
-          return (root, api) => library.mountScience(root, api, id, scenes);
+          const [library, scenes, game] = await Promise.all([
+            import('./science-player.js'), v.load(),
+            globalThis.location?.hash?.endsWith('/target') ? import('./science-target-game.js') : null,
+          ]);
+          return (root, api) => {
+            const station = game && api.path[1] === 'target' && scenes.find(s => s.id === api.path[0]);
+            if (station && (id !== 'physics' || physicsAccess(api.load()?.scenes || {}).available(station.id))) {
+              return game.mountTarget(root, api, id, station);
+            }
+            return library.mountScience(root, api, id, scenes);
+          };
         },
         summary(state) {
           const discovered = ids.filter((i) => state.scenes?.[i]?.discoveries > 0).length;

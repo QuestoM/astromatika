@@ -1,3 +1,4 @@
+import { boardFor, circuitCount, validTrail } from './body-oxygen.js';
 import { load, save } from './storage.js';
 
 export const bodyKey = 'astromatika.body.v1';
@@ -21,33 +22,68 @@ export function stateFor(id, raw = load(bodyKey)) {
 
 export function mergeBody(...docs) {
   const tours = {};
-  let last;
+  let last,oxygen;
   for (const doc of docs) {
     for (const id of bodyIds) {
       const step = doc?.tours?.[id];
       if (valid(step)) tours[id] = Math.max(tours[id] ?? 0, step);
     }
+    const o=doc?.oxygen;
+    if(validOxygen(o)&&newerRun(o,oxygen)) {
+      oxygen={cleared:o.cleared,variant:o.variant,trail:[...o.trail],help:o.help,at:o.at};
+    }
     const {id,at} = doc?.last || {};
     if (bodyIds.includes(id) && valid(doc.tours?.[id]) && Number.isSafeInteger(at) && at > 0 &&
         (!last || at > last.at || (at === last.at && id < last.id))) last = {id,at};
   }
-  return last ? {tours,last} : {tours};
+  return {tours,...last&&{last},...oxygen&&{oxygen}};
+}
+
+function newerRun(candidate,best){
+  if(!best||candidate.cleared!==best.cleared)return !best||candidate.cleared>best.cleared;
+  if(candidate.at!==best.at)return candidate.at>best.at;
+  // Resolve equal clocks deterministically, whichever device merges first.
+  const key=o=>[o.variant,+o.help,...o.trail].join(',');
+  return key(candidate)>key(best);
+}
+
+function validOxygen(o) {
+  return !!o&&Number.isSafeInteger(o.at)&&o.at>0&&Number.isInteger(o.cleared)&&o.cleared>=0&&o.cleared<=circuitCount&&
+    Number.isInteger(o.variant)&&o.variant>=0&&o.variant<4&&typeof o.help==='boolean'&&Array.isArray(o.trail)&&
+    (!o.trail.length||(o.cleared<circuitCount&&validTrail(boardFor(o.cleared,o.variant),o.trail)));
+}
+
+// A draft belongs only to the next uncompleted route. Replaying any earlier
+// board leaves the draft and its independent credit untouched.
+export function storeOxygen(run,write=doc=>save(bodyKey,doc)) {
+  const account=window.AstroAccounts, owner=account?.scope();
+  if(!owner||owner==='guest'||!account.confirmedProgress?.(bodyKey))return;
+  const doc=mergeBody(load(bodyKey));
+  const best=doc.oxygen?.cleared||0;
+  if(run.cleared<best||run.cleared>best+1)return;
+  const at=Math.min(Number.MAX_SAFE_INTEGER,Math.max(Date.now(),(doc.last?.at||0)+1,(doc.oxygen?.at||0)+1));
+  const value={...run,trail:[...run.trail],at};
+  if(!validOxygen(value))throw new TypeError('Invalid oxygen route');
+  doc.oxygen=value;
+  write(doc);
 }
 
 function report(raw) {
-  const {tours,last} = mergeBody(raw);
+  const {tours,last,oxygen} = mergeBody(raw);
   const done = Object.values(tours).filter(n => n === 4).length;
   const next = last && tours[last.id] < 4 ? last.id : bodyIds.find(id => tours[id] < 4);
-  return {done,next};
+  const route=oxygen && oxygen.cleared<circuitCount && (oxygen.at>(last?.at||0)||!next);
+  return {done,next,route,cleared:oxygen?.cleared};
 }
 export function resumeHref(raw) {
-  const {next} = report(raw);
+  const {next,route} = report(raw);
+  if(route)return '#body/oxygen';
   return next ? '#body/' + next : '#body';
 }
 export function summary(raw) {
-  const {done,next} = report(raw);
-  const label = done + ' מתוך ' + bodyCount + ' סיורים הושלמו';
-  return {done, resume:!!next, label, journal:done || next ? label : '',
+  const {done,next,route,cleared} = report(raw);
+  const label = done + ' מתוך ' + bodyCount + ' סיורים הושלמו' + (cleared!==undefined?' · '+cleared+' מתוך '+circuitCount+' משלוחים':'');
+  return {done, resume:!!(route||next), label, journal:done || next || route ? label : '',
     detail:'בכל סיור אפשר לגלות איך הגוף פועל ולזכות בכוכב גם אחרי ניסיון נוסף.'};
 }
 
@@ -68,11 +104,11 @@ export async function advance(id,action,write = doc => save(bodyKey,doc)) {
     const unchanged = {...view(current), awarded:0};
     // Review is local to the reader. A saved step can only advance one at a time.
     if (action === 'enter') {
-      if (doc.last?.id === id) return unchanged;
+      if (doc.last?.id === id && (doc.oxygen?.at||0)<doc.last.at) return unchanged;
     } else if (target !== current + 1) return unchanged;
     const next = Math.max(target,current);
     doc.tours[id] = next;
-    doc.last = {id,at:Math.min(Number.MAX_SAFE_INTEGER,Math.max(Date.now(),(doc.last?.at || 0) + 1))};
+    doc.last = {id,at:Math.min(Number.MAX_SAFE_INTEGER,Math.max(Date.now(),(doc.last?.at || 0)+1,(doc.oxygen?.at||0)+1))};
     write(doc);
     return {...view(next), awarded:Number(next === 4 && current !== 4)};
   }

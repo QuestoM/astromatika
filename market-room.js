@@ -1,3 +1,5 @@
+import { pizzaAisles, pizzaEnd, pizzaFirst, pizzaLines, recipes } from './pizza-orders.js';
+import { mountPizzeria, dishIcon } from './pizza-room.js';
 import {stageState, updateStage, report} from './workshop-progress.js';
 import {orderFor, checkBasket, receipt, nextMove, marketStages, capacity} from './market-model.js';
 import {marketArt, illustration} from './market-art.js';
@@ -28,26 +30,33 @@ const example = (o, info, result) => {
   return 'שתי חבילות קטנות זולות יותר מקניית ארבעה בודדים.';
 };
 
-function mapHTML(raw) {
+function mapHTML(raw,pizza) {
   const {done,last,stars}=report(raw,'market');
-  const current=last || marketStages.findIndex((_,i)=>!stars.includes(i+1))+1 || 1;
-  const rows=aisleNames.map((name,i)=>{
-    const links = marketStages.slice(i*3,i*3+3).map((title,j)=>{
-      const n=i*3+j+1, hits=stageState(raw,n).hits;
+  const start=pizza?pizzaFirst:1;
+  const list=pizza?recipes.map(([title])=>title):marketStages;
+  const open=list.map((_,i)=>start+i);
+  const current=open.includes(last)?last:open.find(n=>!stars.includes(n)) || start;
+  const rows=(pizza?pizzaAisles:aisleNames).map((name,i)=>{
+    const links = list.slice(i*3,i*3+3).map((title,j)=>{
+      const n=i*3+j+start, hits=stageState(raw,n).hits;
       const mark=hits===2?'★':hits===1?'◐':'';
       return `<a class="mk-step" href="${go(n)}" aria-label="שלב ${n}, ${title}. ${hits} מתוך שתי הזמנות עצמאיות"
         ${n===current?'aria-current="step"':''} data-stars="${hits}"><b>${n}</b><span>${title}</span><i aria-hidden="true">${mark}</i></a>`;
     }).join('');
-    return `<section aria-label="${name}"><h2>${symbol(i)}${name}</h2><div>${links}</div></section>`;
+    return `<section aria-label="${name}"><h2>${pizza?dishIcon(i):symbol(i)}${name}</h2><div>${links}</div></section>`;
   }).join('');
-  return `<header>${back('#home/classroom/market','למשחקים')}<h1>שוק השכונה</h1><strong class="mk-stars" aria-label="${done} מתוך 12 כוכבים">★ <bdi dir="ltr">${done} / 12</bdi></strong></header>
-    <div class="mk-map">
+  return `<header>${back('#home/classroom/market','למשחקים')}<h1>שוק השכונה</h1><strong class="mk-stars" aria-label="${done} מתוך ${pizzaEnd} כוכבים">★ <bdi dir="ltr">${done} / ${pizzaEnd}</bdi></strong></header>
+    <div class="mk-map${pizza?' mk-moon':''}">
+      <nav class="mk-stores" aria-label="דוכנים">
+        <a href="#market" ${!pizza?'aria-current="page"':''}>דוכן הפירות <small dir="ltr">1–12</small></a>
+        <a href="#market/pizza" ${pizza?'aria-current="page"':''}>פיצריית הירח <small dir="ltr">13–24</small></a>
+      </nav>
       <div class="mk-welcome">
         <div class="mk-sign"><img src="${AstroCrew.portrait('classroom')}" alt="לומה">
-          <div><b>${last?'נמשיך מהסל שלך?':done===12?'כל הכוכבים אצלך!':'מי תנהל את הדוכן?'}</b>
+          <div><b>${current===last?'נמשיך מההזמנה שלך?':done===pizzaEnd?'כל הכוכבים אצלך!':pizza?'מי תכין את הפיצה?':'מי תנהל את הדוכן?'}</b>
           <p>שתי הזמנות שונות שתפתרי לבד בשלב יזכו אותך בכוכב.</p></div>
         </div>
-        <a class="mk-go" href="${go(current)}">${last?'להמשיך':'לשחק'} בשלב ${current} ${icon('left')}</a>
+        <a class="mk-go" href="${go(current)}">${last===current?'להמשיך':'לשחק'} בשלב ${current} ${icon('left')}</a>
       </div>
       <div class="mk-ledger">${rows}</div>
     </div>`;
@@ -78,10 +87,12 @@ export function mountMarket(panel, api) {
   const ctrl = new AbortController(), {signal}=ctrl;
   const $ = s=>panel.querySelector(s);
   const n=Number(api.path[0]);
+  const pizza=api.path[0]==='pizza';
   const isMap=!Number.isInteger(n) || n<1 || n>marketStages.length;
   panel.classList.add('mk');
   panel.innerHTML=marketArt+'<div class="mk-frame"></div>';
   const frame=$('.mk-frame');
+  if(Number.isInteger(n)&&n>=pizzaFirst&&n<=pizzaEnd) return mountPizzeria(frame,api,n,back);
   let state= isMap ? null : stageState(api.load(),n);
   let demo=!isMap && !api.load()?.slots?.[n];
   let order, draft, message='', updating=false;
@@ -92,9 +103,9 @@ export function mountMarket(panel, api) {
   }
   function showMap() {
     const focused=document.activeElement?.getAttribute('href');
-    frame.innerHTML=mapHTML(api.load());
+    frame.innerHTML=mapHTML(api.load(),pizza);
     if (focused) [...frame.querySelectorAll('a')].find(a=>a.getAttribute('href')===focused)?.focus({preventScroll:true});
-    api.setNarration(line('welcome','map'));
+    api.setNarration(pizza?{speaker:'luma',id:'pizza-map',recordingId:'pizza-map',guideId:'pizza-map',text:pizzaLines.map,auto:true}:line('welcome','map'));
   }
   function showRound(keyboard=false) {
     order=orderFor(n,demo ? 0 : state.seed);
@@ -148,7 +159,7 @@ export function mountMarket(panel, api) {
     let controls;
     if (demo) controls=button('start',state.draft.length || state.seed>1?'חזרה להזמנה':'ננסה יחד '+icon('left'),'mk-go');
     else if (state.solved) {
-      controls=state.done ? `<a class="mk-go" href="${n===12?'#market':go(n+1)}">${n===12?'לשלבים':'לשלב הבא'} ${icon('left')}</a>`+button('next','עוד הזמנה') :
+      controls=state.done ? `<a class="mk-go" href="${n===12?'#market/pizza':go(n+1)}">${n===12?'לפיצרייה':'לשלב הבא'} ${icon('left')}</a>`+button('next','עוד הזמנה') :
         button('next',state.assisted?'עכשיו לבד '+icon('left'):'עוד אחת לכוכב '+icon('left'),'mk-go');
     } else {
       controls=button('check','בדיקה','mk-go')+button('sample','דוגמה');
@@ -218,7 +229,7 @@ export function mountMarket(panel, api) {
     } else if(mk==='start') {
       update('enter');
       demo=false;
-    } else if(mk==='next') update('next');
+    } else if(mk==='next') update('next',orderFor(n,state.seed+1).proof);
     else return;
     showRound(keyboard);
   }

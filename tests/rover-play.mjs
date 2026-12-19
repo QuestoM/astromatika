@@ -68,4 +68,37 @@ export async function checkRover(page, base) {
   await page.reload();
   await wait('edit');
   assert.equal(await page.locator('.rv-point').count(),1,'assistance persists after refresh');
+
+  // Open the second half from the same navigator. An unsafe jump explains
+  // where it would land. Step backwards through a repair before resuming.
+  await tap('levels');
+  await tap('part1');
+  await page.locator('.rv-level-list a[href="#rover/13"]').tap();
+  await wait('edit');
+  await tap('J');
+  await tap('run');
+  await wait('retry');
+  assert.match(await page.locator('.rv-copy p').innerText(),/לנחיתה/);
+  await tap('slot0');
+  await tap('F');
+  await tap('J');
+  await tap('run');
+  await tap('pause');
+  await button('back').waitFor();
+  for(let i=0; i<2 && await button('back').isEnabled(); i++) await tap('back');
+  await tap('step');
+  assert.match(await page.locator('.rv-status').innerText(),/פקודה 1/);
+  await tap('back');
+  assert.match(await page.locator('.rv-status').innerText(),/נקודת ההתחלה/);
+  await tap('pause');
+  await wait('won');
+  await tap('next');
+  await tap('J');
+  await page.reload();
+  await wait('edit');
+  assert.equal(await page.locator('[data-op=J][data-index]').count(),1);
+  await tap('F');
+  await tap('run');
+  await wait('won');
+  await progress(1);
 }

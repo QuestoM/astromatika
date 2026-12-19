@@ -3,10 +3,11 @@ export const initialScience = (raw) => ({
   version: 1,
   scenes: { ...(raw?.scenes || {}) },
   last: raw?.last || '',
-  lastMode: raw?.lastMode === 'mission' ? 'mission' : 'free',
+  lastMode: ['mission', 'target'].includes(raw?.lastMode) ? raw.lastMode : 'free',
 });
 export const sceneRecord = (raw) => ({
   revision: raw?.revision || 0,
+  ...(raw?.target ? {target: raw.target} : {}),
   reference: raw?.reference || null,
   lesson: raw?.lesson || null,
   attempts: raw?.attempts || 0,

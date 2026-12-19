@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {orderFor, marketStages, countOrders, checkBasket, receipt, nextMove, capacity} from '../market-model.js';
+import {recipes} from '../pizza-orders.js';
 import {workshops, stageState, updateStage} from '../workshop-progress.js';
 
 // Check against a separate oracle. Count quantities at the three shelf slots
@@ -36,7 +37,7 @@ function reference(o) {
 }
 
 test('Every order including all alternatives has a valid basket and a converging repair',()=>{
-  assert.equal(marketStages.length,workshops.market.total);
+  assert.equal(marketStages.length+recipes.length,workshops.market.total);
   for(let n=1;n<=marketStages.length;n++) {
     const count=countOrders(n);
     assert.ok(count>=4);

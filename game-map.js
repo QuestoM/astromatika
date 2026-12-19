@@ -45,6 +45,8 @@ function stage(topic,game) {
     ['physics','astronomy'].includes(game.id)?'למפת המסע':game.id==='body'?'לבחירת סיור':'לשחק';
   const secondary = game.id==='comics'?'לכל הספרים':['en','it'].includes(game.id)?'לכל הסיפורים':
     ['physics','astronomy','market','rover','five','math'].includes(game.id)?'למפת המשחק':'למסך הפתיחה';
+  const sideGame = {market:['#market/pizza','לפיצרייה'],body:['#body/oxygen','למשחק החמצן'],
+    en:['#dialogue/en/express','לדואר הקומיקס'],it:['#dialogue/it/express','לדואר הקומיקס']}[game.id];
   const entry = game.id==='rover'?'#rover/levels':game.href;
   const track=game.track?' data-track="'+game.track+'"':'';
   const note=topic.id==='arcade'?'15 דקות ביום לכל משחקי האקשן יחד':game.note;
@@ -59,7 +61,8 @@ function stage(topic,game) {
       ${note?'<div class="gm-progress">'+(saved?'עצרת כאן · ':'')+esc(note.replace(/<\/?bdi>/g,''))+'</div>':''}
       <div class="gm-actions"><a class="st-jump" href="${esc(game.resumeHref||game.href)}"${track} aria-label="${label} · ${game.title}">
         <i aria-hidden="true"></i> ${label}</a>
-        ${saved && game.resumeHref!==entry && game.id!=='daily'?'<a class="gm-base" href="'+entry+'"'+track+'>'+secondary+'</a>':''}
+        ${saved && game.resumeHref!==entry && game.id!=='daily'?'<a class="gm-base" href="'+entry+'"'+track+'>'+secondary+'</a>':
+          !saved && sideGame?'<a class="gm-base" href="'+sideGame[0]+'"'+track+'>'+sideGame[1]+'</a>':''}
       </div>
     </div>`;
 }

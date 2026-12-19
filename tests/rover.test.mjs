@@ -20,7 +20,7 @@ test('every board works in rotation, has distinct consecutive tasks and a path w
       assert.equal(new Set([...rocks,...gems]).size,rocks.length+gems.length);
       if (level>=5 && level!==8) assert.ok(gems.length);
       assert.equal(execute(b,code,times).result,'ok');
-      if (level>=8) assert.notEqual(execute(b,code,1).result,'ok');
+      if (b.repeat) assert.notEqual(execute(b,code,1).result,'ok');
       if (broken) {
         assert.ok(broken.length<=b.limit);
         assert.notEqual(execute(b,broken,times).result,'ok');
@@ -70,6 +70,63 @@ test('in every loop mission the memory limit requires repeating instructions',()
       const board=missionAt(level,seed);
       const plain=programs.filter(code=>code && code.length<=board.limit);
       assert.equal(plain.some(code=>execute(board,code,1).result==='ok'),false);
+    }
+  }
+});
+
+test('jumps land two tiles away without collecting the skipped crystal',()=>{
+  const b={...missionAt(13,1),width:4,height:3,start:{x:0,y:1,d:1},goal:{x:2,y:1},gems:['1,1'],rocks:[]};
+  const jump=execute(b,'J',1);
+  assert.equal(jump.result,'skipped');
+  assert.equal(jump.frames[0].over,'1,1');
+  assert.equal(jump.frames[0].x,2);
+  assert.equal(execute(b,'FF',1).result,'ok');
+  assert.equal(execute({...b,rocks:['1,1'],gems:[]},'J',1).result,'ok');
+  const landing=execute({...b,rocks:['2,1']},'J',1);
+  assert.equal(landing.result,'landing');
+  assert.equal(landing.frames[0].x,b.start.x);
+  assert.throws(()=>execute(b,'G',1));
+  assert.throws(()=>execute(b,'J',2));
+});
+
+test('the same sensor command reads each new tile, including in a loop',()=>{
+  const b=missionAt(18,1);
+  const {frames}=execute(b,'FSF',3);
+  const reads=frames.filter(f=>f.cmd==='S');
+  assert.deepEqual(reads.map(f=>f.arrow),[true,false,true]);
+  assert.deepEqual(reads.map(f=>f.i),[1,1,1]);
+  assert.equal(reads[0].d,reads[1].d);
+  assert.equal(reads[2].d,b.start.d);
+  assert.equal(execute(b,'S',1).result,'ignore');
+});
+
+test('gliding collects crystals on every open tile, stops short of rocks and never wraps',()=>{
+  const b=missionAt(21,1);
+  const {frames,result}=execute(b,'GRF',1);
+  assert.equal(result,'ok');
+  assert.deepEqual(frames.map(f=>f.i),[0,0,0,1,2]);
+  assert.deepEqual(frames.slice(0,3).map(f=>f.distance),[1,2,3]);
+  assert.equal(frames[2].picked.length,b.gems.length);
+  assert.equal(execute(b,'GG',1).result,'stalled');
+  const edge={...b,rocks:[],start:{x:0,y:1,d:1}};
+  assert.equal(execute(edge,'G',1).frames.at(-1).distance,b.width-1);
+});
+
+test('later stages require the new skill and repeating stages cannot be brute-forced in a single pass',()=>{
+  for(let level=13;level<=missions.length;level++){
+    const skill=level<=16?'J':level<=20?'S':'G';
+    for(let seed=1;seed<=missions[level-1].paths.length;seed++){
+      const b=missionAt(level,seed);
+      const programs=[''];
+      for(const prefix of programs) if(prefix.length<b.limit) {
+        for(const cmd of b.moves) programs.push(prefix+cmd);
+      }
+      for(const code of programs.slice(1)){
+        if(b.repeat)assert.notEqual(execute(b,code,1).result,'ok');
+        if(!code.includes(skill))for(const count of b.repeat?[2,3]:[1]) {
+          assert.notEqual(execute(b,code,count).result,'ok','stage '+level+', seed '+seed+', shortcut '+code+count);
+        }
+      }
     }
   }
 });

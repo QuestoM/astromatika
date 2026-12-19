@@ -1,4 +1,5 @@
 import { library, labels } from './dialogue-catalog.js';
+import { deliveryKey, mergeRoutes, updateAttempt } from './dialogue-dispatch.js';
 import { load, save } from './storage.js';
 
 export const dialogueKey = 'astromatika.dialogue.v1';
@@ -41,7 +42,7 @@ export function mergeDialogueProgress(...documents) {
     book.seen = pages.filter(page => seen.has(page));
     if (book.seen.length || Object.keys(book.marks).length) books[id] = book;
   }
-  return {books};
+  return {books, ...mergeRoutes(documents)};
 }
 
 function bookmark(lang, id, page, edit) {
@@ -79,4 +80,26 @@ export function togglePhrase(lang, id, page) {
     const prev = book.marks[page];
     book.marks[page] = {on: !prev?.on, at: nextTime(prev?.at ?? 0)};
   });
+}
+
+export function readDeliveries(lang) {
+  if (!window.AstroAccounts?.confirmedProgress?.(dialogueKey)) return {};
+  return mergeDialogueProgress(load(dialogueKey)).routes?.[lang] || {};
+}
+
+export function recordDelivery(lang,book,index,action) {
+  if (!languages.includes(lang) || !storyPages.has(book) ||
+      !Number.isInteger(index) || index<0 || index>=8 ||
+      !window.AstroAccounts?.confirmedProgress?.(dialogueKey)) return {};
+  const doc=mergeDialogueProgress(load(dialogueKey));
+  doc.routes ??= {};
+  const route=doc.routes[lang] ??= {};
+  const key=deliveryKey(book,index), previous=route[key];
+  const at=nextTime(Math.max(0,...Object.values(route).map(job=>job.at)));
+  const current=updateAttempt(previous,index,action,at);
+  if(current && current!==previous) {
+    route[key]=current;
+    save(dialogueKey,doc);
+  }
+  return route;
 }

@@ -23,6 +23,7 @@ precision mediump float;
 varying vec3 N;
 varying vec3 color;
 uniform bool ghost;
+uniform bool context;
 void main() {
   vec3 n = normalize(N);
   float edge = pow(max(0.,1.-abs(n.z)),2.);
@@ -33,7 +34,9 @@ void main() {
     float fill = max(0.,dot(n,vec3(.82,.16,.51)));
     float gloss = .18*pow(max(0.,dot(n,vec3(-.254,.336,.907))),22.);
     vec3 warm = vec3(.47,.45,.49) + key*vec3(.64,.61,.55) + fill*vec3(.11,.18,.23);
-    gl_FragColor = vec4(color*warm + vec3(gloss) + edge*vec3(.115,.22,.24),1.);
+    vec3 rgb = color*warm + vec3(gloss) + edge*vec3(.115,.22,.24);
+    if (context) rgb = rgb*.31+vec3(.027,.122,.18);
+    gl_FragColor = vec4(rgb,1.);
   }
 }`;
 
@@ -59,7 +62,7 @@ export function gpu(canvas) {
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0,0,0,0);
   const [position,normal,tint]=['position','normal','tint'].map(name=>gl.getAttribLocation(program,name));
-  const [viewport,yaw,ghost]=['viewport','yaw','ghost'].map(name=>gl.getUniformLocation(program,name));
+  const [viewport,yaw,ghost,context]=['viewport','yaw','ghost','context'].map(name=>gl.getUniformLocation(program,name));
   const buffers=new Map();
   function upload(target,data) {
     const buffer=gl.createBuffer();
@@ -73,7 +76,7 @@ export function gpu(canvas) {
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniform4f(viewport,2*scale/width,2*scale/height,2*dx/width-1,1-2*dy/height);
       gl.uniform2f(yaw,c,s);
-      for(const {data,index,shell} of parts) {
+      for(const {data,index,shell,background,cutaway,start=0,count=index.length} of parts) {
         if(!buffers.has(data)) buffers.set(data,[upload(gl.ARRAY_BUFFER,data),upload(gl.ELEMENT_ARRAY_BUFFER,index)]);
         const [points,tris]=buffers.get(data);
         gl.bindBuffer(gl.ARRAY_BUFFER,points);
@@ -83,7 +86,9 @@ export function gpu(canvas) {
           gl.vertexAttribPointer(attribute,3,gl.FLOAT,false,36,12*i);
         });
         gl.uniform1i(ghost,shell?1:0);
-        gl.drawElements(gl.TRIANGLES,index.length,gl.UNSIGNED_SHORT,0);
+        gl.uniform1i(context,background?1:0);
+        if(cutaway) gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,start*2);
         if(shell) gl.clear(gl.DEPTH_BUFFER_BIT);
       }
     },
@@ -97,7 +102,7 @@ export function gpu(canvas) {
 
 // Software path for school devices without GPU acceleration. Shade the
 // vertices and interpolate colour and depth with barycentric coordinates.
-function project(out,data,{width,height,dx,dy,scale,c,s},w,h,shell) {
+function project(out,data,{width,height,dx,dy,scale,c,s},w,h,shell,background) {
   const ax=w/width, ay=h/height;
   for(let i=0,j=0;i<data.length;i+=9,j+=7) {
     const x=data[i],z=data[i+2];
@@ -118,6 +123,11 @@ function project(out,data,{width,height,dx,dy,scale,c,s},w,h,shell) {
       out[j+3]=255*(data[i+6]*(.47+.64*key+.11*fill)+gloss+edge*.115);
       out[j+4]=255*(data[i+7]*(.45+.61*key+.18*fill)+gloss+edge*.22);
       out[j+5]=255*(data[i+8]*(.49+.55*key+.23*fill)+gloss+edge*.24);
+      if(background) {
+        out[j+3]=out[j+3]*.31+7;
+        out[j+4]=out[j+4]*.31+31;
+        out[j+5]=out[j+5]*.31+46;
+      }
       out[j+6]=255;
     }
   }
@@ -163,11 +173,12 @@ export function software(canvas) {
         depth=new Float32Array(w*h);
       } else frame.data.fill(0);
       depth.fill(-100);
-      for(const {data,index,shell} of parts) {
+      for(const {data,index,shell,background,cutaway,start=0,count=index.length} of parts) {
         const size=data.length/9*7;
         if(vertices.length<size) vertices=new Float32Array(size);
-        project(vertices,data,camera,w,h,shell);
-        raster(vertices,index,frame.data,depth,w,h,shell);
+        if(cutaway) depth.fill(-100);
+        project(vertices,data,camera,w,h,shell,background);
+        raster(vertices,index.subarray(start,start+count),frame.data,depth,w,h,shell);
         if(shell) depth.fill(-100);
       }
       ctx.putImageData(frame,0,0);

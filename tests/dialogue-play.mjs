@@ -29,6 +29,18 @@ export async function checkDialogue(page,base,portrait,landscape) {
   await tap('[data-shelf=only]');
   await visible('.dt-library');
   assert.equal(await page.locator('.dt-volume').count(),Math.min(3,editions('only').length));
+  await tap('.dt-modes [data-express]');
+  await visible('.dx-post[data-mode=map]');
+  await tap('.dx-station[data-place=scoop]');
+  await visible('.dx-work');
+  if (!await page.locator('.dx-choice[data-guided]').count()) await tap('[data-hint]');
+  await tap('.dx-choice:not([data-guided]) [data-send]:enabled');
+  await visible('.dx-choice[data-bounced]');
+  await tap('.dx-choice[data-guided] [data-send]');
+  await visible('.dx-receipt');
+  assert.match(await page.locator('[data-open-story]').getAttribute('href'),/^#dialogue\/en\/scoop\/\d+$/);
+  await tap('[data-map]');
+  await tap('.dx-exit');
   await tap('.dt-link');
   await visible('[data-map-lang=en]');
   await page.goto(base+'#comics');

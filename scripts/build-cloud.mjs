@@ -22,6 +22,7 @@ await mkdir(join(out, 'original'), { recursive:true });
 await cp(join(root, 'scripts/legacy-entry.html'), join(out, 'original/AstroMatika.html'));
 for (const doc of [
   'BRAND_BOOK.md',
+  'BODY_MODEL_SOURCES.md',
   'LEARNING_DESIGN.md',
   'SCIENCE_DESIGN.md',
   'README.md',

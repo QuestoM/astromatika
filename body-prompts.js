@@ -1,3 +1,5 @@
+import { bodyExtraLines } from './body-extra-lines.js';
+import { oxygenLines } from './body-oxygen-lines.js';
 import { tours } from './body-tours.js';
 import { spokenChoices } from './spoken-choices.js';
 
@@ -11,8 +13,9 @@ export const layerIdeas = {
   vessels:'עקבי אחרי כלי הדם מהלב אל היד. האדום והכחול עוזרים להבדיל בין מסלולים. גם הדם בוורידים אדום.',
 };
 export const bodyLines = {
+  ...oxygenLines, ...bodyExtraLines,
   'area-body':'איזה מסע נתחיל? אפשר לסובב את הגוף ולבחור איבר, להציץ מתחת לעור, או לפתוח את כל הסיורים.',
-  'body-start':'בחרי איבר על הגוף. בלחיצה על השכבות תראי מה מסתתר מתחת לעור. אפשר גם לבחור סיור לפי שאלה שמסקרנת אותך.',
+  'body-start':'הכדורית האדומה מחכה למשלוח! במשחק תוכלי להוביל איתה חמצן בגוף. לסיור משלך, סובבי את הדגם ובחרי איבר.',
   'body-list':'כל סיור מתחיל בשאלה מהחיים. בחרי שאלה, והזיזי את המחוון כדי לגלות מה קורה בפנים.',
 };
 // Group the directory by a child's question. Saved progress uses only tour

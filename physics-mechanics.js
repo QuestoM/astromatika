@@ -50,6 +50,8 @@ function dropSample(height, dragFactor, time) {
   };
 }
 
+export const flatPaperTime = p => dropSample(p.height, p.air ? drag.flat : 0, 0).impactTime;
+
 const sledMass = 0.5;
 function rampSample(height, length, time) {
   const acceleration = (gravity * height) / length;

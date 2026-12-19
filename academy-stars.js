@@ -145,10 +145,10 @@ function workshopGroup(track,activity) {
   };
 }
 function bodyGroup(doc) {
-  const {done} = bodySummary(doc);
+  const {done} = bodySummary(doc), next = bodyResume(doc);
   return {title:'מסע בגוף האדם', href:'#body', rules:[
     rule('סיור שסיימת בשאלת גילוי, גם אחרי ניסיון נוסף', 1, done)
-  ], goal:done < bodyCount && goal('חקרי תופעה בגוף ועני על שאלת הגילוי בסוף הסיור.', bodyResume(doc))};
+  ], goal:done < bodyCount && goal('חקרי תופעה בגוף ועני על שאלת הגילוי בסוף הסיור.', next === '#body/oxygen' ? '#body' : next)};
 }
 function timesGroup(doc) {
   const {known,fast,retained} = timesPeaks(doc);

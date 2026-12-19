@@ -34,15 +34,41 @@ export function nextRead(id,{choices,bookmarks={}}) {
   while (page<comicPageCount && choices[id+'-'+page]!==undefined) page++;
   return {page,started:page>1};
 }
-export function chapterEnd(id,n,{choices}) {
-  let count=0;
-  for (let i=n*5-4;i<=n*5;i++) {
-    const answer=choices[id+'-'+i];
-    if(answer!==0 && answer!==1) return null;
-    count+=answer;
+// Choose a cut for the uninterrupted read. For example, Roni's microphone
+// picks up the cat on the last page, and Luma's deputy brings his family.
+// Only actual reader choices belong in the account.
+const secondTake = {
+  nitza:[2,5,10,12,16,19,24,25,33,38,44,49,50],
+  pip:[2,3,7,13,20,21,24,25,30,33,34,44,45,50],
+  kepler:[3,6,10,17,21,25,30,34,40,41,46],
+  lyra:[5,6,20,22,24,28,31,33,35,36,39,41,45,48,49,50],
+  roni:[5,9,12,13,15,17,24,25,29,33,42,43,45,50],
+  luma:[5,8,10,13,16,20,25,28,31,33,36,37,43,46,48,50],
+};
+export function panelPath(id,page,{choices}) {
+  return choices[id+'-'+page] ?? Number(secondTake[id].includes(page));
+}
+
+// A short scene between chapters is open to everyone. When a reader chooses
+// one or more turns, give that preference priority. Break ties with her last pick.
+export function storyEnd(id,n,state) {
+  let balance=0, latest;
+  for(let p=n*5-4;p<=n*5;p++) {
+    const pick=state.choices[id+'-'+p];
+    if (pick===0 || pick===1) {
+      latest=pick;
+      balance+=pick===1?1:-1;
+    }
   }
-  const variant=count>=3?1:0;
+  const variant=balance===0 ? latest ?? panelPath(id,n*5,state) : Number(balance>0);
   return {variant,text:stories[id].echo[n-1][variant]};
+}
+export function chapterEnd(id,n,state) {
+  for(let p=n*5-4;p<=n*5;p++) {
+    const pick=state.choices[id+'-'+p];
+    if(pick!==0 && pick!==1) return null;
+  }
+  return storyEnd(id,n,state);
 }
 // Link to the real map, so a story cannot bypass a locked experiment.
 const destinations={

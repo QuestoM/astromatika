@@ -940,6 +940,8 @@ export function mountScience(root, api, area, scenes) {
       '" aria-label="חזרה למפת המסע">⌁ <span>למפה</span></a><h1>' +
       esc(name) +
       '</h1>' +
+      (scene && !mission && !overlay && !book && !neutralHelpOnly() ?
+        '<a class="sc-play-target" href="' + route(scene.id) + '/target">◎ קליעה למטרה</a>' : '') +
       (teaching() && !overlay ? '<span class="sc-phase sc-tour-part" aria-label="שלב ' + tourPart +
         ' מתוך ארבעה בסיור · ' + partNames[tourPart - 1] + '"><bdi dir="ltr">' + tourPart + '/4</bdi>' +
         '<span class="sc-step-name">' + partNames[tourPart - 1] + '</span></span>' + btn('lesson-skip', 'דילוג על ההדרכה') :

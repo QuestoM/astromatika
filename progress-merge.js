@@ -13,7 +13,7 @@ import { mergeKnowledge } from './knowledge-progress.js';
 import { foundIds } from './secret-progress.js';
 import { bestCorrect } from './research-score.js';
 import { foundationPhases } from './morse-intro.js';
-import { lessonPhases } from './science-engine.js?v=5';
+import { lessonPhases } from './science-engine.js?v=7';
 
 const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times', 'comics', 'dialogue', 'mind', 'body', 'market', 'rover'];
 export const PROGRESS_KEYS = Object.freeze(domainNames.map((name) => 'astromatika.' + name + '.v1'));
@@ -473,6 +473,15 @@ function conservativeScore(a, b) {
 function mergeScene(b = {}, l = b, r = b, guest) {
   const out = fields(b, l, r, guest),
     before = n(b.attempts);
+  // Keep the entire trial together. A partially adjusted instrument on another
+  // device must not roll back a flag that the player already collected.
+  if (b.target || l.target || r.target) {
+    const rank = x => [n(x.best), n(x.updated)];
+    const trial = choose(b.target, l.target, r.target, guest, rank);
+    const best = max(b.target?.best, l.target?.best, r.target?.best);
+    out.target = n(trial?.best) === best && trial ? trial :
+      preferred(b.target, preferred(l.target, r.target, rank), rank);
+  }
   const old = observations(b),
     lh = observations(l),
     rh = observations(r);

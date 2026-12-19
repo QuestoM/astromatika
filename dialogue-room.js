@@ -1,3 +1,4 @@
+import { mountDispatch } from './dialogue-express.js';
 import { address, parseStory, phraseSlot, speakerAt, wordsFor } from './dialogue-books.js';
 import { getBookmark, markPage, togglePhrase } from './dialogue-progress.js';
 import { bindArt } from './dialogue-find.js';
@@ -19,6 +20,7 @@ function preference(scope, value) {
   catch { return !!quietSessions.get(key); }
 }
 export function mountComics(root,parts) {
+  if (parts[1] === 'express') { continuation=null; return mountDispatch(root,parts); }
   const info = parseStory(parts);
   const {lang,id,book,page} = info;
   const voice = window.AstroVoice;

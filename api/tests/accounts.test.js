@@ -196,9 +196,14 @@ test('baskets and rover programs are independent, strictly bounded and private',
     expected[domain]={rev:1,value};
     assert.deepEqual((await put(null,value)).jsonBody,expected[domain]);
     assert.equal((await put(null,value)).status,409);
-    for (const bad of [{draft:['text']},{draft:domain==='market'?[3]:[0]},{draft:Array(11).fill(1)},
+    const draft2=domain==='market'?[2,3,2,0,1,1,3,0,1,3]:[2,3,4,5,1,1,3,0,2];
+    for (const slots of [{25:slot},{'01':slot},{13:{...slot,draft:[1,domain==='market'?4:6]}},{24:{...slot,draft:[...draft2,1]}}])
+      assert.equal((await put(1,{slots})).status,400);
+    for (const bad of [{draft:['text']},{draft:domain==='market'?[3]:[0]},{draft:[1,3]},{draft:Array(11).fill(1)},
         {proofs:[[1,0]]},{proofs:[[2,1],[4,1]]},{proofs:[[4,0],[4,1]]},{assisted:true}])
       assert.equal((await put(1,{slots:{12:{...slot,...bad}}})).status,400);
+    expected[domain]={rev:2,value:{slots:{12:slot,24:{...slot,draft:draft2}}}};
+    assert.deepEqual((await put(1,expected[domain].value)).jsonBody,expected[domain]);
   }
   assert.deepEqual((await f.call('progress','GET',undefined,{session})).jsonBody.records,expected);
   assert.deepEqual((await f.call('progress','GET',undefined,{session:other})).jsonBody.records,{});

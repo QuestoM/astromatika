@@ -1,3 +1,4 @@
+@import './science-target.css';
 @import './science-notebook.css';
 
 #content.sc-main[data-view='game'] {

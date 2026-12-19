@@ -32,10 +32,10 @@ const topFields={
   five:'completed placement slots transfers practice',
   times:'version facts sessions prefs',
   comics:'choices bookmarks lastBook days',
-  dialogue:'books',
+  dialogue:'books routes',
   mind:'slots',
   market:'slots', rover:'slots',
-  body:'tours last',
+  body:'tours last oxygen',
 };
 export function validateDoc(domain,value) {
   if (!DOMAINS.includes(domain) || !plain(value)) fail(400,'invalid_progress');

@@ -1,14 +1,15 @@
+import {anatomy,bodyModelLines} from './body-model-lines.js';
 import {makeMeshes} from './body-model-mesh.js';
 import {gpu,software} from './body-model-render.js';
 
 // Coordinates on the model, then local camera height, preferred viewing
 // angle, and preferred label side. Positive X is the subject’s left.
 const landmarks={
-  skin:[-31,104,3.7,46,13,-1], brain:[4,169,8,39,-15,1],
+  skin:[-31,104,3.7,46,13,-1], brain:[5,169,2,32,-66,1],
   eye:[4.55,161,12.6,33,-8,1], ear:[-13.2,159,2.4,32,55,-1],
   teeth:[-2,154.75,12.4,30,5,-1], nose:[.45,158.6,13.6,30,-26,1],
-  lungs:[-11,126,6,56,12,-1], heart:[3,123,10,42,-6,1],
-  belly:[6,108,8,43,0,1], muscle:[-26,120,5,49,12,-1],
+  lungs:[-11,126,6,52,4,-1], heart:[3,123,9,27,-11,1],
+  belly:[5.8,108,8,38,0,1], muscle:[-26,120,5,49,12,-1],
   knee:[11.7,41,5.3,49,-14,1], hand:[35.8,83,3.4,34,-6,1],
 };
 const DEG=Math.PI/180;
@@ -102,9 +103,196 @@ function drawPins(ctx,keys,view,focus) {
   return labels;
 }
 
+
+// Keep silhouettes as a frame of reference. A second, depth-independent
+// pass makes the selected organ easy to follow, including around the back.
+function spotlight(part,id) {
+  if(!['lungs','heart','belly','brain'].includes(id)) return;
+  const i=part.groups.findIndex(g=>g.id===id);
+  if(i<0) return;
+  const start=part.groups[i].start;
+  return {start,count:(part.groups[i+1]?.start??part.index.length)-start};
+}
+
+// Orthographic ray hit. Use the very triangles being drawn, so a tap can
+// reach an organ even when its text pin belongs to a different page.
+export function pickStructure(part,view,px,py,focus) {
+  const {c,s,dx,dy,scale}=view;
+  const x=(px-dx)/scale,y=(dy-py)/scale;
+  const {data:v,index,groups}=part;
+  if(y<0||y>183||Math.abs(x)>45) return;
+  const front=spotlight(part,focus);
+  let hit=-1,depth=-Infinity;
+  for(let i=0;i<index.length;i+=3) {
+    const a=9*index[i],b=9*index[i+1],d=9*index[i+2];
+    const ya=v[a+1],yb=v[b+1],yd=v[d+1];
+    if(y<Math.min(ya,yb,yd)||y>Math.max(ya,yb,yd)) continue;
+    const xa=c*v[a]+s*v[a+2],xb=c*v[b]+s*v[b+2],xd=c*v[d]+s*v[d+2];
+    if(x<Math.min(xa,xb,xd)||x>Math.max(xa,xb,xd)) continue;
+    const det=(xb-xa)*(yd-ya)-(xd-xa)*(yb-ya);
+    if(Math.abs(det)<1e-8) continue;
+    const u=((x-xa)*(yd-ya)-(y-ya)*(xd-xa))/det;
+    const t=((y-ya)*(xb-xa)-(x-xa)*(yb-ya))/det;
+    if(u<0||t<0||u+t>1) continue;
+    const z=(1-u-t)*(c*v[a+2]-s*v[a])+u*(c*v[b+2]-s*v[b])+t*(c*v[d+2]-s*v[d]);
+    const score=z+(front&&i>=front.start&&i<front.start+front.count?100:0);
+    if(score>depth){depth=score;hit=i;}
+  }
+  if(hit<0) return;
+  let id;
+  for(const group of groups) {if(group.start>hit) break; id=group.id;}
+  const side=Math.abs(x*c-depth*s);
+  if(y>=69&&y<99&&side<22) return;
+  if(Object.hasOwn(landmarks,id)) return id;
+  if(y<70) return 'knee';
+  if(y>149) {
+    if(y>165) return 'brain';
+    if(side>10.9) return 'ear';
+    if(y<156) return 'teeth';
+    return side<2.45?'nose':'eye';
+  }
+  if(side>19) return y<91?'hand':y<114?'skin':'muscle';
+  if(y<115) return 'belly';
+  if(y<141) return side<5?'heart':'lungs';
+}
+
+
+// The points are real landmarks on the starting view, not arbitrary offsets
+// from the camera. Hide them when they would mark the wrong side of the
+// anatomy, and let the primary controls win on narrow screens.
+const captions={
+  organs:{
+    heart:[['aorta',.8,132.4,5,-1],['apex',8.8,118.7,6,-1]],
+    lungs:[['windpipe',0,140.1,1.8,1],['bronchi',8.3,128.2,9,1]],
+    belly:[['liver',-8,114.6,9,-1],['stomach',9,113.3,9,1],['bowel',-4,104.4,8,-1]],
+    muscle:[['shoulder',-22,134,5,1]],
+  },
+  nerves:{
+    brain:[['balance',4,161.4,-6,-1],['spine',0,155.1,-4.9,1]],
+    hand:[['nerve',37.4,77.2,1.6,-1]],
+  },
+  bones:{
+    teeth:[['incisors',1.3,154.8,11,1],['jaw',3.6,151.5,9,-1]],
+    knee:[['femur',11.4,51,1,1],['tibia',11.9,31,2,1]],
+  },
+  body:{
+    ear:[['ear',-13.2,160.4,2.6,1]],
+    eye:[['pupil',-4.4,161.2,12.8,-1]],
+    nose:[['nose',-.46,158.02,13.26,-1]],
+    skin:[['elbow',-28.8,112,3.1,1]],
+  },
+};
+
+function makeCaptions(el) {
+  const controls=new Map();
+  const card=document.createElement('div');
+  card.className='body-caption';
+  card.setAttribute('role','group');
+  card.hidden=true;
+  card.style.cssText='position:absolute;z-index:3;left:50%;transform:translateX(-50%);width:min(95%,22em);max-height:85%;overflow:auto;background:#fff9eb;color:#143147;border-radius:17px;box-shadow:0 6px 18px #05122266;padding:.65em .9em;font-size:clamp(15px,2.2cqh,20px);line-height:1.38';
+  const close=document.createElement('button');
+  close.type='button';
+  close.textContent='×';
+  close.setAttribute('aria-label','סגירת ההסבר');
+  close.style.cssText='float:left;background:#ebdfc3;color:#143147;font-size:20px;width:34px;height:34px;border-radius:50%;margin-right:8px';
+  const title=document.createElement('strong'),text=document.createElement('div');
+  text.setAttribute('aria-live','polite');
+  card.append(close,title,text);
+  el.append(card);
+  let opener;
+  function dismiss(restore=false) {
+    if(!opener) return;
+    window.AstroVoice?.clearLayer(card);
+    card.hidden=true;
+    opener.setAttribute('aria-expanded','false');
+    if(restore) opener.focus({preventScroll:true});
+    opener=null;
+    return true;
+  }
+  close.onclick=()=>dismiss(true);
+  function buttonFor(id) {
+    if(controls.has(id)) return controls.get(id);
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.dataset.anatomy=id;
+    btn.textContent=anatomy[id][0]+' ＋';
+    btn.setAttribute('aria-label','על '+anatomy[id][0]);
+    btn.setAttribute('aria-expanded','false');
+    btn.style.cssText='position:absolute;z-index:1;transform:translate(-50%,-50%);min-height:32px;padding:.25em .54em;border-radius:10px;color:#eafff8;border:1px solid #9ad7d9;background:#0f3447;white-space:nowrap;box-shadow:0 3px 12px #06243655';
+    btn.onclick=()=>{
+      if(opener===btn) {dismiss(true);return;}
+      dismiss();
+      opener=btn;
+      btn.setAttribute('aria-expanded','true');
+      const [name,fact]=anatomy[id];
+      title.textContent=name;
+      text.textContent=fact;
+      const high=btn.offsetTop<el.clientHeight/2;
+      card.style.top=high?'auto':'6px';
+      card.style.bottom=high?'6px':'auto';
+      card.setAttribute('aria-label',name);
+      card.hidden=false;
+      close.focus({preventScroll:true});
+      const key='body-model-'+id;
+      window.AstroVoice?.setNarration({id:key,text:bodyModelLines[key],speaker:'nitza',guideId:key,auto:true,exactOnly:true},card);
+    };
+    el.append(btn);
+    controls.set(id,btn);
+    return btn;
+  }
+  function layout(ctx,view,layer,focus,pins) {
+    const {width:w,height:h,project,c,s}=view;
+    const angle=(landmarks[focus]?.[4]||0)*DEG;
+    const notes=c*Math.cos(angle)+s*Math.sin(angle)>.99?captions[layer]?.[focus]:null;
+    const visible=new Set(),labels=pins.slice();
+    const em=clamp(Math.floor(Math.min(h*.039,w*.032)),13,18);
+    for(const [id,a,b,d,side] of notes||[]) {
+      const [x,y]=project([a,b,d]);
+      if(x<0||x>w||y<0||y>h) continue;
+      const btn=buttonFor(id);
+      btn.style.display='';
+      btn.style.fontSize=em+'px';
+      const fw=btn.offsetWidth*.5,fh=btn.offsetHeight*.5;
+      const bx=side<0?6+fw:w-6-fw;
+      const end=bx-side*fw;
+      if((end-x)*side<11) continue;
+      const by=[y,y-2*fh-7,y+2*fh+7].map(p=>clamp(p,fh+6,h-fh-6))
+        .find(p=>!labels.some(l=>Math.abs(l.by-p)<l.fh+fh+5&&Math.abs(l.bx-bx)<l.fw+fw+6));
+      if(by===undefined) continue;
+      btn.style.left=bx+'px';
+      btn.style.top=by+'px';
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      ctx.lineTo(end,by);
+      ctx.lineWidth=3.3;
+      ctx.strokeStyle='#0d3148bc';
+      ctx.stroke();
+      ctx.lineWidth=1.35;
+      ctx.strokeStyle='#bcfff7';
+      ctx.stroke();
+      ctx.fillStyle='#f1fffa';
+      ctx.beginPath();
+      ctx.arc(x,y,3.1,0,2*Math.PI);
+      ctx.strokeStyle='#0d3148';
+      ctx.stroke();
+      ctx.fill();
+      visible.add(id);
+      labels.push({bx,by,fw,fh});
+    }
+    for(const [id,btn] of controls) {
+      if(visible.has(id)) continue;
+      btn.style.display='none';
+      if(opener===btn) dismiss();
+    }
+  }
+  return {layout,dismiss,dispose() {dismiss();card.remove();controls.forEach(btn=>btn.remove());}};
+}
+
+
 export function mountModel(el,{select}) {
   const mesh=makeMeshes();
   const keys=new Map();
+  const tips=makeCaptions(el);
   const controller=new AbortController();
   const events={signal:controller.signal};
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -113,7 +301,7 @@ export function mountModel(el,{select}) {
   const ctx=leads.getContext('2d');
   let canvas,renderer,softwareMode=false;
   let pose=overview.slice(),target=pose,transition=null;
-  let layer='body',focus=null,frame=0,disposed=false,hits=[],tap;
+  let painted,layer='body',focus=null,frame=0,disposed=false,hits=[],tap;
   const contacts=new Map();
 
   function schedule() {
@@ -161,13 +349,20 @@ export function mountModel(el,{select}) {
     fit(canvas,w,h,quality);
     fit(leads,w,h,pixel);
     const parts=layer==='body'?[]:[{...mesh('shell'),shell:true}];
-    parts.push(mesh(layer),mesh('shorts'));
+    const system=mesh(layer);
+    const cut=spotlight(system,focus);
+    if(cut) parts.push({...system,background:true},{...system,...cut,cutaway:true});
+    else parts.push(system);
+    parts.push(mesh('shorts'));
     renderer.draw(view,parts);
     ctx.setTransform(leads.width/w,0,0,leads.height/h,0,0);
     ctx.clearRect(0,0,w,h);
+    painted={view,system,focus};
     hits=drawPins(ctx,keys,view,focus);
+    tips.layout(ctx,view,layer,moving?null:focus,hits);
   }
   function move(next,duration=390) {
+    tips.dismiss();
     target=next;
     if(reduced.matches||!duration) {
       pose=next;
@@ -177,10 +372,20 @@ export function mountModel(el,{select}) {
   }
   function frameLandmark(id) {
     const next=(landmarks[id]||overview).slice(0,5);
+    // Frame both sides of the reference anatomy while retaining the
+    // anatomical attachment point of the leader.
+    if(['brain','lungs','belly'].includes(id)) next[0]=0;
+    if(id==='heart') next[1]=125;
+    if(id==='brain') next[1]=166;
+    if(id==='lungs') next[1]=128;
+    if(id==='belly') next[1]=109;
+    // In a tall portrait viewport the pair of lungs still fits across it.
+    if(['lungs','belly'].includes(id)) next[3]=Math.max(next[3],46*Math.min(el.clientHeight/Math.max(1,el.clientWidth),1.39));
     next[4]+=360*Math.round((pose[4]-next[4])/360);
     move(next,520);
   }
   function show({layer:next,focus:id=null,pins=[]}) {
+    tips.dismiss();
     layer=layers.includes(next)?next:'body';
     const landmark=Object.hasOwn(landmarks,id)?id:null;
     if(focus!==landmark) {
@@ -227,6 +432,26 @@ export function mountModel(el,{select}) {
     const [a,b]=contacts.values();
     return Math.max(4,Math.hypot(a.x-b.x,a.y-b.y));
   }
+  function zoomAt(base,factor,point,moved=point) {
+    const r=canvas.getBoundingClientRect();
+    const next=base.slice();
+    next[3]=clamp(base[3]/factor,21,210);
+    const {c,s,scale}=camera([r.width,r.height],base);
+    const after=scale*base[3]/next[3];
+    // The same anatomical point stays behind the fingers as they spread
+    // or move together. A two-finger drag also pans a magnified cutaway.
+    const mx=r.left+r.width*.5,my=r.top+r.height*.5;
+    const dx=(point.x-mx)/scale-(moved.x-mx)/after;
+    const dy=(my-point.y)/scale-(my-moved.y)/after;
+    next[0]=clamp(next[0]+dx*c,-41,41);
+    next[1]=clamp(next[1]+dy,1,179);
+    next[2]=clamp(next[2]+dx*s,-16,16);
+    return next;
+  }
+  function midpoint() {
+    const [a,b]=contacts.values();
+    return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5};
+  }
   function hotspot(e) {
     const rect=canvas.getBoundingClientRect();
     let closest,range=e.pointerType==='touch'?18:12;
@@ -237,8 +462,21 @@ export function mountModel(el,{select}) {
         range=d;
       }
     }
-    return closest;
+    if(closest||!painted) return closest;
+    const px=e.clientX-rect.left,py=e.clientY-rect.top;
+    const hit=pickStructure(painted.system,painted.view,px,py,painted.focus);
+    // The gap between hemispheres or between nerve fibres is a natural
+    // target for small fingers. Honour a tap on the silhouette there.
+    return hit || (layer!=='body' && pickStructure(mesh('shell'),painted.view,px,py));
   }
+  el.addEventListener('wheel',e=>{
+    if(e.target!==canvas||e.ctrlKey||e.metaKey||contacts.size||!e.deltaY) return;
+    const amount=e.deltaY*(e.deltaMode===0?1:e.deltaMode===1?18:el.clientHeight);
+    const next=zoomAt(target,Math.exp(clamp(-amount*.002,-.28,.28)),{x:e.clientX,y:e.clientY});
+    if(next[3]===target[3]) return;
+    e.preventDefault();
+    move(next,0);
+  },{...events,passive:false});
   el.addEventListener('click',e=>{
     const pin=e.target.closest('.body-pin');
     if(pin&&keys.get(pin.dataset.pin)===pin) select(pin.dataset.pin);
@@ -259,12 +497,12 @@ export function mountModel(el,{select}) {
     }
     if(tap&&Math.hypot(e.clientX-point.x,e.clientY-point.y)<6) return;
     tap=null;
-    const next=pose.slice();
+    let next=pose.slice();
     if(contacts.size===2) {
-      const before=distance();
+      const before=distance(),center=midpoint();
       point.x=e.clientX;
       point.y=e.clientY;
-      next[3]=clamp(next[3]*before/distance(),21,210);
+      next=zoomAt(pose,distance()/before,center,midpoint());
     } else {
       next[4]+=(e.clientX-point.x)*360/clamp(el.clientWidth,340,670);
       if(next[3]<174) {
@@ -285,10 +523,16 @@ export function mountModel(el,{select}) {
   },events);
   el.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey) return;
-    if(e.key==='ArrowRight') rotate(20);
+    if(e.key==='Escape'&&tips.dismiss(true)) e.stopPropagation();
+    else if(e.key==='ArrowRight') rotate(20);
     else if(e.key==='ArrowLeft') rotate(-20);
     else if(e.key==='+'||e.key==='=') zoom(1.25);
     else if(e.key==='-') zoom(.8);
+    else if((e.key==='ArrowUp'||e.key==='ArrowDown')&&target[3]<174) {
+      const next=target.slice();
+      next[1]=clamp(next[1]+(e.key==='ArrowUp'?1:-1)*next[3]*.16,1,179);
+      move(next,200);
+    }
     else if(e.key==='Home') frameLandmark(focus);
     else return;
     e.preventDefault();
@@ -298,13 +542,14 @@ export function mountModel(el,{select}) {
   document.fonts?.ready.then(schedule);
   schedule();
   return {
-    show,rotate,zoom,
+    show,rotate,zoom,closeCaption:tips.dismiss,
     reset(){frameLandmark(focus)},
     dispose(){
       disposed=true;
       if(frame) cancelAnimationFrame(frame);
       resizer.disconnect();
       controller.abort();
+      tips.dispose();
       renderer.dispose();
       canvas.remove();
       leads.remove();

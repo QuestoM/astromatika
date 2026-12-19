@@ -3,7 +3,7 @@ import { diagram } from './comic-diagrams.js';
 import anime from './assets/vendor/anime/anime-3.2.2.js';
 import { comicState, chooseComic, bookmarkComic, comicPageCount } from './comic-progress.js';
 import { mountLab } from './comic-lab.js';
-import { stories, chapterEnd, nextRead, routeFor, experience, textRun } from './comic-shelf.js';
+import { stories, chapterEnd, panelPath, storyEnd, nextRead, routeFor, experience, textRun } from './comic-shelf.js';
 
 const voices = (speaker, id, text, afterId) => {
   const clip=window.AstroVoiceLines?.[id];
@@ -22,6 +22,22 @@ const openings = {
   roni:['רוני מסיטה אוזנייה ומאזינה.','רוני מחברת חוט לרמקול. גלי קול יוצאים ממנו.'],
   luma:['לומה מקשיבה לחמנייה שעל הקיר.','פס אור ירוק בוקע מתחת לקיר ולידו עלה.'],
 };
+// Letter only the moments that actually make a sound. Leave the intervening
+// panels quiet. A few sounds depend on the outcome (e.g. Button at the mic).
+const lettering = {
+  nitza:{1:'אפצ׳י!',2:'טק טק',4:'קשקש…',7:'קְרְרְ',10:'טק… טק',13:'ששש…',16:'קליק!',19:'חרררק',21:'הופּ!',23:'קליק!',26:'גְרְרְר',29:'קלינג!',31:'טק!',35:'טק…',38:'הופ!',41:'טק',44:'טין טין',46:'ששש…',49:'פששש!',50:'טק טק'},
+  pip:{1:'?!',2:'שְׁלוֹפּ',7:'בְּררר!',9:'קְרַנְץ׳',13:'קְרָא!',15:'טיק טק',17:'וווו!',20:'פיו…',24:'קלינג!',27:'טוֹפּ טוֹפּ',28:'טיק טק',32:'טַח!',33:'בזזזז…',34:'מממ…',37:'רששש',39:'ברררר',42:'ווווש!',45:'יוּהוּ!',47:'הופ!',50:'קוּנְק'},
+  kepler:{1:'אפצ׳י!',3:'ווווש!',6:'חררק',8:'הוֹפּ!',10:'צִיף!',13:'דינג!',16:'טַח!',19:'אפצ׳י!',21:'?!',24:'קליק!',26:'שווו!',32:'טיק טק',35:'צלצלצל!',37:'בוינג!',39:'רששש…',41:'קליק!',46:'ששש…',50:'ווווש!'},
+  lyra:{1:'?!',3:'פְּרְרְ',6:['טיק טק','פְּפוּי!'],10:'ביפ!',14:'הופּ!',18:'טיק טק',20:'…',24:'…',27:'סווויש',31:'טַק!',36:'ששש…',39:'רששש',43:'?!',46:'רששש…',49:'!'},
+  roni:{1:'שלוש!',5:'טאאאם!',7:'ששש…',9:'חרררק!',11:'קְרְרְ',13:'קְרַאש!',17:'טק… טקטק',20:'ביפ!',22:'ברררום!',25:'דינג!',29:'מיאו?',30:'דוּק.',33:'דונג!',36:'?!',40:'טַם!',42:'שששווו',44:'אהמ…',48:'טק טק',50:['שלוש!','מיאאאו!']},
+  luma:{1:'טינג!',3:'ששש…',7:'טיפ…',11:'טיך!',14:'שְׁלוֹפּ',16:'חְששש',20:'טיפ טפ',22:'טפ טפ',25:'טיפ!',26:'טיפ…',31:'טין!',33:'שוווש',37:'חְררר…',38:'טונג!',42:'טיפ!',47:'ששש…',48:'טיך!',49:['טוק טוק','רששש']},
+};
+function soundMark(id,page,path) {
+  const beat=lettering[id][page];
+  const word=Array.isArray(beat)?beat[path]:beat;
+  if(!word) return '';
+  return '<span class="cb-beat" aria-hidden="true">'+word+'</span>';
+}
 const previousArt=(id,n)=>art(id,n===1?'step-0':'scene-'+(n-1));
 const toShelf = go('#comics','<span aria-hidden="true">→</span> לספרייה','cb-back');
 const leaf = (id, n) => '#comics/' + id + '/' + n;
@@ -70,7 +86,7 @@ export function mountComics(root, parts) {
   // must never capture an old position over a newer one from a different device.
   let state = page ? bookmarkComic(id,page) : comicState();
   let stage = 'read', frame = 0, choice, chapter, chIndex, lab, drag, suppress = false, turn, entry;
-  let revealed = false, picking = false, swipe;
+  let revealed = false, picking = false, alternate = false, swipe;
   const wrap = document.createElement('section');
   wrap.className = 'cb';
   wrap.dir = 'rtl';
@@ -119,34 +135,45 @@ export function mountComics(root, parts) {
       wrap.innerHTML = library(state);
       voices('kepler','comic-library',invitation);
     } else {
-      const {book,name,prop} = story;
+      const {book,prop} = story;
       const [title,caption,line,a,left,b,right] = book.pages[page-1];
-      // The first branch is a complete story on its own. A reader's explicit
-      // choice replaces it, without recording invented decisions as progress.
-      const path=choice ?? 0;
+      const path=panelPath(id,page,state);
       const result=path ? right : left;
       const resultCue=where+(path?'-b':'-a');
       const completed=chapterEnd(id,chapter,state);
       const final=page===comicPageCount;
-      // On the last page an epilogue is always available, including a first
-      // reading where no decisions have been saved.
-      const end=completed || (final && {variant:path,text:story.echo[chapter-1][path]});
+      const preferred=completed || storyEnd(id,chapter,state);
+      const other=1-preferred.variant;
+      const end=alternate ? {variant:other,text:story.echo[chapter-1][other]} : preferred;
       const [href,goal] = experience(id,chapter);
       const index=stage==='index', extra=stage==='extra';
       const viewing=stage==='read' || stage==='result';
-      const pageLink=final ? button('extra','לסיום הסיפור ←','cb-gold cb-next') :
+      const pageLink=final ? button('extra','לסיום <span>הסיפור</span> ←','cb-gold cb-next') :
         go(leaf(id,page+1),'הבא ←','cb-gold cb-next');
+      const pageArt = n => ['scene-','','p3-','p4-','p5-'][(n-1)%5]+Math.ceil(n/5);
       const draw = n => {
-        const slot=(n-1)%5;
         const panel=diagram(id,n);
-        const image=art(id,(slot===0?'scene-':slot===1?'':'p'+(slot+1)+'-')+Math.ceil(n/5), descriptions[id][n-1]);
-        return { html:panel || image, exact:Boolean(panel || id==='kepler' && n===14) };
+        const shot=pageArt(n);
+        return {shot, title:book.pages[n-1][0], html:panel || art(id,shot,descriptions[id][n-1]), exact:Boolean(panel || id==='kepler' && n===14)};
       };
-      const opening = side => ({html:art(id,'step-'+side,openings[id][side])});
-      const clue = page===1 ? opening(path) : draw(page-1);
-      const layers = extra ? [{html:art(id,'end'+end.variant+'-'+chapter,end.text)},draw(chapter*5)] :
-        page===1 && !picking ? [clue,draw(page)] : [draw(page),clue];
-      const precise=layers.some(layer=>layer.exact);
+      // The narrow frame always matches the image behind the reveal. At
+      // chapter boundaries use the actual ending, even on a straight read.
+      const endingShot = (n,ending) => {
+        const shot='end'+ending.variant+'-'+n;
+        return {shot,title:n*5===comicPageCount?'סוף הסיפור':'סוף הפרק',html:art(id,shot,ending.text)};
+      };
+      function frames() {
+        if(extra) return [endingShot(chapter,end), draw(chapter*5)];
+        const now=draw(page);
+        if(page===1) {
+          const shot='step-'+path;
+          const reaction={shot,title,html:art(id,shot,openings[id][path])};
+          return choice===undefined || picking ? [now,reaction] : [reaction,now];
+        }
+        return [now, page%5===1 ? endingShot(chapter-1,storyEnd(id,chapter-1,state)) : draw(page-1)];
+      }
+      const layers=frames();
+
       // An epilogue is a living contact sheet of the five real choices.
       // Tap any panel to revisit that moment and try the other branch.
       const strip = extra && completed ? '<nav class="cb-strip" aria-label="לחצי על רגע בפרק כדי לבחור אחרת">'+
@@ -155,20 +182,25 @@ export function mountComics(root, parts) {
           const scene=book.pages[n-1];
           const label='עמוד '+n+' · '+scene[0]+' · בחרת '+scene[3+state.choices[id+'-'+n]*2];
           return '<a href="'+leaf(id,n)+'" aria-label="'+label+'">'+
-            art(id,['scene-','','p3-','p4-','p5-'][i]+chapter)+'<span>'+n+'</span></a>';
+            art(id,pageArt(n))+'<span>'+n+'</span></a>';
         }).join('')+'</nav>' : '';
       const expand = '<button type="button" class="cb-zoom" aria-label="להגדיל את האיור" aria-haspopup="dialog">'+
         '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'+
         '<path d="M2 6V2H6 M12 2H16V6 M16 12V16H12 M6 16H2V12"/></svg></button>';
-      const hero = '<figure class="cb-picture'+(precise?' cb-precise':'')+'">' + layers[0].html +
+      const hero = '<figure data-exact="'+layers.map(f=>Number(Boolean(f.exact))).join('')+'" class="cb-picture'+(layers[0].exact?' cb-precise':'')+'">' + layers[0].html +
           '<div class="cb-reveal" aria-hidden="true">'+layers[1].html+'</div>' + expand +
-          '<button class="cb-eye" type="button" aria-label="'+(page===1&&!extra?'לגלות פרט באיור':'להציץ ברגע הקודם בסיפור')+'" aria-pressed="false" data-peek>' +
-          '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6 10h8M10 6v8"/></svg><span>הצצה</span></button>' +
-          '<figcaption>' + (extra?(final?'סוף הסיפור':'סוף הפרק'):title) + '</figcaption>' +
+          '<figcaption>'+layers[0].title+'</figcaption>' +
           (viewing?'<button type="button" class="cb-relic" data-cb="lab" data-spin style="--item:url(./assets/comic/'+id+'-relic.webp)" '+
           'aria-label="'+prop+' · גררי לסיבוב או לחצי לניסוי">לנסות בעצמי</button>':strip)+'</figure>';
-      const speech = (text) => '<div class="cb-panel"><img src="./assets/crew-'+id+'.webp" alt="'+name+'"><div class="cb-bubble">'+textRun(text)+'</div></div>';
-      const head = '<header class="cb-mast">'+toShelf+'<h1>'+book.title+'</h1>' +
+      const preview=page===1&&!extra?'הצצה':'רגע קודם';
+      const peek='<button class="cb-eye" type="button" aria-label="'+(page===1&&!extra?'לגלות פרט באיור':'להציץ ברגע הקודם בסיפור')+
+        '" aria-pressed="false" data-peek data-first="'+layers[0].title+'" data-second="'+layers[1].title+'">'+
+        '<img src="'+cover(id,layers[1].shot)+'" data-return="'+cover(id,layers[0].shot)+'" alt="">'+
+        '<b><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">'+
+        '<path d="M1 12Q12 -4 23 12Q12 28 1 12Z"/><circle cx="12" cy="12" r="4"/></svg><span>'+preview+'</span></b></button>';
+      const speech = text => '<div class="cb-panel"><div class="cb-lines"><div class="cb-bubble">'+textRun(text)+'</div>'+
+        (viewing && !picking ? soundMark(id,page,path) : '')+'</div>'+peek+'</div>';
+      const head = '<header class="cb-mast" style="--read:'+page/comicPageCount*100+'%">'+toShelf+'<h1>'+book.title+'</h1>' +
           (viewing? button('index','פרקים · עמוד '+page+' מתוך '+comicPageCount,'cb-page'):button('back','חזרה לעמוד '+page,'cb-gold'))+'</header>';
       let body, foot='', cue, say;
       if (index) {
@@ -179,13 +211,17 @@ export function mountComics(root, parts) {
         body='<section class="cb-lab"><h2>'+prop+'</h2><div class="cb-lab-mount"></div><p class="cb-lab-note" role="status"></p></section>';
         foot=go(href,goal+' ←','cb-portal cb-gold') + '<span>דרך ״כלים״ תוכלי לחזור לעמוד הזה</span>';
       } else if (extra) {
+        const swap=button('alternate',alternate?'לסיום הראשון':'לגלות עוד סיום','cb-swap');
+        const heading=alternate ? (final?'סיום אחר לסיפור':'סיום אחר לפרק '+chapter) :
+          completed ? (final?'הסיום שיצרת לסיפור':'הסיום שיצרת לפרק '+chapter) : book.chapters[chapter-1];
         body='<div class="cb-spread">'+hero+'<section class="cb-story"><p class="cb-caption">' +
-          (completed ? 'הסיום שיצרת לפרק '+chapter : book.title) + '</p>'+speech(end.text)+
-          '<div class="cb-actions">'+(final ? go('#comics','לספר הבא ←','cb-gold cb-next') : pageLink)+'</div></section></div>';
+          heading + '</p>'+speech(end.text)+
+          '<div class="cb-actions">'+swap+(final ? go('#comics','לספר הבא ←','cb-gold cb-next') : go(leaf(id,chapter*5+1),'לפרק הבא ←','cb-gold cb-next'))+'</div></section></div>';
         if (strip) foot='<span>בחרי תמונה כדי לחזור לרגע הזה ולנסות בחירה אחרת.</span>';
         say=end.text; cue='comic-'+id+'-echo-'+chapter+'-'+end.variant;
       } else {
-        const ending=completed && !final ? button('extra','סוף הפרק ✦','cb-end') : '';
+        const ending=(completed || page%5===0) && !final && !picking ?
+          button('extra','<img src="'+cover(id,'end'+end.variant+'-'+chapter)+'" alt="">סוף הפרק','cb-end') : '';
         const pick=button(picking?'cancel':'choose',picking?'חזרה לסיפור':'לשנות את הסיפור','cb-change');
         const response=picking ?
           '<div class="cb-actions">'+button('a',textRun(a),'cb-mint')+button('b',textRun(b),'cb-mint')+'</div>' :
@@ -228,7 +264,7 @@ export function mountComics(root, parts) {
         opacity:[0.25,1], translateY:[8,0], duration:270, delay:anime.stagger(38), easing:'easeOutQuad'});
     }
   }
-  function back() { stage='read'; picking=false; }
+  function back() { stage='read'; picking=false; alternate=false; }
   // Keep the entire drawing within the viewport, with the exit outside the art.
   // Namespacing the cloned SVG keeps gradients and clip paths local to the enlarged view.
   function enlarge() {
@@ -252,7 +288,14 @@ export function mountComics(root, parts) {
       const peek=wrap.querySelector('[data-peek]');
       peek.setAttribute('aria-pressed', String(revealed));
       peek.setAttribute('aria-label',revealed?'לחזור לאיור הראשון':(page===1&&stage!=='extra'?'לגלות פרט באיור':'להציץ ברגע הקודם בסיפור'));
-      peek.querySelector('span').textContent=revealed?'חזרה':'הצצה';
+      peek.querySelector('span').textContent=revealed?'חזרה':(page===1&&stage!=='extra'?'הצצה':'רגע קודם');
+      const frame=wrap.querySelector('.cb-picture');
+      frame.classList.toggle('cb-precise',frame.dataset.exact[Number(revealed)]==='1');
+      const photo=peek.querySelector('img');
+      const previous=photo.getAttribute('src');
+      photo.src=photo.dataset.return;
+      photo.dataset.return=previous;
+      wrap.querySelector('figcaption').textContent=revealed?peek.dataset.second:peek.dataset.first;
       const drawing=wrap.querySelector('.cb-reveal');
       drawing.classList.toggle('cb-uncovered',revealed);
       drawing.setAttribute('aria-hidden', String(!revealed));
@@ -281,9 +324,11 @@ export function mountComics(root, parts) {
       picking=false;
       stage='result';
     } else if(act==='lab'||act==='extra') { stage=act; picking=false; }
+    else if(act==='alternate') alternate=!alternate;
     else if(act==='back'||act==='cancel') back();
     else return;
     show(true,!['choose','cancel','a','b'].includes(act));
+    if (act==='alternate' && !e.detail) wrap.querySelector('[data-cb="alternate"]')?.focus({preventScroll:true});
     if (stage==='read' && picking && !e.detail) wrap.querySelector('[data-cb="a"]')?.focus({preventScroll:true});
     if (stage==='index' && !e.detail) wrap.querySelector('[data-chapter="'+chIndex+'"]')?.focus({preventScroll:true});
   }
@@ -335,7 +380,7 @@ export function mountComics(root, parts) {
     state=latest;
     choice=latest.choices[key];
     if (story && (!choicesChanged || stage==='lab')) return;
-    if (stage==='extra' && page!==comicPageCount && !chapterEnd(id,chapter,state)) back();
+    if (stage==='extra' && page%5!==0 && !chapterEnd(id,chapter,state)) back();
     show(false,false);
   }
   const events={click,pointerdown:start,pointermove:move,pointerup:up,pointercancel:up};

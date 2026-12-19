@@ -1,24 +1,25 @@
 // Shopping baskets and rover programs use the same practice cycle. A seed
 // identifies a playthrough. Its variant identifies the actual puzzle so that
 // seeing the same one again cannot count as a second independent success.
-export const stageCount = 12;
+export const stageCount = 24;
 const stages = Array.from({length:stageCount}, (_,i) => i+1);
 const initial = () => ({seed:1, assisted:true, solved:false, at:0, draft:[], proofs:[]});
 // A rover draft starts with a repeat count. A market draft only contains
-// indexes into the three shelves. Readers without a game accept either shape.
-function validDraft(draft, game) {
+// shelf indexes. Readers without a game accept either shape.
+function validDraft(draft, game, level) {
+  const max = level > 12 ? (game === "market" ? 3 : 5) : 2;
   if (!Array.isArray(draft) || draft.length > 10) return false;
-  const choices = draft.every(n => Number.isInteger(n) && n >= 0 && n <= 2);
+  const choices = draft.every(n => Number.isInteger(n) && n >= 0 && n <= max);
   if (game !== 'rover' && choices) return true;
-  if (game === 'market' || draft.length > 7) return false;
-  return draft.every((n,i) => Number.isInteger(n) && (i === 0 ? n >= 1 && n <= 3 : n >= 0 && n <= 2));
+  if (game === 'market' || draft.length > (level > 12 ? 9 : 7)) return false;
+  return draft.every((n,i) => Number.isInteger(n) && (i === 0 ? n >= 1 && n <= 3 : n >= 0 && n <= max));
 }
 const validProof = value => Number.isSafeInteger(value) && value >= 0;
-function valid(stage, game) {
+function valid(stage, game, level) {
   return stage && Number.isSafeInteger(stage.at) && stage.at > 0 &&
     Number.isInteger(stage.seed) && stage.seed >= 1 && stage.seed <= 0xffffffff &&
     typeof stage.assisted === 'boolean' && typeof stage.solved === 'boolean' &&
-    (stage.seed !== 1 || stage.assisted) && validDraft(stage.draft,game) &&
+    (stage.seed !== 1 || stage.assisted) && validDraft(stage.draft,game,level) &&
     Array.isArray(stage.proofs) && stage.proofs.length <= 2 &&
     stage.proofs.every((pair,i) => Array.isArray(pair) && pair.length === 2 &&
       Number.isInteger(pair[0]) && pair[0] >= 2 && validProof(pair[1]) &&
@@ -40,7 +41,7 @@ function proofsOf(entries) {
 export function mergeWorkshop(game,...docs) {
   const slots = {};
   for (const n of stages) {
-    const entries = docs.map(doc => doc?.slots?.[n]).filter(slot => valid(slot,game));
+    const entries = docs.map(doc => doc?.slots?.[n]).filter(slot => valid(slot,game,n));
     if (!entries.length) continue;
     const seed = Math.max(...entries.map(s => s.seed));
     const current = entries.filter(s => s.seed === seed);
@@ -61,7 +62,7 @@ function view({seed,assisted,solved,draft,proofs}) {
 export function stageState(raw,n) {
   if (!stages.includes(n)) throw new RangeError('Unknown workshop stage');
   const slot = raw?.slots?.[n];
-  return view(valid(slot) ? slot : initial());
+  return view(valid(slot,undefined,n) ? slot : initial());
 }
 
 export function report(raw, game) {
@@ -83,7 +84,7 @@ export function updateStage(api,n,action,seed,value) {
       if (current.at && Object.values(doc.slots).every(s => s.at <= current.at)) return unchanged();
       break;
     case 'edit':
-      if (!validDraft(value,api.workshop)) throw new RangeError('Invalid workshop draft');
+      if (!validDraft(value,api.workshop,n)) throw new RangeError('Invalid workshop draft');
       if (current.solved || current.draft.join('') === value.join('')) return unchanged();
       current.draft = [...value];
       break;
@@ -103,6 +104,10 @@ export function updateStage(api,n,action,seed,value) {
     case 'next':
       if (!current.solved || current.seed === 0xffffffff) return unchanged();
       current.seed++;
+      // A repaired attempt can cycle back to the only credited puzzle.
+      // Skip that rotation instead of promising a star the child can't earn.
+      if (current.proofs.length===1 &&
+          current.proofs[0][1]===value && current.seed<0xffffffff) current.seed++;
       current.assisted = current.solved = false;
       current.draft = [];
       break;
