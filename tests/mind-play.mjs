@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { challenge } from '../mind-room.js';
+import { primer } from '../mind-primer.js';
 import { spatial } from '../mind-spatial.js';
 import { mindLevels } from '../mind-progress.js';
 
@@ -45,6 +46,20 @@ export async function checkMind(page, base) {
   await tap(wrong + ':enabled');
   await wait('.mc-notes[data-status=wrong]');
   assert.equal(await page.locator(wrong + '[data-mark=retry]:disabled').count(), 1);
+  // Practising a different problem cannot reset a miss or earn a star.
+  const original=await diagram.innerHTML();
+  await tap('[data-explain]');
+  await tap('[data-mini=compare]');
+  await tap('[data-mini=try]');
+  const answer=primer('fold',1,1).answer;
+  await tap('[data-pick="'+(1-answer)+'"]');
+  await wait('.mc-mini [data-status=wrong]');
+  await page.keyboard.press(String(answer+1));
+  await wait('.mc-mini [data-status=solved]');
+  await tap('[data-mini=return]');
+  assert.equal(await diagram.innerHTML(),original);
+  assert.equal(await page.locator('.mc-stars').getAttribute('data-hits'),'0');
+  assert.equal(await page.locator(wrong + '[data-mark=retry]:disabled').count(),1);
   await tap(choice(2, 2) + ':enabled');
   await wait(choice(2, 2) + '[data-mark=retry]:disabled');
   assert.equal(await page.locator('[data-mark=retry]:disabled').count(), 2);

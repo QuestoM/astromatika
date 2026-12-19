@@ -1,6 +1,7 @@
 import { initialScience, controlLabel } from './science-engine.js';
 import { physicsAccess } from './physics-progression.js';
 import { targetRound, practiceRound, roundLength } from './science-targets.js';
+import { comparison, lookFor, observation } from './science-target-guide.js';
 import { targetVoices } from './science-target-voice.js';
 import { markUnitText, writeUnitReading, unitReadingParts } from './science-unit-readings.js';
 import { scienceUnits } from './science-units.js';
@@ -76,6 +77,7 @@ export function mountTarget(root, api, area, scene) {
   const abort = new AbortController();
   const opt = { signal:abort.signal };
   let round, best, settings, attempts, hit, helped, lastShot, updated, fromMission;
+  let example = null;
   let pending = 0, frame = 0, t = 0, running = false;
   const initial = initialScience(api.load());
   const allowed = state => !physics || physicsAccess(state.scenes).available(id);
@@ -115,13 +117,36 @@ export function mountTarget(root, api, area, scene) {
         <div class="tg-actions">
           <button type="button" class="tg-go"></button>
           <button type="button" class="tg-practice" hidden></button>
-          <button type="button" class="tg-help">הדגמה</button>
+          <button type="button" class="tg-help">איך זה עובד?</button>
+        </div>
+      </section>
+      <section class="tg-pilot tg-example" hidden aria-labelledby="tg-example-title">
+        <div class="tg-intro">
+          <div class="tg-host"><img src="./assets/crew-${physics ? 'nitza' : 'lyra'}.webp" alt=""><span>ניסיון בלי ניקוד</span></div>
+          <h2 id="tg-example-title"></h2>
+          <p class="tg-message" id="tg-example-observe"></p>
+        </div>
+        <div class="tg-pad">
+          <p class="tg-fixed"></p>
+          <div class="tg-dial">
+            <div><label for="tg-example-dial"></label><strong></strong></div>
+            <div class="tg-range" dir="ltr">
+              <button type="button" data-example-at="0" aria-label="בחזרה למדידה הראשונה">−</button>
+              <input id="tg-example-dial" aria-describedby="tg-example-observe" type="range" min="0" max="1" step="1">
+              <button type="button" data-example-at="1" aria-label="למדידה השנייה">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="tg-actions">
+          <button type="button" class="tg-return">בחזרה לאתגר</button>
+          <button type="button" class="tg-switch">מחוון אחר</button>
         </div>
       </section>
     </div>
   </section>`;
   const shell = $('.tg-game'), canvas = $('canvas'), go = $('.tg-go'), help = $('.tg-help');
   const practice = $('.tg-practice');
+  const pilot = $('.tg-pilot'), demo = $('.tg-example'), slider = $('#tg-example-dial');
   const ctx = canvas.getContext('2d');
   const glossary = mountConceptHelp(root, {
     entries, fallbackFocus: () => go,
@@ -167,6 +192,7 @@ export function mountTarget(root, api, area, scene) {
     }
   }
   function restore(record = {}) {
+    if (example) hideExample();
     cancelAnimationFrame(frame);
     running = false;
     delete shell.dataset.ghost;
@@ -220,12 +246,107 @@ export function mountTarget(root, api, area, scene) {
   function dialLabel(c) {
     return shortLabels[id]?.[c.id] || c.label;
   }
+  // The example borrows the instrument, never the student's settings,
+  // score, current flag or last measurement. A new remote draft takes priority.
+  function openExample(index = 0) {
+    const trial = comparison(scene, round, index);
+    if (!trial) return;
+    glossary.close(false);
+    api.stopNarration?.();
+    example = {...trial, index, at:0};
+    shell.dataset.example = 'true';
+    shell.dataset.frozen = 'false';
+    pilot.hidden = true;
+    demo.hidden = false;
+    $('.tg-veil').hidden = true;
+    $('.tg-last').hidden = true;
+    $('.tg-rider').hidden = false;
+    $('.tg-mark').textContent = '┃';
+    $('.tg-objective').textContent = 'בהתחלה';
+    $('.tg-reading-type').textContent = 'עכשיו';
+    writeUnitReading($('.tg-goal'),quantity(trial.pair[0].result));
+    $('#tg-example-title').textContent = 'דוגמה · ' + round.label;
+    const fixed = demo.querySelector('.tg-fixed');
+    fixed.hidden = !trial.other;
+    if (trial.other) writeUnitReading(fixed,dialLabel(trial.other)+' · '+
+      controlLabel(trial.other,trial.pair[0].params[trial.other.id]));
+    demo.querySelector('label').textContent = dialLabel(trial.dial);
+    slider.setAttribute('aria-label','דוגמה · '+dialLabel(trial.dial));
+    $('.tg-switch').hidden = round.adjustable.length < 2;
+    showMeasurement(0);
+    slider.focus({preventScroll:true});
+    narrateExample();
+  }
+  function narrateExample(auto = true) {
+    const clip = 'target-'+area+(example.at ? '-compare' : '-try');
+    const text = [round.label,$('#tg-example-observe').textContent,
+      dialLabel(example.dial)+' '+demo.querySelector('.tg-dial strong').textContent,
+      'בהתחלה '+quantity(example.pair[0].result), 'עכשיו '+quantity(example.pair[example.at].result)];
+    api.setNarration?.({id:clip+'-'+example.index,recordingId:clip,...targetVoices[clip],
+      deviceText:speech(text.join('. ')),exactOnly:true,auto});
+  }
+  function showMeasurement(at) {
+    example.at = at;
+    const {dial, pair} = example;
+    const value = pair[at].params[dial.id];
+    const label = controlLabel(dial,value);
+    slider.value = at;
+    slider.style.setProperty('--fill', at ? '100%' : '0%');
+    slider.setAttribute('aria-valuetext',label+' · '+round.label+' '+speech(quantity(pair[at].result)));
+    slider.previousElementSibling.disabled = !at;
+    slider.nextElementSibling.disabled = !!at;
+    writeUnitReading(demo.querySelector('.tg-dial strong'),String(label));
+    const observe = $('#tg-example-observe');
+    observe.textContent = at ? observation(round,dial) : lookFor[id]+' לחצי על הפלוס כדי להשוות.';
+    markUnitText(observe);
+    markConcepts(observe.parentNode,stationConcepts[id]?.terms || [],scienceConcepts);
+    writeUnitReading($('.tg-reading'), quantity(pair[at].result));
+    const first = pair[0].result < pair[1].result ? 12 : 88;
+    $('.tg-zone').style.left = first+'%';
+    $('.tg-rider').style.left = (at ? 100-first : first)+'%';
+    draw();
+  }
+  function hideExample() {
+    glossary.close(false);
+    api.stopNarration?.();
+    example = null;
+    delete shell.dataset.example;
+    pilot.hidden = false;
+    demo.hidden = true;
+    $('.tg-mark').textContent = '⚑';
+  }
+  function returnToChallenge() {
+    hideExample();
+    render();
+    speak();
+    help.focus({preventScroll:true});
+  }
+  slider.addEventListener('input',()=>{
+    api.stopNarration?.();
+    showMeasurement(Number(slider.value));
+  },opt);
+  slider.addEventListener('change',()=>narrateExample(!!example.at),opt);
+  demo.addEventListener('click',event=>{
+    const btn = event.target.closest('[data-example-at]');
+    if (!btn || btn.disabled) return;
+    showMeasurement(Number(btn.dataset.exampleAt));
+    narrateExample(!!example.at);
+    slider.focus({preventScroll:true});
+  },opt);
+  $('.tg-return').addEventListener('click',returnToChallenge,opt);
+  $('.tg-switch').addEventListener('click',()=>openExample(1-example.index),opt);
+  shell.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && example && !e.defaultPrevented && !root.querySelector('dialog[open]')) {
+      e.preventDefault();
+      returnToChallenge();
+    }
+  },opt);
   function render() {
     shell.dataset.practice = String(!!round.variant);
     $('.tg-step span').textContent = 'סבב ' + level(round.number);
     $('.tg-host span').textContent = round.variant ? 'תרגול נוסף' : 'קליעה למטרה';
     $('.tg-step bdi').textContent = round.variant ? 'תרגול' : (round.stage + 1) + '/' + roundLength;
-    $('.tg-objective').textContent = round.label + ' למטרה';
+    $('.tg-objective').textContent = 'יעד · ' + round.label;
     writeUnitReading($('.tg-goal'), quantity(round.goal));
     $('.tg-zone').style.left = position(round.goal);
     $('.tg-dials').innerHTML = round.adjustable.map((c,i) =>
@@ -254,6 +375,7 @@ export function mountTarget(root, api, area, scene) {
         lastShot < round.goal ? 'עוד לא הגעת לדגל.' : 'עברת את הדגל.';
       const next = round.adjustable.find(c=>settings[c.id] !== round.solution[c.id]);
       if (!next) return lead;
+      if (attempts > 1) return lead + ' בדוגמה שבכפתור ״איך זה עובד?״ אפשר להשוות שתי מדידות.';
       const up = next.values.indexOf(settings[next.id]) < next.values.indexOf(round.solution[next.id]);
       const fallback = round.adjustable.length === 1 ? 'הזיזי את המחוון' :
         next === round.adjustable[0] ? 'הזיזי את המחוון העליון' : 'הזיזי את המחוון התחתון';
@@ -262,7 +384,7 @@ export function mountTarget(root, api, area, scene) {
     if (!round.forecast && !helped) return 'הסמן מתחבא עד ההפעלה. כווני לפי מה שגילית קודם.';
     if (round.result(settings) === round.goal) return 'העיגול על הדגל! הפעילי את המכשיר כדי לבדוק.';
     if (round.adjustable.length > 1) return 'הפעם יש שני מחוונים. כווני אותם עד שהעיגול יגיע לדגל.';
-    if (round.stage === 0 && guide[id]) return guide[id];
+    if (round.stage === 0) return guide[id] || lookFor[id]+' כווני את העיגול לדגל.';
     return 'הזיזי את המחוון עד שהעיגול יגיע לדגל. אז הפעילי את המכשיר.';
   }
   function update() {
@@ -319,7 +441,7 @@ export function mountTarget(root, api, area, scene) {
     practice.disabled = running;
     practice.textContent = hit ? 'עוד תרגול' : round.stage === roundLength-1 ? 'לסבב הבא' : 'לדגל הבא';
     practice.setAttribute('aria-label',hit ? 'עוד תרגול באותה רמה' : practice.textContent+' · סיום התרגול');
-    help.textContent = hit ? (finish ? 'בחזרה לתחנה' : 'הילוך חוזר') : 'הדגמה';
+    help.textContent = hit ? (finish ? 'בחזרה לתחנה' : 'הילוך חוזר') : 'איך זה עובד?';
     help.disabled = running;
     draw();
   }
@@ -337,9 +459,10 @@ export function mountTarget(root, api, area, scene) {
     // During the prediction, keep the instrument on its initial conditions.
     // Only launching an attempt reveals the previously hidden outcome.
     const frozen = !round.forecast && !running && !hit && !helped && lastShot === null;
-    const p = frozen ? round.start : settings;
-    scene.draw(ctx,p,t,view);
-    if (id === 'inertia' || id === 'force-mass') {
+    const p = example ? example.pair[example.at].params : frozen ? round.start : settings;
+    const at = example ? scene.duration : t;
+    scene.draw(ctx,p,at,view);
+    if (!example && (id === 'inertia' || id === 'force-mass')) {
       const ship = id === 'inertia';
       const x = ship ? 74 + round.goal*95 : 73 + round.goal*74;
       const y = ship ? 130 : 110;
@@ -359,7 +482,7 @@ export function mountTarget(root, api, area, scene) {
       ctx.stroke();
     }
     ctx.restore();
-    if (!running) canvas.setAttribute('aria-label', frozen ? 'המכשיר ייחשף בהפעלה' : scene.readout(p,t));
+    if (!running) canvas.setAttribute('aria-label', !example && frozen ? 'המכשיר ייחשף בהפעלה' : scene.readout(p,at));
   }
   function launch(replay = false) {
     api.stopNarration?.();
@@ -438,17 +561,11 @@ export function mountTarget(root, api, area, scene) {
       else launch(true);
       return;
     }
-    settings = {...round.solution};
-    helped = true;
-    lastShot = null;
-    t = 0;
-    update();
-    speak();
-    save();
+    openExample();
   },opt);
   function change(patch) {
     const edits = round.adjustable.filter(c => Number.isFinite(patch[c.id]));
-    if (!edits.length || running || hit) return;
+    if (example || !edits.length || running || hit) return;
     api.stopNarration?.();
 
     const resetVoice = lastShot !== null || helped;
@@ -481,7 +598,7 @@ export function mountTarget(root, api, area, scene) {
   // Reuse each instrument’s normalized hit geometry. The canvas is letterboxed
   // in tall viewports. Never map a tap in those margins to the nearest setting.
   function gesture(e) {
-    if (running || hit || shell.dataset.frozen === 'true') return;
+    if (example || running || hit || shell.dataset.frozen === 'true') return;
     const box = canvas.getBoundingClientRect();
     const k = Math.min(box.width/800,box.height/400);
     const x = (e.clientX-box.left-(box.width-800*k)/2)/(800*k);

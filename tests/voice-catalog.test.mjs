@@ -58,6 +58,8 @@ import { homeFeatureVoiceLines } from '../home-worlds.js';
 import { bodyLines } from '../body-prompts.js';
 import { cityPhrases } from '../vocabulary-city.js';
 import { vocabularyRecordings } from '../vocabulary-narration.js';
+import { stepCues } from '../five-step-guide.js';
+import { firstStepVoices } from '../five-first-steps.js';
 import { fiveQuestionVoiceLines } from '../five-question-voices.js';
 import { targetVoices } from '../science-target-voice.js';
 
@@ -74,7 +76,7 @@ function assertRecording({ id, text, speaker }) {
 }
 
 test('changing questions have matching recorded guidance and delivery feedback', () => {
-  for (const cue of fiveQuestionVoiceLines) assertRecording(cue);
+  for (const cue of [...fiveQuestionVoiceLines, ...stepCues, ...firstStepVoices]) assertRecording(cue);
   for (const [id, cue] of Object.entries(targetVoices)) assertRecording({id, ...cue});
   assertRecording({id:'express-retry', speaker:'pip', text:'המשלוח חזר. הקשיבי שוב להודעה ונסי אפשרות אחרת.'});
   assertRecording({id:'express-delivered', speaker:'pip', text:'כל המשלוחים הגיעו! אפשר לצאת לעוד סיבוב.'});

@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fiveGames } from '../five-curriculum.js';
-import { makeFiveProblem, cleanSettings, initialSettings, readFive, sampleBag, seedsForFlight, problemSignature } from '../five-model.js';
+import { makeFiveProblem, cleanSettings, initialSettings, readFive, sampleBag, seedsForFlight, problemSignature, firstBalanceSeeds } from '../five-model.js';
+
+test('first-time balances progress from one to three boxes with distinct answers even after a repeated random seed',()=>{
+  for(const seed of [0,1,2,476,4294967295,...Array.from({length:180},(_,i)=>i*613)]){
+    const tasks=firstBalanceSeeds(()=>seed).map(value=>makeFiveProblem('balance',0,value));
+    assert.deepEqual(tasks.map(p=>p.g.leftBoxes),[1,2,3]);
+    assert.equal(new Set(tasks.map(problemSignature)).size,3);
+    assert.ok(tasks[0].g.rightUnits<=8);
+  }
+});
 import { fiveAlgebra, fiveSubstitution, orderedFiveChoices } from '../five-algebra.js';
 
 function evaluateExpression(expr,x) {

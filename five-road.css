@@ -1,5 +1,7 @@
-@import url('./practice.css?v=1');
+@import url('./practice.css?v=2');
 @import url('./five.css?v=4');
+@import url('./five-scale-view.css?v=1');
+@import url('./five-steps.css?v=1');
 
 #content.fr-main, #content[data-view="game"]:has(.fr-road, .fr-loading) {
   grid-template-rows: minmax(0,1fr);

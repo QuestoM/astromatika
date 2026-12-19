@@ -127,7 +127,7 @@ const choices = {
   'light-travel':{year:[2000,2010,2020,2030]},
 };
 const secondaryFirst = new Set(['lever-balance','electric-loop','sound-medium','seasons','melting','photons']);
-function steps(id,c) {
+export function targetDialValues(id,c) {
   return choices[id]?.[c.id] ?? c.options?.map(o=>o.value) ??
     Array.from({length:1+Math.round((c.max-c.min)/c.step)},(_,i)=>+(c.min+i*c.step).toFixed(5));
 }
@@ -167,7 +167,7 @@ function newTarget(scene, number, previous, practice) {
     timedFinish.has(id) ? (p,t) => Math.min(result(p), Number(t.toFixed(precision))) : null;
   const stage=number%roundLength, cycle=Math.floor(number/roundLength)+variant;
   const start={...defaults(scene), ...specialSetup[id]};
-  const dials=scene.controls.map(c=>({...c, values:steps(id,c)}));
+  const dials=scene.controls.map(c=>({...c, values:targetDialValues(id,c)}));
   if(secondaryFirst.has(id)) dials.reverse();
   const [first,second]=dials;
   const double=stage>=3 && second && second.values.length>1;

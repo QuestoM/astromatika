@@ -297,3 +297,42 @@
 @container practice (max-height:470px){
   .pr-legend{font-size:14px}
 }
+
+/* Worked examples use separate, deliberately small quantities. */
+.pr-label .pr-small{margin-right:auto;min-height:34px;padding:.3em .65em;background:#ffedba;color:#453367;border:1px solid #ffd480;font-size:.92em}
+.pr-label .pr-small+.pr-hint{margin-right:0}
+.pr-steps{display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;min-width:0;min-height:0}
+.pr-steps .pr-bar small{font-size:17px;font-weight:700}
+.pr-scene{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);border-radius:22px;overflow:hidden;background:#fffaf0}
+.pr-scene-art,.pr-scene-copy{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:0;min-width:0;gap:clamp(10px,3cqh,26px);padding:clamp(14px,3cqw,46px)}
+.pr-scene-art{background:radial-gradient(ellipse at top right,#344676,#102440 80%);color:#fff4cb}
+.pr-scene-art svg{width:100%;min-height:0;direction:ltr}
+.pr-scene-art bdi{font-size:clamp(20px,3.5cqw,44px);font-weight:750;line-height:1.2;text-align:center;unicode-bidi:isolate}
+.pr-scene-copy{align-items:stretch}
+.pr-scene-copy h2{font-size:clamp(20px,2.8cqw,36px);line-height:1.15;color:#544485}
+.pr-scene-copy p{font-size:clamp(18px,min(2.3cqw,4.6cqh),30px);line-height:1.42}
+.pr-controls{display:grid;gap:9px}
+@container practice (max-width:720px){
+  .pr-label{gap:6px}
+  .pr-label :is(.pr-small,.pr-hint){font-size:14px;padding:.35em .47em}
+}
+@container practice (max-width:555px) and (min-height:361px){
+  .pr-scene{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
+  .pr-scene-art svg{max-height:200px}
+  .pr-scene-copy{padding:14px}
+}
+@container practice (max-width:390px) or (max-height:390px){
+  .pr-label:has(.pr-hint) b{display:none}
+  .pr-steps{gap:4px}
+  .pr-scene{border-radius:12px}
+  .pr-scene-art,.pr-scene-copy{padding:9px;gap:7px}
+  .pr-scene-copy p{font-size:16px;line-height:1.27}
+  .pr-scene-copy h2{font-size:18px}
+  .pr-controls{gap:5px}
+}
+@container practice (max-height:325px){
+  .pr-scene-copy h2{display:none}
+  .pr-scene-copy p{font-size:15px}
+  .pr-label .pr-small{min-height:28px}
+  .pr-controls .pr-link{min-height:28px;font-size:14px}
+}

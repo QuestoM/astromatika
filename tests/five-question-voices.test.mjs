@@ -91,7 +91,9 @@ test('the actual worksheet uses the weights cue, keeps help separate, and change
   assert.ok(root.innerHTML.includes(a.goal));
   assert.equal(voices.at(-1).deviceText,task('operation').text);
   pick('operation',false);
-  assert.equal(voices.at(-1).id,'five-phase-retry');
+  const wrong=task('operation').ordered.find(choice=>!choice.correct);
+  assert.equal(voices.at(-1).id,wrong.text===a.actions[1]?'five-try-add':'five-try-left');
+  assert.match(root.innerHTML,/fl-scale/);
   assert.equal(voices.at(-1).deviceText,undefined);
   click({fiveAct:'close-help'});
   assert.equal(voices.at(-1).recordingId,'five-ask-operation-weights');

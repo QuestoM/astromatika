@@ -84,7 +84,7 @@ export async function checkFiveInstruments(browser,base,profile={}) {
     await tap(act('check'));await page.locator('[data-five-layer="feedback"]').waitFor();
     await tap(act('tip'));await tap(act('guided'));await tap(act('close-help'));await tap(act('check'));
     await page.locator('[data-five-stage="equation"]').waitFor();
-    await tap(act('glossary'));assert.match(await page.locator('[data-five-layer="glossary"]').innerText(),/x²/);
+    await tap(act('glossary'));assert.match(await page.locator('[data-five-layer="glossary"]').innerText(),/דוגמה במספרים אחרים/);
     await tap(act('close-help'));await tap(act('model-peek'));
     await page.locator('[data-five-layer="peek"] canvas').waitFor();await tap(act('close-help'));
     await page.reload();await page.locator('[data-five-stage="equation"]').waitFor();

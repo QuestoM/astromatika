@@ -12,7 +12,7 @@ const revision = 'a'.repeat(40);
 const pages = 'https://questom.github.io/astromatika/';
 const pinned = 'https://raw.githubusercontent.com/QuestoM/astromatika/' + revision + '/';
 
-for (const cue of ['body-tour-itch-0', 'five-ask-operation-weights']) {
+for (const cue of ['body-tour-itch-0', 'five-ask-operation-weights', 'five-step-linear-1', 'five-small-start', 'five-try-empty']) {
 test(cue + ' stays on the academy origin and uses the same commit fallback from either site',()=>{
   const name = 'assets/guides/' + cue + '.0123456789abcdef.mp3';
   const local = JSON.stringify({src:'./'+name});

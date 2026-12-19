@@ -205,6 +205,24 @@ export function seedsForFlight(id,level,entropy=()=>crypto.getRandomValues(new U
   return seeds;
 }
 
+// Keep the seed as the only source of the task. Only newly started
+// introductory lessons use this order, so saved experiments never change.
+export function firstBalanceSeeds(entropy=()=>crypto.getRandomValues(new Uint32Array(1))[0]) {
+  const used=new Set();
+  return [1,2,3].map(boxes=>{
+    const start=entropy()>>>0;
+    for(let i=0; ;i++){
+      // Deterministic fallback even for a fixed entropy source.
+      const seed=i<256?(start+i)>>>0:i-256;
+      const {g}=makeFiveProblem('balance',0,seed);
+      if(g.leftBoxes!==boxes||used.has(g.mass))continue;
+      if(boxes===1&&(g.leftUnits>3||g.mass>5))continue;
+      used.add(g.mass);
+      return seed;
+    }
+  });
+}
+
 export function readFive(p, raw) {
   const s=cleanSettings(p,raw),g=p.g;
   const matched=Object.entries(p.solution).every(([k,v])=>s[k]===v);

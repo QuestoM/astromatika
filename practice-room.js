@@ -1,3 +1,4 @@
+import { smallExample } from './practice-steps.js';
 import { practiceLab } from './practice-lab.js';
 import { tracks, skills, ids, byId, instructions, spokenMath } from './practice-content.js';
 import { practiceOverview, startPractice, practiceAction } from './practice-memory.js';
@@ -68,6 +69,7 @@ function solution(q,r,demo,hasLab=false,earned=false) {
 export function mountPractice(root,api) {
   let gone=false, working=false, earned=false, reached=false, lab, solvedLab, atGoal, value='', detail='', requested, refreshPending=false;
   let stats=practiceOverview(ids), draft=stats.draft;
+  let mini, frameIndex=0;
   const wanted = byId[api.path[1]] || byId[draft?.items[draft.index]?.skill] ||
     skills.find(s=>stats.byId[s.id].due) || skills.find(s=>!stats.byId[s.id].level) || skills[0];
   let tab=tracks.findIndex(t=>t.skills.includes(wanted)), pin=tracks[tab].skills.indexOf(wanted);
@@ -128,6 +130,7 @@ export function mountPractice(root,api) {
       <header class="pr-bar">${action('map','→ למפה')}<h1 tabindex="-1">${skill.title}</h1>${progress(draft)}</header>
       <div class="pr-play">
         <div class="pr-problem"><div class="pr-label"><b>${demo?'דוגמה':'חידה'}</b><small>${count(draft.index+1,draft.items.length)}</small>
+        ${action('steps','דוגמה קטנה','pr-small')}
         ${!res&&!demo?action(clue?'example':'hint',clue?'דוגמה פתורה':'רמז','pr-hint'):''}</div>
         <h2>${escape(q.question)}</h2>
         ${board(q,step)}
@@ -180,7 +183,27 @@ export function mountPractice(root,api) {
       api.stopNarration?.();
     }
   }
+  function smallSteps(){
+    const stage=mini.steps[frameIndex];
+    const label=byId[draft.items[draft.index].skill].title;
+    return `<section class="pr-steps">
+      <header class="pr-bar">${action('close-steps','→ לחידה')}<h1 tabindex="-1">דוגמה קטנה</h1><small>${count(frameIndex+1,mini.steps.length)}</small></header>
+      <div class="pr-scene">
+        <div class="pr-scene-art"><svg viewBox="0 0 320 116" direction="ltr" role="img" aria-label="${escape(stage.body)}">${stage.art}</svg>
+        <bdi dir="ltr">${escape(stage.equation)}</bdi></div>
+        <div class="pr-scene-copy">
+          <h2>${escape(label)}</h2>
+          <p aria-live="polite">${escape(stage.body)}</p>
+          <div class="pr-controls">${stage.action?action('advance-step',stage.action,'pr-primary'):action('close-steps','חזרה לחידה','pr-primary')}
+          ${frameIndex?action('back-step','לצעד הקודם','pr-link'):''}</div>
+        </div>
+      </div></section>`;
+  }
+  function closeSteps(){
+    detail='';render('[data-pr=steps]',false,false,true);
+  }
   function sheet(){
+    if (detail==='steps') return smallSteps();
     if (detail==='lab') return model();
     if (detail==='example') {
       const s=byId[draft.items[draft.index].skill], q=s.make(0,0);
@@ -196,7 +219,14 @@ export function mountPractice(root,api) {
       <div class="pr-launch">${levels?'':action('resume','להמשיך מאותה נקודה','pr-primary')+action('confirm','להתחיל אימון חדש','pr-mix')}
       ${action('return','חזרה למפה',levels?'pr-primary':'pr-link')}</div></section>`;
   }
-  function talk(intro){
+  function talk(intro,returning=false){
+    if (detail==='steps'){
+      const stage=mini.steps[frameIndex];
+      const cue=['small-open','small-move','small-finish'][frameIndex];
+      const auto=!introductions.has(cue);
+      introductions.add(cue);
+      return say(cue,spokenMath(stage.body+' '+stage.equation),cue+'-'+draft.id+'-'+draft.index,auto);
+    }
     if (detail==='lab') return say('lab-'+draft.items[draft.index].skill);
     if (detail && detail!=='example') return say(detail);
     if (!playing) return say(intro?'map':tracks[tab].skills[pin].id);
@@ -207,7 +237,10 @@ export function mountPractice(root,api) {
       const key='practice-'+item.skill;
       return api.setNarration({speaker:'kepler',id:key+'-example',recordingId:key+'-demo',afterId:key+'-solve',exactOnly:true});
     }
-    if (item.mode==='demo') return say(item.skill+(r?'-solve':'-demo'));
+    if (item.mode==='demo') {
+      const key=item.skill+(r?'-solve':'-demo');
+      return say(key,'',key,!returning);
+    }
     const q=byId[item.skill].make(item.context,item.variant);
     const line = earned?'earned':reached?'later':r ? (r.correct ? 'correct' : 'missed') :
       item.mode==='guided'?'guided':draft.hint?'clue':'solo';
@@ -216,7 +249,7 @@ export function mountPractice(root,api) {
     // Keep the current prompt available for replay. Do not repeat the same
     // keypad instructions at every new set of numbers or after closing help.
     const introId = item.skill+'-'+line;
-    const auto = !!r || !introductions.has(introId);
+    const auto = !returning && (!!r || !introductions.has(introId));
     if (!r) introductions.add(introId);
     say(line, spokenMath(words),line+'-'+draft.id+'-'+draft.index,auto);
   }
@@ -259,14 +292,14 @@ export function mountPractice(root,api) {
     };
     node('.pr-bar').append(toggle);
   }
-  function render(focus='h1',intro=false,quiet=false){
+  function render(focus='h1',intro=false,quiet=false,returning=false){
     if (gone) return;
     root.innerHTML=`<div class="pr-room">${detail?sheet():!playing?home():draft.index<draft.items.length?task():summary()}</div>`;
     syncInput();
     if(detail==='lab') adjust();
     fit();
     node(focus)?.focus({preventScroll:true});
-    if (!quiet) talk(intro);
+    if (!quiet) talk(intro,returning);
   }
   function back(){
     const current=draft?.items[draft.index]||draft?.items.at(-1);
@@ -342,6 +375,15 @@ export function mountPractice(root,api) {
     }
     if (b.dataset.pr==='lab') earned=reached=false;
     switch (b.dataset.pr){
+      case 'steps': {
+        const item=draft.items[draft.index];
+        const q=byId[item.skill].make(item.context,item.variant);
+        mini=smallExample(item.skill,q.answer);
+        detail='steps'; frameIndex=0; render();break;
+      }
+      case 'advance-step':frameIndex++;render('h1');break;
+      case 'back-step':frameIndex--;render('h1');break;
+      case 'close-steps':closeSteps();break;
       case 'lab':case 'levels':case 'example': detail=b.dataset.pr; render();break;
       case 'return':detail=''; render(); break;
       case 'focus':open(tracks[tab].skills[pin].id);break;
@@ -359,6 +401,7 @@ export function mountPractice(root,api) {
   }
   function keydown(e){
     if (working||gone||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||document.querySelector('dialog[open]')) return;
+    if (e.key==='Escape'&&detail==='steps'){e.preventDefault();closeSteps();return;}
     if (e.key==='Escape'&&detail){e.preventDefault();detail='';render();return;}
     if (!node('.pr-pad')||!root.contains(e.target)&&e.target!==document.body) return;
     if (/^\d$/.test(e.key)||['Backspace','.',',','-'].includes(e.key)) {

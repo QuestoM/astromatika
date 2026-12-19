@@ -178,6 +178,11 @@ export async function checkGuidedJourney(desktop, phone, base) {
     audio = [];
   for (const page of [desktop, phone]) {
     page.on('pageerror', (error) => errors.push(error.message));
+  }
+  async function startQuietSession(page, touch) {
+    // First visits now have narration enabled. Start monitoring each device
+    // as soon as the learner switches off its sound, including on reload.
+    await mute(page, touch);
     page.on('request', (request) => {
       if (/\/assets\/(?:guides|voices)\/[^?]+\.mp3(?:\?|$)/.test(request.url()))
         audio.push(request.url());
@@ -185,7 +190,7 @@ export async function checkGuidedJourney(desktop, phone, base) {
   }
   await go(desktop, base, 'home');
   await checkIdentity(desktop, { metadata: true });
-  await mute(desktop, false);
+  await startQuietSession(desktop, false);
   const worlds = desktop.locator('.home-worlds [data-home-world]');
   const physicsWorld = desktop.locator('[data-home-world="physics"]');
   await desktop.locator('.home-worlds [data-home-world][aria-current="true"]').focus();
@@ -219,7 +224,7 @@ export async function checkGuidedJourney(desktop, phone, base) {
   await go(phone, base, 'physics/inertia');
   await sciencePhase(phone, 'lesson-check');
   await checkIdentity(phone);
-  await mute(phone, true);
+  await startQuietSession(phone, true);
   assert.equal((await physics(phone)).lesson.revisit, true);
   await scienceAction(phone, 'compare', true);
   await phone.locator('[data-compare-time]').waitFor();

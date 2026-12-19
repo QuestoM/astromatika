@@ -1,6 +1,8 @@
 // The recorded cues describe the action. The changing numbers and units
 // remain available in the exercise and through the optional device reader.
 const generic = {
+  try: 'זו דוגמה. הזיזי את המחוון וראי מה משתנה בתמונה ובמדידה.',
+  compare: 'הקו הקטן מסמן את המדידה הראשונה. לאן זז העיגול? אפשר לחזור לאתגר ולנסות בעצמך.',
   start: 'ננסה לקלוע למטרה? הזיזי את המחוון עד שהסמן יגיע לדגל. אז לחצי על כפתור ההפעלה.',
   again: 'הדגל זז! כווני שוב ובדקי אם הסמן מגיע אליו.',
   hidden: 'עכשיו הסמן מתחבא. כווני את המכשיר וגלי איפה הוא יעצור.',

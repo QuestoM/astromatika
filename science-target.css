@@ -262,3 +262,22 @@
   .tg-actions:has(.tg-practice:not([hidden])) {gap:4px;}
   .tg-actions:has(.tg-practice:not([hidden])) button {padding-inline:4px;line-height:1.07;}
 }
+
+/* Compare a pair of readings in the same instrument. The gold hairline
+   replaces the finish flag, and remains visible behind the green reading. */
+.tg-game[data-example] .tg-zone {
+  width:4px; height:2em; border:0; border-radius:3px; background:var(--brass);
+}
+.tg-game[data-example] .tg-zone::after {display:none;}
+.tg-game[data-example] .tg-rider {background:#32dbba;}
+.tg-game[data-example] .tg-lights {opacity:.55;}
+.tg-example .tg-return {
+  flex:1; background:var(--bright); color:#fff; border-color:var(--ink);
+}
+.tg-example .tg-pad {background:#f1fbf8; border-color:#91beb7;}
+.tg-example .tg-range button:not(:disabled) {background:var(--brass);color:var(--ink);border-color:#dcaa5e}
+@container science (min-aspect-ratio:1.12) and (max-width:680px) {
+  .tg-metrics>div {min-width:0; flex:1;}
+  .tg-metrics strong,.tg-metrics button.unit-term {white-space:normal; font-size:1em; max-width:100%;}
+  .tg-metrics button.unit-term {text-align:inherit;}
+}
