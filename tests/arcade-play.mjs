@@ -6,6 +6,23 @@ import {chromium, webkit} from 'playwright';
 import {localAccountSite} from './account-local-fixture.mjs';
 import {localTls} from './account-tls-fixture.mjs';
 
+// A tap can leave the pointer hovering over the newly selected pace.
+async function checkPaceContrast(button) {
+  const ratio = await button.evaluate(el => {
+    const style = getComputedStyle(el);
+    const luminance = color => {
+      const [r,g,b] = color.match(/[\d.]+/g).slice(0,3).map(value => {
+        const s = Number(value) / 255;
+        return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return .2126*r + .7152*g + .0722*b;
+    };
+    const a = luminance(style.color), b = luminance(style.backgroundColor);
+    return (Math.max(a,b)+.05) / (Math.min(a,b)+.05);
+  });
+  assert.ok(ratio >= 4.5, 'Selected pace contrast was '+ratio);
+}
+
 async function play(engine) {
   let day = 0, tls, browser;
   const started = Date.now();
@@ -57,12 +74,15 @@ async function play(engine) {
       assert.equal(await mode('normal').getAttribute('aria-pressed'),'true');
       const normal=await speed();
       await mode('easy').tap();
+      await checkPaceContrast(mode('easy'));
       assert.ok(await speed()<normal);
       await fits();
       await mode('hard').focus();
       await p.keyboard.press('Space');
       assert.ok(await speed()>normal);
       assert.equal(await mode('hard').getAttribute('aria-pressed'),'true');
+      await mode('hard').hover();
+      await checkPaceContrast(mode('hard'));
       await state('ready');
       await p.setViewportSize({width:480,height:320});
       await fits();
