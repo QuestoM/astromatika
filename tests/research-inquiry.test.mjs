@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { research } from '../research-tracks.js';
 import { questionIndex, readResearch, startFlight, answerQuestion, nextQuestion, presented } from '../research-engine.js';
 import { createInquiry } from '../research-inquiry.js';
-import { narrateResearch, recordedExplanation, recordedOrder, recordedQuestion, researchRecordings } from '../research-narration.js';
+import {
+  narrateResearch, recordedExplanation, recordedOrder, recordedQuestion, researchFeedback,
+  researchFieldRecordings, researchRecordings,
+} from '../research-narration.js';
 import { makeContextVariant } from '../bank-context.js';
 
 test('every scored question supports an explainable concept check and a distinct same-skill transfer', async () => {
@@ -50,6 +53,7 @@ test('each recording matches its displayed answers by position, including Englis
       }
       assert.deepEqual(recordedQuestion(q,order),clip);
       assert.equal(recordedQuestion(q,[...order].reverse()), null);
+      assert.equal(recordedQuestion(q,[...order,0]), null);
       assert.deepEqual(recordedQuestion({...q,answer: (q.answer + 1) % 4}),clip);
       assert.equal(recordedQuestion({...q, choices:[...q.choices].reverse()}).id, clip.id);
       assert.notEqual(recordedQuestion({...q, prompt:q.prompt+'!'}).id, clip.id);
@@ -134,5 +138,52 @@ test('dynamic puzzles and restored questions read all buttons in their actual or
       ['לוח←טוש','אבן←קיר','מזלג←אוכל','כף←רגל'].map(textContent => ({querySelector:()=>({textContent})})) : [],
   };
   const result=narrateResearch(root,'expedition','flight','question','sample');
+  assert.equal(result.guideId,'research-field-analogies');
   assert.match(result.text,/בחרי זוג.+אפשרות ראשונה\. לוח, ואז טוש\. אפשרות שנייה\. אבן, ואז קיר\. אפשרות שלישית\. מזלג, ואז אוכל\. אפשרות רביעית\. כף, ואז רגל\./);
+});
+
+test('mixed flights use the active puzzle strategy only when it fits this step', () => {
+  const card = { dataset:{} };
+  const root = {
+    querySelector: css => css === '.rq-play' ? card : null,
+    querySelectorAll: css => css === '.rq-choice'
+      ? ['א','ב'].map(textContent => ({querySelector:()=>({textContent})})) : [],
+  };
+  const step = phase => narrateResearch(root, 'expedition', 'flight', phase, 'sample');
+  assert.equal(narrateResearch(root, 'expedition', 'welcome').id, 'research-expedition-welcome');
+  for (const domain of ['analogies', 'context', 'quant']) {
+    card.dataset = {domain};
+    for (const phase of ['question','transfer']) {
+      const cue = step(phase);
+      assert.equal(cue.guideId, 'research-field-' + domain);
+      assert.equal(cue.exactOnly, false);
+      assert.ok(researchFieldRecordings.some(line => line.id === cue.guideId));
+    }
+    for (const phase of ['reason','hint','feedback','review','example','recall','topics']) {
+      assert.equal(step(phase).guideId, undefined);
+      assert.equal(step(phase).exactOnly, true);
+    }
+    card.dataset.instruction = 'בחרי חשבון מתאים';
+    assert.equal(step('question').exactOnly, true);
+    assert.match(step('question').text, /בחרי חשבון מתאים/);
+  }
+  card.dataset = {domain:'logic'};
+  assert.equal(step('question').guideId, undefined);
+});
+
+test('answers use the recorded explanation when available and a verdict with optional detail otherwise', () => {
+  const narration = {id:'puzzle', speaker:'kepler', text:'ההסבר שהופיע בפתרון'};
+  const explanation = {id:'research-explain-pip-example', speaker:'pip', text:'הסבר מוקלט'};
+  for (const right of [false, true]) {
+    const result = right ? 'right' : 'miss';
+    const exact = researchFeedback(narration, right, explanation);
+    assert.equal(exact.recordingId, 'reply-pip-' + result);
+    assert.equal(exact.afterId, explanation.id);
+    assert.ok(exact.text.endsWith(explanation.text));
+    const dynamic = researchFeedback(narration, right, null);
+    assert.equal(dynamic.recordingId, 'research-field-' + result);
+    assert.equal(dynamic.deviceText, narration.text);
+    assert.equal(dynamic.afterId, undefined);
+    assert.equal(researchFeedback({...narration,speaker:'luma'}, right).recordingId, 'reply-luma-' + result);
+  }
 });

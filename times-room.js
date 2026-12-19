@@ -219,9 +219,9 @@ export function mountTimesRoom(root, api) {
   const compactKeyboard = () => !!window.visualViewport && window.visualViewport.height < 320 &&
     document.activeElement?.matches('[data-mt-answer]') && window.visualViewport.height < innerHeight - 70;
 
-  function narrate(id, fallback = '') {
+  function narrate(id, fallback = '', auto = true) {
     const line = globalThis.AstroVoiceLines?.[id];
-    api.setNarration({id, speaker:'kepler', text:line?.text || fallback, auto:calibrationStep < 0});
+    api.setNarration({id, speaker:'kepler', text:line?.text || fallback, auto:auto && calibrationStep < 0});
   }
   function show(html, name) {
     screen = name;
@@ -280,8 +280,11 @@ export function mountTimesRoom(root, api) {
     const feedback = run.phase === 'feedback' && !repair;
     show(drillView(run,fact,{repair,repaired,transmit,destination:signalDestination(runId)}), 'play');
     typed = '';
+    // The clock pauses during speech. Keep timed questions available to
+    // play on demand so a quick response can still count as fast recall.
     narrate((feedback ? 'times-a-' : 'times-q-') + fact.id,
-      feedback ? fact.a + ' כפול ' + fact.b + ' שווה ' + fact.answer : 'כמה הם ' + fact.a + ' כפול ' + fact.b + '?');
+      feedback ? fact.a + ' כפול ' + fact.b + ' שווה ' + fact.answer : 'כמה הם ' + fact.a + ' כפול ' + fact.b + '?',
+      feedback || repair || summary.timed === false);
     if (feedback) {
       stopTiming();
       root.querySelector('[data-mt-next]')?.focus({preventScroll:true});

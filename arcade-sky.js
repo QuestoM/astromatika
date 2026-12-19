@@ -1,4 +1,4 @@
-// Distance is measured in seconds of flight at the starting speed.
+// One distance unit is a second of flight at beginner cruise.
 // Positions across the runway are fractions of its half-width.
 const LANE = .63;
 const TAU = Math.PI * 2;
@@ -8,31 +8,54 @@ const wave = x => Math.sin(x) * .5 + .5;
 const fract = x => x - Math.floor(x);
 const noise = n => fract(Math.sin(n * 19.923 + 1.73) * 8392.7);
 
-export function createGame({ random = Math.random, sound = () => {}, reduced = false } = {}) {
-  let distance = 0, speed = 1, time = 0, level = 1, lives = 3;
-  let x = 0, vx = 0, fuel = 1, turbo = false, cooling = false, braking = false;
-  let held = 0, tap = 0, remaining = 0;
+// Limit row density independently of visual speed. At full power the pilot
+// still has 300+ ms between rows and only needs to move one lane per row.
+const pace = {
+  easy:   { start: 1,    top: 1.52, boost: 1.42, chain: 1.42, gap: 1.05, turn: .19, refill: .31, first: .85 },
+  normal: { start: 1.7,  top: 2.5,  boost: 1.5,  chain: 1.68, gap: 1.68, turn: .15, refill: .25, first: 1.25 },
+  hard:   { start: 2.5,  top: 3.5,  boost: 1.62, chain: 1.8,  gap: 1.92, turn: .12, refill: .18, first: 1.5 }
+};
+
+export function createGame({ random = Math.random, sound = () => {}, reduced = false, difficulty = "normal" } = {}) {
+  const easy = difficulty === "easy", hard = difficulty === "hard";
+  const mode = hard ? pace.hard : easy ? pace.easy : pace.normal;
+  let distance = 0, speed = mode.start, time = 0, level = 1, lives = 3;
+  let x = 0, bank = 0, fuel = 1, turbo = false, cooling = false, braking = false;
+  let held = 0, repeat = 0, targetLane = 0;
   let points = 0, streak = 0, shield = 0, glow = 0;
   const gates = [], sparks = [];
   const scenery = new Map();
-  const opening = [0, 1, 1, 0, -1, -1, 0, 1, 0, -1];
-  let next = .85, index = 0, lane = 0;
+  const opening = hard ? [0, 1, 0, -1, 0, 0, 1, 0, -1, -1] : [0, 1, 1, 0, -1, -1, 0, 1, 0, -1];
+  let next = mode.first, index = 0, lane = 0;
+  const overdrive = () => turbo && !easy && streak >= 6;
 
-  // Every row has a safe ring. Even at full boost a change is at most one lane.
   function layTrack() {
-    while (next < distance + 7) {
-      // Every eight gates, visit the centre then one edge. This guarantees
-      // each of the three lanes gets a turn with a barrier, even on a flat RNG.
+    while (gates.length < 4 || next < distance + 8) {
       const phase = index % 8;
       if (index < opening.length) {
         lane = opening[index];
+      } else if (hard) {
+        // Slaloms, switchbacks and short straights. Every fourth ring
+        // brings the route back to the middle so no two-lane jumps occur.
+        if (phase % 4 === 0) lane = 0;
+        else if (phase % 4 === 1 || random() > .18) lane = lane ? 0 : (random() < .5 ? -1 : 1);
       } else if (phase === 0 || phase === 3 || phase === 6) {
         lane = 0;
       } else if (phase === 4 || random() > .24) {
         lane = lane === 0 ? (random() < .5 ? -1 : 1) : 0;
       }
       const blocks = [];
-      if (next > 15 && (index % 2 === 0 || (level >= 3 && random() < .42))) {
+      if (hard) {
+        // Gold is always safe. Change the required lane on the second row.
+        // Two red barriers close both decoy lanes on most rows.
+        if (index) {
+          const [a, b] = [-1, 0, 1].filter(n => n !== lane);
+          if (phase % 4 !== 2 || random() > .5) blocks.push(a * LANE, b * LANE);
+          else blocks.push((random() < .5 ? a : b) * LANE);
+        }
+      } else if ((easy ? next > 15 : index >= 4) && (index % 2 === 0 || (level >= 3 && random() < .42))) {
+        // Schedule a barrier in each lane at least once every eight rows,
+        // even with a constant random source.
         const choices = [-1, 0, 1].filter(n => n !== lane);
         const blocked = phase === 0 ? -1 : phase === 4 ? 0 : phase === 6 ? 1 : choices[random() < .5 ? 0 : 1];
         blocks.push(blocked * LANE);
@@ -41,7 +64,7 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
         }
       }
       gates.push({ z: next, x: lane * LANE, blocks });
-      next += index < opening.length ? 1.24 : 1.18 + random() * .32 - .038 * Math.min(level, 6);
+      next += mode.gap + (index < opening.length ? .19 : random() * .28);
       index++;
     }
   }
@@ -49,14 +72,35 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
 
   function burst(hit) {
     if (reduced) return;
-    for (let i = 0; i < 24; i++) {
-      const a = TAU * i / 24, v = .35 + noise(i) * .67;
+    const count = hit ? 24 : 12;
+    for (let i = 0; i < count; i++) {
+      const a = TAU * i / count, v = .35 + noise(i) * .67;
       sparks.push({ x, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, hit });
     }
   }
 
-  function update(dt, input = {}) {
-    if (lives === 0) return;
+  function passRow(gate, crossingX) {
+    if (Math.abs(crossingX - gate.x) <= LANE / 2) {
+      streak++;
+      points += 10 + 2 * Math.min(10, streak - 1) + (overdrive() ? 10 : turbo ? 5 : 0);
+      fuel = Math.min(1, fuel + mode.refill);
+      glow = .3;
+      sound("coin");
+      burst(false);
+    } else {
+      streak = 0;
+      if (!shield && gate.blocks.some(b => Math.abs(crossingX - b) <= LANE / 2)) {
+        lives--;
+        shield = 1.65;
+        glow = 0;
+        speed *= .5;
+        sound("crash");
+        burst(true);
+      }
+    }
+  }
+
+  function step(dt, input) {
     time += dt;
     shield = Math.max(0, shield - dt);
     glow = Math.max(0, glow - dt);
@@ -67,27 +111,24 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
     turbo = accelerating;
     fuel = clamp(fuel + dt * (turbo ? -.34 : .13), 0, 1);
     if (fuel === 0) cooling = true;
-    const cruise = 1 + .075 * Math.min(7, level - 1);
-    const target = cruise * (braking ? .58 : turbo ? 1.42 : 1);
-    speed += (target - speed) * dt * (braking ? 9 : 5);
+    const cruise = mode.start + (mode.top - mode.start) * Math.min(1, (level - 1) / 7);
+    const target = cruise * (braking ? .54 : overdrive() ? mode.chain : turbo ? mode.boost : 1);
+    speed += (target - speed) * dt * (braking ? 12 : 7);
+    const previousX = x, previousDistance = distance;
     distance += dt * speed;
-    // A quick touch still moves one lane. A held arrow keeps steering, and
-    // pressing the other arrow reverses the turn immediately.
+
+    // A tap always covers exactly one lane, including when it lasts a single
+    // frame. Hold to cross the whole runway, or reverse mid-turn to cancel.
     const direction = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    if (direction && direction !== held) {
-      tap = direction;
-      remaining = .24;
+    repeat -= dt;
+    if (direction && (direction !== held || repeat <= 0)) {
+      targetLane = clamp(targetLane + direction, -1, 1);
+      repeat = .32;
     }
     held = direction;
-    if (input.left && input.right) remaining = 0;
-    const steer = held || (remaining > 0 ? tap : 0);
-    remaining = Math.max(0, remaining - dt);
-    vx += (steer * (1.87 + .27 * speed) - vx) * dt * (steer ? 13 : 21);
-    x = clamp(x + vx * dt, -.72, .72);
-    if (!steer) {
-      const snap = Math.round(x / LANE) * LANE;
-      if (Math.abs(snap - x) < .24) x += (snap - x) * 4 * dt;
-    }
+    const travel = LANE * dt / mode.turn;
+    x += clamp(targetLane * LANE - x, -travel, travel);
+    bank += ((x - previousX) / travel * .24 - bank) * dt * 18;
     for (let i = sparks.length - 1; i >= 0; i--) {
       if ((sparks[i].age += dt) > .57) sparks.splice(i, 1);
     }
@@ -97,39 +138,41 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
     }
     if (gates[0].z <= distance) {
       const gate = gates.shift();
-      if (Math.abs(x - gate.x) < .30) {
-        streak++;
-        points += 10 + 2 * Math.min(10, streak - 1) + (turbo ? 5 : 0);
-        fuel = Math.min(1, fuel + .17);
-        glow = .35;
-        sound("coin");
-        burst(false);
-      } else {
-        streak = 0;
-        if (!shield && gate.blocks.some(b => Math.abs(x - b) <= LANE / 2)) {
-          lives--;
-          shield = 1.65;
-          speed *= .5;
-          sound("crash");
-          burst(true);
-        }
-      }
+      // Resolve the actual intersection, including when a turn and a gate
+      // occur within a single rendered frame.
+      const fraction = (gate.z - previousDistance) / (distance - previousDistance);
+      const allowance = travel * fraction;
+      passRow(gate, previousX + clamp(targetLane * LANE - previousX, -allowance, allowance));
       layTrack();
     }
+  }
+
+  function update(dt, input = {}) {
+    // Bound travel per step to 0.105 units even at maximum boost.
+    if (!Number.isFinite(dt) || dt <= 0) return;
+    const steps = Math.ceil(dt * 60);
+    for (let i = 0; i < steps && lives; i++) step(dt / steps, input);
+  }
+
+  function demoInput() {
+    const turn = gates[0].x - x;
+    return { left: turn < -.01, right: turn > .01, up: time >= 1.4 && time < 3.8 };
   }
 
   function draw(c, w, h) {
     c.save();
     const unit = Math.min(w * .57, h * .89);
     const clock = reduced ? 0 : time;
-    const bend = reduced ? .16 : .70;
+    const bend = reduced ? 0 : .47;
     const scroll = reduced ? 0 : distance;
-    const heading = Math.sin(distance * .78);
+    const heading = Math.sin(distance * .42);
+    const charge = overdrive();
+    const power = reduced ? 0 : clamp(speed / mode.start - 1, 0, 1);
     // Project the winding centre line relative to the tangent at the craft.
     function project(z) {
-      const k = 1 / (1 + 1.13 * z);
-      const curve = (Math.cos(.78 * distance) - Math.cos(.78 * (distance + z))) / .78 - heading * z;
-      const rise = reduced ? 0 : .062 * (Math.sin(distance + z) - Math.sin(distance));
+      const k = 1 / (1 + (.76 + power * .12) * z);
+      const curve = (Math.cos(.42 * distance) - Math.cos(.42 * (distance + z))) / .42 - heading * z;
+      const rise = reduced ? 0 : .042 * (Math.sin(.6 * (distance + z)) - Math.sin(.6 * distance));
       return {
         x: w / 2 + unit * k * (bend * curve - x * .36),
         y: h * (.27 + k * (.585 + rise)),
@@ -139,8 +182,17 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
     if (!reduced && shield > 1.4) {
       c.translate(Math.sin(time * 72) * unit * .06 * (shield - 1.4), 0);
     }
-    sky(c, scenery, w, h, scroll, clock);
-    track(c, w, h, distance, project);
+    sky(c, scenery, w, h, scroll * .48, clock);
+    track(c, w, h, distance, project, charge);
+    const first = gates[0];
+    // Mark an imminent collision on the pilot's own lane. Turning out of
+    // danger (or recovering behind a shield) clears the warning immediately.
+    const hazard = first.blocks.find(block => Math.abs(x - block) < LANE / 2);
+    if (hazard !== undefined && !shield && first.z - distance < .55 * speed) {
+      const close = project(0), far = project(first.z - distance);
+      poly(c,"#ff265e55", close.x+(hazard-.28)*close.r,close.y, close.x+(hazard+.28)*close.r,close.y,
+        far.x+(hazard+.28)*far.r,far.y, far.x+(hazard-.28)*far.r,far.y);
+    }
     // Follow the glints through the bends to the next safe opening.
     for (let i = 0; i < 3; i++) {
       const a = gates[i], b = gates[i+1];
@@ -154,35 +206,47 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
     }
     for (let i = gates.length - 1; i >= 0; i--) {
       const gate = gates[i], z = gate.z - distance;
-      if (z >= 5.5) continue;
+      if (z >= 7.5) continue;
       const p = project(z);
-      c.globalAlpha = clamp((5.5 - z) * .36, 0, 1);
+      c.globalAlpha = clamp((7.5 - z) * .4, 0, 1);
       for (const b of gate.blocks) barrier(c, p.x + b * p.r, p.y, p.r, clock);
       ring(c, p.x + gate.x * p.r, p.y, p.r, clock);
     }
     c.globalAlpha = 1;
-    if (turbo && !reduced) wind(c, w, h, scroll);
+    if ((turbo || speed >= 2) && !reduced) wind(c, w, h, scroll, speed, charge);
     const p = project(0);
     const px = p.x + x * unit, py = p.y - .10 * unit;
-    const bank = reduced ? 0 : vx * .083 + .045 * Math.cos(distance * .78);
-    ship(c, px, py, unit, clock, bank, turbo, braking, shield, glow);
+    const tilt = reduced ? 0 : bank + .045 * Math.cos(distance * .42);
+    ship(c, px, py, unit, clock, tilt, turbo, braking, shield, glow, charge);
     for (const s of sparks) {
       const a = s.age, v = (.57 - a) / .57;
       star(c, p.x + unit * (s.x + a * s.vx), py + unit * (a * s.vy + a * a),
         unit * .024 * v, s.hit ? "#ff725e" : "#fff59d");
     }
+    scanner(c, w, h, first, x, shield, charge);
     c.restore();
   }
 
   return {
-    update, draw,
+    update, draw, demoInput,
+    get speedLabel() { return "×" + speed.toFixed(1); },
+    get damageReason() { return lives < 3 ? "פגעת במחסום אדום." : ""; },
     get score() { return points + Math.floor(distance * 2); },
     get streak() { return streak; },
     get level() { return level; },
     get lives() { return lives; },
     get over() { return lives === 0; },
     get meter() { return fuel; },
-    get note() { return shield ? "מגן" : braking ? "בלימה" : turbo ? "טורבו" : cooling ? "טעינה" : ""; }
+    get note() {
+      if (shield) return "מגן זמני";
+      if (braking) return "בלימה";
+      if (cooling) return "טוענת טורבו";
+      if (overdrive()) return "טורבו מוגבר";
+      if (turbo) return "טורבו";
+      if (!easy && streak >= 6) return "טורבו מוגבר מוכן";
+      if (glow) return "טבעת זהב";
+      return "טורבו";
+    }
   };
 }
 
@@ -388,10 +452,10 @@ function sky(c, cache, w, h, scroll, clock) {
   }
 }
 
-function track(c, w, h, distance, project) {
+function track(c, w, h, distance, project, charge) {
   // Build continuous strips to avoid hairline cracks between projected tiles.
   const step = .21;
-  const first = Math.floor(distance / step) - 1;
+  const first = Math.floor(distance / step) - 2;
   const samples = Array.from({ length: 62 }, (_, i) => project((first + i) * step - distance));
   function strip(color, left, right) {
     c.fillStyle = color;
@@ -417,7 +481,7 @@ function track(c, w, h, distance, project) {
     band("#ffffff33",.752,.763);
     band("#ffffff29",.304,.329);
     band("#88c4ff3b",.94,1.05);
-    band("#58ddff",.985,1.01);
+    band(charge ? "#ffb93e" : "#58ddff",.985,1.01);
     band("#dcfcff",1.006,1.016);
     band("#0d2261",1.02,1.125);
     band("#b6f9ff",1.095,1.114);
@@ -438,7 +502,7 @@ function track(c, w, h, distance, project) {
       // A flowing chevron on the shoulder.
       if (n % 3 === 0) {
         const r = p.r*side, s = q.r*side;
-        poly(c, "#89e8ffcc", p.x+r*.802,p.y, q.x+s*.858,q.y, p.x+r*.91,p.y,
+        poly(c, charge ? "#ffe564" : "#89e8ffcc", p.x+r*.802,p.y, q.x+s*.858,q.y, p.x+r*.91,p.y,
           p.x+r*.875,p.y, q.x+s*.858,(q.y+p.y)*.5, p.x+r*.843,p.y);
       }
     }
@@ -519,18 +583,55 @@ function barrier(c, x, y, r, clock) {
   c.restore();
 }
 
-function wind(c, w, h, d) {
-  for (let i = 0; i < 38; i++) {
-    const rx = (i%2 ? 1 : -1) * (.4 + noise(i)*.5) * w;
-    const ry = (.91 - noise(i+6)*1.4) * h;
-    const q = fract(noise(i+2) + d*1.63);
+// A cockpit indicator shows the very next row even when the camera is
+// banking. Its miniature ship shows the position between lane changes.
+function scanner(c, w, h, gate, x, shield, charge) {
+  c.save();
+  const size = Math.min(w / 9, h * .18, 58);
+  c.translate(w / 2, 6 + size * .4);
+  c.scale(size, size);
+  poly(c, charge ? "#ffd66d" : "#b0f3ff", -1.6,-.4, 1.6,-.4, 1.31,.56, -1.31,.56);
+  poly(c, "#101b43", -1.55,-.36, 1.55,-.36, 1.28,.52, -1.28,.52);
+  for (const offset of [-LANE, 0, LANE]) {
+    const col = offset / LANE * .88;
+    if (offset === gate.x) {
+      aura(c, col, 0, .44, "#ffac3aa6");
+      oval(c, "#ffbf32", col, 0, .254);
+      oval(c, "#fff7bc", col, 0, .211);
+      oval(c, "#5d4328", col, 0, .154);
+    } else if (gate.blocks.includes(offset)) {
+      poly(c, "#ff3054", col-.27,-.22, col+.27,-.22, col+.31,.22, col-.31,.22);
+      for (const side of sides) {
+        poly(c,"#fff",col-.15,-.08*side, col-.08,-.15*side, col+.15,.08*side, col+.08,.15*side);
+      }
+    } else {
+      oval(c, "#748cb0", col, 0, .075);
+    }
+  }
+  c.translate(x / LANE * .88, .39);
+  poly(c, "#101b43", 0,-.2, .32,-.11, .24,.13, 0,.21, -.24,.13, -.32,-.11);
+  poly(c, shield > 1.4 ? "#ff5275" : "#60f8ff", 0,-.15, .11,-.02, .26,-.075, .2,.09, 0,.15, -.2,.09, -.26,-.075, -.11,-.02);
+  oval(c, "#184a91", 0, -.025, .064);
+  for (const side of sides) oval(c, "#ffac37", .135*side,.1,.032,.063);
+  c.restore();
+}
+
+function wind(c, w, h, d, speed, charge) {
+  // Streaks originate outside the driving line so that distant rings stay legible.
+  const strength = clamp(speed * .16, .18, 1);
+  for (let i = 0; i < 42; i++) {
+    const rx = (i%2 ? 1 : -1) * (.56 + noise(i)*.32) * w;
+    const ry = (.88 - noise(i+6)*1.34) * h;
+    const q = .32 + .62 * fract(noise(i+2) + d * (.33 + noise(i+8) * .23));
     const bx = w*.5+rx*q, by = h*.33+ry*q;
-    poly(c,"#c8ffff68", bx,by, bx+rx*q*.28,by+ry*q*.28, bx+rx*q*.28,by+ry*q*.28+h*.006*q);
+    const length = q * (.08 + strength * .36);
+    const shade = charge && i % 3 === 0 ? "#fffba5b8" : "#d7ffff94";
+    poly(c,shade,bx,by, bx+rx*length,by+ry*length, bx+rx*length,by+ry*length+h*.009*q*strength);
   }
 }
 
 // The twin nacelles, split rudders and swept wings share one mirrored profile.
-function ship(c, x, y, unit, t, bank, turbo, braking, shield, glow) {
+function ship(c, x, y, unit, t, bank, turbo, braking, shield, glow, charge) {
   c.save();
   c.translate(x,y);
   c.scale(unit * .00236,unit * .00236);
@@ -590,11 +691,12 @@ function ship(c, x, y, unit, t, bank, turbo, braking, shield, glow) {
     oval(c,"#1b73c9",48,10,16,11);
     // Feathered exhaust, longer and hotter in turbo.
     const length = (braking ? 20 : turbo ? 123 : 72) * (.82 + wave(t*32+side)*.24);
-    const flame = gradient(c,0,10,0,10+length,"#edffff","#4ffaff","#328eff00");
+    const flame = charge ? gradient(c,0,10,0,10+length,"#fffce5","#ffbc25","#ff542100")
+      : gradient(c,0,10,0,10+length,"#edffff","#4ffaff","#328eff00");
     poly(c,flame,33,10, 63,10, 48+side*8,10+length*1.4);
     poly(c,"#eeffff",38,12, 58,12, 48,10+length*.7);
     oval(c,"#fff",48,9,12,8);
-    aura(c,48,16,turbo ? 57 : 35,braking ? "#ffac72d1" : "#64fdffca");
+    aura(c,48,16,turbo ? 57 : 35,braking || charge ? "#ffac72d1" : "#64fdffca");
     c.restore();
   }
 

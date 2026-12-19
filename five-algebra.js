@@ -47,7 +47,7 @@ export function fiveAlgebra(p) {
         operation('איזו פעולה תשאיר קופסאות רק באגף השמאלי?','להחסיר '+mult(g.rightBoxes)+' משני האגפים','להחסיר '+mult(g.leftBoxes)+' רק מימין','להוסיף '+mult(g.rightBoxes)+' לשני האגפים',expr(gap,g.leftUnits)+' = '+g.rightUnits);
         reduced+='   ⇒   '+mult(gap)+' = '+(g.rightUnits-g.leftUnits);
       } else {
-        operation('איך מסירים את המשקולות החופשיות שבאגף השמאלי?','להחסיר '+g.leftUnits+' משני האגפים','להוסיף '+g.leftUnits+' לשני האגפים','להחסיר '+g.leftUnits+' רק משמאל',mult(g.leftBoxes)+' = '+(g.rightUnits-g.leftUnits));
+        operation('איך מסירים את המשקולות משמאל ושומרים על האיזון?','להחסיר '+g.leftUnits+' משני האגפים','להוסיף '+g.leftUnits+' לשני האגפים','להחסיר '+g.leftUnits+' רק משמאל',mult(g.leftBoxes)+' = '+(g.rightUnits-g.leftUnits));
       }
       target=g.mass;verify=balanceAlgebraView(p,'proof').equation;
       break;

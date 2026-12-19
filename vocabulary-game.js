@@ -500,7 +500,7 @@ export function mountVocabulary(root, api, inventory) {
     const entry = hearWord ? byId.get(w.id) : view === 'word' && origin === 'browse' ? byId.get(word?.id) : null;
     const spokenAfter = play ? readChoices(state.run) : undefined;
     api.setNarration?.({id:'vocabulary-' + key, speaker:'pip', guideId, recordingId, text, spokenAfter, auto:!entry});
-    if (entry && followVoice()) api.playEnglish?.(entry.en, play ? readChoices(state.run, true) : undefined);
+    if (entry && followVoice()) api.playEnglish?.(entry.en, undefined, {automatic:true});
   }
   function message(text) {
     notice = text;

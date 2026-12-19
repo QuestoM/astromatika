@@ -22,7 +22,7 @@ async function listenToEnding(page,story,index,touch) {
   assert.ok(!take.text.includes(story.responses[1-index].effect),'Luma leaves the other ending unexplored');
   const play=page.locator('academy-header .av-play:visible').first();
   const toggle=()=>touch?play.tap():play.press('Enter');
-  await toggle();
+  // The ending starts automatically. Do not interrupt it with a second tap.
   await page.waitForFunction(src=>{
     const audio=window.feelingsAudio;
     return audio && !audio.paused && audio.currentTime>0 && new URL(src,location.href).href===audio.currentSrc;

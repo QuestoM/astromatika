@@ -5,6 +5,8 @@ import { newSignedInPage } from './signed-in-fixture.mjs';
 // model, caption and data attributes. A stale illustration used to pass while
 // the accompanying text said weights had been removed from both pans.
 function observeLesson() {
+  // Follow is explicitly off for this silent, manual-replay journey.
+  localStorage.setItem('astromatika.audio.follow.v1','0');
   const NativeAudio = window.Audio;
   window.lessonAudioStarts=0;
   window.Audio = class extends NativeAudio {
@@ -42,12 +44,10 @@ function observeLesson() {
 
 const lessons = [
   // Visible symbols on the left and right pan, plus outlines for equal groups.
-  {id:'balance', seed:476, frames:[
-    [['x','x','x','4'], ['4','27'], 0],
-    [['x','x','x'], ['27'], 0],
-    [['x','x','x'], ['9','9','9'], 3],
-    [['x'], ['9'], 0],
-    [['9','9','9','4'], ['31'], 0],
+  {id:'balance', seed:476, firstSeed:481, frames:[
+    [['x','2'], ['2','2'], 0],
+    [['x'], ['2'], 0],
+    [['2','2'], ['4'], 0],
   ]},
   // Distance, price; map coordinates; two rectangle dimensions; stars/total; rows/tiles.
   {id:'linear', seed:277, independent:[[0], /52/], frames:[[0,4],[1,6],[3,10]]},
@@ -297,6 +297,18 @@ async function checkFirstVisit(page,id,level,tap,hasTouch) {
   assert.equal(await page.evaluate(()=>window.lessonAudioStarts),quiet,'the whole experiment works in silence');
   if(id==='balance')await listenTo(page,tap,'five-first-balance-1-a');
   await tap(act('orientation-worked'));
+  if(id==='balance'&&level===1){
+    const scale=page.locator('.fl-small .fl-scale');
+    await scale.waitFor();
+    assert.ok(!(await scale.textContent()).includes('x ='));
+    await tap(act('small-next'));
+    await tap(act('small-wrong'));
+    assert.match(await page.locator('.fl-small p').innerText(),/ריקה/);
+    await tap(act('small-next'));
+    await tap(act('small-next'));
+    assert.match(await page.locator('.fl-small p').innerText(),/אִיקְס/);
+    await tap(act('small-leave'));
+  }
 }
 
 // Checkpoints from the last release have no orientation key. A change to
@@ -325,7 +337,7 @@ async function legacyCheckpoints(page,base) {
     await page.locator(lesson).waitFor();
     await page.reload();await page.locator(lesson).waitFor();
     assert.equal(await page.locator('[data-five-orientation]').count(),0,'previously saved work opens at its original checkpoint');
-    if (phase==='intro') await expectDrawing(page,'balance',lessons[0].frames[2]);
+    if (phase==='intro') await expectDrawing(page,'balance',[['x','x','x'], ['9','9','9'], 3]);
     else assert.equal(await page.locator(lesson).inputValue(),'6','typed answer survives release migration');
     const help=page.locator('.fl-head [data-five-guide]');
     await reachable(help);await help.click();
@@ -352,7 +364,7 @@ export async function checkFiveWalkthrough(browser, base, profile={}) {
     await page.goto(base+'#five');
     await page.locator('[data-fr-screen=map]').waitFor();
     await page.bringToFront();
-    for (const {id,seed,level=1,frames,independent} of [...lessons,compoundBalance]) {
+    for (const {id,seed,firstSeed=seed,level=1,frames,independent} of [...lessons,compoundBalance]) {
       if (level===3) {
         // A returning signed-in learner who already passed both jump tests.
         await page.evaluate(async()=>{
@@ -380,8 +392,8 @@ export async function checkFiveWalkthrough(browser, base, profile={}) {
       const key=id+'/'+(level-1)+'/practice';
       if (id==='balance' && level===1) {
         assert.match(await page.locator('#fl-step-instruction').innerText(), /כמה שוקלת קופסה|מסה של קופסה אחת/);
-        assert.doesNotMatch(await page.locator('.fl-lesson').innerText(), /(?:x\s*=\s*9|\b9\b)/, 'solution is not revealed before working');
-        assert.match(await act('demo').innerText(),/4.*מכל כף/);
+        assert.doesNotMatch(await page.locator('.fl-lesson').innerText(), /x\s*=\s*2/, 'solution is not revealed before working');
+        assert.match(await act('demo').innerText(),/2.*מכל כף/);
       }
       for (const [step,expected] of frames.entries()) {
         await frame(step).waitFor();
@@ -396,7 +408,7 @@ export async function checkFiveWalkthrough(browser, base, profile={}) {
           await expectDrawing(page,id,expected);
           if (profile.hasTouch) {
             await checkBothOrientations(page,async()=>{
-              await expectReadable(page);await reachable(act('demo'));await expectDrawing(page,id,expected);
+              await expectReadable(page);await reachable(act('demo-replay'));await expectDrawing(page,id,expected);
             });
           }
           await tap(act('demo-back'));await frame(1).waitFor();await expectDrawing(page,id,frames[1]);
@@ -418,7 +430,7 @@ export async function checkFiveWalkthrough(browser, base, profile={}) {
         assert.match(await page.locator('.fl-prompt').innerText(),independent[1],id+' presents a new goal');
       }
       const draft=await readOwnDraft(page,key);
-      assert.equal(draft.seeds[0],seed,'fixture exercised chosen normal generated task');
+      assert.equal(draft.seeds[0],firstSeed,'fixture exercised chosen normal generated task');
       assert.deepEqual(draft.attempts[0],{hint:false,mistakes:0,complete:false});
       if (id==='balance' && level===1) {
         const mass=page.locator('[data-five-knob=mass]');
@@ -427,18 +439,24 @@ export async function checkFiveWalkthrough(browser, base, profile={}) {
         await tap(act('review-example'));
         await frame(0).waitFor();await tap(act('demo'));await tap(act('begin'));
         assert.equal(await mass.inputValue(),'3','return from example restores my unsolved experiment');
-        for(let i=3;i<7;i++)await mass.press('ArrowRight');
+        for(let i=3;i<4;i++)await mass.press('ArrowRight');
         await tap(act('check'));
-        const equation=page.getByRole('button',{name:'3x + 2 = 23',exact:true});
-        assert.equal(await equation.getAttribute('aria-description'),'3 כפול איקס ועוד 2 שווה 23');
+        const equation=page.getByRole('button',{name:'x + 3 = 7',exact:true});
+        assert.equal(await equation.getAttribute('aria-description'),'איקס ועוד 3 שווה 7');
         await tap(equation);
-        await tap(page.getByRole('button',{name:'להחסיר 2 משני האגפים',exact:true}));
+        await page.locator('.fl-scale').waitFor();
+        await tap(act('glossary'));
+        assert.match(await page.locator('.fl-term').innerText(),/אגף/);
+        await tap(act('close-help'));
+        await tap(act('small'));await tap(act('small-next'));await tap(act('small-leave'));
+        await page.locator('[data-five-stage=operation]').waitFor();
+        await tap(page.getByRole('button',{name:'להחסיר 3 משני האגפים',exact:true}));
         const answer=page.locator('[data-five-answer]');
         assert.equal(await answer.inputValue(),'');
-        await answer.fill('7');
+        await answer.fill('4');
         await tap(act('answer'));
         await page.locator('[data-five-stage=proof]').waitFor();
-        assert.match(await page.locator('.fl-expression').innerText(),/3 × 7 \+ 2 = 23/);
+        assert.match(await page.locator('.fl-expression').innerText(),/1 × 4 \+ 3 = 7/);
         assert.deepEqual((await readOwnDraft(page,key)).attempts[0],{hint:false,mistakes:0,complete:true});
       }
     }

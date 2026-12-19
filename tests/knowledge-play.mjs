@@ -467,8 +467,6 @@ export async function checkKnowledge(browser, base, device = {}) {
     await goCard(voiced);
     await act(control('reveal'));
     await stage('read');
-    const voice = page.locator('academy-header .av-play:visible').first();
-    await press(voice);
     await page.waitForFunction(() => {
       const a = window.knowledgeTestAudio;
       return a && !a.paused && a.currentTime > 0 && /\/know-nat-leaf-sugar\.[0-9a-f]{16}\.mp3(?:$|\?)/.test(a.currentSrc);

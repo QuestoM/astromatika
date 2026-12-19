@@ -58,6 +58,10 @@ import { homeFeatureVoiceLines } from '../home-worlds.js';
 import { bodyLines } from '../body-prompts.js';
 import { cityPhrases } from '../vocabulary-city.js';
 import { vocabularyRecordings } from '../vocabulary-narration.js';
+import { stepCues } from '../five-step-guide.js';
+import { firstStepVoices } from '../five-first-steps.js';
+import { fiveQuestionVoiceLines } from '../five-question-voices.js';
+import { targetVoices } from '../science-target-voice.js';
 
 const sandbox = {window:{}};
 runInNewContext(await readFile(new URL('../voice-lines.js', import.meta.url), 'utf8'), sandbox);
@@ -70,6 +74,13 @@ function assertRecording({ id, text, speaker }) {
   assert.equal(clip.text, text, id);
   assert.equal(clip.speaker, speaker, id);
 }
+
+test('changing questions have matching recorded guidance and delivery feedback', () => {
+  for (const cue of [...fiveQuestionVoiceLines, ...stepCues, ...firstStepVoices]) assertRecording(cue);
+  for (const [id, cue] of Object.entries(targetVoices)) assertRecording({id, ...cue});
+  assertRecording({id:'express-retry', speaker:'pip', text:'המשלוח חזר. הקשיבי שוב להודעה ונסי אפשרות אחרת.'});
+  assertRecording({id:'express-delivered', speaker:'pip', text:'כל המשלוחים הגיעו! אפשר לצאת לעוד סיבוב.'});
+});
 
 test('the atlas, its layers, organ questions, quiz choices and feedback match Nitza’s recordings',()=>{
   for (const [id,text] of Object.entries(bodyLines)) assertRecording({id,text,speaker:'nitza'});
@@ -419,6 +430,7 @@ test('the account guide explains sign-in and speaks the gate and recovery option
   const texts = {
     account: 'כאן רוני. כדי לשחק ולהמשיך מאותו מקום בכל מכשיר, נכנסות עם הכינוי והסיסמה. בפעם הראשונה אפשר ליצור חשבון חדש.',
     'account-gate': 'ברוכות הבאות למשחוק! לחצי על הכפתור וניפגש בכניסה לחשבון. המשחק שבחרת יחכה לך שם.',
+    'account-register': 'בחרי כינוי, ואז סיסמה שיש בה לפחות שישה תווים. זכרי אותם כדי שתוכלי לחזור למשחק.',
     'account-recovery': 'שכחת את שם המשתמש או את הסיסמה? אפשר להתקשר עם הורה לצוות משחוק. לחיצה על מספר הטלפון תפתח את החייגן.',
   };
   for (const [id, text] of Object.entries(texts)) assertRecording({ id, text, speaker: 'roni' });
@@ -507,8 +519,12 @@ test('the spoken form of the portal name never leaks into captions or unrelated 
 
 test('the arcade instructions match the recordings and the library invites continuous reading', async () => {
   const { games } = await import('../arcade-room.js');
-  for (const [id,game] of Object.entries(games)) assert.equal(lines['arcade-'+id].text,game.goal);
-  assert.match(games.reef.goal, /לשחות אל הפנינים/);
+  for (const [id,game] of Object.entries(games)) {
+    assert.equal(lines['arcade-'+id].text,game.goal);
+    assert.match(game.goal,/מורידה לב/);
+    assert.match(lines['arcade-'+id+'-end'].text,/הלב האחרון/);
+  }
+  assert.match(games.reef.goal, /הובילי את הצב לפנינים.*מדוזה או בזרועות שלה.*מגן כחול/);
   assert.doesNotMatch(lines['comic-library'].text, /יום|מחר/);
   assert.ok(!lines['comic-wait']);
 });

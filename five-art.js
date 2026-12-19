@@ -20,7 +20,7 @@ function disk(c,x,y,r,color,edge) {
   if(edge){c.lineWidth=2;c.strokeStyle=edge;c.stroke();}
 }
 function box(c,x,y,w,h,r,bg,edge) {
-  c.beginPath();c.roundRect(x,y,Math.max(0,w),Math.max(0,h),Math.min(r,w/2,h/2));c.fillStyle=bg;c.fill();
+  c.beginPath();c.roundRect(x,y,Math.max(0,w),Math.max(0,h),Math.max(0,Math.min(r,w/2,h/2)));c.fillStyle=bg;c.fill();
   if(edge){c.strokeStyle=edge;c.lineWidth=1;c.stroke();}
 }
 function star(c,x,y,r) {

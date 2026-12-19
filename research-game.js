@@ -1,9 +1,11 @@
 import { spokenChoices } from './spoken-choices.js';
 import { clockFace, mountClockDial } from './clock-dial.js';
-import { replyBefore } from './answer-voices.js';
 import { secretSlot } from './secrets-catalog.js';
 import { createInquiry } from './research-inquiry.js';
-import { researchRecordings, narrateResearch, stableOrder, recordedExplanation, recordedOrder, recordedQuestion, researchTopicRecordings, researchWorkshopRecordings } from './research-narration.js';
+import {
+  researchRecordings, narrateResearch, researchFeedback, stableOrder, recordedExplanation,
+  recordedOrder, recordedQuestion, researchTopicRecordings, researchWorkshopRecordings,
+} from './research-narration.js';
 import { correctCount } from './research-score.js';
 import { research } from './research-tracks.js';
 import {
@@ -492,6 +494,7 @@ export function mountResearch(root, api, mode, banks) {
     } else if (tool === 'review' && last) {
       const entry = last.results[reviewAt],
         q = presented(index, entry);
+      recording = recordedExplanation(q);
       head = progressHeader(
         mode,
         'מחברת הפתרונות',
@@ -655,10 +658,9 @@ export function mountResearch(root, api, mode, banks) {
       const labels = Array.from(root.querySelectorAll('.rq-topic strong'), el => el.textContent);
       const spokenAfter = spokenChoices(labels, mode === 'expedition' ? 'בחרי מסלול' : 'בחרי נושא בעמוד הזה');
       primaryVoice = { ...recording, id: recording.id + '/' + mode + '/' + topicPage, recordingId: recording.id, spokenAfter };
-    } else if (recording && outcomePanel) {
-      const result = outcomePanel.classList.contains('rq-good') ? 'right' : 'miss';
-      const cue = replyBefore(recording.speaker, result, recording);
-      primaryVoice = { ...cue, id: narration.id + '/' + result, recordingId: cue.id };
+    } else if (outcomePanel) {
+      const explanation = recording && window.AstroVoiceLines?.[recording.id]?.src ? recording : null;
+      primaryVoice = researchFeedback(narration, outcomePanel.classList.contains('rq-good'), explanation);
     } else primaryVoice = { ...narration, ...(recording ? { recordingId: recording.id } : {}) };
     api.setNarration?.(primaryVoice);
     if (focus) {

@@ -44,7 +44,7 @@ function lesson(skill,last) {
   return [...intro,'solo'].map(mode => ({skill,mode}));
 }
 
-function plan(ids,focus,skills) {
+function plan(ids,focus,skills,priority) {
   const day = calendarDay(), cards = [];
   const last = id => skills[id]?.last;
   const add = skill => cards.push(...lesson(skill,last(skill)));
@@ -52,6 +52,7 @@ function plan(ids,focus,skills) {
   else {
     // Cover the oldest weak skills first, then scheduled returns. Sample the
     // next unintroduced skill in the least explored subject, in teaching order.
+    if (priority) add(priority);
     const known = ids.filter(last);
     const due = known.filter(id => last(id).next <= day).sort((a,b) =>
       Number(last(a).outcome === 'win') - Number(last(b).outcome === 'win') ||
@@ -59,11 +60,12 @@ function plan(ids,focus,skills) {
     const count = id => known.filter(other => other[0] === id[0]).length;
     const fresh = ids.filter(id => !last(id)).sort((a,b) => count(a) - count(b))[0];
     for (const id of due) {
-      add(id);
+      if (id !== priority) add(id);
       if (cards.length >= 4) break;
     }
-    // Never strand a new example in the final slot with no guided turn.
-    if (fresh && cards.length <= 2) add(fresh);
+    // Reserve all three steps before starting a new subject, so the learner
+    // gets to try it independently in this same round.
+    if (fresh && cards.length <= 1) add(fresh);
     for (const id of known.sort((a,b) => last(a).at - last(b).at)) {
       if (cards.length >= 4) break;
       if (!cards.some(i => i.skill === id)) add(id);
@@ -113,11 +115,21 @@ function showCurrent({skills,run}) {
   record.seen[codeOf(item)] = Math.max(Date.now(),...Object.values(record.seen).map(at => at+1));
 }
 
-export async function startPractice(ids,focus = null) {
+export async function startPractice(ids,focus = null,completed = null) {
   if (!ids.length || !ids.every(validSkill) || (focus !== null && !ids.includes(focus)))
     throw new TypeError('Invalid workshop selection');
   return updateFivePractice((memory,newId) => {
-    const items = prepare(plan([...new Set(ids)],focus,memory.skills),memory.skills);
+    // Continuing from the last solution skips the receipt, not the save.
+    // A stale button must never replace a newer round from another tab.
+    let priority;
+    if (completed) {
+      const run = memory.run;
+      if (!run || run.closed || run.id !== completed.id || run.results.length !== run.items.length ||
+          run.index !== completed.index || run.focus !== focus) return false;
+      const result = run.results.at(-1), skill = run.items.at(-1).skill;
+      if ((!result.correct || result.hint) && ids.includes(skill)) priority = skill;
+    }
+    const items = prepare(plan([...new Set(ids)],focus,memory.skills,priority),memory.skills);
     memory.run = {id:newId(),focus,items,index:0,hint:false,results:[]};
     showCurrent(memory);
     return true;
@@ -152,7 +164,8 @@ function reinforce({run,skills},skill) {
   if (!remaining) return;
   const tail = run.items.slice(run.index+1).filter(item => item.skill !== skill);
   const cards = [...lesson(skill,skills[skill].last),...tail].slice(0,remaining);
-  if (cards.at(-1)?.mode === 'demo') cards.pop();
+  const example = cards.findIndex(item=>item.mode==='demo');
+  if (example>=0 && cards.length-example<3) cards.splice(example);
   while (cards.length < remaining) cards.push({skill,mode:'solo'});
   run.items.splice(run.index+1,remaining,...prepare(cards.slice(0,remaining),skills));
 }
@@ -186,10 +199,12 @@ export async function practiceAction(draft,action,value) {
     const demo = item.mode === 'demo';
     if (!demo && (!validNumber(value?.answer) || typeof value.correct !== 'boolean')) return false;
     const correct = !demo && value.correct, hint = run.hint || item.mode === 'guided';
-    const outcome = demo ? 'demo' : !correct ? 'miss' : item.mode === 'guided' ? 'guided' : hint ? 'hint' : 'win';
+    // A correct answer with an opened clue is already the supported turn.
+    // Preserve hint=true on its receipt and reserve wins for fresh solo work.
+    const outcome = demo ? 'demo' : !correct ? 'miss' : hint ? 'guided' : 'win';
     run.results.push({answer:demo ? null : value.answer,correct,hint});
     observe(record,item,outcome);
-    if (outcome === 'miss' || outcome === 'hint') reinforce(memory,item.skill);
+    if (outcome === 'miss' || (outcome === 'guided' && item.mode==='solo')) reinforce(memory,item.skill);
     return true;
   });
 }

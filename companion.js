@@ -150,7 +150,7 @@ function start(trigger, character, atInstrument = false) {
       dlg.dataset.palLine = id;
       dlg.dataset.palKind = 'encounter';
       window.AstroVoice?.setNarration({id,speaker:character,text:experiment[kind],auto:false},dlg);
-      if (play) window.AstroVoice?.play();
+      if (play) window.AstroVoice?.play(false, undefined, true);
     }
     dismissBench = mountEncounter(surface,character,respond);
     if (dlg.open) title.focus({preventScroll:true});
@@ -210,7 +210,7 @@ function start(trigger, character, atInstrument = false) {
     const text = [...measurements.children].map(child => child.textContent).filter(Boolean).join('. ');
     dlg.dataset.palLine = id;
     window.AstroVoice?.setNarration({id, text, speaker, auto:false, exactOnly:true}, dlg);
-    if (window.AstroVoice?.follow) window.AstroVoice.play();
+    if (window.AstroVoice?.follow) window.AstroVoice.play(false, undefined, true);
     title.focus({preventScroll:true});
   };
   chat.onclick = () => returnFrom(instrument);
@@ -234,7 +234,7 @@ function start(trigger, character, atInstrument = false) {
     // A new portrait node restarts a single short gesture without a timer or forced layout.
     body.replaceChildren(portrait(character, 'pal-avatar', kind !== 'idea' || record !== ideas[0]));
     window.AstroVoice?.setNarration({ id: record.id, speaker: character, text: record.text, auto: false }, dlg);
-    if (play) window.AstroVoice?.play();
+    if (play) window.AstroVoice?.play(false, undefined, true);
   }
   let closed = false;
   function cleanup() {

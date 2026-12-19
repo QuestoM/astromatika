@@ -105,9 +105,17 @@ export function field(board) {
       </g>
     </g>
     <g class="rv-projection" opacity="0">
-      <circle r="30" stroke="#23677b" fill="none" stroke-width="3" stroke-dasharray="5 5"/>
-      <path d="M0-37 10-23-10-23Z" stroke="#124564" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M0-37 10-23-10-23Z" stroke="#fff" stroke-width="2" stroke-linejoin="round" fill="#1ecdcc"/>
+      <circle r="31" stroke="#143668" fill="#65eaff48" stroke-width="3" stroke-dasharray="5 5"/>
+      <rect x="-23" y="-13" width="46" height="26" rx="6" fill="#17497d" stroke="#cafaff" stroke-width="2"/>
+      <rect x="-17" y="-19" width="34" height="37" rx="11" fill="#5dd9ff" stroke="#143668" stroke-width="3"/>
+      <rect x="-14" y="-16" width="28" height="20" rx="8" fill="#123461"/>
+      <path d="M-6-9v6M6-9v6M-6 12H6" stroke="#e6ffff" stroke-width="5" stroke-linecap="round"/>
+      <path d="M0-39 13-22-13-22Z" stroke="#123461" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M0-39 13-22-13-22Z" stroke="white" stroke-width="2" stroke-linejoin="round" fill="#00bbf0"/>
+      <g class="rv-obstruction" opacity="0" transform="translate(0 -32)">
+        <circle r="13" fill="#b22241" stroke="white" stroke-width="3"/>
+        <path d="M-5-5 5 5M-5 5 5-5" stroke="white" stroke-width="4" stroke-linecap="round"/>
+      </g>
     </g>
   </svg>`;
 }
@@ -168,15 +176,51 @@ export function drawStep(root, board, frames, i) {
   if(count)count.textContent=(car.picked?.length || 0)+' / '+board.gems.length;
 }
 
-// Only guided maps show the projected path. A learner can watch a turn
-// change the arrow without moving the marker to a different square.
-export function projection(root,board,frames) {
+// Rewind the changed suffix and play the new one. Matching frame coordinates
+// alone is insufficient when a loop, jump or turn ends on a familiar cell.
+// CSS angles stay unwrapped so north -> west is a left turn of 90 degrees.
+export function previewMotion(start, previous, frames) {
+  let prefix=0;
+  while(prefix<previous.length && prefix<frames.length) {
+    const a=previous[prefix], b=frames[prefix];
+    if(a.cmd!==b.cmd || a.lap!==b.lap || a.i!==b.i) break;
+    prefix++;
+  }
+  const original=[start,...previous];
+  let from=original.at(-1), angle=from.d;
+  const pose=(x,y)=>({transform:`translate(${x}px,${y}px) rotate(${angle*90}deg)`});
+  const keys=[pose(X(from.x),Y(from.y))];
+  function add(to,jump) {
+    const delta=(to.d-from.d+4)%4;
+    angle+=delta===3 ? -1 : delta;
+    if(jump) {
+      const [x,y]=jump.split(',');
+      keys.push(pose(X(x)+(to.d%2?0:27),Y(y)-(to.d%2?27:0)));
+    }
+    keys.push(pose(X(to.x),Y(to.y)));
+    from=to;
+  }
+  for(let i=previous.length; i>prefix; i--) add(original[i-1],original[i].over);
+  for(const frame of frames.slice(prefix)) add(frame,frame.over);
+  return keys;
+}
+
+// Show only the learner's program. Neither the target program nor a success
+// verdict is needed for this layer. The actual rover and cargo stay untouched.
+export function projection(root,board,frames,previous) {
   const ghost=root.querySelector('.rv-projection');
-  const path=root.querySelector('.rv-preview');
+  ghost.getAnimations?.().forEach(a=>a.cancel());
   const end=frames.at(-1);
   ghost.setAttribute('opacity',end?'1':'0');
-  path.setAttribute('d',end?pathFor(board,frames):'');
-  if (end) ghost.setAttribute('transform',`translate(${X(end.x)} ${Y(end.y)}) rotate(${end.d*90})`);
+  root.querySelector('.rv-preview').setAttribute('d',end?pathFor(board,frames):'');
+  root.querySelector('.rv-field').classList.toggle('rv-planning',!!end);
+  if(!end) return;
+  ghost.setAttribute('transform',`translate(${X(end.x)} ${Y(end.y)}) rotate(${end.d*90})`);
+  ghost.querySelector('.rv-obstruction').setAttribute('opacity',end.blocked?'1':'0');
+  if(previous && ghost.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    const keys=previewMotion(board.start,previous,frames);
+    if(keys.length>1) ghost.animate(keys,{duration:Math.min(850,180*(keys.length-1)),easing:'ease-in-out'});
+  }
 }
 
 // Four stars restore one channel of the radio. Each broadcast is replayable

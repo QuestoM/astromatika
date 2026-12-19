@@ -10,13 +10,15 @@ export const clip = (lang,id,page,slot) => './assets/dialogue/'+id+'/'+lang+'/'+
 // The header and the speech bubbles use a single transport. Changing a page,
 // closing a sheet, muting or hiding the tab cancels the entire performance.
 export function dialogueTrack({lang, id, page, slots, role, pace, stage, complete}) {
-  return (audio, done) => {
+  return (audio, done, blocked) => {
     const key = lang + '-' + id;
     const beats = (timings[key] || moreTimes[key] || frameTimes[key])[page - 1];
     let frame, pause, watchdog, cancelled = false;
     let index = 0;
     function fail(err) {
-      if (!cancelled) done(err?.name === 'NotAllowedError'
+      if (cancelled) return;
+      if (err?.name === 'NotAllowedError' && blocked) return blocked();
+      done(err?.name === 'NotAllowedError'
         ? 'כדי להתחיל לחצי על כפתור הניגון.'
         : 'הקול לא נטען. אפשר להמשיך לקרוא ולנסות שוב.');
     }
@@ -55,11 +57,13 @@ export function dialogueTrack({lang, id, page, slots, role, pace, stage, complet
         frame = requestAnimationFrame(follow);
       }
       audio.onplaying = () => {
+        if (cancelled) return;
         clearTimeout(watchdog);
         cancelAnimationFrame(frame);
         follow();
       };
       audio.onended = () => {
+        if (cancelled) return;
         cancelAnimationFrame(frame);
         // A little silence to read the middle panel before the punchline.
         const panel = id==='frame' && index < slots.length;

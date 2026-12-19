@@ -299,3 +299,46 @@
   @keyframes rv-blink {0%,94%,100% {transform:scaleY(1)}97% {transform:scaleY(.05)}}
   @keyframes rv-wave {from {transform:scale(.5)}to {transform:scale(1.35);opacity:0}}
 }
+
+/* The blue planning rover is a separate layer from a scored run. */
+.rv [data-rv=preview] {
+  flex:none;min-height:40px;padding:0 .65em;color:#fff;
+  font-size:clamp(15px,1.45cqw,20px);background:#172445f2;white-space:nowrap;
+}
+.rv [data-rv=preview][aria-pressed=true] {background:#103b5e;border-color:#76efff}
+.rv [data-rv=preview] span {
+  width:1.55em;height:.93em;border-radius:1em;background:#455073;
+  display:flex;align-items:center;padding:.12em;
+}
+.rv [data-rv=preview] span::before {
+  content:"";width:.69em;height:.69em;border-radius:50%;background:white;
+}
+.rv [data-rv=preview][aria-pressed=true] span {background:#50e2ff;justify-content:flex-end}
+.rv [data-rv=preview][aria-pressed=true] span::before {background:#144365}
+.rv-planning .rv-car {opacity:.55}
+.rv .rv-strip .rv-obstacle {outline:3px dashed #ff9875;outline-offset:1px}
+.rv-spoken {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@container rover (max-height:470px) or (max-width:620px) or ((max-width:920px) and (aspect-ratio>1/1)) {
+  .rv [data-rv=preview] {font-size:14px;min-height:32px;padding:0 .4em}
+  .rv-link:has(.rv-meter) .rv-crew span:last-child {display:none}
+}
+@container rover (max-width:375px) or ((max-width:700px) and (aspect-ratio>1/1)) {
+  .rv-link:has(.rv-meter) .rv-crew b {display:none}
+  .rv-link:has(.rv-meter) .rv-crew>div {display:flex}
+  .rv-link:has(.rv-meter) {gap:4px}
+}
+.rv-estimate {direction:rtl;color:#94eaff}
+@container rover (max-width:350px) or ((max-width:630px) and (aspect-ratio>1/1)) {
+  .rv-link:has(.rv-meter) .rv-crew>div {display:none}
+  .rv-link:has(.rv-meter) .rv-crew {flex-shrink:0}
+  .rv-link:has(.rv-meter) .rv-meter {padding:2px 4px;font-size:13px}
+}
+@container rover (max-aspect-ratio:1/1) and (max-height:450px) {
+  .rv-base[data-state=edit] .rv-copy h2 {display:none}
+  .rv-controls {gap:7px;padding:6px 8px 9px}
+  .rv-copy p {font-size:14px}
+  .rv-status {font-size:13px}
+}
+@container rover (max-width:510px) and (aspect-ratio>1/1) {
+  .rv-link:has(.rv-meter):has([data-rv=preview]:not([hidden])) .rv-crew {display:none}
+}

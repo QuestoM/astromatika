@@ -4,7 +4,8 @@ import { createGame } from '../arcade-cat.js';
 
 function runner(options = {}) {
   const sounds = [];
-  const game = createGame({ random: () => .5, sound: name => sounds.push(name), ...options });
+  // Easy preserves the original route for the frame-by-frame replays.
+  const game = createGame({ difficulty: 'easy', random: () => .5, sound: name => sounds.push(name), ...options });
   const step = (frames, input = {}) => {
     for (let i = 0; i < frames; i++) game.update(1 / 60, input);
   };
@@ -92,4 +93,68 @@ test('a timed route chains lanterns, levels up and uses a double jump for a wide
   const short = replay(false, false);
   assert.equal(short.lives, 2);
   assert.ok(short.score < clean.score);
+});
+
+test('normal is the default and only introductory roofs have safety nets', () => {
+  assert.equal(createGame().speedLabel, '×1.5');
+  for (const [difficulty, start, springs] of [['easy', '×1.0', 3], ['normal', '×1.5', 1], ['hard', '×2.1', 0]]) {
+    const { game, sounds, step } = runner({ difficulty });
+    assert.equal(game.speedLabel, start);
+    assert.equal(game.damageReason, '');
+    for (let i = 0; i < 800 && game.lives === 3; i++) step(1);
+    assert.equal(sounds.filter(name => name === 'bounce').length, springs);
+    assert.equal(game.lives, 2);
+    assert.match(game.damageReason, /נפלה בין הגגות/);
+    const reason = game.damageReason;
+    const score = game.score;
+    step(35);
+    assert.equal(game.damageReason, reason);
+    assert.equal(game.score, score);
+    step(900);
+    assert.equal(game.over, true);
+    assert.equal(sounds.filter(name => name === 'crash').length, 3);
+    assert.equal(game.level, 1, 'missing a landing does not award a level');
+  }
+});
+
+test('on hard, holding up does not jump repeatedly and single taps miss a double', () => {
+  const held = runner({ difficulty: 'hard' });
+  held.step(480, { up: true });
+  assert.ok(held.game.over);
+  assert.equal(held.sounds.filter(sound => sound === 'jump').length, 1);
+  assert.ok(!held.sounds.includes('boost'));
+
+  // A short gap, a long gap, then a short one. The second tap belongs
+  // near the peak of the second jump, not immediately after takeoff.
+  for (const secondPress of [false, true]) {
+    const { game, step, sounds } = runner({ difficulty: 'hard' });
+    for (let frame = 0; frame < 265; frame++) {
+      if (frame === 57) assert.equal(game.note, 'קפצי עכשיו!');
+      if (frame === 135) assert.equal(game.note, 'קפיצה כפולה');
+      if (frame === 177) assert.equal(game.note, 'קפצי שוב!');
+      step(1, { up: frame === 57 || frame === 153 || (secondPress && frame === 177) });
+    }
+    assert.equal(sounds.includes('boost'), secondPress);
+    assert.equal(game.lives, secondPress ? 3 : 2);
+    assert.ok(!sounds.includes('bounce'));
+  }
+});
+
+test('preview taps clear varied roofs through top speed in all difficulties, even steering', () => {
+  for (const [difficulty, cap] of [['easy','×1.7'], ['normal','×2.6'], ['hard','×3.2']]) {
+    for (const steering of [{}, {left:true}, {right:true}]) {
+      let seed = 761;
+      const random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 32);
+      const { game, sounds, step } = runner({ difficulty, random });
+      for (let i = 0; i < 60 * 100; i++) {
+        step(1, { ...game.demoInput(), ...steering });
+        if (i === 251) assert.ok(sounds.includes('jump'), 'the 4.2s demo includes a jump');
+      }
+      assert.equal(game.lives, 3, difficulty);
+      assert.ok(game.level >= 8);
+      assert.ok(sounds.includes('boost'));
+      assert.ok(game.score > 1000);
+      if (!steering.left && !steering.right) assert.equal(game.speedLabel, cap);
+    }
+  }
 });

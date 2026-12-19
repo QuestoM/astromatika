@@ -2,48 +2,90 @@
 // positive y points down. Resizing the canvas never changes a jump.
 const TAU = Math.PI * 2;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
-const pace = n => 196 + Math.min(128, n * 5);
+// Seconds of running time, not pixel distances, keep the same jump arc
+// viable as the city starts passing much faster.
+const tracks = {
+  easy:   { start: 196, gain: 5,  cap: 324, first: 308, springs: 3, steer: .17 },
+  normal: { start: 290, gain: 8,  cap: 506, first: 377, springs: 1, steer: .15 },
+  hard:   { start: 412, gain: 11, cap: 632, first: 440, springs: 0, steer: .13 }
+};
 const gravity = 1100;
 const takeoff = 454;
+const secondTakeoff = 397;
+const apexTime = .4;
+const rise = (speed, t) => speed * t - .5 * gravity * t * t;
 
-function nextRoof(roof, random) {
+function nextRoof(roof, random, track, pace) {
   const n = roof.n + 1;
   const speed = pace(roof.n);
-  const difficulty = Math.min(1, n / 22);
-  // A single jump lasts .81s. Later, pairs of high lanterns mark
-  // stretches meant for a second jump. There is always a run-up after one.
-  const long = n >= 6 && !roof.long && (n % 6 === 0 || (n > 10 && random() < .25));
-  const gap = long ? .86 + random() * .1 : .29 + difficulty * .15 + random() * .17;
+  const ramp = Math.min(1, n / 22);
+  const easy = track === tracks.easy, fast = track === tracks.hard;
+  // Each long alley needs a second press near the apex. The initial
+  // crossings introduce the pattern, then vary its rhythm and elevation.
+  const period = easy ? 6 : fast ? 3 : 5;
+  const first = easy ? 6 : fast ? 2 : 4;
+  const repeats = fast && n > 12 && roof.long && !roof.repeated && random() < .24;
+  const scheduled = (n - first) % period === 0;
+  const long = repeats || (n >= first && !roof.long &&
+    (scheduled || (n > first + 2 && random() < (fast ? .42 : .25))));
+  let gap, width;
+  if (easy) {
+    gap = long ? .86 + random() * .1 : .29 + ramp * .15 + random() * .17;
+    width = n < 4 ? 500 - n * 8 : speed * (1.42 - ramp * .47 + random() * .55);
+  } else {
+    // A single flight takes .81s, a double about 1.30s. Leave time for
+    // the ascent to a higher roof and the reduced speed of a held left key.
+    gap = long ? .9 + random() * .045 : (fast ? .4 : .33) + random() * .12 + ramp * .025;
+    const runway = (fast ? .97 : 1.2) - ramp * .2 + random() * (fast ? .32 : .4);
+    width = pace(n) * (runway + (long ? .13 : 0));
+  }
   const x = roof.end + speed * gap;
-  const width = n < 4 ? 500 - n * 8 : speed * (1.42 - difficulty * .47 + random() * .55);
   const step = n === 1 ? 0 : Math.round(random() * 2 - 1) * (n < 5 ? 24 : 36);
-  return { n, x, end: x + width, y: clamp(roof.y + step, -36, 36), long };
+  return { n, x, end: x + width, y: clamp(roof.y + step, -36, 36), long, repeated: repeats };
 }
 
-export function createGame({ random = Math.random, sound = () => {}, reduced = false } = {}) {
-  let roof = { n: 0, x: -600, end: 308, y: 0 };
+export function createGame({ random = Math.random, sound = () => {}, reduced = false, difficulty = 'normal' } = {}) {
+  const track = Object.hasOwn(tracks, difficulty) ? tracks[difficulty] : tracks.normal;
+  const pace = n => Math.min(track.cap, track.start + track.gain * n);
+  let roof = { n: 0, x: -600, end: track.first, y: 0 };
   const roofs = [roof];
   const lights = [{ x: 102, y: -36 }, { x: 163, y: -36 }];
   const sparks = [];
   let x = 0, y = 0, vy = 0, offset = 0, clock = 0;
   let grounded = true, held = false, rescued = false, jumps = 0, buffer = 0, grace = 0;
-  let lives = 3, score = 0, level = 1, streak = 0;
+  let lives = 3, score = 0, level = 1, streak = 0, crossings = 0;
   let landing = 0, recovery = 0, flash = 0;
+  let speed = pace(0), viewPace = speed, damageReason = '';
+  const ahead = () => roofs[roofs.indexOf(roof) + 1];
+  const untilEdge = () => (roof.end - x) / speed;
+  const boostCue = () => jumps === 1 && vy >= -142 && vy <= 180 && ahead().long;
+  const edgeCue = () => (grounded && untilEdge() <= .19) || grace > 0;
 
   function extend() {
     while (roofs.at(-1).end < x + 2000) {
       const from = roofs.at(-1);
-      const to = nextRoof(from, random);
+      const to = nextRoof(from, random, track, pace);
       roofs.push(to);
-      const count = to.long ? 5 : 3;
-      const mid = (from.end + to.x) / 2;
-      const spacing = to.long ? (to.x - from.end) / 4 : 56;
-      for (let i = 0; i < count; i++) {
-        const t = i / (count - 1);
-        const height = to.long ? [75, 114, 151, 166, 125][i] : [72, 115, 72][i];
-        lights.push({ x: mid + (i - (count - 1) / 2) * spacing, y: from.y + (to.y - from.y) * t - height });
+      if (track === tracks.easy) {
+        const heights = to.long ? [75, 114, 151, 166, 125] : [72, 115, 72];
+        const mid = (from.end + to.x) / 2;
+        const spacing = to.long ? (to.x - from.end) / 4 : 56;
+        heights.forEach((height, i) => {
+          const t = i / (heights.length - 1);
+          lights.push({ x: mid + (i - (heights.length - 1) / 2) * spacing, y: from.y + (to.y - from.y) * t - height });
+        });
+      } else {
+        // On the faster routes, trace the flight of a well-timed jump.
+        // The upper lanterns climb again at the second press.
+        const times = to.long ? [.15, .38, .59, .82, 1.05] : [.18, .4, .62];
+        for (const flight of times) {
+          const height = to.long && flight > apexTime
+            ? rise(takeoff, apexTime) + rise(secondTakeoff, flight - apexTime)
+            : rise(takeoff, flight);
+          lights.push({ x: from.end + (flight - .12) * pace(from.n), y: from.y - 30 - height });
+        }
       }
-      const center = (to.x + to.end) / 2;
+      const center = to.x + (to.end - to.x) * (track === tracks.easy ? .5 : .59);
       for (const dx of to.end - to.x > 340 ? [-30, 30] : [0]) {
         lights.push({ x: center + dx, y: to.y - 33 });
       }
@@ -60,7 +102,7 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
   }
 
   function jump(second) {
-    vy = second ? -397 : -takeoff;
+    vy = second ? -secondTakeoff : -takeoff;
     grounded = false;
     jumps = second ? 2 : 1;
     grace = buffer = landing = 0;
@@ -68,21 +110,18 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
     burst(x, y - 3, second ? '#8ffff3' : '#fff5cd', second ? 13 : 6);
   }
 
-  function advance(next) {
-    roof = next;
-    if (roof.n % 5 === 0) {
-      level++;
-      sound('level');
-    }
-  }
-
   function reach(next, fell) {
-    advance(next);
+    roof = next;
     y = roof.y;
     vy = jumps = grace = 0;
     grounded = true;
     landing = .15;
     if (!fell && !rescued) {
+      crossings++;
+      if (crossings % 5 === 0) {
+        level++;
+        sound('level');
+      }
       score += 25;
       burst(x, y, '#ffdcac', 6);
       if (x < roof.x + 12) sound('bounce');
@@ -92,12 +131,19 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
 
   function update(dt, input = {}) {
     if (!lives) return;
-    if (input.up && !held) buffer = .13;
-    held = !!input.up;
     if (recovery > 0) {
       recovery -= dt;
+      // Briefly hold on the missed landing, then reposition on the new roof.
+      if (!grounded && recovery < .39) {
+        x = ahead().x + 12;
+        reach(ahead(), true);
+        speed = pace(roof.n);
+      }
+      held = !!input.up;
       return;
     }
+    if (input.up && !held) buffer = .13;
+    held = !!input.up;
     clock += dt;
     landing = Math.max(0, landing - dt);
     flash = Math.max(0, flash - dt);
@@ -109,21 +155,23 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
       if ((p.age += dt) > .38) sparks.splice(i, 1);
     }
     const steer = Number(!!input.right) - Number(!!input.left);
-    const speed = pace(roof.n) * (1 + steer * .17);
+    speed = pace(roof.n) * (1 + steer * track.steer);
+    const previousX = x;
     x += speed * dt;
-    offset += (steer * 36 - offset) * 4 * dt;
-    let next = roofs[roofs.indexOf(roof) + 1];
+    viewPace += (pace(roof.n) - viewPace) * Math.min(1, 3 * dt);
+    offset += (-steer * 24 - offset) * 4 * dt;
+    let next = ahead();
     // A late double jump at full speed can clear an entire short roof.
     // Don't refill jumps in mid-air after flying beyond its far edge.
     if (!grounded && x > next.end + 8) {
-      advance(next);
-      next = roofs[roofs.indexOf(roof) + 1];
+      roof = next;
+      next = ahead();
     }
     if (grounded && x > roof.end + 8) {
       grounded = false;
       grace = .14;
     }
-    if (buffer > 0 && (grounded || grace > 0 || jumps < 2)) {
+    if (buffer > 0 && (grounded || grace > 0 || jumps === 1)) {
       jump(!grounded && grace <= 0);
     }
     buffer -= dt;
@@ -138,10 +186,10 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
         y = roof.y;
         vy = jumps = 0;
         landing = .15;
-      } else if (vy >= 0 && x >= next.x - 13 && lastY <= next.y + 17 && y >= next.y) {
+      } else if (jumps > 0 && vy >= 0 && x >= next.x - 13 && lastY <= next.y + 17 && y >= next.y) {
         reach(next, false);
-      } else if (!rescued && next.n <= 3 && x > roof.end && y > roof.y + 15 && vy > 0) {
-        // A safety spring for the first three alleys, including early jumps.
+      } else if (!rescued && next.n <= track.springs && x > roof.end && y > Math.max(roof.y, next.y) + 15 && vy > 0) {
+        // Only the marked introductory alleys have a safety spring.
         rescued = true;
         jumps = 2;
         vy = -takeoff;
@@ -150,13 +198,16 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
         burst(x, y - 3, '#8ffff3', 13);
       } else if (y > Math.max(roof.y, next.y) + 82) {
         streak = buffer = 0;
+        damageReason = 'החתולה נפלה בין הגגות.';
         sound('crash');
-        if (--lives === 0) return;
-        // Give the next attempt its full run-up, even on a short roof.
-        x = next.x + 12;
-        reach(next, true);
-        recovery = .55;
-        burst(x, y - 26, '#aefbf3', 18);
+        lives--;
+        recovery = .72;
+        return;
+      }
+      if (y > next.y + 17 && vy > 0 && grace <= 0 && !rescued) {
+        // A missed landing stops against the wall, never inside the building.
+        const wall = next.x - Math.min(39, (next.x - roof.end) / 2);
+        x = Math.max(previousX, Math.min(wall, x));
       }
     }
     while (roofs[0].end < x - 750) roofs.shift();
@@ -182,20 +233,35 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
     if (!w || !h) return;
     ctx.save();
     ctx.lineJoin = ctx.lineCap = 'round';
-    const scale = Math.min(w / 520, h / 376);
+    // Keep enough of the approach on screen even on a narrow phone.
+    const cameraSpeed = reduced ? track.cap : viewPace;
+    const view = clamp(520 + (cameraSpeed - 260) * .58, 520, 746);
+    const scale = Math.min(w / view, h / 376);
     const width = w / scale;
     const height = h / scale;
-    const anchor = Math.min(width * .265, 325) + offset;
+    const anchor = Math.min(width * .245, 325) + (reduced ? 0 : offset);
     const left = x - anchor;
     const bottom = height * .27;
     const t = reduced ? 0 : clock;
     ctx.scale(scale, scale);
-    skyline(ctx, width, height, reduced ? 0 : x - offset, t);
+    skyline(ctx, width, height, reduced ? 0 : x - offset, t, level, reduced);
     ctx.translate(-left, height - bottom);
     const visible = roofs.filter(r => r.end >= left - 16 && r.x < left + width + 16);
-    for (const r of visible) facade(ctx, r, bottom);
+    for (const r of visible) {
+      facade(ctx, r, bottom);
+      const next = roofs[roofs.indexOf(r) + 1];
+      if (next && r.end > left) {
+        launchPad(ctx, r, next, pace(r.n), r === roof && edgeCue(), t);
+        if (next.n <= track.springs) safetyNet(ctx, r, next, r === roof && rescued);
+      }
+    }
     for (const light of lights) {
-      if (light.x < width + left + 44) lantern(ctx, light.x, light.y, t);
+      if (light.x > width + left + 44) continue;
+      // Show the magnet pulling nearby lanterns towards the cat. Only
+      // the drawn position moves, so reduced motion scores identically.
+      const dx = x + 7 - light.x, dy = y - 30 - light.y;
+      const pull = !reduced && streak >= 8 ? clamp(1 - Math.hypot(dx, dy) / 104, 0, .5) : 0;
+      lantern(ctx, light.x + dx * pull, light.y + dy * pull, t);
     }
     for (const r of visible) {
       if (r.n % 3 !== 1) {
@@ -214,25 +280,122 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
     }
     ctx.globalAlpha = 1;
     ctx.translate(x, y);
-    if (!reduced && (offset > 20 || jumps === 2)) speedLines(ctx, t);
-    if (recovery > 0) glow(ctx, 0, -27, 75, '#9fffe8b3');
+    if (!reduced && (speed > 390 || offset < -15 || jumps === 2)) speedLines(ctx, t);
+    if (!reduced && streak >= 8) {
+      for (let i = 0; i < 4; i++) {
+        const phase = t * 6 + i * Math.PI * .5;
+        gleam(ctx, Math.cos(phase) * 61, Math.sin(phase) * 44 - 28, 5, '#adfff6');
+      }
+    }
+    if (recovery > 0) {
+      glow(ctx, 0, -27, 85, grounded ? '#9fffe8b3' : '#ff4c5fdb');
+      if (!grounded) {
+        // The cat can fall below the canvas on a low roof. Keep the impact
+        // marker visible above the gap until the next life begins.
+        ctx.save();
+        ctx.translate(0, Math.min(roof.y, ahead().y) - y - 32);
+        oval(ctx, 0, 0, 25, 25, '#431939');
+        shape(ctx, 'M-11 -11L11 11M11 -11L-11 11', null, '#ff9e89', 8);
+        ctx.restore();
+      }
+    } else if (boostCue()) {
+      ctx.save();
+      ctx.translate(-42, -73);
+      arrowBadge(ctx, false, '#85fff0', true);
+      ctx.restore();
+    }
     cat(ctx, t, reduced ? 0 : x, grounded, vy, reduced ? 0 : landing, flash, streak >= 8);
     ctx.restore();
   }
 
   return {
     update, draw,
+    // Only the silent preview calls this. Use real taps with enough hold
+    // time for the corresponding control to light up in the demonstration.
+    demoInput() {
+      const atEdge = grounded && untilEdge() <= (speed < pace(roof.n) ? .06 : .12);
+      const atApex = jumps === 1 && ahead().long && vy >= -25 && vy < 0;
+      const hold = (jumps === 1 && vy < -288) || (jumps === 2 && vy < -230);
+      return { up: recovery <= 0 && (atEdge || atApex || hold) };
+    },
+    get damageReason() { return damageReason; },
+    get speedLabel() { return '×' + (speed / tracks.easy.start).toFixed(1); },
     get score() { return score; },
     get lives() { return lives; },
     get over() { return lives === 0; },
     get level() { return level; },
     get streak() { return streak; },
     get note() {
-      if (recovery > 0) return 'נסי שוב';
-      if (roof.end - x < 160 && roofs[roofs.indexOf(roof) + 1].long) return 'קפיצה כפולה';
+      if (recovery > 0) return grounded ? 'ממשיכות מכאן' : damageReason;
+      if (rescued) return 'רשת ביטחון';
+      if (boostCue()) return 'קפצי שוב!';
+      if ((grounded || grace > 0) && untilEdge() < .85 && ahead().long) return 'קפיצה כפולה';
+      if (edgeCue()) return 'קפצי עכשיו!';
+      if (ahead().n <= track.springs) return 'רשת ביטחון';
       return streak >= 8 ? 'מגנט פנסים' : '';
     }
   };
+}
+
+function arrowBadge(c, double, color, active) {
+  if (active) glow(c, 0, 0, 50, color + 'b3');
+  oval(c, 0, 2, 26, 26, '#381834');
+  oval(c, 0, 0, 25, 25, color);
+  oval(c, 0, 0, 21, 21, '#20234b');
+  if (double) {
+    shape(c, 'M-10 -2L0 -12L10 -2M-10 11L0 1L10 11', null, color, 5.5);
+  } else {
+    shape(c, 'M-10 0L0 -10L10 0M0 -8V11', null, color, 5.5);
+  }
+}
+
+function launchPad(c, from, to, pace, active, t) {
+  const color = to.long ? '#85fff0' : '#ffdf6f';
+  const span = Math.max(52, pace * .19);
+  c.save();
+  c.translate(from.end, from.y);
+  // The illuminated strip marks the recommended take-off window.
+  c.fillStyle = '#361a3e';
+  c.fillRect(-span, 0, span, 14);
+  c.fillStyle = active ? '#fff' : color;
+  c.fillRect(-span, -2, span, active ? 8 : 5);
+  c.strokeStyle = color;
+  c.lineWidth = 3;
+  for (let x = 4; x < span - 3; x += 10) {
+    c.beginPath();
+    c.moveTo(-x, 7);
+    c.lineTo(-x - 3, 11);
+    c.stroke();
+  }
+  c.translate(-span / 2, 34);
+  if (active) {
+    const size = 1.10 + Math.sin(t * 23) * .05;
+    c.scale(size, size);
+  }
+  arrowBadge(c, to.long, color, active);
+  c.restore();
+}
+
+function safetyNet(c, from, to, bouncing) {
+  const width = to.x - from.end;
+  c.save();
+  c.translate(from.end, Math.max(from.y, to.y) + 35);
+  const sag = bouncing ? -10 : 18;
+  for (let row = 0; row < 2; row++) {
+    c.beginPath();
+    c.moveTo(0, row * 9);
+    c.quadraticCurveTo(width / 2, sag + row * 9, width, row * 9);
+    c.strokeStyle = row ? '#2e90aa' : '#82fff1';
+    c.lineWidth = 4;
+    c.stroke();
+  }
+  for (let i = 0; i <= width; i += 12) {
+    const t = i / width;
+    const y = 2 * sag * t * (1 - t);
+    c.fillStyle = '#80e8e5';
+    c.fillRect(i, y, 3, 9);
+  }
+  c.restore();
 }
 
 function speedLines(c, t) {
@@ -406,9 +569,31 @@ function noise(i) {
   return v - Math.floor(v);
 }
 
-function skyline(c, w, h, travel, t) {
-  c.fillStyle = wash(c, 0, h * .71, '#101238', '#292b78', '#5856b8', '#c678b9', '#ffc08c');
+const skies = [
+  ['#101238', '#292b78', '#5856b8', '#c678b9', '#ffc08c'],
+  ['#061635', '#114473', '#2c8096', '#61d8be', '#ffdcab'],
+  ['#240d46', '#422383', '#963dab', '#ed6789', '#ffd598'],
+  ['#0d1937', '#184f9a', '#387ece', '#83bdfd', '#e2e9ff']
+];
+
+function skyline(c, w, h, travel, t, level, reduced) {
+  c.fillStyle = wash(c, 0, h * .71, ...skies[(level - 1) % skies.length]);
   c.fillRect(0, 0, w, h);
+  if (!reduced && level > 1) {
+    const phase = (t % 5) / 5;
+    if (phase < .3) {
+      c.save();
+      c.translate(w * (.87 - phase * 2.7), h * (.04 + phase));
+      c.globalAlpha = Math.sin(Math.PI * phase / .3);
+      c.rotate(-.32);
+      const trail = c.createLinearGradient(0, 0, 145, 0);
+      trail.addColorStop(0, '#fff7d7');
+      trail.addColorStop(1, '#fff7d700');
+      shape(c, 'M0 -2L145 0L0 2Z', trail);
+      gleam(c, 0, 0, 8, '#fffde3');
+      c.restore();
+    }
+  }
   for (let i = 0; i < w * h / 4200; i++) {
     const x = noise(i) * w;
     const y = noise(i + 313) * h * .53;

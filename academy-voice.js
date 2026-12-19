@@ -15,14 +15,22 @@
   const muteKey = 'astromatika.audio.muted.v1';
   const followKey = 'astromatika.audio.follow.v1';
   function stored(key) {
-    try { return localStorage.getItem(key) === '1'; } catch { return false; }
+    const initial = key === followKey;
+    try {
+      const value = localStorage.getItem(key);
+      return value === null ? initial : value === '1';
+    } catch { return initial; }
   }
   function store(key, value) {
     try { localStorage.setItem(key, value ? '1' : '0'); } catch {}
   }
   let muted = stored(muteKey), follow = stored(followKey), active = false, epoch = 0, timer;
   let page = { id: 'home', speaker: 'kepler' }, layers = new Map(), current = page;
-  let notice = '', utterance, asideSpeaker, stall, lastGuide;
+  let notice = '', noticeOwner, utterance, asideSpeaker, stall, deviceOption, waitingForGesture = false;
+  // Changing a number or showing feedback between two questions should not
+  // repeat the same generic guidance. A fresh visit can hear it again.
+  const heard = new Set();
+  let activity;
   // Coalesce render bursts (for example, a route, then its restored exercise).
   // A hover preview, pointer drag and a scored typing run are not screen changes.
   const transitionDelay = 125;
@@ -79,6 +87,9 @@
   // A voiced conversation uses the same player and interruption rules as a guide.
   let cancelPerformance;
   function stop() {
+    deviceOption = undefined;
+    noticeOwner = undefined;
+    waitingForGesture = false;
     cancelPerformance?.();
     cancelPerformance = undefined;
     clearChoices();
@@ -107,7 +118,7 @@
   function mute(value, persist = true) {
     muted = Boolean(value);
     if (persist) store(muteKey, muted);
-    if (muted) { lastGuide = undefined; stop(); }
+    if (muted) { heard.clear(); stop(); }
     else if (persist && shouldFollow()) schedule();
     window.dispatchEvent(new CustomEvent('academy-audio-mute', { detail: { muted } }));
     changed();
@@ -125,8 +136,8 @@
     audio.onplaying = audio.onended = audio.onerror = null;
     active = false;
     utterance = null;
-    // Let the learner dismiss the advice even after a short synthesized word.
-    if (notice !== playbackHelp) notice = message;
+    // An explicit offer remains available after the recorded guide ends.
+    if (message || !deviceOption) notice = message;
     changed();
   }
   // Use separate utterances for changing option sets. Some device voices
@@ -182,12 +193,25 @@
     };
     advance();
   }
-  function afterRecording(token, spokenAfter, id) {
+  // The avatar always prefers a character recording. Only a separate,
+  // clearly labelled action may speak a changing prompt on this device.
+  // Use authored text supplied by the activity, never DOM or form values.
+  function offerDevice(text, id, english = false) {
+    if (!text || !window.SpeechSynthesisUtterance || !deviceVoice(english)) return false;
+    deviceOption = { text, id, english };
+    notice = /אפשרות ראשונה/u.test(text) ? 'לשמיעת האפשרויות לפי הסדר' : 'לשמיעת הטקסט המלא';
+    return true;
+  }
+  function playDevice() {
+    if (!deviceOption || muted || current.silent || document.hidden) return;
+    const { text, id, english } = deviceOption;
+    stop();
+    readOnDevice(text, epoch, id, english);
+  }
+  function finishWord(token, spokenAfter) {
     if (epoch !== token || muted || document.hidden) return;
-    clearChoices();
-    audio.onended = audio.onerror = audio.onplaying = null;
-    if (!spokenAfter || !deviceVoice() || !window.SpeechSynthesisUtterance) return finish(token);
-    optionTimer=setTimeout(() => readOnDevice(spokenAfter,token,id),350);
+    if (spokenAfter) offerDevice(spokenAfter, current.id);
+    finish(token);
   }
   // A first discovery can make one sound. Speech always has priority over it.
   function effect(id, narrateAfter = false) {
@@ -197,7 +221,7 @@
     // dismissal or mute invalidates the queued explanation, even on a late error.
     const token = epoch;
     const resume = () => {
-      if (narrateAfter && epoch === token && follow && !muted && !document.hidden && !current.silent) play();
+      if (narrateAfter && epoch === token && follow && !muted && !document.hidden && !current.silent) play(false, undefined, true);
     };
     audio.onended = audio.onerror = resume;
     audio.src = encounterSounds[id];
@@ -205,72 +229,63 @@
     return true;
   }
   function tryAside(context) {
-    if (!follow || muted || active || (timer && shouldFollow()) || layers.size || current.silent || document.hidden || !line(context.id)?.src) return;
-    play(false, context);
+    if (!follow || muted || active || notice || (timer && shouldFollow()) || layers.size || current.silent || document.hidden || !line(context.id)?.src) return;
+    play(false, context, true);
   }
-  function play(guide = false, aside, automatic = false) {
+  function play(guide = false, aside, automatic = false, control) {
     stop();
     if (muted || current.silent || document.hidden) return;
     const context = aside || current;
     asideSpeaker = aside?.speaker;
+    noticeOwner = control;
     const token = epoch;
+    const blocked = () => {
+      if (epoch !== token) return;
+      // A browser can require a gesture on a fresh visit or a direct link.
+      // Keep only the current screen eligible. stop() clears this flag when
+      // navigating, disabling follow, muting or starting another sound.
+      stop();
+      if (automatic && !aside && shouldFollow()) {
+        waitingForGesture = true;
+        changed();
+      } else if (!automatic && !aside) finish(epoch, 'אפשר ללחוץ על הדמות כדי להתחיל להאזין.');
+    };
+    const requested = !automatic && !aside && !guide;
     if (context.perform && !guide) {
+      if (requested) offerDevice(context.deviceText, context.id);
       active = true;
       changed();
       const done = message => {
         if (epoch !== token) return;
         cancelPerformance?.();
         cancelPerformance = undefined;
-        finish(token, message);
+        finish(token, automatic ? '' : message);
       };
-      cancelPerformance = context.perform(audio, done);
+      cancelPerformance = context.perform(audio, done, blocked);
       return;
     }
     const exact = line(context.recordingId) || line(context.id);
-    const base = Object.keys(areas).find(k => areas[k] === context.speaker);
-    const fallback = line(context.guideId) || line('area-' + base);
-    // Static dialogue has a recording. Changing values, shuffled options and fresh feedback
-    // can use the device's Hebrew reader. Never read values from inputs or player profiles.
-    const english = (context.recordingId || context.id || '').startsWith('city-pip-');
-    const voice = deviceVoice(english);
-    const text = english && exact?.text ? exact.text : context.text || exact?.text;
-    // A changing question can have a recorded guide but no recording for its
-    // particular values. Only use that guide once in a row. Never substitute a
-    // subject welcome, or an unrelated line, for an automatic reading.
-    const useGuide = !context.exactOnly && (!voice || !text);
-    const playable = guide ? fallback || exact : exact?.src ? exact :
-      useGuide ? (automatic ? line(context.guideId) : fallback) : null;
-    if (automatic && !exact?.src && !voice && (!playable?.src || playable === lastGuide)) return;
-    if (!aside) lastGuide = playable;
-    const complete = () => afterRecording(token,!guide && context.spokenAfter,context.id);
+    // A guide for this specific step can stand in for a generated question.
+    // An area greeting can be played on its own page, never as a substitute.
+    const fallback = !context.exactOnly && !/^(?:area-|home$|book$|passport$)|-welcome$/.test(context.guideId)
+      && line(context.guideId);
+    const playable = guide && fallback?.src ? fallback : exact?.src ? exact : fallback;
+    if (automatic && (!playable?.src || (playable !== exact && heard.has(playable.src)))) return;
     const continuation = !guide && !aside && context.afterId && line(context.afterId);
-    // A failed story MP3 must not silently drop its decision. The local
-    // reader follows the very same order, including an offline second clip.
-    function readContinuation() {
-      if (epoch !== token || muted || document.hidden) return;
-      clearChoices();
-      if (context.id?.startsWith('comic-')) document.documentElement.dataset.comicSpeech=comicSegment(context.afterId);
-      if (!deviceVoice() || !window.SpeechSynthesisUtterance) return finish(token, continuation.text);
-      optionTimer=setTimeout(() => readOnDevice(continuation.text,token,context.afterId,false,complete),350);
+    const english = (context.recordingId || context.id || '').startsWith('city-pip-');
+    const dynamic = context.deviceText || (!exact?.src && context.text) || context.spokenAfter;
+    const complete = () => finish(token);
+    function unavailable(extraText) {
+      if (!requested) return finish(token);
+      const text = extraText || [context.deviceText || context.text || exact?.text,
+        continuation?.text, context.spokenAfter].filter(Boolean).join(' ');
+      offerDevice(text, extraText ? context.afterId : context.id, english);
+      finish(token, noMP3 ? playbackHelp : playable?.src ? 'ההקלטה לא נטענה.' :
+        deviceOption ? notice : 'אין הקלטה זמינה למסך הזה.');
     }
-    function speak() {
-      if (epoch !== token || muted || utterance || document.hidden) return;
-      if (!voice || !text || !window.SpeechSynthesisUtterance) {
-        finish(token, text || fallback?.text || 'ההקראה אינה זמינה כרגע.');
-        return;
-      }
-      readOnDevice(text,token,context.id,english,continuation?.text ? readContinuation : complete);
-    }
-    if (!playable?.src) return speak();
-    if (noMP3) {
-      // An explicit replay can explain the missing character voice. Screen
-      // changes and companion asides should never interrupt a game with it.
-      if (!automatic && !aside) notice = playbackHelp;
-      if (voice && text && window.SpeechSynthesisUtterance) return speak();
-      return finish(token);
-    }
+    if (!playable?.src || noMP3) return unavailable();
+    if (requested) offerDevice(dynamic, context.id);
     active = true;
-    if (!guide && playable !== exact && text) notice = 'הסבר קולי על הפעילות';
     changed();
     // A comic's two options belong to the current question only. If a child
     // has already picked one, stop() has invalidated this playback token.
@@ -287,6 +302,7 @@
       const started = () => {
         if (epoch !== token || handled || !active) return;
         clearTimeout(stall);
+        if (!aside) heard.add(extraText ? continuation.src : playable.src);
         if (!guide) trackOptions(extraText ? continuation : playable, extraText ? context.afterId : context.id,token);
         if (!guide && !aside && context.id?.startsWith('comic-'))
           document.documentElement.dataset.comicSpeech = comicSegment(extraText ? context.afterId : context.id);
@@ -298,11 +314,9 @@
         clearChoices();
         audio.onplaying = audio.onerror = null;
         audio.pause();
-        if (aside && error?.name === 'NotAllowedError') finish(token);
-        else if (error?.name === 'NotAllowedError') finish(token, 'אפשר ללחוץ על הדמות כדי להתחיל להאזין.');
+        if (error?.name === 'NotAllowedError') blocked();
         else if (backupSrc) startRecording(backupSrc, undefined, extraText);
-        else if (extraText) readContinuation();
-        else speak();
+        else unavailable(extraText);
       };
       audio.onplaying = started;
       audio.onerror = () => failed();
@@ -342,7 +356,7 @@
     source.onended = () => {
       source.disconnect();
       if (wordSource === source) wordSource = null;
-      afterRecording(token,spokenAfter,current.id);
+      finishWord(token,spokenAfter);
     };
     try { source.start(0, start, duration); } catch {
       source.disconnect();
@@ -380,7 +394,7 @@
         utterance.onend = () => {
           if (token !== epoch) return;
           utterance = null;
-          afterRecording(token,spokenAfter,current.id);
+          finishWord(token,spokenAfter);
         };
         utterance.onerror = async () => {
           if (epoch !== token) return;
@@ -412,14 +426,18 @@
     } catch {}
     finish(token, 'המילה לא נטענה. אפשר לנסות שוב או להקשיב למשפט.');
   }
-  async function playEnglish(value, spokenAfter) {
+  async function playEnglish(value, spokenAfter, {automatic = false} = {}) {
+    if (automatic) {
+      if (!follow) return false;
+      spokenAfter = undefined;
+    }
     const text = String(value || '').trim();
     if (!text || muted || document.hidden) return false;
     stop();
     const token = epoch;
     try {
       const Context = window.AudioContext || window.webkitAudioContext;
-      if (!Context) return speakPersonalWord(text, token, spokenAfter);
+      if (!Context) return !automatic && speakPersonalWord(text, token, spokenAfter);
       wordContext ||= new Context();
       // iOS needs the resume call in the tap handler, before fetching the word.
       const [module] = await Promise.all([import('./english-pronunciations.js'), wordContext.resume()]);
@@ -431,22 +449,38 @@
         if (playWordBuffer(buffer, clip.start, clip.end, token, spokenAfter)) return true;
       }
     } catch {}
-    return speakPersonalWord(text, token, spokenAfter);
+    return !automatic && speakPersonalWord(text, token, spokenAfter);
   }
-  function toggle() {
+  function toggle(control) {
     if (active) return stop();
     if (muted) mute(false);
-    play();
+    play(false, undefined, false, control);
   }
+  function activate(event) {
+    if (!waitingForGesture || !event.isTrusted || !shouldFollow() || event.defaultPrevented) return;
+    if (event.type === 'keydown' && (event.repeat || event.isComposing || event.altKey ||
+        event.metaKey || event.ctrlKey || ['Escape','Control','Alt','Meta','Shift'].includes(event.key))) return;
+    // The audio controls handle their own activation. A navigation/action
+    // button may be replacing this screen, so never read its old prompt.
+    if (event.target.closest?.('academy-voice,#voice-follow,a,button,[role="button"]')) return;
+    play(false, undefined, true);
+  }
+  window.addEventListener('click', activate);
+  window.addEventListener('keydown', activate, true);
   function refresh(allowAutoplay = true) {
     const next = [...layers.values()].at(-1) || page;
-    if (['id','text','speaker','guideId','recordingId','silent','auto','exactOnly','afterId','spokenAfter','perform'].every(k => next[k] === current[k])) return;
+    if (['id','text','speaker','guideId','recordingId','silent','auto','exactOnly','afterId','spokenAfter','deviceText','perform'].every(k => next[k] === current[k])) return;
     stop();
     current = next;
     changed();
     if (allowAutoplay) schedule();
   }
   function setNarration(context, owner) {
+    const route = globalThis.location?.hash?.split('/')[0];
+    if (route !== activity) {
+      activity = route;
+      heard.clear();
+    }
     const next = { ...context, speaker: Object.hasOwn(crew, context.speaker) ? context.speaker : 'kepler' };
     if (owner) {
       // A newly opened sheet becomes the active speaker. Updates behind
@@ -467,7 +501,7 @@
       if (muted) mute(false);
       if (shouldFollow()) play(false, undefined, true);
     } else {
-      lastGuide = undefined;
+      heard.clear();
       stop();
     }
     changed();
@@ -493,9 +527,18 @@
         this.followButton = option;
       }
       this.sound = this.querySelector('.av-mute');
-      this.play.addEventListener('click', toggle);
+      this.play.addEventListener('click', () => toggle(this));
       this.sound.addEventListener('click', () => mute(!muted));
+      this.device = document.createElement('button');
+      this.device.type = 'button';
+      this.device.className = 'av-device';
+      this.device.textContent = 'הקראה בקול המכשיר';
+      this.device.addEventListener('click', () => {
+        playDevice();
+        this.play.focus({ preventScroll: true });
+      });
       this.querySelector('.av-notice button').addEventListener('click', () => {
+        deviceOption = undefined;
         if (active) { notice = ''; changed(); } else stop();
         this.play.focus({ preventScroll: true });
       });
@@ -528,7 +571,7 @@
       this.play.disabled = !!current.silent;
       const playLabel = current.silent ? (current.id === 'arcade-live' ? 'ההקראה מושהית בזמן המשחק' : 'ההקראה מושהית בזמן פענוח האות') :
         active ? 'עצירת ההקראה' : (muted ? 'הפעלת קול והקראה' : 'להאזנה') + ' · ' + crew[current.speaker];
-      this.play.querySelector('.av-label').textContent = active ? 'לעצירה' : 'להאזנה';
+      this.play.querySelector('.av-label').textContent = active ? 'לעצירה' : waitingForGesture ? 'להשמעה' : 'להאזנה';
       this.play.title = playLabel;
       this.play.setAttribute('aria-label', playLabel);
       this.play.setAttribute('aria-pressed', String(active));
@@ -541,13 +584,17 @@
       }
       const message = this.querySelector('.av-notice');
       const dialog = [...document.querySelectorAll('dialog[open]')].at(-1);
-      const visible = Boolean(notice) && (dialog ? dialog.contains(this) : !this.closest('dialog'));
+      const visible = Boolean(notice) && (!noticeOwner || noticeOwner === this) &&
+        (dialog ? dialog.contains(this) : !this.closest('dialog'));
       if (!visible) {
+        this.device.remove();
         if (message.hidePopover && message.matches(':popover-open')) message.hidePopover();
         message.hidden = true;
         return;
       }
       message.querySelector('span').textContent = notice;
+      if (deviceOption && !this.device.isConnected) message.querySelector('span').after(this.device);
+      if (!deviceOption) this.device.remove();
       message.hidden = false;
       if (message.showPopover && !message.matches(':popover-open')) message.showPopover();
       const rect = this.getBoundingClientRect();
@@ -561,7 +608,7 @@
   }
   customElements.define('academy-voice', VoiceControls);
   window.AstroVoice = Object.freeze({
-    setNarration, clearLayer, stop, play, tryAside, effect, playEnglish, playExcerpt, enableSound: () => mute(false), setFollow, speakerFor: area => areas[area] || 'kepler',
+    setNarration, clearLayer, stop, play, playDevice, tryAside, effect, playEnglish, playExcerpt, enableSound: () => mute(false), setFollow, speakerFor: area => areas[area] || 'kepler',
     get muted() { return muted; }, get follow() { return follow; },
     get active() { return active; }, get notice() { return notice; },
   });
@@ -574,6 +621,6 @@
   });
   window.addEventListener('pagehide', stop);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-  window.addEventListener('academy-account-changing', () => { lastGuide = undefined; stop(); });
+  window.addEventListener('academy-account-changing', () => { heard.clear(); stop(); });
   deviceVoice();
 })();

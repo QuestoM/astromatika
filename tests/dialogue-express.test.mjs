@@ -3,11 +3,29 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { books, image } from '../dialogue-books.js';
 import { practiceCard, practiceRound } from '../dialogue-drills.js';
+import { deliveryScript } from '../dialogue-express.js';
 import { districts, message } from '../dialogue-deliveries.js';
 import { deliveryKey, dispatchStatus, rotateChoices, updateAttempt } from '../dialogue-dispatch.js';
 import { dialogueKey, mergeDialogueProgress, readDeliveries, recordDelivery } from '../dialogue-progress.js';
 import { mergeProgressKey } from '../progress-merge.js';
 import { validateDoc } from '../api/src/protocol.js';
+
+test('automatic mail narration keeps actors in display order and reserves unrecorded Hebrew for deliberate listening',()=>{
+  const prompt={job:'מה לשלוח?',tip:'חפשי את הגביע.'};
+  const ordinal=id=>({src:id+'.mp3'});
+  const pictures=deliveryScript({...prompt,kind:'parcel'},[{text:'כוס'},{text:'גביע'}],true,ordinal);
+  assert.deepEqual(pictures.recordings,[]);
+  assert.equal(pictures.deviceText,'מה לשלוח? חפשי את הגביע. אפשרות ראשונה. כוס. אפשרות שנייה. גביע.');
+  for(const lang of ['en','it']) {
+    const {id,jobs}=districts[0];
+    const task=jobs.at(-1);
+    const options=task.choices.slice(1).reverse().map(c=>message(lang,id,c));
+    const reply=deliveryScript(task,options,true,ordinal);
+    assert.deepEqual(reply.recordings.map(item=>item.src),['choice-1.mp3',options[0].src,'choice-2.mp3',options[1].src]);
+    assert.equal(reply.deviceText,task.job+' '+task.tip);
+    assert.equal(deliveryScript(task,options,false,ordinal).deviceText,task.job);
+  }
+});
 
 test('every delivery uses its own comic, original artwork and recorded lines in both editions',()=>{
   assert.equal(districts.length,6);

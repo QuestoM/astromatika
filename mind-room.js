@@ -1,5 +1,6 @@
 import { spatial } from './mind-spatial.js';
 import { rules } from './mind-rules.js';
+import { primer } from './mind-primer.js';
 import { guideOf, club } from './mind-prompts.js';
 import { mindLevels, levelState, updateLevel, resumeHref, summary } from './mind-progress.js';
 import { spokenChoices } from './spoken-choices.js';
@@ -33,7 +34,7 @@ export function mountMind(panel, api) {
   const {signal} = controller;
   const $ = s=>panel.querySelector(s);
   const tried = new Set();
-  let busy=false, mistake=-1, reveal=false, state, puzzle, current;
+  let busy=false, mistake=-1, warmup=null, state, puzzle, current;
   const goMap=!(game && allLevels.includes(level));
   panel.classList.add('mc');
   function narrate(id,text,guideId) {
@@ -130,10 +131,9 @@ export function mountMind(panel, api) {
     const alt=shown && puzzle.solutionAlt || puzzle.alt;
     const complete=hits===2 && solved;
     const wrong=mistake>=0;
-    const phase=demo?'דוגמה פתורה':solved?(complete?'השלמת את השלב!':assisted?'הצלחת בתרגול!':'פתרת בעצמך!'):
-      wrong?'ננסה בדרך אחרת':assisted?'מנסות יחד':'עכשיו לבד';
-    const note=shown?why:wrong ? options[mistake].retry || hint : assisted?hint:'בחרי את התמונה המתאימה.';
-    const guidance = reveal ? game.intro : note;
+    const phase=demo?'דוגמה פתורה':solved?(complete?'השלמת את השלב!':'פיצחת את החידה!'):
+      wrong?'מה אפשר לשנות?':assisted?'רמז קטן':'החידה שלך';
+    const guidance=shown?why:wrong ? options[mistake].retry || hint : assisted?hint:'בחרי את התמונה המתאימה.';
     const tip = wrong?'עוד לא. ':'';
     const prompt = demo?guideOf(game):solved? (complete ? level===mindLevels?'mind-finish':'mind-win' : assisted?'mind-ok':'mind-one')
       : wrong?'mind-wrong':assisted?(seed===1?'mind-guided':'mind-hint'):'mind-try';
@@ -145,7 +145,7 @@ export function mountMind(panel, api) {
         aria-label="אפשרות ${i+1}, ${safe(label)}${correct?', התשובה הנכונה':bad?', נסי שוב':''}"><b>${tag}</b><span aria-hidden="true">${art}</span></button>`;
     }).join('');
     const go=complete ? `<a class="mc-go" href="${level===mindLevels?mapRoute(game):route(game,level+1)}">${level===mindLevels?'בחזרה למפה':'לשלב הבא'} ${icon('left')}</a>` :
-      shown ? `<button class="mc-go" data-step="${demo?'demo':'next'}">${demo?'ננסה יחד':assisted?'עכשיו לבד':'לחידה חדשה'} ${icon('left')}</button>` :
+      shown ? `<button class="mc-go" data-step="${demo?'demo':'next'}">${demo?'לחידה הראשונה':'לחידה הבאה'} ${icon('left')}</button>` :
       !assisted?'<button class="mc-tip" data-step="hint">רמז קטן</button>':'';
     panel.innerHTML=`<div class="mc-shell mc-play">
       <header><a class="mc-back" href="${mapRoute(game)}" aria-label="מפת המועדון">${icon('right')}<span>למפה</span></a>
@@ -160,12 +160,12 @@ export function mountMind(panel, api) {
           </div>
         </div>
         <aside class="mc-notes" data-status="${solved?'solved':wrong?'wrong':'active'}">
-          <div class="mc-copy" role="status"><h3>${reveal?'איך זה עובד?':phase}</h3>
-          <p>${reveal?'':tip}${guidance}</p>
-          ${!shown&&!assisted&&!reveal?'<div class="mc-keys">אפשר גם במקשים <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></div>':''}</div>
+          <div class="mc-copy" role="status"><h3>${phase}</h3>
+          <p>${tip}${guidance}</p>
+          ${!shown&&!assisted?'<div class="mc-keys">אפשר גם במקשים <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></div>':''}</div>
           <div class="mc-actions">${go}
           ${complete?'<button class="mc-tip" data-step="next">עוד חידה</button>':''}
-          <button data-explain aria-pressed="${reveal}">${reveal?'לחזור':'איך משחקים?'}</button></div>
+          <button data-explain aria-label="איך משחקים? דוגמה קטנה ותרגול">דוגמה קטנה ${icon('left')}</button></div>
         </aside>
       </div>
     </div>`;
@@ -184,18 +184,71 @@ export function mountMind(panel, api) {
       };
     }
     if(focus) $(focus)?.focus({preventScroll:true});
-    if(reveal) narrate(guideOf(game),game.intro);
-    else {
-      const narration = [tip,shown?phase:ask,shown?'':alt,shown||assisted?guidance:'',shown?'':spokenChoices(options.map((x,i)=>tried.has(i)?'את זו כבר בדקנו':x.label),'בחרי את הציור המתאים')].filter(Boolean).join(' ');
-      if(demo) api.setNarration({id:prompt,speaker:'kepler',text:game.intro,spokenAfter:ask+' '+why,auto:true});
-      else narrate('mind-round-'+game.id+'-'+level+'-'+seed+'-'+prompt+'-'+mistake,narration,prompt);
+    const narration = [tip,shown?phase:ask,shown?'':alt,shown||assisted?guidance:'',shown?'':spokenChoices(options.map((x,i)=>tried.has(i)?'את זו כבר בדקנו':x.label),'בחרי את הציור המתאים')].filter(Boolean).join(' ');
+    if(demo) api.setNarration({id:prompt,speaker:'kepler',text:game.intro,spokenAfter:ask+' '+why,auto:true});
+    else api.setNarration({id:'mind-round-'+game.id+'-'+level+'-'+seed+'-'+prompt+'-'+mistake,
+      speaker:'kepler', guideId:prompt, recordingId:complete?prompt:undefined,
+      text:narration, deviceText:narration, auto:true});
+  }
+  // A short detour into a different diagram. Keep attempts, seed, saved
+  // achievements and the original answer order entirely outside this flow.
+  function mini(action,choice) {
+    if (action==='return') {
+      warmup=null;
+      render('[data-explain]');
+      return;
     }
+    if (action==='open') warmup={round:0,stage:'watch'};
+    else if (action==='again') warmup={round:warmup.round+2,stage:'watch'};
+    else if (action==='try') warmup.stage='try';
+    else if (action==='watch') warmup.stage='watch';
+    else if (action==='compare') warmup.stage=warmup.stage==='watch'?'before':'watch';
+
+    const {round,stage}=warmup;
+    const example=stage==='watch'||stage==='before';
+    const step=primer(game.id,level,round+Number(!example));
+    const {rule,ask,why,retry,art,worked,alt,options,answer}=step;
+    if (action==='pick') warmup.stage=choice===answer?'solved':'retry';
+    const solved=warmup.stage==='solved', wrong=warmup.stage==='retry';
+    const shown=warmup.stage==='watch'||solved;
+    const heading=example?'דוגמה קטנה':solved?'בדיוק!':wrong?'נבדוק שוב':'עכשיו תורך';
+    const explanation=shown?why:wrong?retry:rule;
+    const label=shown?alt+' התשובה היא '+options[answer]+'. '+why:alt;
+    const buttons=options.map((option,i)=>{
+      const missed=wrong&&i!==answer;
+      return `<button class="mc-option" data-mini="pick" data-pick="${i}" ${missed?'disabled':''} data-mark="${missed?'retry':''}" aria-label="אפשרות ${i+1}, ${safe(option)}">
+        <b aria-hidden="true">${missed?'×':i+1}</b><span>${option}</span></button>`;
+    }).join('');
+    const answerCard=shown?`<div class="mc-final"><b aria-hidden="true">✓</b> ${options[answer]}</div>`:'';
+    const task=example?`${answerCard}<button class="mc-compare" data-mini="compare">${shown?'לפני הפתרון':'הצגת הפתרון'}</button>`:solved?answerCard:buttons;
+    const actions=example?`<button class="mc-go" data-mini="try">לנסות חידה קטנה ${icon('left')}</button>`:
+      solved?'<button class="mc-tip" data-mini="again">עוד דוגמה</button>':
+        '<button class="mc-tip" data-mini="watch">שוב לדוגמה</button>';
+    const work=$('.mc-work');
+    work.classList.add('mc-mini');
+    work.innerHTML=`<div class="mc-board">
+        <h2>${ask}</h2>
+        <div class="mc-task" role="img" aria-label="${safe(label)}">${shown?worked:art}</div>
+        <div class="mc-answers" role="group" aria-label="${shown?'פתרון':example?'דוגמה':'בחרי תשובה'}">${task}</div>
+      </div>
+      <aside class="mc-notes" data-status="${solved?'solved':wrong?'wrong':'active'}">
+        <div class="mc-copy" role="status"><h3>${heading}</h3><p>${explanation}</p></div>
+        <div class="mc-actions">${actions}<button class="${solved?'mc-go':'mc-tip'}" data-mini="return">חזרה לחידה</button></div>
+      </aside>`;
+    const target=action==='compare'?'compare':example?'try':solved?'return':'pick';
+    $('[data-mini="'+target+'"]:enabled').focus({preventScroll:true});
+    const speak=[heading,ask,alt,explanation,
+      example||solved?'':spokenChoices(options,'בחרי תשובה')].join(' ');
+    api.setNarration({id:`mind-mini-${id}-${level}-${round}-${warmup.stage}`,
+      guideId:example?'mind-demo':solved?'mind-ok':wrong?guideOf(game):'mind-hint',
+      text:speak,deviceText:speak,speaker:'kepler',auto:true});
   }
   async function act(e){
     const btn=e.target.closest('button');
     if(!btn || busy || btn.disabled)return;
     const d=btn.dataset;
-    if('explain' in d){reveal=!reveal; render('[data-explain]');return}
+    if ('explain' in d) {mini('open');return;}
+    if (warmup) {if (d.mini) mini(d.mini,Number(d.pick));return;}
     if(!('answer' in d || d.step))return;
     const action=d.step || (Number(d.answer)===puzzle.answer?'correct':'wrong');
     busy=true;
@@ -207,7 +260,7 @@ export function mountMind(panel, api) {
       mistake=action==='wrong' && previous===state.seed && !state.solved?Number(d.answer):-1;
       if(mistake>=0)tried.add(mistake);
       else tried.clear();
-      reveal=false;
+      warmup=null;
       render(e.detail===0 ? (state.solved?'.mc-go':'.mc-option:enabled'):null);
     } finally {busy=false}
   }
@@ -219,7 +272,8 @@ export function mountMind(panel, api) {
     panel.addEventListener('click',act,{signal});
     window.addEventListener('keydown',e=>{
       if(e.altKey||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]')||!panel.contains(document.activeElement)&&document.activeElement!==document.body)return;
-      if(/^[123]$/.test(e.key))panel.querySelectorAll('[data-answer]')[+e.key-1]?.click();
+      if (warmup && e.key==='Escape') {e.preventDefault();mini('return');return;}
+      if(/^[123]$/.test(e.key))panel.querySelectorAll(warmup?'[data-pick]':'[data-answer]')[+e.key-1]?.click();
     },{signal});
   }
   function dispose(){controller.abort()}
@@ -228,7 +282,7 @@ export function mountMind(panel, api) {
     if(goMap){map();return}
     const latest=levelState(id,level);
     if(JSON.stringify(latest)!==JSON.stringify(levelStateFromView(state))){
-      state=latest; mistake=-1; tried.clear(); reveal=false; render();
+      state=latest; mistake=-1; tried.clear(); warmup=null; render();
     }
   };
   return dispose;

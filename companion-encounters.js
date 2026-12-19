@@ -206,7 +206,8 @@ export function mountEncounter(host, speaker, onLine) {
     if (signaled) return;
     signaled = true;
     const voice = window.AstroVoice;
-    if (!voice?.effect?.('encounter-' + speaker, true) && voice?.follow && !voice.active) voice.play();
+    if (!voice?.effect?.('encounter-' + speaker, true) && voice?.follow && !voice.active)
+      voice.play(false, undefined, true);
   }
   function shift(value) {
     if (value === current) return;

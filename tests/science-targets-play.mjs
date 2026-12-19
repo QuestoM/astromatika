@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { newSignedInPage } from './signed-in-fixture.mjs';
 import { science } from '../science-tracks.js';
-import { targetRound, roundLength } from '../science-targets.js';
+import { targetRound, roundLength, practiceRound } from '../science-targets.js';
 
 export async function checkScienceTargets(browser, base, device = {}) {
   const page = await newSignedInPage(browser, base, {
@@ -14,11 +14,32 @@ export async function checkScienceTargets(browser, base, device = {}) {
   const game = page.locator('.tg-game');
   const practice = game.locator('.tg-practice');
   const layout = async () => {
-    const clipped = await game.evaluate(el=>[...el.querySelectorAll('.tg-actions button:not([hidden])')].some(button=>{
+    const clipped = await game.evaluate(el=>[...el.querySelectorAll('.tg-pilot:not([hidden]) .tg-actions button:not([hidden])')].some(button=>{
       const rect=button.getBoundingClientRect(), deck=el.querySelector('.tg-deck').getBoundingClientRect();
       return rect.x<deck.x || rect.right>deck.right || rect.bottom>deck.bottom || button.scrollWidth>button.clientWidth+1;
     }));
     assert.equal(clipped,false);
+  };
+  const compare = async () => {
+    const dial=game.locator('[data-tg="0"]');
+    const snapshot=async()=>[await dial.inputValue(),await game.locator('.tg-goal').textContent(),await game.locator('.tg-veil').isVisible()];
+    const before=await snapshot();
+    await game.locator('.tg-help').click();
+    await game.locator('.tg-example').waitFor();
+    assert.equal(await go.isVisible(),false);
+    await layout();
+    const baseline=await game.locator('.tg-reading').textContent();
+    await game.locator('[data-example-at="1"]').click();
+    assert.notEqual(await game.locator('.tg-reading').textContent(),baseline);
+    await layout();
+    await game.locator('.tg-return').click();
+    assert.deepEqual(await snapshot(),before);
+    assert.equal(await game.locator('.tg-help').evaluate(b=>document.activeElement===b),true);
+  };
+  const solve = async round => {
+    for(const [i,dial] of round.adjustable.entries())
+      await game.locator('[data-tg="'+i+'"]').fill(String(dial.values.indexOf(round.solution[dial.id])));
+    await go.click();
   };
   const attempt = () => page.evaluate(() => window.AstroAccounts.load('astromatika.physics.v1').scenes.inertia);
   try {
@@ -35,6 +56,11 @@ export async function checkScienceTargets(browser, base, device = {}) {
       const c = r.adjustable[0];
       const dial = game.locator('[data-tg="0"]');
       if (n === 2) await page.setViewportSize({width:480,height:320});
+      if (n === 0 || n === 2) {
+        const saved=await attempt();
+        await compare();
+        assert.deepEqual(await attempt(),saved);
+      }
       assert.equal(await game.locator('.tg-veil').isVisible(),!r.forecast);
       await dial.fill(String(c.values.indexOf(r.solution[c.id])));
       await go.click();
@@ -56,8 +82,8 @@ export async function checkScienceTargets(browser, base, device = {}) {
         await layout();
         await go.click();
         await page.locator('.tg-game[data-miss=true]').waitFor();
-        await game.locator('.tg-help').click();
-        await go.click();
+        await compare();
+        await solve(practiceRound(scene,r));
         await page.locator('.tg-game[data-practice=true][data-hit=true]').waitFor();
         assert.deepEqual((await attempt()).target,earned);
         assert.equal(await game.locator('.tg-lights .lit').count(),1);
@@ -87,12 +113,14 @@ export async function checkScienceTargets(browser, base, device = {}) {
     await page.locator('.sc-app[data-phase=locked]').waitFor();
     assert.equal(await game.count(),0);
     await page.goto(new URL('#astronomy/lunar-phases/target',base).href);
-    await game.locator('.tg-help').click();
-    await go.click();
+    const lunar=(await science.astronomy.load()).find(s=>s.id==='lunar-phases');
+    const first=targetRound(lunar,0);
+    await compare();
+    await solve(first);
     await page.locator('.tg-game[data-hit=true]').waitFor();
     await practice.click();
-    await game.locator('.tg-help').click();
-    await go.click();
+    await compare();
+    await solve(practiceRound(lunar,first));
     await page.locator('.tg-game[data-practice=true][data-hit=true]').waitFor();
     await layout();
     await go.click();

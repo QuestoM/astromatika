@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { science, scienceTracks } from '../science-tracks.js';
 import { settings, initialScience, sceneRecord } from '../science-engine.js';
 import { targetRound, practiceRound, roundLength } from '../science-targets.js';
+import { comparison, lookFor } from '../science-target-guide.js';
 import { targetVoices } from '../science-target-voice.js';
 import { physicsAccess } from '../physics-progression.js';
 import { scienceMapView, launchStation } from '../science-voyage-map.js';
@@ -95,7 +96,7 @@ test('a later unfinished trial cannot overwrite a completed flag from another de
 
 test('each replay cue belongs to the same host as the instrument', () => {
   for (const [area] of domains) {
-    for (const part of ['start','again','hidden','twin','low','high','hit','finish','help']) {
+    for (const part of ['start','again','hidden','twin','low','high','hit','finish','help','try','compare']) {
       const line = targetVoices['target-' + area + '-' + part];
       assert.equal(line.speaker, area === 'physics' ? 'nitza' : 'lyra');
       assert.ok(line.text.length > 20);
@@ -139,4 +140,28 @@ test('a new one-dial practice starts from the actual successful setting', () => 
   const extra=practiceRound(scene,trial,settings);
   assert.equal(extra.start.hour,settings.hour);
   assert.notEqual(extra.goal,targetRound(scene,1).goal);
+});
+
+test('the first-step experiment changes one control in the actual model and never reveals the current answer',()=>{
+  for (const scene of byId.values()) {
+    assert.ok(lookFor[scene.id]?.length>22,scene.id);
+    for(let n=0;n<roundLength*3;n++) {
+      const round=targetRound(scene,n);
+      for(const task of [round,practiceRound(scene,round)]) {
+        const before={...task.start};
+        task.adjustable.forEach((dial,i)=>{
+          const key=scene.id+' #'+n+' '+dial.id;
+          const {pair:[a,b]}=comparison(scene,task,i);
+          assert.notEqual(a.result,b.result,key);
+          assert.deepEqual(Object.keys(a.params).filter(id=>a.params[id]!==b.params[id]),[dial.id],key);
+          for(const measurement of [a,b]) {
+            assert.deepEqual(settings(scene,measurement.params),measurement.params,key);
+            assert.equal(task.result(measurement.params),measurement.result,key);
+            assert.notEqual(measurement.result,task.goal,key);
+          }
+          assert.deepEqual(task.start,before,key);
+        });
+      }
+    }
+  }
 });

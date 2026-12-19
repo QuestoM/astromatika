@@ -52,6 +52,21 @@ async function play(engine) {
     for(const game of ['sky','cat','reef']) {
       await open(game);
       await state('ready');
+      const mode = value => p.locator(`[data-mode="${value}"]`);
+      const speed=async()=>Number((await p.locator('.ar-pace bdi').innerText()).slice(1));
+      assert.equal(await mode('normal').getAttribute('aria-pressed'),'true');
+      const normal=await speed();
+      await mode('easy').tap();
+      assert.ok(await speed()<normal);
+      await fits();
+      await mode('hard').focus();
+      await p.keyboard.press('Space');
+      assert.ok(await speed()>normal);
+      assert.equal(await mode('hard').getAttribute('aria-pressed'),'true');
+      await state('ready');
+      await p.setViewportSize({width:480,height:320});
+      await fits();
+      await p.setViewportSize({width:320,height:480});
       await fits();
       const preview = await p.locator('.ar-canvas').boundingBox();
       const prompt = await p.locator('.ar-sheet').boundingBox();
@@ -90,6 +105,7 @@ async function play(engine) {
       if(game==='cat') await p.evaluate(()=>window.dispatchEvent(new Event('blur')));
       else await p.keyboard.press('Escape');
       await state('paused');
+      assert.ok(await p.locator('.ar-modes').isHidden());
       await paused;
       const left=await time();
       const used=row().used;
@@ -106,6 +122,28 @@ async function play(engine) {
       await p.setViewportSize({width:320,height:480});
     }
 
+    // Returning to an advanced course keeps the choice. Let the runner miss
+    // three jumps to check the impact explanation and the actual retry path.
+    await open('cat');
+    assert.equal(await p.locator('[data-mode=hard]').getAttribute('aria-pressed'),'true');
+    await p.locator('.ar-start').tap();
+    await state('running');
+    await p.locator('.ar-hit .ar-impact').waitFor();
+    assert.match(await p.locator('.ar-impact').textContent(),/נפלה בין הגגות.*שני לבבות/);
+    assert.equal(await p.locator('.ar-lives .spent').count(),1);
+    await Promise.all([settled(),state('end')]);
+    assert.match(await p.locator('.ar-sheet p').textContent(),/נפלה בין הגגות.*הלב האחרון/);
+    assert.equal(await p.locator('.ar-lives .spent').count(),3);
+    await fits();
+    await p.setViewportSize({width:480,height:320});
+    await p.locator('[data-mode=easy]').tap();
+    await fits();
+    await p.locator('.ar-start').tap();
+    await state('running');
+    assert.equal(await p.locator('.ar-lives .spent').count(),0);
+    assert.equal(await p.locator('.ar-pace bdi').innerText(),'×1.0');
+    await Promise.all([settled(),p.locator('.ar-pause').tap()]);
+    await p.setViewportSize({width:320,height:480});
     await site.memory.transaction([['update',{...row(),used:899200},'Replace',{etag:row().etag}]]);
     await open('reef');
     assert.equal(await time(),'00:01');
@@ -121,6 +159,7 @@ async function play(engine) {
       await p.keyboard.press('ArrowUp');
       assert.equal(await time(),'00:00');
       assert.ok(await p.locator('.ar-start').isHidden());
+      assert.ok(await p.locator('.ar-modes').isHidden());
     }
     await p.goto(tls.base+'/#market');
     await p.locator('.mk').waitFor();

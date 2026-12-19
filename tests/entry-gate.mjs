@@ -54,6 +54,7 @@ async function checkRecoveryContact(page, {touch=false, rotate=false}={}) {
   page.on('request', observe);
   try {
     await buttonHit(opener);
+    const recording = touch ? page.waitForResponse(r => /\/account-recovery\.[a-f0-9]+\.mp3$/.test(new URL(r.url()).pathname) && r.ok()) : null;
     await activate(opener);
     const contact = entry.locator('[data-aa-recovery]');
     await entry.getByRole('heading', {name:'שחזור חשבון במשחוק'}).waitFor();
@@ -69,10 +70,8 @@ async function checkRecoveryContact(page, {touch=false, rotate=false}={}) {
     await buttonHit(back);
     if (touch) {
       const voice = contact.locator('.av-play');
-      await Promise.all([
-        page.waitForResponse(r => /\/account-recovery\.[a-f0-9]+\.mp3$/.test(new URL(r.url()).pathname) && r.ok()),
-        activate(voice),
-      ]);
+      await recording;
+      assert.equal(await voice.getAttribute('aria-pressed'),'true');
       await activate(voice);
     }
     await link.focus();
