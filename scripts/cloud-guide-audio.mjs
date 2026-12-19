@@ -32,7 +32,7 @@ async function compactGuide({ path, bytes }) {
   try {
     await run('ffmpeg', [
       '-nostdin', '-v', 'error', '-y', '-i', path, '-map', '0:a:0', '-map_metadata', '-1',
-      '-ac', '1', '-ar', '24000', '-c:a', 'libmp3lame', '-b:a', '24k', '-f', 'mp3', temporary,
+      '-ac', '1', '-ar', '24000', '-c:a', 'libmp3lame', '-b:a', '16k', '-f', 'mp3', temporary,
     ]);
     const [source, result] = await Promise.all([inspect(path), inspect(temporary)]);
     if (result.codec_name !== 'mp3' || result.channels !== 1 || result.sample_rate !== '24000' ||
