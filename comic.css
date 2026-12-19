@@ -77,11 +77,10 @@
 .cb-end { background:#e4f8f2; }
 .cb-actions .cb-control[aria-pressed=true] {background:var(--gold);}
 .cb-actions .cb-control[aria-pressed=true]::before {content:'✓';}
-.cb-precise .cb-eye { min-height:30px; font-size:13px; padding:2px 6px; bottom:5px; }
 .cb-first {flex:none;}
 .cb-panel { position:relative; isolation:isolate; overflow:hidden; background:radial-gradient(#fff3 1.5px, transparent 2px) 0 0/9px 9px,var(--dye); }
-.cb-panel img { position:absolute; left:0; bottom:-6%; width:43%; height:79%; object-fit:contain; object-position:bottom; z-index:-1; }
-.cb-bubble { position:relative; padding:clamp(14px,2.4cqh,29px); font-size:clamp(18px,min(1.95cqw,3.15cqh),34px); max-width:80%; background:white;
+
+.cb-bubble { position:relative; padding:clamp(14px,2.4cqh,29px); font-size:clamp(18px,min(1.95cqw,3.15cqh),34px); background:white;
   color:var(--ink); border:3px solid var(--ink); border-radius:26px; font-weight:750; box-shadow:-3px 3px var(--ink); }
 .cb-bubble:before { content:''; position:absolute; bottom:-12px; left:18%; width:18px; height:18px; transform:skew(-28deg) rotate(45deg); background:white;
   border-bottom:3px solid var(--ink); border-right:3px solid var(--ink); }
@@ -139,7 +138,6 @@
   .cb-panel {display:flex; align-items:center; padding:6px; }
   .cb-bubble { font-size:clamp(15px,4.6cqw,20px); max-width:80%; padding:7px 10px; line-height:1.24; border-radius:17px; }
   .cb-bubble:before { left:-7px; bottom:25%; width:12px; height:12px; transform:rotate(45deg); border-width:0 0 2px 2px; border-style:solid; }
-  .cb-panel img { width:23%; height:100%; bottom:0; }
   .cb-caption,.cb-outcome { font-size:clamp(16px,4.5cqw,20px); padding:6px; }
   .cb-actions .cb-control { font-size:16px; min-height:44px; padding-inline:5px; }
   .cb-reader footer { gap:5px; justify-content:space-between; }
@@ -177,7 +175,6 @@
   .cb-spread {grid-template-columns:.68fr 1.32fr;}
   .cb-caption,.cb-bubble,.cb-outcome {font-size:15px;line-height:1.18;padding:4px 6px;}
   .cb-panel {padding:4px;}
-  .cb-panel img {width:18%;height:100%;bottom:0;}
   .cb-bubble:before {display:none;}
   .cb-actions .cb-control { min-height:29px; font-size:14px; }
   .cb-reader footer {font-size:13px;}
@@ -190,17 +187,8 @@
   .cb-lab-note:empty {display:none;}
 }
 .cb-reveal { position:absolute; inset:0; z-index:-1; pointer-events:none; clip-path:circle(0 at 85% 90%); transition:clip-path .38s ease-in; }
-.cb-eye { position:absolute; inset:auto 10px 12px auto; display:inline-flex; align-items:center; gap:5px; justify-content:center; min-height:40px; min-width:40px; padding:4px 10px;
-  border:2px solid var(--ink); background:#fffdf2; font:inherit; font-weight:800; color:var(--ink); border-radius:9px; box-shadow:0 3px var(--ink); }
-.cb-eye[aria-pressed=true] {background:#97efdd;}
-.cb-eye[aria-pressed=true] path {d:path('M15 15L21 21M6 10H14');}
 .cb-reveal.cb-uncovered { clip-path:circle(150% at 85% 90%); }
 @media (prefers-reduced-motion:reduce) { .cb-reveal {transition:none;} }
-@container book (max-width:660px) or (max-height:450px) {
-  .cb-eye { min-height:34px; min-width:34px; padding:3px 5px; font-size:14px; bottom:7px; right:6px; }
-  .cb-eye span {display:none;}
-}
-
 /* Number diagrams must retain both endpoints even on the narrowest screens. */
 .cb-precise {
   --band:clamp(48px,9cqh,86px);
@@ -212,7 +200,6 @@
 }
 .cb-precise .cb-reveal { background:#1a3046; }
 .cb-precise figcaption {top:5px;}
-.cb-precise .cb-eye {bottom:9px;}
 @container book (max-width:630px) or (max-height:465px) {
   .cb-precise { --band:0px; }
   .cb-precise .cb-art { inset:0; width:100%; height:calc(100% - 39px); }
@@ -237,7 +224,6 @@
 @container book (max-height:480px) {
   .cb-strip {right:5px;bottom:6px;left:5px;}
   .cb-strip a {height:28px;}
-  .cb-reader[data-stage="extra"] .cb-picture:has(.cb-strip) .cb-eye {bottom:45px;right:6px;}
   .cb-reader[data-stage="extra"] footer {display:none;}
 }
 
@@ -284,7 +270,7 @@ dialog.cb-large .cb-art {position:static; width:100%; height:100%; object-fit:co
 @container book (max-width:630px) or (max-height:465px) {
   .cb-zoom {width:30px; height:30px; left:4px; top:4px;}
   .cb-picture figcaption {max-width:calc(100% - 42px);}
-  .cb-precise .cb-zoom {top:auto; bottom:5px; left:auto; right:48px;}
+  .cb-precise .cb-zoom {top:auto; bottom:5px; left:auto; right:6px;}
   .cb-precise:has(.cb-strip) .cb-zoom {top:4px; left:4px; right:auto;}
 }
 
@@ -327,7 +313,81 @@ dialog.cb-large .cb-art {position:static; width:100%; height:100%; object-fit:co
   .cb-outcome,.cb-actions {grid-column:1/-1;}
   .cb-caption,.cb-outcome,.cb-bubble {font-size:14px; font-weight:550; line-height:1.15; padding:3px 5px;}
   .cb-panel {display:flex; align-items:center; padding:3px;}
-  .cb-panel img {display:none;}
   .cb-bubble {max-width:100%;border-radius:8px;box-shadow:none;}
   .cb-actions .cb-control {font-size:14px; min-height:32px; padding:2px;}
+}
+
+/* The inset is also the handle for the other frame. It is sized from
+   the actual strip left after both captions wrap. */
+.cb-panel {container:panel / size; display:flex; align-items:center;}
+.cb-lines {width:61%; position:relative; pointer-events:none;}
+.cb-lines .cb-bubble {max-width:none; pointer-events:auto;}
+.cb-lines .cb-bubble::before {
+  left:-10px; bottom:32%; width:16px; height:16px; transform:rotate(45deg);
+  border-width:0 0 3px 3px; border-style:solid;
+}
+.cb-eye {
+  position:absolute; inset:0 auto 0 0; width:42%; padding:0; border:none;
+  background:var(--ink); color:white; z-index:-1;
+  clip-path:polygon(0 0,100% 0,83% 100%,0 100%);
+}
+.cb-eye img {
+  display:block; width:100%; height:100%; object-fit:cover; object-position:45% 40%;
+  clip-path:polygon(0 0,calc(100% - 3px) 0,calc(83% - 3px) 100%,0 100%);
+}
+.cb-eye b {
+  position:absolute; bottom:6px; left:7px; gap:4px; padding:3px 8px;
+  display:inline-flex; align-items:center; border-radius:18px; font-size:15px;
+  background:#152238e8; color:white; border:1px solid #fffae8bb;
+}
+.cb-eye:hover b,.cb-eye[aria-pressed=true] b {background:var(--gold); color:var(--ink);}
+.cb-eye:focus-visible img {outline:5px solid white; outline-offset:-6px;}
+.cb-eye:focus-visible b {outline:3px solid #1873cc; background:white; color:var(--ink);}
+.cb-beat {
+  display:block; width:fit-content; margin:clamp(8px,7cqh,40px) auto 0; transform:rotate(-9deg) skew(-6deg);
+  color:var(--gold); font-size:clamp(24px,min(9cqw,19cqh),60px); line-height:1;
+  font-weight:950; -webkit-text-stroke:4px var(--ink); paint-order:stroke fill;
+  text-shadow:-2px 3px var(--ink),-4px 5px #fef7df; pointer-events:none;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .cb-beat {animation:cb-snap .27s .24s cubic-bezier(.2,1.35,.5,1) both;}
+}
+@keyframes cb-snap {from {transform:rotate(3deg) scale(.5); opacity:0;}}
+@container panel (max-height:229px) or (max-width:399px) {
+  .cb-beat {display:none;}
+  .cb-lines {width:78%;}
+  .cb-eye {width:25%;}
+  .cb-eye b {bottom:3px; left:3px; padding:2px;}
+  .cb-eye span {display:none;}
+}
+@container panel (max-height:115px) or (max-width:340px) {
+  .cb-lines {width:80%;}
+  .cb-lines .cb-bubble::before {border-width:0 0 2px 2px; width:11px; height:11px; left:-7px;}
+  .cb-eye {width:24%;}
+  .cb-eye svg {width:15px; height:15px;}
+}
+@container panel (max-height:82px) {
+  .cb-lines {width:calc(100% - 42px);}
+  .cb-eye {width:46px;}
+}
+.cb-mast .cb-page {background:linear-gradient(var(--dye),var(--dye)) 100% 100% /var(--read) 4px no-repeat,white;}
+.cb-end img {width:48px; height:32px; object-fit:cover; border-radius:4px; margin:-2px 0;}
+.cb-reader .cb-end {padding-inline-start:4px;white-space:nowrap;}
+.cb-end:is(:focus-visible,:hover) {background:var(--gold);}
+@container book (max-width:630px) or (max-height:465px) {
+  .cb-end img {display:none;}
+  .cb-reader footer:has(.cb-end) .cb-control {padding:3px 4px;}
+}
+@container book (max-width:365px) {
+  .cb-next span {display:none;}
+  .cb-reader footer:has(.cb-end) .cb-control {font-size:12px; padding-inline:3px;}
+}
+
+/* On a very short phone the diagram and its tools fit side by side.
+   Keep the diagram's entire scale in view. */
+@container book (max-width:630px) and (min-height:385px) and (max-height:505px) {
+  .cb-precise:not(:has(.cb-strip)) .cb-art {inset:0; width:calc(100% - 88px); height:100%; margin-inline:auto;}
+  .cb-precise .cb-relic {font-size:0; padding:1px; gap:0;}
+  .cb-precise .cb-relic,.cb-precise .cb-zoom {bottom:calc(50% - 15px);}
+  .cb-precise:has(.cb-strip) .cb-zoom {bottom:auto;}
 }

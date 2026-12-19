@@ -37,10 +37,24 @@ async function preview(path) {
 
 export async function fitPagesArtwork(out, limit = 2 ** 30) {
   const comics = join(out, 'assets', 'comic');
-  const frames = (await readdir(comics)).filter(name => name.endsWith('.webp')).sort();
+  const frames = (await readdir(comics)).filter(name => name.endsWith('.webp')).map(name => join(comics,name));
+  // Dialogue books also live on the account host. Leave their word audio
+  // alone and use previews only for the illustrated pages of each book.
+  const dialogue = join(out,'assets','dialogue');
+  const books = await readdir(dialogue,{withFileTypes:true}).catch(error => {
+    if(error.code === 'ENOENT') return [];
+    throw error;
+  });
+  for(const book of books) {
+    if(!book.isDirectory()) continue;
+    for(const name of await readdir(join(dialogue,book.name))) {
+      if(name.endsWith('.webp')) frames.push(join(dialogue,book.name,name));
+    }
+  }
+  frames.sort();
   let saved = 0;
   for (let i = 0; i < frames.length; i += 4) {
-    const batch = frames.slice(i, i + 4).map(name => preview(join(comics, name)));
+    const batch = frames.slice(i, i + 4).map(preview);
     for (const savings of await Promise.all(batch)) saved += savings;
   }
   const bytes = (await filesIn(out)).reduce((sum, file) => sum + file.bytes, 0);

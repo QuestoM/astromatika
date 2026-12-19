@@ -1,3 +1,6 @@
+import { cp, rm } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
+
 // Pages holds the original recordings. The source commit is available even
 // while a new recording is waiting for the Pages deployment to finish.
 const pages = 'https://questom.github.io/astromatika/';
@@ -8,16 +11,30 @@ export const academyGuide = name => /^body-tour-[a-z0-9-]+\.[a-f0-9]{16}\.mp3$/.
 const source = 'https://raw.githubusercontent.com/QuestoM/astromatika/';
 const localGuide = /"src"\s*:\s*"\.\/(assets\/(?:guides\/[a-z0-9-]+\.[a-f0-9]{16}|voices\/[a-zA-Z0-9_.-]+)\.mp3)"/g;
 
-export function routeCloudGuides(registry, revision, compatibilityFiles = new Set(), onPages = false) {
+// Reusing a staging directory must not publish recordings from an old build.
+export async function copyAcademyAssets(input, output, onPages) {
+  if (resolve(input) === resolve(output)) throw new Error('Use a separate staging directory.');
+  const guides = join(input, 'guides');
+  const voices = join(input, 'voices');
+  for (const folder of ['guides', 'voices']) {
+    await rm(join(output, folder), { recursive: true, force: true });
+  }
+  await cp(input, output, {
+    recursive: true,
+    filter: source => (onPages || source !== voices) &&
+      (dirname(source) !== guides || academyGuide(basename(source)) !== onPages),
+  });
+}
+
+export function routeCloudGuides(registry, revision, onPages = false) {
   const sha = /^[0-9a-f]{40}$/i.test(revision || '') ? revision : undefined;
   return registry.replace(localGuide, (entry, path) => {
-    const legacy = path.startsWith('assets/voices/');
-    const local = !legacy && academyGuide(path.slice('assets/guides/'.length));
+    const unhashed = path.startsWith('assets/voices/');
+    const local = !unhashed && academyGuide(path.slice('assets/guides/'.length));
     if (onPages && !local) return entry;
-    if (legacy && !compatibilityFiles.has(path)) return entry;
-    // New clips already include their content hash in the filename. Legacy
+    // New clips already include their content hash in the filename. Unhashed
     // clips keep their published name, so give each release a fresh cache key.
-    const location = local ? (onPages ? academy : './') + path : pages + path + (legacy && sha ? '?v=' + sha : '');
+    const location = local ? (onPages ? academy : './') + path : pages + path + (unhashed && sha ? '?v=' + sha : '');
     return '"src":' + JSON.stringify(location) +
       (sha ? ',"backupSrc":' + JSON.stringify(source + sha + '/' + path) : '');
   });

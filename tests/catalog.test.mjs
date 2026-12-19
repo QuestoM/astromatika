@@ -142,7 +142,7 @@ test('all school and English stations keep distinct flight IDs and use the accou
       assert.equal(t.area, area.id);
       if (game.track === 'market') {
         assert.equal(t.storage, 'astromatika.market.v1');
-        assert.equal(t.total,12);
+        assert.equal(t.total,24);
         continue;
       }
       if (game.track === 'english-vocabulary') {

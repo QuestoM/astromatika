@@ -34,6 +34,7 @@ export function launchStation(area, id, store) {
   const rec = store.scenes[id] || {};
   const base = '#' + area + '/' + id;
   const lastMode = id === store.last ? store.lastMode : null;
+  if (lastMode === 'target' && rec.target) return {href:base + '/target', label:'להמשך הקליעה'};
   if (lessonInProgress(rec.lesson)) return {href:base + (lastMode === 'mission' ? '/mission' : ''), label:'להמשך הסיור'};
   if (lastMode === 'free' && rec.free) return {href:base, label:'בחזרה לניסוי'};
   if (rec.run && !rec.run.scored) return {href:base + '/mission', label:'להמשך החקירה'};
@@ -210,7 +211,13 @@ export function scienceMapView(area, path, meta, byId, store, access) {
     const state = rec?.mastered ? 'החותם שלך' : rec?.clean?.length ? 'עוד תחזית עצמאית אחת לחותם' :
       stationProgress(rec, true, physicsLevelFor(nextId));
     preview = '<div class="voy-sample"><canvas data-preview-id="' + nextId + '" aria-hidden="true"></canvas></div>';
-    dispatch = navigator + '<strong>' + escape(scene.title) + '</strong>' +
+    const resumingGame = launch.href.endsWith('/target');
+    const alternative = resumingGame ? (rec.target.fromMission ? '/mission' : '') : '/target';
+    const alternateLabel = resumingGame ? (physics ? 'לניסוי' : 'לתצפית') : 'קליעה למטרה';
+    const sideQuest = '<a class="voy-target" href="#' + area + '/' + nextId + alternative + '" aria-label="' +
+      alternateLabel + ' · ' + escape(scene.title) + '"><span aria-hidden="true">' +
+      (resumingGame ? '↪' : '◎') + '</span>' + alternateLabel + '</a>';
+    dispatch = navigator + '<strong><span>' + escape(scene.title) + '</span>' + sideQuest + '</strong>' +
       '<p class="voy-hook">' + escape(prompt) + '</p><p class="voy-short-hook">' + escape(quickPrompt) + '</p>' +
       (state ? '<span class="voy-progress">' + escape(state) + '</span>' : '') +
       '<a class="voy-launch" data-journey-launch data-station-id="' + nextId + '" href="' + launch.href +

@@ -22,6 +22,50 @@ export async function checkBody(page, base, landscape, fits) {
   const pin = room.locator('[data-pin=belly]');
   await pin.waitFor();
   await checkFit('atlas');
+  await tap('[data-oxygen]');
+  const field = room.locator('.bo-field');
+  await field.waitFor();
+  await checkFit('oxygen delivery');
+  await tap('[data-course]');
+  assert.equal(await room.locator('[data-level]:disabled').count(),9);
+  await tap('[data-level="0"]');
+  await tap('.bo-lit');
+  await field.press('ArrowRight');
+  assert.equal(await room.locator('.bo-here').getAttribute('data-site'),'2');
+  await tap('[data-bo=undo]');
+  assert.equal(await room.locator('.bo-here').getAttribute('data-site'),'1');
+  const finishGuided = async () => {
+    await field.evaluate(board => {
+      for(let i=0;i<20&&board.querySelector('.bo-lit');i++)board.querySelector('.bo-lit').click();
+    });
+    await room.locator('[data-bo=continue]').waitFor();
+  };
+  const route = () => field.locator('.bo-site').evaluateAll(sites=>sites.map(site=>site.dataset.site+site.textContent));
+  const oxygen = () => page.evaluate(()=>window.AstroAccounts.load('astromatika.body.v1').oxygen);
+  const maps = [await route()];
+  await finishGuided();
+  const unlock = await oxygen();
+  assert.equal(unlock.cleared,1);
+  await checkFit('optional oxygen practice');
+  for(const size of [landscape,portrait]){
+    await page.setViewportSize(size);
+    await tap('[data-bo=practice]');
+    assert.equal(await room.locator('[data-type]').textContent(),'תרגול נוסף');
+    const layout=await route();
+    for(const previous of maps) assert.notDeepEqual(layout,previous);
+    maps.push(layout);
+    await finishGuided();
+    assert.deepEqual(await oxygen(),unlock);
+    assert.equal(await stars(),0);
+    await checkFit('practice complete');
+  }
+  await tap('[data-bo=continue]');
+  assert.match(await room.locator('.bo-tag b').textContent(),/משלוח 2 מתוך/);
+  await tap('header [data-back]');
+  await pin.waitFor();
+  // The resume label must not squeeze the atlas until pins hit the edges.
+  await checkFit('return from oxygen practice');
+  assert.ok(await room.locator('.ba-space').evaluate(el=>el.clientHeight>=140));
   const top = await pin.evaluate(el => parseFloat(el.style.top));
   await tap('[data-tool=in]');
   await page.waitForFunction(y => parseFloat(document.querySelector('[data-pin=belly]').style.top) < y - 1, top);
@@ -76,6 +120,14 @@ export async function checkBody(page, base, landscape, fits) {
   await page.setViewportSize(landscape);
   await checkFit('resumed step');
   await tap('[data-next]');
+  await step(3);
+  await tap('[data-film]');
+  await checkFit('film editor');
+  await tap('[data-shot="2"]');
+  await room.locator('.bf-miss').waitFor();
+  for(const n of [0,1,2])await tap('[data-shot="'+n+'"]');
+  assert.equal(await room.locator('[data-play-film]').textContent(),'לצפות ברצף');
+  await tap('[data-shot="0"]');
   await step(3);
   await tap('[data-next]');
   await step(4);

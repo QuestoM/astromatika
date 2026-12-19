@@ -1,3 +1,4 @@
+import { checkScienceTargets } from './science-targets-play.mjs';
 import { checkMarket } from './market-play.mjs';
 import { checkRover } from './rover-play.mjs';
 import { checkComics } from './comic-play.mjs';
@@ -258,6 +259,7 @@ try {
   await checkConceptHelp(browser, base);
   if (!process.env.ACADEMY_URL) {
     await checkMarket(browser,base);
+    await checkScienceTargets(browser,base);
     const pilot = await newSignedInPage(browser,base,{viewport:{width:390,height:844},hasTouch:true});
     try { await checkRover(pilot,base); } finally { await pilot.close(); }
     await checkComics(browser, base);

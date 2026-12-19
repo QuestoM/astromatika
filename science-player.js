@@ -774,7 +774,10 @@ export function mountScience(root, api, area, scenes) {
     const compact = bench && !large && root.clientWidth <= 560 && root.clientHeight <= 560 &&
       root.clientWidth <= 1.29 * root.clientHeight;
     const panel = v.closest('.sc-panel');
-    const group = panel.matches('.sc-prediction-panel, .sc-guidance');
+    // The final comparison has several live measurements and unit links.
+    // Reserve the full reading area above its action: during rotation, line
+    // wrapping can change before a measured group height is recalculated.
+    const group = !panel.closest('[data-phase=lesson-explain]') && panel.matches('.sc-prediction-panel, .sc-guidance');
     if (group) panel.style.removeProperty('--sc-evidence-height');
     const choices = panel.querySelector('.sc-actions [data-choice]');
     const shortLandscapeQuiz = bench && !large && choices && root.clientWidth <= 760 && root.clientHeight <= 380 &&
@@ -940,6 +943,8 @@ export function mountScience(root, api, area, scenes) {
       '" aria-label="חזרה למפת המסע">⌁ <span>למפה</span></a><h1>' +
       esc(name) +
       '</h1>' +
+      (scene && !mission && !overlay && !book && !neutralHelpOnly() ?
+        '<a class="sc-play-target" href="' + route(scene.id) + '/target">◎ קליעה למטרה</a>' : '') +
       (teaching() && !overlay ? '<span class="sc-phase sc-tour-part" aria-label="שלב ' + tourPart +
         ' מתוך ארבעה בסיור · ' + partNames[tourPart - 1] + '"><bdi dir="ltr">' + tourPart + '/4</bdi>' +
         '<span class="sc-step-name">' + partNames[tourPart - 1] + '</span></span>' + btn('lesson-skip', 'דילוג על ההדרכה') :

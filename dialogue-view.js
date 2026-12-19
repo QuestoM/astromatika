@@ -50,6 +50,7 @@ export function shelf(lang,bridge=false,leaf) {
     <nav class="dt-modes" aria-label="סוג השיחה">
       <a href="${address(lang)}" ${bridge?'':'aria-current="page"'}>רק ${labels[lang]} <b>${editions('only').length}</b></a>
       <a href="${address(lang,'mixed')}" ${bridge?'aria-current="page"':''}>עברית ו${labels[lang]} <b>${editions('mixed').length}</b></a>
+      <a href="${address(lang,'express')}" data-express aria-label="למשחק דואר הקומיקס">דואר<span> הקומיקס</span></a>
       ${count>1?`<a class="dt-pager" href="${shelfUrl(lang,mode,index%count+1)}" aria-label="למדף הבא"> <bdi dir="ltr">${index}/${count}</bdi>${icon('left')}</a>`:''}
     </nav>
     <div class="dt-shelf ${selected.length<3?'dt-pair':''}">${cards}</div>`;
@@ -119,7 +120,8 @@ export function reader(info) {
 
 export function exploreSheet(info) {
   const {book,page,lang} = info;
-  return `${languages(info)}
+  return `<div class="dx-tools">${languages(info)}
+    <a href="${address(lang,'express',book.id)+'/'+page}" data-express>דואר הקומיקס</a></div>
     <button data-guess>${icon('voice')}<span>של מי השורה?<small>משחק זיהוי קולות</small></span>${icon('left')}</button>
     <button data-phrase>${icon('chat')}<span>הביטוי בעמוד<small>${foreign(lang,book.pages[page-1].phrase[0])}</small></span>${icon('left')}</button>
     <button data-studio>${icon('mic')}<span>תורי לדבר<small>לשמוע משפט ולתרגל בקול</small></span>${icon('left')}</button>

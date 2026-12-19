@@ -1,4 +1,4 @@
-// The account stores panel numbers only. Text and audio remain in the story.
+// Bookmarks and delivery results contain IDs and counters only. No text or audio.
 import limits from './dialogue-limits.js';
 const editions = new Map(Object.entries(limits));
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -17,8 +17,19 @@ function validBook(book, length) {
     typeof mark.on === 'boolean' && time(mark.at));
 }
 
+function validRoutes(routes) {
+  return record(routes) && Object.entries(routes).every(([lang,route]) =>
+    (lang === 'en' || lang === 'it') && record(route) && Object.entries(route).every(([key,attempt]) => {
+      if (!/^[a-z]+-[1-8]$/.test(key) || !editions.has(lang+'-'+key.split('-')[0])) return false;
+      return record(attempt) && Object.keys(attempt).length === 6 && time(attempt.at) && time(attempt.round) &&
+        [0,1,2].includes(attempt.help) && [0,1,2,3].includes(attempt.miss) &&
+        typeof attempt.done === 'boolean' && [0,1,2].includes(attempt.best) && (!attempt.done || attempt.best > 0);
+    }));
+}
+
 export function validDialogueDocument(value) {
   return record(value) && (Object.keys(value).length === 0 ||
-    (Object.keys(value).length === 1 && record(value.books) &&
+    (Object.keys(value).every(k=>k==='books' || k==='routes') && record(value.books) &&
+      (!Object.hasOwn(value,'routes') || validRoutes(value.routes)) &&
       Object.entries(value.books).every(([id, book]) => editions.has(id) && validBook(book, editions.get(id)))));
 }

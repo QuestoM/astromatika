@@ -70,7 +70,7 @@ test('four reasoning worlds in both routes narrate each seeded shuffle and keep 
         const retry = flightQuestionText(q,false,[0,2]);
         assertReadInOrder(retry,[q.options[1],q.options[3]]);
         assert.ok(!retry.includes('אפשרות שלישית'));
-        assert.equal(text.includes('ולחצי על בדיקה'),!exam);
+        assert.equal(text.includes('לסיום, בחרי בבדיקה'),!exam);
         assert.ok(!text.includes(q.explanation) && !text.includes(q.hint));
         assert.doesNotMatch(text,/[★◆◇→×÷=]|undefined/);
         if (q.display?.includes('[')) assert.match(text,/בסוגריים (?:\d|סימן שאלה)/);

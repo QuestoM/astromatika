@@ -1,4 +1,8 @@
-// Original anatomical teaching model. Y up from the soles, +Z anterior.
+// Adapted organ and bone meshes from DBCLS BodyParts3D, CC BY 4.0.
+// See BODY_MODEL_SOURCES.md for the exact credit, scale and teaching limits.
+import atlas from './assets/body-model-atlas.js';
+
+// Original clothed exterior and schematic pathways. Y up from the soles, +Z anterior.
 // The shell, opaque clothing and internal systems share one coordinate space.
 // A ring surface is sampled once per layer, never during camera movement.
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -24,7 +28,27 @@ function smooth(points,steps) {
   return samples.concat([points.at(-1)]);
 }
 function sculpt() {
-  const verts=[], indices=[];
+  const verts=[], indices=[], groups=[];
+  // Sections share one GPU buffer. Their ranges also drive precise picking
+  // and allow one structure to be brought forward while the others fade.
+  function mark(id) {
+    if(groups.at(-1)?.id!==id) groups.push({id,start:indices.length});
+  }
+  function add(name,mirror=false) {
+    const [count,payload]=atlas[name];
+    const raw=atob(payload), first=verts.length/9;
+    const bytes=new Uint8Array(raw.length);
+    for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+    const src=new DataView(bytes.buffer);
+    const dir=mirror?-1:1;
+    for(let i=0;i<count*12;i+=12) {
+      const a=dir*src.getInt8(i+6),b=src.getInt8(i+7),c=src.getInt8(i+8);
+      const l=Math.sqrt(a*a+b*b+c*c);
+      verts.push(dir*src.getInt16(i,true)/160,src.getInt16(i+2,true)/160,src.getInt16(i+4,true)/160,
+        a/l,b/l,c/l,bytes[i+9]/255,bytes[i+10]/255,bytes[i+11]/255);
+    }
+    for(let i=count*12;i<bytes.length;i+=2) indices.push(first+src.getUint16(i,true));
+  }
   function surface(rings,n,color) {
     const first=verts.length/9, paint=rgb(color);
     for(let i=0;i<rings.length;i++) {
@@ -71,22 +95,26 @@ function sculpt() {
     });
     surface(rings,n,color);
   }
-  return {loft,oval,tube,surface,finish:()=>({data:new Float32Array(verts),index:new Uint16Array(indices)})};
+  return {loft,oval,tube,mark,add,finish(){
+    if(verts.length/9>65535) throw new RangeError('Split this atlas layer before packing 16-bit indices');
+    if(groups.at(-1)?.start===indices.length) groups.pop();
+    return {data:new Float32Array(verts),index:new Uint16Array(indices),groups};
+  }};
 }
 const skin=0xfcb07c, peach=0xe17658, hair=0x293051, hairTip=0x42527a, ink=0x15213e;
 const top=0x1eb3ab, trim=0x95fae6, sea=0x1a6688, navy=0x244579, gold=0xffb442;
-const bone=0xffefc8, joint=0xe4bd8c, enamel=0xfff9e4, vein=0x3d90f5, artery=0xe8414d;
-const coral=0xe97680, pink=0xff9f98, amber=0xf29952, lemon=0xffdf62;
+const bone=0xffefc8, enamel=0xfff9e4, vein=0x3d90f5, artery=0xe8414d;
+const amber=0xf29952, lemon=0xffdf62;
 
 // A full opaque pair of sports shorts is present on every layer, including
 // rotations, close-ups and the software renderer. No pelvic anatomy is built.
 function cover({loft,oval,tube}) {
-  loft(navy,[[73.4,.1,.1],[73.9,14,7.3],[76,18.96,10.1],[80,19.65,11.14],[89,19.1,11.75],[98,17,11],[99,16,10.8]],40,3,.7);
+  loft(navy,[[71.9,.1,.1],[72.3,18,9.7],[73,19.54,10.29],[80,19.65,11.14],[89,19.1,11.75],[98,17,11],[99,16,10.8]],40,3,.7);
   loft(sea,[[94,18.35,11.9],[98.6,17.6,11.6],[99,16,11.2]],32,2,.71);
   loft(gold,[[97,18,11.87],[98,17.9,11.84]],32,2,.71);
   for(const s of sides) {
     const x=s*10;
-    loft(navy,[[68.9,.1,.1,x],[69.3,9.26,9.45,x],[72,9.59,9.8,x],[75,9.7,10,x],[78,9.5,9.7,x],[82,8.2,8.4,x]],32,2,.72);
+    loft(navy,[[68.9,.1,.1,x],[69.3,9.26,9.45,x],[72,9.59,9.8,x],[74,9.3,9.6,x],[77,8.2,8.15,x]],32,2,.72);
     loft(top,[[69,9.62,9.8,x],[70.5,9.74,10,x],[72,9.8,10.03,x]],32,2,.72);
     loft(trim,[[71.1,9.81,10.11,x],[71.7,9.84,10.14,x]],32,1,.72);
     tube(sea,.46,[[s*9.9,93.6,10.24],[s*13.8,89.3,9.16],[s*17.2,87,7.2],[s*19.1,86,4.6]]);
@@ -179,51 +207,23 @@ function rod({tube,oval},a,b,r) {
   tube(bone,r,[[...a,r*1.38],[...mix(a,b,.22),r],[...mix(a,b,.74),r],[...b,r*1.32]],10,2);
   for(const p of [a,b]) oval(bone,...p,r*1.38,r*1.36,r*1.38,10);
 }
-function ribs({tube,oval}) {
-  // Twelve pairs. Pairs 8–10 curve into the costal margin. The final
-  // two pairs end free at the side of the torso.
-  for(let i=0;i<12;i++) for(const s of sides) {
-    const side=s*[8.5,11.5,14.5,16.6,17.7,18.3,18.6,18.4,17.9,16.5,14.1,11.8][i];
-    const y=140-i*2.48,front=Math.min(9.4,5+i);
-    const arc=[[s*1.4,y,-7],[side*.54,y+.2,-7.9],[side*.9,y-1,-4.25],[side,y-3,.25]];
-    if(i<10) arc.push([side*.87,y-4.2,front*.66],[side*.52,y-3.5+Math.max(0,i-6)*.6,front*.95],
-      [s*(1.15+Math.max(0,i-6)*1.7),y-1.75+Math.max(0,i-6)*.91,front+.3,.54]);
-    tube(bone,.77,arc,9,4);
-    if(i>=10) oval(bone,...arc.at(-1),.83,.83,.83,10);
-  }
-  tube(bone,1.52,[[0,139,6,1.9],[0,134,9,1.5],[0,126,9.8,1.45],[0,119,9.35,.35]]);
-}
 function skeleton(m) {
-  const {loft,oval,tube}=m;
-  loft(bone,[[151,.2,.2,0,2],[152.5,6,7,0,2],[156,9.1,9,0,2],[161,11.2,11.5],[169,11.4,11.65],[175,8,8.7],[177.5,4.1,4.2],[178,.1,.1]],32,3);
-  oval(joint,0,154,8,7.4,2.2,3.43);
-  oval(bone,0,151.27,8.6,6.08,1.39,3.2,22);
-  tube(bone,1.05,[[-8.9,158,4],[-7,152,7],[-3.5,150.2,9.7],[0,150,10],[3.5,150.2,9.7],[7,152,7],[8.9,158,4]],12);
-  loft(ink,[[155.7,.35,.5,0,10.8],[157,1.5,1,0,11.1],[160,.09,.1,0,11.4]],16);
+  const {add,mark,oval}=m;
+  mark('skull');
+  add('skull');
+  mark('bones');
+  add('ribcage');
+  add('spine');
   for(const s of sides) {
-    oval(ink,s*4.7,161.6,10.1,3.44,3.55,1.59,24);
-    tube(bone,.95,[[s*2,164,11.34],[s*5,165,10.95],[s*7.8,164,9.12],[s*9,161,7.2]]);
-    oval(bone,s*7.4,157.66,8.1,2.74,1.84,1.35);
-    for(let row=0;row<2;row++) for(let i=0;i<7;i++) {
-      const t=(i+.5)*Math.PI/14;
-      const x=s*6.65*Math.sin(t),y=154.25-row*1.65,z=6+5.96*Math.cos(t);
-      loft(enamel,[[y-.89,.2,.25,x,z],[y-.66,.69,.79,x,z],[y+.51,.73,.83,x,z],[y+.94,.2,.2,x,z]],10,2,.72);
-    }
-    tube(bone,1.15,[[0,139.7,5.9],[s*7,139.9,6.3],[s*14.7,140,3.45],[s*20.5,139,.2]],12);
-    loft(bone,[[123,.12,.1,s*9,-8.7],[132,5,1.56,s*12,-8],[137,7.3,2.32,s*13,-6.7],[139,.1,.1,s*12,-7]],16);
-    oval(bone,s*20.8,135,0,3.7,3.9,3.7);
-    rod(m,[s*21.7,134,0],[s*28.8,112,-.65],1.87);
-    oval(joint,s*28.9,111.3,-.55,2.9,2.3,2.6);
-    for(const n of [-1,1]) rod(m,[s*(29+n*1.05),110.7,-.54],[s*(35+n*1.14),89,.54],.88);
+    add('cartilage',s===1);
+    mark('muscle');
+    add('arm',s===1);
+    mark('hand');
     for(let i=-1;i<2;i++) oval(bone,s*(35+i*1.65),88,.62,1.31,1.35,1.29,10);
     fingers(s,p=>{for(let i=0;i<3;i++) rod(m,p[i],p[i+1],.54-i*.068);});
-    rod(m,[s*9.84,78,0],[s*11.6,43,0],2.42);
-    for(const off of [-1,1]) oval(bone,s*11.65+off*1.6,42.4,0,2.7,2.6,3.6);
-    oval(0xb4e1de,s*11.65,40,.1,4,.85,3.55);
-    rod(m,[s*10.9,37.8,0],[s*11.4,7,-.78],1.85);
-    rod(m,[s*14.35,37,-1],[s*14.25,6,-1.15],.92);
-    oval(bone,s*11.7,38,0,4.32,2.2,3.46);
-    oval(bone,s*11.7,41,4.1,2.6,3,1.39);
+    mark('knee');
+    add('leg',s===1);
+    mark('bones');
     oval(bone,s*12,4,-1.4,3.61,3.44,4.8);
     for(let j=0;j<5;j++) {
       const x=s*(8.2+j*2.04);
@@ -231,131 +231,44 @@ function skeleton(m) {
       rod(m,[x,2.2,9.1-j*.44],[x,1.55,13.5-j*.78],.79-j*.06);
     }
   }
-  for(let i=0;i<24;i++) {
-    const y=151-i*2.22,z=-6+2.35*Math.cos(i*.31);
-    const r=2.4+i*.055;
-    oval(bone,0,y,z,r,1.36,r*.81,12);
-    oval(joint,0,y-1.1,z,r*.88,.44,r*.74,10);
-    oval(bone,0,y,z-1.84,1.55,1.07,2.08,10);
-  }
-  ribs(m);
 }
 
-function cerebrum(m) {
-  const {oval,tube,surface}=m;
+// Thin branches intentionally come forward in this cutaway so their
+// subdivision is visible through both lungs, even without GPU acceleration.
+function airways(m) {
+  const {tube,oval,add}=m;
+  add('trachea');
+  for(let j=0;j<9;j++) oval(0x53929d,0,143-j*1.1,.08-j*.143,1.8,.26,1.3,12);
   for(const s of sides) {
-    // Two hemispheres separated by a sagittal cleft. Continuous dimples
-    // create illustrative gyri; individual folds are not a cortical map.
-    const n=94;
-    surface(around(61,i=>{
-      const t=(i/60-.5)*3.136;
-      return around(n,j=>{
-        const a=TAU*j/n;
-        const u=Math.cos(t)*Math.cos(a),v=Math.sin(t),w=Math.cos(t)*Math.sin(a);
-        const dx=Math.sign(u)*Math.abs(u)**(s*u<0 ? .52 : .87);
-        const x=5.91*dx, y=8.45*v, z=11.46*w;
-        const g=Math.sin(x*.9+.92*Math.sin(.89*y+s)+.88*Math.sin(.96*z));
-        const f=Math.cos(.69*y+.84*Math.sin(.78*x+.43*z)+.43*Math.cos(.62*z));
-        const b=Math.sin(.71*z+.82*Math.cos(.86*y+.31*x));
-        const groove=Math.exp(-4*g*g)*(1-u*u)+Math.exp(-4*f*f)*(1-v*v)+Math.exp(-4*b*b)*(1-w*w);
-        const cut=.078*groove;
-        return [s*6.03+x*(1-cut),168.76+y*(1-cut)-.75*Math.max(0,-w),-.33+z*(1-cut),1.01-.18*groove];
-      });
-    }),n,pink);
-    oval(coral,s*3.63,160.8,-6.8,4.95,3,4,16);
-    for(let j=0;j<5;j++) oval(0xf08867,s*3.63,159+j*.91,-6.8,4.95-((j-2)**2)*.25,.68,4.18,18);
-  }
-  tube(amber,1.65,[[0,166,-3],[0,160,-5],[0,154,-4],[0,149,-4]]);
-}
-function cardiac(m) {
-  const {loft,oval,tube}=m;
-  // The apex inclines to the subject’s left (the viewer’s right).
-  loft(0xd33951,[[115.4,.12,.1,5.55,7.6],[116.7,2.55,2.55,4.65,7.2],[120.5,5.7,4.56,2.75,6.2],
-    [124.6,6.23,4.5,1.8,5.85],[127.7,4.5,3.12,1.65,5.15],[129,.1,.1,1.9,4.85]],24,3);
-  oval(0xf15c66,-1.56,125.45,7.16,3.17,3.26,3.14,18);
-  oval(0xef6b60,5.7,125.6,6.3,2.83,3.38,3.26,18);
-  tube(artery,1.76,[[.94,126.9,6.7],[.54,132,5.46],[2.75,134.2,3.56],[5,132.6,1.38],[4.5,126.8,-.66]],14,4);
-  tube(vein,1.42,[[.43,123,7],[.62,125.34,9.4],[2.4,129.6,8.1],[5.9,130.1,4.6],[7.85,130,2.2,.4]],14,4);
-  tube(vein,1.34,[[-2.8,125,6.74],[-3.64,129,5.32],[-3.1,133.7,3.36]]);
-  for(let j=0;j<3;j++) {
-    const x=1.24+j*1.4;
-    tube(artery,.57,[[x,133.45,4.8-j*.72],[x,135.4,5.12-j*.72],[x+(j-1)*.6,136.5,4.8-j*.72]],10);
-  }
-  tube(0xffa56d,.34,[[-3.4,123.7,9.63],[.7,122.5,10.65],[4.3,122,10.63],[5.6,119.2,10.53],[5.82,117.42,10,.13]]);
-  tube(0xffa56d,.28,[[3.2,122.1,10.83],[2.2,120.52,10.95],[2.67,118.37,10,.14]]);
-}
-function organs(m) {
-  const {loft,oval,tube,surface}=m;
-  cerebrum(m);
-  tube(amber,1.01,[[0,155,4,.1],[0,154,3],[0,144,-1.1],[.3,126,-1],[4.8,116,-.6],[7,115,1]]);
-  tube(0x95ced5,1.96,[[0,148,3],[0,139,2],[0,133,2]]);
-  oval(0xa6dce3,0,147,3.11,2.58,2.3,2.23);
-  for(let j=0;j<9;j++) oval(0x5c939e,0,144-j*1.26,2.5-j*.057,2.08,.29,2.11,14);
-  for(const s of sides) {
-    // The subject's right lung has a third lobe. The left leaves a notch
-    // for the heart. Draw the larger airways through the anterior wall.
-    const rows=smooth([[113.3,.1,.1,13],[114,5,5,12.36],[116,7.35,6.94,11.18],[122,8.1,7.55,10.66],
-      [130,7.39,7.21,10],[135,5.78,5.5,9.3],[138,3.13,3.53,8.6],[138.84,.1,.1,8.17]],6);
-    surface(rows.map(([y,rx,rz,x])=>around(34,i=>{
-      const a=TAU*i/34,u=Math.cos(a),v=Math.sin(a);
-      const oblique=y-120.8+v*2.7;
-      const horizontal=y-125.42-s*u*1.03;
-      const dip=Math.exp(-1.4*oblique*oblique)+(s<0?Math.exp(-1.5*horizontal*horizontal):0);
-      const notch=s>0?Math.max(0,-u)*Math.exp(-.028*(y-122)**2)*2.47:0;
-      return [s*x+(rx-dip*.54)*u+notch,y,(rz-dip*.54)*v-.61,1-.21*dip];
-    })),34,0xf58880);
-    tube(0xafdfda,1.45,[[0,133,2],[s*3,131,4.2],[s*7,129,6.17,1],[s*11.5,125,6.87,.55],[s*14,119,6.36,.12]]);
+    tube(0xa6e2de,1.18,[[0,134.7,-1],[s*1.4,132.9,2.7],[s*3.8,131,7.45],[s*6,130,8.8,1],[s*9,128,8.7,.7],[s*12.2,123,9.8,.48],[s*13.05,120.5,8.7,.14]]);
     for(const path of [
-      [[7,129,6.17],[9,131,6.38],[10,134,5.48]],
-      [[11,125.9,6.76],[13,126,6.32],[15,124,5]],
-      [[12,123,6.78],[10,121,7],[9.5,119,6.63]],
-      [[13,121,6.7],[15,121,5.93],[16,119,5.34]],
-    ]) tube(0x9edbdc,.45,path.map(([x,y,z],j)=>[s*x,y,z,.53-j*.19]));
-    oval(0xad4859,s*8.54,107.35,-6.3,3.8,5.73,3.54);
+      [[6,130,8.8],[8.5,132,7.25],[10,135,4.75]],
+      [[8,129,8.1],[10.7,130,8.14],[13.23,128.2,7.8]],
+      [[11.5,124,9.55],[10.15,123.25,10.1],[9.25,122.2,10.1]],
+      [[11,125,9.08],[13.4,125.4,9.3],[14.1,123.5,8.4]],
+    ]) tube(0x9edbdc,.45,path.map(([x,y,z],j)=>[s*x,y,z,.49-j*.18]));
   }
-  cardiac(m);
-  loft(0xad4e42,[[106,.15,.12,-9,1],[107,6.96,4.54,-8,1],[111,10.23,7.45,-6.65,1.5],
-    [115,8.13,5.41,-7.48,1.5],[116.7,.1,.1,-7.9,1]],24,3);
-  oval(0x7bd484,-6.8,107.6,7.08,1.41,2,.93);
-  tube(0xfb9775,3.5,[[6.3,115,0,1.21],[9.5,113.4,3.7,3.58],[9,110.65,4.9,4.52],[6.3,108.25,5.37,3.58],[2.66,106.75,5.1,2.08],[-.5,104.62,4.91,1.26]],24,5);
-  const intestine=[[-.5,104.62,4.91],[3.3,103.96,6.17],[7.7,104.36,7.25],[7.1,101.94,7.92],[4.4,102.45,7.83],
-    [2.4,103.76,8.34],[.55,103.03,8.33],[-1.44,104,8.14],[-3.84,103.34,8.74],[-6.6,104.3,8.01],
-    [-8.8,102.6,7.36],[-7.53,100.57,8.46],[-5.33,101.36,8.69],[-3.46,100.53,8.64],
-    [-.63,101.15,8.76],[2.17,100.4,8.67],[4.86,100.28,8.71],[6.54,99.42,8],[1,98,7],[-11,98.5,5]];
-  tube(0xffb96a,1.03,intestine,12,4);
-  const colon=smooth([[-11,98,5],[-12.5,103.7,4.2],[-10.7,106.1,5.44],[-6,106.7,6.4],[0,105.91,7.62],
-    [5,106.3,8.82],[10,106.49,6.5],[12.7,103,5],[10,98,4.7]],4);
-  tube(0xd96e52,1.34,colon,10,1);
-  colon.forEach(p=>oval(0xed8c63,...p,1.56,1.55,1.59,10));
-  muscles(m);
 }
 
-// Selected superficial muscle groups. The paler tendons cross joints and
-// the fibre bundles run lengthwise, from one attachment towards the next.
-function muscles({tube,oval}) {
-  const tendon=0xffd1a8, red=0xc53e4e;
+function organs(m) {
+  const {add,mark,tube}=m;
+  mark('brain');
+  add('brain');
+  mark('lungs');
+  add('lungs');
+  airways(m);
+  mark('heart');
+  add('heart');
+  mark('belly');
+  add('belly');
+  mark('muscle');
   for(const s of sides) {
-    const bundle=(color,path,n=14)=>tube(color,1,path.map(([x,...rest])=>[s*x,...rest]),n,4);
-    oval(0xe06754,s*20,134,0,5.73,5.82,5.16);
-    bundle(tendon,[[21,136,1,1.26],[24,128,1,1.48],[28.65,113,1,1.55],[30.32,107,1,.73]]);
-    bundle(red,[[22,133,-1.87,.54],[24.7,125,-1.66,3],[27.35,117,-1.38,2.41],[29,112,-1.21,.56]]);
-    bundle(0xf07564,[[22,133,1.8,.48],[24,128,1.73,2.38],[26,121,1.75,3.3],[27.6,116,1.74,2.37],[28.67,112,1.5,.64]]);
-    for(const n of [-1,0,1]) {
-      bundle(0xffa587,[[22,132,2.45,.13],[24+n,128,4.06,.22],[26+1.5*n,121,4.98-.29*Math.abs(n),.25],
-        [27.6+n,116,4.09,.16],[28.76,112.34,2,.08]],7);
-    }
-    bundle(tendon,[[29,112,0,1.7],[32.45,100,.3,2],[35,88,.7,1.27]]);
-    for(const d of [-1,1]) {
-      bundle(d===1?red:coral,[[28.81,111,.45,.93],[31.4+d*1.43,104,.1,2.41],[33+d,98,.45,1.82],[34.64+d,91,.81,.46]]);
-      bundle(d===1?red:coral,[[9.8+d*2.66,74,1,3],[10.6+2.45*d,63,1.11,4.19],[11.13+2*d,50,.87,3.04],[11.66+1.41*d,44,.6,.77]]);
-    }
-    bundle(red,[[9.71,76,-3.54,4.2],[10.08,59,-3.09,4.35],[11.65,44,-2.2,1.7]]);
-    bundle(tendon,[[10.5,49,1.74,1.94],[11.62,41,1.86,2.37],[12.12,35,1,1.73]]);
-    bundle(0xe15a51,[[10.2,74,3.23,1.5],[10.21,61,4.42,3.81],[11,52,3.72,3.27],[11.5,44,2,1.22]]);
-    oval(tendon,s*11.7,41.3,3.47,2.49,3,1.82);
-    bundle(tendon,[[11.69,40,-.56,2.6],[12.21,25,-1.11,2.95],[12.05,8,-2.1,1.23]]);
-    bundle(red,[[11.61,41,-2,.9],[12.21,32,-2.71,3.5],[12.15,25,-3.61,3.98],[12,13,-2.38,.91]]);
-    bundle(0xed7364,[[13,36,1.43,1.42],[14.11,29,1.63,2.61],[13.5,21,1.19,2],[12,8,1,.8]]);
+    add('armMuscles',s===1);
+    add('legMuscles',s===1);
+    tube(0xffbc9e,.9,[[s*29,112,0,1.75],[s*32.4,101,.5,1.7],[s*35.2,87.6,.6,1]]);
+    for(const n of [-1,1])
+      tube(n===1?0xde5149:0xf88a77,1.5,[[s*29,112,-.86,.53],[s*(31.3+n*1.51),104,-.03,2.1],[s*(33.4+n),98,.1,1.53],[s*34.92,90,.6,.2]]);
+    tube(0xffba97,1.4,[[s*10.95,49,2.8,1.4],[s*11.55,41,3.26,1.84],[s*11.65,36,2.45,.95]]);
   }
 }
 
@@ -364,11 +277,17 @@ function muscles({tube,oval}) {
 function peripheral(m,neural) {
   const {tube,oval}=m;
   if(neural) {
-    cerebrum(m);
+    m.mark('brain');
+    m.add('brain');
+    m.mark('nerves');
     tube(lemon,1.48,[[0,159,-4.5],[0,148,-5.33],[0,133,-7],[0,117,-7.66],[0,104,-5.3,.87],[0,99,-4.1,.53]]);
     for(let i=0;i<15;i++) oval(amber,0,145-2.88*i,-5.92,1.96,.74,1.93,12);
   } else {
-    cardiac(m);
+    m.mark('heart');
+    m.add('heart');
+    m.mark('lungs');
+    m.add('pulmonary');
+    m.mark('vessels');
     tube(artery,1.37,[[4.5,127,-.5],[2.2,121,-3.44],[2,109,-4.1],[1.86,105,-4]]);
     tube(vein,1.43,[[-2.54,124,6.22],[-2.7,119,2.45],[-2.4,110,-.53],[-2,105,-1.19]]);
   }
@@ -383,10 +302,13 @@ function peripheral(m,neural) {
         tube(color,.29,[[s*x*.55,y-1,-7.2],[s*x*.66,y-3,-7.5],[s*x*.72,y-5.46,-6.58,.09]],6);
         tube(color,.24,[[s*x*.85,y-5.84,4.8],[s*x*.86,y-8.26,5.03],[s*x*.79,y-9.7,6.22,.1]],6);
       }
+      m.mark('eye');
       tube(lemon,.76,[[0,162,-2.4],[s*2.9,162.45,4.2],[s*4.7,161.7,10.23]]);
       oval(enamel,s*4.7,161.5,10.43,2.13);
       oval(sea,s*4.7,161.5,12.21,1.15,1.18,.67);
+      m.mark('ear');
       tube(amber,.46,[[0,162,-1.4],[s*8.5,160,-1.6],[s*12.7,159.8,.71]]);
+      m.mark('nerves');
       for(let i=0;i<3;i++)
         tube(lemon,.42,[[s*2,159,-1],[s*8.5,157.84,3.4],[s*(6.7-i),154.64+i,9,.16]]);
     }
@@ -423,7 +345,9 @@ function peripheral(m,neural) {
         route(.41,[armX+1.45*d,armY,d],[armX+2.8*d,armY-2,d],[armX+1.47+2.75*d,armY-5,1.88*d,.16]);
       }
       for(let j=0;j<5;j++) route(.29,[12+d,5,3],[8.6+1.7*j+.4*d,4,8],[8.5+1.7*j+.4*d,2,13-.62*j,.13]);
+      m.mark('hand');
       fingers(s,p=>tube(c,.3,[[s*35.7,84,.88],...p.slice(1).map(([x,y,z])=>[x+.27*d,y,z])],7,2));
+      m.mark(neural?'nerves':'vessels');
     }
   }
 }

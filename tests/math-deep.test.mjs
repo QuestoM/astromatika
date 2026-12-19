@@ -135,3 +135,22 @@ test('the journal, stars and synced receipts credit each stage once across devic
   assert.equal(math.goal,false);
   assert.throws(()=>ctx.getQuestion(0,6,0,10,false),/Invalid puzzle location/);
 });
+
+test('extra practice changes the visible puzzles in all 48 routes even with a repeated random seed', async () => {
+  runInNewContext(await file('math-field.js'),ctx);
+  for (const field of [true, false]) for (let world = 0; world < 4; world++) for (let level = 0; level < 6; level++) {
+    let seed = 2147483646;
+    for (let n = 0; n < 8; n++) {
+      const next = ctx.replaySeed(world, level, field, seed, seed);
+      assert.ok(Number.isInteger(next) && next >= 0 && next < 2147483647);
+      for (let i = 0; i < 5; i++) {
+        const visible = s => {
+          const q = ctx.getQuestion(world, level, i, s, field);
+          return [q.prompt, q.display, q.diagram, q.pairs];
+        };
+        assert.notDeepEqual(visible(next), visible(seed), [field, world, level, i, n].join('/'));
+      }
+      seed = next;
+    }
+  }
+});

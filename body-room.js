@@ -1,3 +1,7 @@
+import { launchOxygen } from './body-delivery.js';
+import { courier } from './body-oxygen-art.js';
+import { circuitCount } from './body-oxygen.js';
+import { editFilm } from './body-films.js';
 import { mountModel } from './body-model.js';
 import { motion } from './body-motion.js';
 import { senses } from './body-senses.js';
@@ -9,7 +13,7 @@ import { summary, stateFor, resumeHref, advance } from './body-progress.js';
 import { icon } from './icons.js';
 
 const scenes = {...motion,...senses,...care,...daily};
-const groups = [['skin','teeth','nose','belly'],['brain','heart','muscle','knee'],['ear','eye','lungs','hand']];
+const groups = [['skin','heart','lungs','belly'],['brain','hand','muscle','knee'],['ear','eye','teeth','nose']];
 const layers = [
   ['body','מבחוץ','#ffbd88','M5 20v-5a7 5 0 0 1 14 0v5M12 9a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7'],
   ['organs','איברים','#ff9686','M12 20C-8 8 7-1 12 7 17-1 32 8 12 20Z'],
@@ -45,14 +49,14 @@ export function mountBody(panel,api) {
   const controller = new AbortController(), {signal}=controller;
   const $ = selector => panel.querySelector(selector);
   const stored = id => stateFor(id,api.load());
-  let page=0, group=0, layer='body', focus=null, tour, step=0, result='', earned=false;
-  let pair=0;
+  let page=0, group=0, layer='organs', focus=null, tour, step=0, result='', earned=false;
+  let pair=0, delivery;
   let mode, model, time=0, frame=0, busy=false, inspecting=false;
   panel.classList.add('ba');
   panel.innerHTML=`<section class="ba-shell">
     <header><button data-back>${icon('right')}<span>לגוף</span></button>
       <button data-explain>להסבר</button>
-      <h1>גוף האדם</h1><button data-enlarge></button><button data-directory>${svg('M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z')}כל הסיורים</button>
+      <h1>גוף האדם</h1><button data-course hidden>המשלוחים</button><button data-enlarge></button><button data-directory>${svg('M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z')}כל הסיורים</button>
       <a href="#log/stars" class="ba-count" aria-label="תגליות בגוף האדם ביומן הכוכבים"></a>
     </header>
     <div class="ba-main">
@@ -60,7 +64,7 @@ export function mountBody(panel,api) {
         <div class="ba-atlas">
           <div class="ba-layers" role="group" aria-label="שכבות הגוף">${layers.map(([key,label,c,path])=>`<button data-layer="${key}" style="--layer:${c}">${svg(path)}${label}</button>`).join('')}</div>
           <div class="ba-space" role="group" aria-label="דגם לימודי תלת־ממדי. גררי לסיבוב או לחצי על כפתורי הסיבוב."></div>
-          <div class="ba-tools" role="group" aria-label="מבט על הגוף">${controls.map(([key,title,path])=>`<button data-tool="${key}" aria-label="${title}" title="${title}">${svg(path)}</button>`).join('')}</div>
+          <div class="ba-tools" role="group" aria-label="מבט על הגוף">${controls.map(([key,title,path])=>`<button data-tool="${key}" aria-label="${title}" title="${title}">${svg(path)}</button>`).join('')}<button data-model-info aria-label="על הדגם" title="על הדגם">i</button></div>
         </div>
         <div class="ba-lab" hidden><div class="ba-sim"></div>
           <div class="ba-deck"><button data-play></button>
@@ -73,6 +77,14 @@ export function mountBody(panel,api) {
       <aside class="ba-book"></aside>
     </div>
     <section class="ba-list" hidden></section>
+    <section class="ba-oxygen" hidden></section>
+    <section class="ba-film" hidden></section>
+    <dialog class="ba-credit" aria-labelledby="body-model-help"><h2 id="body-model-help">איך חוקרים את הדגם?</h2>
+      <p>גררי את הדגם לסיבוב. אפשר לגעת ישירות באיבר או לבחור בשם שלו. כפתורי השכבות מגלים מה מסתתר בפנים.</p>
+      <p>חלק מהמבנים הותאמו וסומנו בצבע לצורכי המחשה.</p>
+      <small dir="ltr" lang="en">BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International</small>
+      <form method="dialog"><button class="ba-next">חזרה לדגם</button></form>
+    </dialog>
   </section>`;
   const shell=$('.ba-shell'), book=$('.ba-book'), range=$('input'), main=$('.ba-main'), directory=$('.ba-list');
   function speak(id,text=bodyLines[id]) {
@@ -97,16 +109,24 @@ export function mountBody(panel,api) {
     b.innerHTML=on?'להקטין':svg('M4 10V4h6M20 10V4h-6M20 14v6h-6M4 14v6h6');
   }
   function show(modeName) {
+    model?.closeCaption?.();
     enlarge(false);
-    $('[data-enlarge]').hidden=modeName==='list';
+    const game=modeName==='oxygen', film=modeName==='film';
+    if(!game && delivery){delivery.dispose();delivery=null;}
+    $('header h1').textContent=game?'שליחות החמצן':'גוף האדם';
+    $('[data-course]').hidden=!game;
+    $('.ba-oxygen').hidden=!game;
+    $('.ba-film').hidden=!film;
+    if(!film)$('.ba-film').replaceChildren();
+    $('[data-enlarge]').hidden=modeName==='list'||game||film;
     stop();
     mode=modeName;
     const list=mode==='list', start=mode==='start';
     shell.dataset.mode=mode;
     directory.hidden=!list;
-    main.hidden=list;
-    $('[data-directory]').hidden=list;
-    $('[data-back] span').textContent=list?'חזרה':start?'למפה':'לגוף';
+    main.hidden=list||game||film;
+    $('[data-directory]').hidden=list||game||film;
+    $('[data-back] span').textContent=list||film?'חזרה':start?'למפה':'לגוף';
     $('[data-back]').setAttribute('aria-label',$('[data-back] span').textContent);progress();
   }
   function camera(){
@@ -114,7 +134,7 @@ export function mountBody(panel,api) {
     $('.ba-lab').hidden=true;
     model ??= mountModel($('.ba-space'),{select(id){
       if (tour || id===focus) {model.reset(); return;}
-      focus=id;layer=layerFor(id);pair=0;
+      focus=id;layer=layerFor(id);group=groups.findIndex(g=>g.includes(id));pair=0;
       overview();
     }});
     for (const b of panel.querySelectorAll('[data-layer]')) b.setAttribute('aria-pressed',String(layer===b.dataset.layer));
@@ -138,6 +158,27 @@ export function mountBody(panel,api) {
     speak(id);
     if(dir)book.querySelector('[data-pair="'+dir+'"]').focus({preventScroll:true});
   }
+  function oxygenCard(){
+    const record=api.load()?.oxygen;
+    const resume=record && record.cleared<circuitCount;
+    const lead=!record?'לשחק':resume?'להמשיך':'שוב';
+    const detail=resume?'משלוח '+(record.cleared+1)+' מתוך '+circuitCount:'ציירי דרך לכדורית דם';
+    return `<button class="ba-special" data-oxygen>${courier}<span><strong>שליחות החמצן</strong><small>${detail}</small></span><b>${lead} ←</b></button>`;
+  }
+  function startOxygen(){
+    history.replaceState(history.state,'','#body/oxygen');
+    tour=null;
+    show('oxygen');
+    delivery=launchOxygen($('.ba-oxygen'),{api,speak,chartButton:$('[data-course]'),goTour:id=>enter(find(id))});
+  }
+  function film(){
+    show('film');
+    editFilm($('.ba-film'),tour,scenes[tour.id],speak,playFilm);
+  }
+  function playFilm(){
+    inspecting=false;time=0;lesson();
+    play(true);
+  }
   function overview() {
     tour=null;inspecting=false;
     show(focus?'organ':'start');
@@ -149,9 +190,10 @@ export function mountBody(panel,api) {
       const options=groups[group].flatMap(id=>tours.filter(t=>t.anchor===id));
       const t=recent&&group===groups.findIndex(g=>g.includes(recent.anchor))?recent:options.find(o=>!stored(o.id).solved)||options[0];
       book.innerHTML=`<div class="ba-kicker">מעבדת הגוף של ניצה</div><h2><span>מה קורה בפנים?</span></h2>
-        <p>סובבי את הדגם ובחרי איבר. לחיצה על שכבה תגלה מה יש מתחת לעור.</p>
+        ${oxygenCard()}
+        <p>סובבי את הדגם וגעי באיבר.<span> החליפי שכבה כדי להציץ פנימה.</span></p>
         <div class="ba-flip">${nav('group',-1,'לאיברים הקודמים')}<b>איברים בגוף · ${fraction(group+1,groups.length)}</b>${nav('group',1,'לעוד איברים')}</div>
-        ${ticket(t,t===recent?'להמשך הסיור שלך':'לסיור ב'+names[t.anchor])}`;
+        ${ticket(t,t===recent?'להמשך הסיור שלך':'לסיור · '+names[t.anchor])}`;
       speak('body-start');
     }
     titleFocus();
@@ -210,16 +252,20 @@ export function mountBody(panel,api) {
     frame=0;
     playButton();
   }
-  function play(){
+  function play(filmReplay=false){
     shell.removeAttribute('data-try');
     if(frame) return stop();
     if(time===1)paint(0);
+    const stills=filmReplay&&matchMedia('(prefers-reduced-motion: reduce)').matches;
     const start=performance.now()-time*5200;
     let last=0;
     const tick=now=>{
       if(signal.aborted)return;
       const t=Math.max(0,Math.min(1,(now-start)/5200));
-      if(now-last>32||t===1) {paint(t);last=now;}
+      if(stills){
+        const shot=Math.floor(t*2)/2;
+        if(shot!==time)paint(shot);
+      } else if(now-last>32||t===1) {paint(t);last=now;}
       if(t>=1)return stop();
       frame=requestAnimationFrame(tick);
     };
@@ -251,7 +297,7 @@ export function mountBody(panel,api) {
         <p class="ba-why">${q.why}</p>
         <strong class="ba-win">${earned?'נוסף כוכב ליומן שלך':'הכוכב הזה כבר ביומן שלך'}</strong>
         ${ticket(next,'עוד סיור · '+names[next.anchor])}
-        <div class="ba-actions"><button data-again>שוב מההתחלה</button><button class="ba-next" data-back>לגוף</button></div>`;
+        <div class="ba-actions"><button data-again>שוב מההתחלה</button><button data-film>סדרי את הסרט</button><button class="ba-next" data-back>לגוף</button></div>`;
     } else if(check) {
       book.innerHTML=`${crumb}${steps}<h2>${q.ask}</h2>
         <div class="ba-options">${q.choices.map((c,i)=>`<button data-choice="${i}" ${result && i===wrong?'disabled':''}><b>${i+1}</b>${c}</button>`).join('')}</div>
@@ -262,7 +308,7 @@ export function mountBody(panel,api) {
         <h2>${step===0?t.question:t.steps[step].title}</h2>
         <p>${t.steps[step].text}</p>
         ${step===0?`<div class="ba-task">${svg('M3 6h18M3 17h18M8 3v6M16 14v6')}${t.action}</div>`:''}
-        <div class="ba-actions">${step?prev:''}<button class="ba-next" data-next>${['מה קורה בפנים?','מה עוד קורה?','לחידה'][step]}${icon('left')}</button></div>`;
+        <div class="ba-actions">${step?prev:''}${step===2?'<button data-film>סדרי את הסרט</button>':''}<button class="ba-next" data-next>${['מה קורה בפנים?','מה עוד קורה?','לחידה'][step]}${icon('left')}</button></div>`;
     }
     speak(key+(result||(check?'quiz':step)));
     titleFocus();
@@ -286,15 +332,29 @@ export function mountBody(panel,api) {
   }
   function back(){
     if(book.hidden)return enlarge(false);
+    if(mode==='film')return lesson();
+    if(delivery?.back())return;
     if(mode==='list') return $('.ba-topics')?index():tour?lesson():overview();
     if(mode==='start') return api.home();
     history.replaceState(history.state,'','#body');
-    focus=null;layer='body';overview();
+    focus=null;layer='organs';overview();
   }
   async function click(e){
     const b=e.target.closest('button');
     if(!b||busy)return;
     const d=b.dataset;
+    if(d.layer||d.pair||d.tool||'modelInfo' in d||'enlarge' in d||'swap' in d)model?.closeCaption?.();
+    if('oxygen' in d) return startOxygen();
+    if('course' in d)return delivery.chart();
+    if('film' in d)return film();
+    if('playFilm' in d)return playFilm();
+    if('modelInfo' in d){
+      const dialog=$('.ba-credit');
+      dialog.showModal();
+      const id='body-tour-model-info';
+      window.AstroVoice?.setNarration({id,text:bodyLines[id],speaker:'nitza',guideId:id,auto:true,exactOnly:true},dialog);
+      return;
+    }
     if('enlarge' in d)return enlarge(!book.hidden);
     if('directory' in d) {
       const active=tour?.id || (focus && tourPairs(focus)[pair].choices[0].id);
@@ -373,15 +433,19 @@ export function mountBody(panel,api) {
   },{signal});
   sim.addEventListener('lostpointercapture',e=>{if(drag?.id===e.pointerId)drag=null;},{signal});
   document.addEventListener('visibilitychange',()=>{if(document.hidden) stop();},{signal});
-  panel.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy&&(mode!=='start'||book.hidden)){e.preventDefault();back();}},{signal});
+  $('.ba-credit').addEventListener('close',()=>{
+    window.AstroVoice?.clearLayer($('.ba-credit'));
+  },{signal});
+  panel.addEventListener('keydown',e=>{if(!$('.ba-credit').open&&e.key==='Escape'&&!busy&&(mode!=='start'||book.hidden)){e.preventDefault();back();}},{signal});
   const initial=find(api.path[0]);
-  if(initial) enter(initial);
+  if(api.path[0]==='oxygen')startOxygen();
+  else if(initial) enter(initial);
   else {
     const last=find(resumeHref(api.load()).split('/')[1]);
     if(last)group=groups.findIndex(g=>g.includes(last.anchor));
     overview();
   }
-  function dispose(){controller.abort();stop();model?.dispose();}
+  function dispose(){if($('.ba-credit')?.open)window.AstroVoice?.clearLayer($('.ba-credit'));controller.abort();stop();delivery?.dispose();model?.dispose();}
   dispose.refreshProgress=progress;
   return dispose;
 }

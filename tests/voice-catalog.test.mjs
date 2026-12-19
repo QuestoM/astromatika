@@ -48,6 +48,8 @@ import { timesVoices } from '../times-voices.js';
 import { duoVoiceLines } from '../middot-duo-content.js';
 import { middotVoiceLines } from '../middot-cards.js';
 
+import { pizzaVoiceLines } from '../pizza-orders.js';
+import { bodyModelLines } from '../body-model-lines.js';
 import { marketVoiceLines } from '../market-prompts.js';
 import { roverVoiceLines } from '../rover-prompts.js';
 import { arcadeVoiceLines } from '../arcade-prompts.js';
@@ -273,7 +275,8 @@ test('each field note, guided knowledge experiment and clock action has its own 
 });
 
 test('each game preview and action on the map has a cast recording', () => {
-  for(const cue of [...homeFeatureVoiceLines,...marketVoiceLines,...roverVoiceLines,...arcadeVoiceLines]) assertRecording(cue);
+  for(const [id,text] of Object.entries(bodyModelLines))assertRecording({id,text,speaker:"nitza"});
+  for(const cue of [...homeFeatureVoiceLines,...marketVoiceLines,...pizzaVoiceLines,...roverVoiceLines,...arcadeVoiceLines]) assertRecording(cue);
   for(const group of directory(()=>({}))) for(const game of group.games)
     assert.ok(lines[game.cue]?.src, game.id+' is missing '+game.cue);
   assert.equal(lines['map-pin-classroom-shopping'].speaker,'luma');

@@ -5,12 +5,13 @@ import { runInNewContext } from 'node:vm';
 import { spokenChoices } from '../spoken-choices.js';
 
 const player = await readFile(new URL('../academy-voice.js',import.meta.url),'utf8');
-function setup() {
+function setup(mp3='probably') {
   let audio,muted=false;
   const calls=[], timers=new Map(), cursor=[];
   const document={documentElement:{dataset:{}},addEventListener(){}};
   class Audio {
     constructor(){audio=this;}
+    canPlayType(type){assert.equal(type,'audio/mpeg');return mp3;}
     play(){ this.paused=false; this.currentTime=0; this.onplaying?.(); return Promise.resolve(); }
     pause(){this.paused=true;}
   }
@@ -64,6 +65,37 @@ test('device speech separates the task, ordinals and choices and forgets them on
   assert.equal(timers.size,0);
   assert.equal(cursor.at(-1),null);
   assert.equal(voice.active,false);
+});
+
+test('MP3 guidance is manual only and preserves device narration, options and custom performances',()=>{
+  const {voice,audio,calls,advance,mute}=setup('');
+  voice.setNarration({id:'comic-nitza-1',speaker:'nitza',recordingId:'story',afterId:'pick'});
+  voice.play();
+  assert.match(voice.notice,/Chrome/);
+  assert.equal(audio.src,undefined);
+  assert.equal(calls[0].text,'רוח חזקה');
+  calls[0].onend();advance(350);
+  assert.equal(calls[1].text,'בחרי איך להמשיך');
+  calls[1].onend();
+  voice.play(false,undefined,true);
+  assert.equal(voice.notice,'');
+  assert.equal(calls.length,3);
+  voice.play(false,{id:'custom',perform(player){assert.equal(player,audio);return ()=>{};}});
+  assert.equal(voice.active,true);
+  assert.equal(voice.notice,'');
+  mute();
+  voice.play();
+  assert.equal(voice.notice,'');
+  assert.equal(voice.active,false);
+});
+
+test('a failed request on a browser with possible MP3 support tries device speech without upgrade advice',()=>{
+  const {voice,audio,calls}=setup('maybe');
+  voice.setNarration({id:'story'});
+  voice.play();
+  audio.onerror();
+  assert.equal(calls.length,1);
+  assert.equal(voice.notice,'');
 });
 
 test('a comic continuation follows actual playback time and clears on mute',()=>{

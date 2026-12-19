@@ -5,6 +5,9 @@ import { catalogRoute, tracks } from '../catalog.js';
 import { PROGRESS_KEYS, mergeProgressKey } from '../progress-merge.js';
 import { academyStars } from '../academy-stars.js';
 import { passportProgress, passportRoute } from '../passport.js';
+import { missionAt } from '../rover-model.js';
+import { orderFor, countOrders } from '../market-model.js';
+import { pizzaOrder } from '../pizza-orders.js';
 import { report, stageCount, stageState, updateStage } from '../workshop-progress.js';
 
 const fixtures = {
@@ -124,7 +127,7 @@ for (const [id,{draft,path}] of Object.entries(fixtures)) {
     assert.throws(()=>player.play('enter',undefined,stageCount+1));
     const slot=player.doc().slots[1];
     for (const invalid of [
-      {notes:'text'},{slots:[]},{slots:{'01':slot}},{slots:{13:slot}},
+      {notes:'text'},{slots:[]},{slots:{'01':slot}},{slots:{25:slot}},
       ...[{draft:['0']},{draft:[0,4]},{draft:[...draft,0]}, {draft:id==='rover'?[0]:[3]},
           {proofs:[[2,5],[2,6]]},{proofs:[[2,5],[3,5]]},{proofs:[[1,1]]},{proofs:[[4,1]]},
           {solved:false},{assisted:true},{at:0},{proofs:[[3,-1]]},{notes:'text'}]
@@ -132,3 +135,49 @@ for (const [id,{draft,path}] of Object.entries(fixtures)) {
     ]) assert.throws(()=>validateDoc(id,invalid),e=>e.status===400);
   });
 }
+
+test('both workshops resume the later stages offline with all six commands or shelf IDs',()=>{
+  for (const id of ['rover','market']) {
+    const {play,doc,resume}=learner(id);
+    const draft=id==='rover'?[3,0,1,2,3,4,5,0,1]:[0,1,2,3,0,2,0,1,2,3];
+    assert.throws(()=>play('edit',draft.slice(0,6),12));
+    play('edit',draft,13);
+    const a=learner(id,doc()), b=learner(id,doc());
+    a.play('edit',draft,23);
+    b.play('edit',draft,24);
+    const merged=mergeProgressKey(tracks[id].storage,doc(),a.doc(),b.doc());
+    validateDoc(id,merged);
+    const restored=learner(id,merged);
+    for (const n of [13,23,24]) assert.deepEqual(restored.state(n).draft,draft);
+    assert.equal(resume(),'#'+id+'/13');
+    for(const invalid of [[...draft,1],[1,6]]) {
+      assert.throws(()=>play('edit',invalid,24));
+      assert.throws(()=>validateDoc(id,{slots:{24:{...merged.slots[24],draft:invalid}}}),e=>e.status===400);
+    }
+  }
+});
+
+test('a repaired attempt never sends a learner back to the only version already credited',()=>{
+  for (const [id,n,variant,period] of [
+    ['rover',1,seed=>missionAt(1,seed).variant,missionAt(1,1).paths.length],
+    ['rover',24,seed=>missionAt(24,seed).variant,missionAt(24,1).paths.length],
+    ['market',1,seed=>orderFor(1,seed).proof,countOrders(1)-1],
+    ['market',13,seed=>pizzaOrder(13,seed).proof,4],
+  ]){
+    const {play,state}=learner(id);
+    const next=()=>play('next',variant(state(n).seed+1),n);
+    play('correct',variant(1),n);
+    next();
+    play('correct',variant(2),n);
+    next();
+    for(let i=3;i<period+2;i++){
+      assert.equal(state(n).seed,i);
+      play('wrong',undefined,n);
+      play('correct',variant(i),n);
+      next();
+    }
+    assert.equal(state(n).seed,period+3);
+    assert.equal(state(n).hits,1);
+    assert.equal(play('correct',variant(state(n).seed),n).awarded,1);
+  }
+});

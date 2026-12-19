@@ -25,7 +25,7 @@ export function flightQuestionText(q, exam, mistakes = []) {
     diagram?.top && 'בשורה העליונה ' + diagram.top.map(value => value === '…' ? 'חץ חסר' : reading(value)).join(', '),
     diagram?.operationLabel,
   ].filter(Boolean).join('. ').replace(/\.$/,'');
-  const task = exam ? 'בחרי תשובה אחת' : 'בחרי תשובה אחת ולחצי על בדיקה';
+  const task = exam ? 'בחרי תשובה אחת' : 'בחרי תשובה אחת. לסיום, בחרי בבדיקה';
   const retry = mistakes.length ? ['נסי תשובה אחרת.', q.retry].filter(Boolean).join(' ') : '';
   const available = options.filter((_,i)=>!mistakes.includes(i));
   return [retry, q.prompt, data && data+'.', spokenChoices(available.map(reading),task)].filter(Boolean).join(' ');

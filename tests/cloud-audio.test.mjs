@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fitCloudAudio } from '../scripts/cloud-guide-audio.mjs';
-import { routeCloudGuides } from '../scripts/cloud-library-guides.mjs';
+import { copyAcademyAssets, routeCloudGuides } from '../scripts/cloud-library-guides.mjs';
 import { fitPagesArtwork } from '../scripts/pages-artwork.mjs';
 
 const revision = 'a'.repeat(40);
@@ -16,13 +16,13 @@ test('the long-form body tours stay on the academy origin and use the same commi
   const name = 'assets/guides/body-tour-itch-0.0123456789abcdef.mp3';
   const local = JSON.stringify({src:'./'+name});
   assert.deepEqual(JSON.parse(routeCloudGuides(local,revision)),{src:'./'+name,backupSrc:pinned+name});
-  assert.deepEqual(JSON.parse(routeCloudGuides(local,revision,new Set(),true)),{
+  assert.deepEqual(JSON.parse(routeCloudGuides(local,revision,true)),{
     src:'https://agreeable-stone-0f5f9ac0f.8.azurestaticapps.net/'+name,backupSrc:pinned+name});
   const other = JSON.stringify({src:'./assets/guides/other.0123456789abcdef.mp3'});
-  assert.equal(routeCloudGuides(other,revision,new Set(),true),other);
+  assert.equal(routeCloudGuides(other,revision,true),other);
 });
 
-test('hashed guides and compatibility recordings use source audio and an immutable deployment fallback', () => {
+test('hashed guides and voice recordings use source audio and an immutable deployment fallback', () => {
   const guide = 'assets/guides/know-example.0123456789abcdef.mp3';
   const legacy = 'assets/voices/old-lesson.mp3';
   const local = JSON.stringify({
@@ -31,12 +31,14 @@ test('hashed guides and compatibility recordings use source audio and an immutab
     alias: { src: './' + legacy },
     new: { src: './' + guide },
   });
-  const transformed = JSON.parse(routeCloudGuides(local, revision, new Set([legacy])));
-  assert.deepEqual(transformed.localCue, { src: './assets/voices/short.mp3' });
+  const transformed = JSON.parse(routeCloudGuides(local, revision));
+  assert.deepEqual(transformed.localCue, {
+    src: pages + 'assets/voices/short.mp3?v=' + revision, backupSrc: pinned + 'assets/voices/short.mp3',
+  });
   assert.deepEqual(transformed.old, { src: pages + legacy + '?v=' + revision, backupSrc: pinned + legacy });
   assert.deepEqual(transformed.alias, transformed.old);
   assert.deepEqual(transformed.new, { src: pages + guide, backupSrc: pinned + guide });
-  const next = JSON.parse(routeCloudGuides(local, 'b'.repeat(40), new Set([legacy])));
+  const next = JSON.parse(routeCloudGuides(local, 'b'.repeat(40)));
   assert.notEqual(next.old.src, transformed.old.src);
   assert.equal(next.new.src, transformed.new.src);
   assert.equal(JSON.parse(routeCloudGuides(local, 'main')).new.backupSrc, undefined);
@@ -49,7 +51,6 @@ test('a small Azure build includes the external guide registry in its measured s
     const registryPath = join(site, 'voice-lines.js');
     await writeFile(registryPath, JSON.stringify({lesson:{src}}));
     const result = await fitCloudAudio(site, revision);
-    assert.equal(result.compatibilityFiles.size, 0);
     assert.equal(result.bytes, (await stat(registryPath)).size);
     assert.equal(JSON.parse(result.registry).lesson.backupSrc, pinned + src.slice(2));
   } finally {
@@ -93,53 +94,36 @@ test('Pages keeps daily comic URLs while preserving other game artwork and origi
   }
 });
 
-test('an oversized Azure site keeps old URLs playable while its published registry selects originals', {
-  skip: !hasEncoder && 'FFmpeg is required to build legacy compatibility copies',
-}, async () => {
-  const site = await mkdtemp(join(tmpdir(), 'academy-cloud-audio-'));
+test('only Pages gets the original voice files, even when staging directories are reused', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'academy-audio-origins-'));
+  const input = join(root, 'source');
+  const site = join(root, 'site');
+  const output = join(site, 'assets');
   try {
-    const voices = join(site, 'assets', 'voices'), english = join(site, 'assets', 'english');
-    await Promise.all([mkdir(voices, { recursive:true }), mkdir(english, { recursive:true })]);
-    const guide = await readFile(new URL('../assets/voices/astronomy-solar-atlas-model.mp3', import.meta.url));
     const cue = await readFile(new URL('../assets/voices/secret-two-suns.mp3', import.meta.url));
-    const ids = ['a', 'b', 'c', 'd', 'e'];
-    const registry = Object.fromEntries(ids.map(id => [id, {src: './assets/voices/' + id + '.mp3'}]));
-    registry.cue = {src: './assets/voices/cue.mp3'};
-    registry.alias = registry.a;
-    registry.guide = {src: './assets/guides/lesson.0123456789abcdef.mp3'};
-    await Promise.all(ids.map(id => writeFile(join(voices, id + '.mp3'), guide)));
-    await writeFile(join(voices, 'cue.mp3'), cue);
-    await writeFile(join(english, 'words.mp3'), guide);
-    const registryPath = join(site, 'voice-lines.js');
-    await writeFile(registryPath, JSON.stringify(registry));
-
-    const initialBytes = guide.length * 6 + cue.length + (await stat(registryPath)).size;
-    const result = await fitCloudAudio(site, revision, initialBytes - 50_000);
-    const published = JSON.parse(await readFile(registryPath, 'utf8'));
-    assert.deepEqual(JSON.parse(result.registry), published);
-    assert.deepEqual([...result.compatibilityFiles], ids.slice(0, 4).map(id => 'assets/voices/' + id + '.mp3'));
-    let actualBytes = (await stat(registryPath)).size + guide.length + cue.length;
-    for (const id of ids) {
-      const path = 'assets/voices/' + id + '.mp3';
-      const served = await readFile(join(site, path));
-      actualBytes += served.length;
-      if (result.compatibilityFiles.has(path)) {
-        assert.ok(served.length < guide.length);
-        assert.deepEqual(published[id], {src: pages + path + '?v=' + revision, backupSrc: pinned + path});
-      } else {
-        assert.deepEqual(served, guide);
-        assert.deepEqual(published[id], registry[id]);
-      }
+    const tour = 'guides/body-tour-itch-0.0123456789abcdef.mp3';
+    const lesson = 'guides/lesson.0123456789abcdef.mp3';
+    const voice = 'voices/cue.mp3';
+    const spelling = 'english/words.mp3';
+    for (const path of [tour, lesson, voice, spelling]) {
+      await mkdir(join(input, path, '..'), { recursive: true });
+      await writeFile(join(input, path), cue);
     }
-    assert.equal(result.bytes, actualBytes);
-    assert.ok(result.bytes < initialBytes - 50_000);
-    assert.deepEqual(published.alias, published.a);
-    assert.equal(published.guide.backupSrc, pinned + 'assets/guides/lesson.0123456789abcdef.mp3');
-    assert.deepEqual(published.cue, registry.cue);
-    assert.deepEqual(await readFile(join(voices, 'cue.mp3')), cue);
-    assert.deepEqual(await readFile(join(english, 'words.mp3')), guide);
-    assert.deepEqual(await readFile(new URL('../assets/voices/astronomy-solar-atlas-model.mp3', import.meta.url)), guide);
+    await copyAcademyAssets(input, output, true);
+    await assert.rejects(stat(join(output, tour)), { code: 'ENOENT' });
+    for (const file of [voice, spelling, lesson]) assert.deepEqual(await readFile(join(output, file)), cue);
+    await writeFile(join(output, voice), 'outdated copy');
+    await copyAcademyAssets(input, output, false);
+    for (const file of ['voices', lesson]) await assert.rejects(stat(join(output, file)), { code: 'ENOENT' });
+    for (const file of [tour, spelling]) assert.deepEqual(await readFile(join(output, file)), cue);
+    await writeFile(join(site, 'voice-lines.js'), JSON.stringify({ src: './assets/' + voice }));
+    const { bytes, registry } = await fitCloudAudio(site, revision);
+    assert.equal(bytes, 2 * cue.length + Buffer.byteLength(registry));
+    assert.equal(JSON.parse(registry).src, pages + 'assets/' + voice + '?v=' + revision);
+    await assert.rejects(fitCloudAudio(site, revision, bytes), /budget/);
+    assert.deepEqual(await readFile(join(input, voice)), cue);
+    await assert.rejects(copyAcademyAssets(input, input, false), /separate/);
   } finally {
-    await rm(site, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
   }
 });

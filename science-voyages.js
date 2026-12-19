@@ -76,6 +76,6 @@ export const scienceVoyageVoiceLines = [
   },
   {
     id: 'voyage-astronomy-stations', speaker: 'lyra',
-    text: 'הנה התחנות שלנו. בחרי שאלה שמסקרנת אותך ולחצי על התחנה שלה כדי להתחיל בתצפית.',
+    text: 'מה מסקרן אותך בשמיים? בחרי תחנה כדי להתחיל בתצפית.',
   },
 ];

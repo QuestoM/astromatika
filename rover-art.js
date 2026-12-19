@@ -5,12 +5,13 @@ import { directions } from './rover-model.js';
 const X = x => 80*x+40;
 const Y = y => 74*y+37;
 
-function describe({start,goal,width,height,rocks,gems}) {
+function describe({start,goal,width,height,rocks,gems,signs={}}) {
   const where = (x,y) => 'שורה '+(Number(y)+1)+' עמודה '+(Number(x)+1);
   const list = cells => cells.map(c=>where(...c.split(','))).join(', ');
   return ['לוח של '+height+' שורות מלמעלה ו־'+width+' עמודות משמאל',
     'הרובוט ב'+where(start.x,start.y)+' פונה '+directions[start.d], 'התחנה ב'+where(goal.x,goal.y),
-    gems.length?'גבישים ב'+list(gems):'',rocks.length?'סלעים ב'+list(rocks):''].filter(Boolean).join('. ');
+    gems.length?'גבישים ב'+list(gems):'',rocks.length?'סלעים ב'+list(rocks):'',
+    ...Object.entries(signs).map(([cell,d])=>'חץ '+directions[d]+' ב'+list([cell]))].filter(Boolean).join('. ');
 }
 
 const defs = `<defs>
@@ -85,15 +86,23 @@ export function field(board) {
       return `<use href="#rv-${id}" x="${X(x)}" y="${Y(y)}" data-cell="${name}"/>`;
     }).join('');
   }
+  const arrows=Object.entries(board.signs || {}).map(([cell,d])=>{
+    const [x,y]=cell.split(',');
+    return `<g transform="translate(${X(x)} ${Y(y)}) rotate(${d*90})"><rect x="-30" y="-30" width="60" height="60" rx="12" fill="#243053" stroke="#fff" stroke-width="2"/><path d="M-7 22H7V-1H22L0-24-22-1H-7Z" fill="#ffe884"/></g>`;
+  }).join('');
   return `<svg dir="ltr" viewBox="-10 -12 ${width*80+20} ${height*74+28}" role="img" aria-label="${describe(board)}">
-    ${defs}${floor}
-    <polyline class="rv-preview" points="" stroke="#165876" fill="none" stroke-width="6" stroke-dasharray="2 11" stroke-linecap="round"/>
-    <polyline class="rv-track" points="" stroke="#6a3474" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-    <polyline class="rv-track" points="" stroke="#fff" fill="none" stroke-width="3" stroke-dasharray="4 9" stroke-linecap="round"/>
+    ${defs}<g class="rv-floor">${floor}</g>${arrows}
+    <path class="rv-preview" d="" stroke="#165876" fill="none" stroke-width="6" stroke-dasharray="2 11" stroke-linecap="round"/>
+    <path class="rv-track" d="" stroke="#6a3474" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="rv-track" d="" stroke="#fff" fill="none" stroke-width="3" stroke-dasharray="4 9" stroke-linecap="round"/>
     <use href="#rv-station" x="${X(goal.x)}" y="${Y(goal.y)}"/>
     ${pieces(rocks,'boulder')}${pieces(gems,'gem')}
     <g class="rv-car" style="transform:translate(${X(start.x)}px,${Y(start.y)}px)">
-      <g class="rv-heading" style="transform:rotate(${start.d*90}deg)"><use href="#rv-bot"/></g>
+      <g class="rv-hop"><g class="rv-heading" style="transform:rotate(${start.d*90}deg)"><use href="#rv-bot"/></g></g><g class="rv-event"></g>
+      <g class="rv-sensor" opacity="0">
+        <rect x="-14" y="-14" width="28" height="28" rx="7" fill="#ffe884" stroke="#203456" stroke-width="2"/>
+        <path d="M0 9V-9M-8-1L0-9 8-1" fill="none" stroke="#203456" stroke-linejoin="round" stroke-width="4"/>
+      </g>
     </g>
     <g class="rv-projection" opacity="0">
       <circle r="30" stroke="#23677b" fill="none" stroke-width="3" stroke-dasharray="5 5"/>
@@ -103,19 +112,60 @@ export function field(board) {
   </svg>`;
 }
 
+function pathFor(board, frames) {
+  let points = `M${X(board.start.x)} ${Y(board.start.y)}`;
+  for (const f of frames) {
+    if(f.over){
+      const [x,y]=f.over.split(',');
+      points+=`Q${X(x)+(f.d%2?0:54)} ${Y(y)-(f.d%2?54:0)} `;
+    } else points+='L';
+    points+=X(f.x)+' '+Y(f.y);
+  }
+  return points;
+}
+
+function ripple(car) {
+  if (car.blocked) {
+    const unit=car.d*90;
+    return `<g transform="rotate(${unit}) translate(0 -31)">
+      <circle r="13" fill="#b22241" stroke="#fff" stroke-width="3"/>
+      <path d="M-6 -6L6 6M-6 6L6 -6" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>`;
+  }
+  if (car.arrow || car.over || car.distance || car.justPicked) return `<circle class="rv-pulse" r="28" stroke="${car.arrow?'#ffef39':'#5bfff8'}" stroke-width="6" fill="none"/>`;
+  return '';
+}
+
 export function drawStep(root, board, frames, i) {
   const car = frames[i] || board.start;
-  const soFar = [board.start, ...frames.slice(0,i+1)];
-  const trail = soFar.map(p=>X(p.x)+','+Y(p.y)).join(' ');
-  for(const line of root.querySelectorAll('.rv-track')) line.setAttribute('points',trail);
+  const soFar = frames.slice(0,i+1);
+  const trail = pathFor(board,soFar);
+  for(const line of root.querySelectorAll('.rv-track')) line.setAttribute('d',trail);
   let angle=board.start.d;
-  for(let n=1;n<soFar.length;n++) {
-    const delta = (soFar[n].d - soFar[n-1].d + 4)%4;
+  for(const step of soFar) {
+    const delta = (step.d - angle % 4 + 4)%4;
     angle += delta===3 ? -1 : delta;
   }
-  root.querySelector('.rv-car').style.transform=`translate(${X(car.x)}px,${Y(car.y)}px)`;
+  const bot = root.querySelector('.rv-car');
+  bot.style.transform=`translate(${X(car.x)}px,${Y(car.y)}px)`;
   root.querySelector('.rv-heading').style.transform=`rotate(${angle*90}deg)`;
+  // Keep the floor arrow readable while the rover is parked on top of it.
+  const sign=board.signs[car.x+','+car.y];
+  const sensor=root.querySelector('.rv-sensor');
+  sensor.setAttribute('opacity',sign===undefined?'0':'1');
+  if(sign!==undefined)sensor.setAttribute('transform',`translate(-26 22) rotate(${sign*90})`);
+  const burst=root.querySelector('.rv-event');
+  const previous=frames[i-1]?.picked?.length || 0;
+  burst.innerHTML=ripple({...car,justPicked:car.picked?.length>previous});
+  const jump=root.querySelector('.rv-hop');
+  jump.getAnimations?.().forEach(a=>a.cancel());
+  if (car.over && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    const lift=car.d%2?'translateY(-27px)':'translateX(27px)';
+    jump.animate([{transform:'none'},{transform:lift+' scale(1.22)'},{transform:'none'}],
+      {duration:340,easing:'ease-in-out'});
+  }
   for(const obj of root.querySelectorAll('[data-cell]')) obj.classList.toggle('rv-picked',car.picked?.includes(obj.dataset.cell) || false);
+  const count=root.querySelector('.rv-cargo');
+  if(count)count.textContent=(car.picked?.length || 0)+' / '+board.gems.length;
 }
 
 // Only guided maps show the projected path. A learner can watch a turn
@@ -125,6 +175,51 @@ export function projection(root,board,frames) {
   const path=root.querySelector('.rv-preview');
   const end=frames.at(-1);
   ghost.setAttribute('opacity',end?'1':'0');
-  path.setAttribute('points',end?[board.start,...frames].map(p=>X(p.x)+','+Y(p.y)).join(' '):'');
+  path.setAttribute('d',end?pathFor(board,frames):'');
   if (end) ghost.setAttribute('transform',`translate(${X(end.x)} ${Y(end.y)}) rotate(${end.d*90})`);
+}
+
+// Four stars restore one channel of the radio. Each broadcast is replayable
+// from the map and survives device changes through the existing stage proofs.
+export const channels = [
+  {name:'ביפּ', skill:'צעדים ופניות', color:'#ffc460', wish:'יש פה מישהו? אפילו גרב?',
+    parts:['קלטתי רשרוש קטן.','מישהו החזיר לי נפנוף!','״אני … רגע … שומעים?״']},
+  {name:'נוֹבָה', skill:'איסוף גבישים', color:'#fc95bb', wish:'למה הגביש הזה עושה קולות?',
+    parts:['הגביש מתנדנד.','משהו דופק מבפנים!','נפתח סדק קטנטן…']},
+  {name:'לוּלָה', skill:'לולאות', color:'#a9e8b4', wish:'הלו? הלו? הלו?',
+    parts:['״יש כאן הד!״','״הד, הד, הד…״','״תעצרו את הלולאה!״']},
+  {name:'קְפִיץ', skill:'קפיצות', color:'#a7baff', wish:'יש לי מזל. הבאתי מצנח!',
+    parts:['מצאתי את המצנח!','פרשתי אותו!','רגע. איך נוחתים?']},
+  {name:'פִּיקְסֶל', skill:'תנאים', color:'#64efed', wish:'יש פה ריח של משהו טעים…',
+    parts:['שלט בצורת משולש.','יש עליו עיגולי זיתים!','מתקרבת לתנור…']},
+  {name:'שֶׁלֶג', skill:'גלישה', color:'#fff4c5', wish:'מישהו הזמין החלקה על הקרח?',
+    parts:['אני גולש!','עוד קצת…','איפה הבלמים?!']},
+];
+
+const hats = [
+  '<path d="M40 23V10"/><circle cx="40" cy="9" r="6" fill="#ff8869"/><circle cx="38" cy="7" r="2" fill="white" stroke="none"/>',
+  '<path d="M36 24C4 32 4 2 15 5Q27 7 36 24ZM44 24C76 32 76 2 65 5Q53 7 44 24Z"/><circle cx="40" cy="20" r="8"/>',
+  '<path d="M40 24V10M13 8L66 12"/><ellipse cx="22" cy="9" rx="16" ry="5"/><ellipse cx="57" cy="11" rx="16" ry="5"/>',
+  '<path d="M23 27L18 6L35 20M57 27L62 6L45 20"/><path d="M26 26L23 16L30 23M54 26L57 16L50 23" stroke="#fff5d5"/>',
+  '<path d="M30 26Q18 26 19 10L38 15L53 3L55 16L68 11L54 28Z"/>',
+  '<path d="M16 28Q18 6 40 7T64 28Z" fill="#51ceff"/><circle cx="40" cy="7" r="6"/><path d="M31 19L28 13M43 17V10M54 21L56 16" stroke="white"/>',
+];
+
+export function robot(index, lit) {
+  return `<svg class="rv-friend" viewBox="0 0 80 78" aria-hidden="true" stroke="#14213f" stroke-linejoin="round" stroke-width="2.5" fill="${channels[index].color}">
+    <ellipse cx="40" cy="73" rx="22" ry="4" fill="#101931" opacity=".45" stroke="none"/>
+    <g class="rv-float">
+      <rect x="3" y="31" width="74" height="21" rx="7"/>
+      ${hats[index]}
+      <rect x="10" y="18" width="60" height="49" rx="${[18,24,13,19,8,21][index]}"/>
+      <path d="M18 54Q40 64 63 54L59 61Q39 70 21 61Z" fill="#653d72" opacity=".35" stroke="none"/>
+      <rect x="16" y="26" width="48" height="31" rx="14" fill="#132441"/>
+      <path d="M17 30Q20 22 31 22H45" fill="none" stroke="#fffdf4" stroke-linecap="round" stroke-width="3"/>
+      <g fill="#9cfcfa" stroke="none">
+        ${lit ? '<path d="M24 41q5-10 10 0M46 41q5-10 10 0" stroke="#a0fffe" stroke-linecap="round" stroke-width="4" fill="none"/>' :
+          '<g class="rv-blink"><ellipse cx="29" cy="39" rx="4" ry="6"/><ellipse cx="51" cy="39" rx="4" ry="6"/></g>'}
+        <path d="${lit?'M33 46H47Q40 59 33 46':'M37 48Q40 51 43 48'}" stroke="#a0fffe" stroke-linecap="round" stroke-width="2"/>
+      </g>
+    </g>
+  </svg>`;
 }

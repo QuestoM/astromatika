@@ -217,3 +217,18 @@ export function nextMove(order,draft) {
   if (missing.length) return {add:missing[0],text:'הוסיפי '+order.offers[missing[0]].label+'. לחצי על הפריט המואר.'};
   return {check:true,text:'הכול מוכן. לחצי על בדיקה.'};
 }
+
+// Optional orders use a local copy of a completed stage. Edits, hints and
+// retries must never overwrite its saved receipt or issue a second reward.
+export function practiceOrder(state,action,value) {
+  if(!state.done) return state;
+  if(action==='practice' && state.solved) {
+    return {...state,practice:(state.practice||0)+1,seed:state.seed+1,draft:[],
+      solved:false,assisted:false,awarded:0};
+  }
+  if(!state.practice || state.solved) return state;
+  if(action==='edit') return {...state,draft:[...value]};
+  if(action==='hint'||action==='wrong') return {...state,assisted:true};
+  if(action==='correct') return {...state,solved:true};
+  return state;
+}
