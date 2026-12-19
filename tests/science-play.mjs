@@ -178,6 +178,21 @@ export async function checkScience(browser, base) {
       return Math.abs(shell.width - width) < 1 && Math.abs(shell.height - height) < 1;
     }, originalViewport);
     await fits();
+    if (scene.id === 'lever-balance') {
+      // Exercise a late line wrap synchronously, before the next resize observer
+      // callback. The last unit must stay readable and clickable in this frame.
+      const clear = await phase('explain').evaluate(root => {
+        const last = root.querySelector('.sc-visible > :last-child');
+        const action = root.querySelector('.sc-actions');
+        const extra = document.createElement('br');
+        last.prepend(extra);
+        const bottom = last.getBoundingClientRect().bottom;
+        const top = action.getBoundingClientRect().top;
+        extra.remove();
+        return bottom <= top;
+      });
+      assert.ok(clear, 'A measurement must not disappear behind the next action');
+    }
     const explanation = unisolate(await phase('explain').textContent());
     assert.ok(explanation.includes('לפני השינוי · ' + scene.readout(target.a, scene.duration)));
     assert.ok(explanation.includes('אחרי השינוי · ' + scene.readout(target.b, scene.duration)));
