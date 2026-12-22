@@ -51,12 +51,11 @@ export function narrateResearch(root, mode, view, phase, itemId) {
   const welcome = researchRecordings.find(line => line.id === 'research-' + mode + '-welcome');
   if (view === 'welcome' && !phase) return welcome;
   const parts = [];
-  const title = root.querySelector('.rq-document h2, .rq-launch h2, .rq-head h1');
+  const title = root.querySelector('.rq-document h2, .rq-launch h2, .rq-unit-map h2, .rq-head h1');
   if (title) parts.push(title.textContent);
   const template = root.querySelector('.rq-reader template');
-  if (phase === 'unit-map' && template) {
-    const units = Array.from(template.content.querySelectorAll('[data-rq^="unit-open-"]'), button =>
-      button.textContent.split(' · ')[0]);
+  if (phase === 'unit-map') {
+    const units = Array.from(root.querySelectorAll('.rq-unit-map strong'), title => title.textContent);
     if (units.length) parts.push(spokenChoices(units, 'בחרי נושא למדידה'));
   } else if (template) {
     for (const block of template.content.children) {

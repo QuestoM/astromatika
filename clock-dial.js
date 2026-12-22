@@ -61,6 +61,8 @@ export function mountClockDial(root, api) {
   let phase = restored && saved.phase === outcome() ? saved.phase : 'prompt';
   root.classList.add('rq-host');
   api.setHeaderActions?.([]);
+  // Movable hands follow a finger in the same five-minute steps as the buttons.
+  let dragging = null;
 
   function controls() {
     if (phase !== 'result') {
@@ -82,11 +84,12 @@ export function mountClockDial(root, api) {
     const readout = guided || done || clue ? '<output dir="ltr">' + time(minute) + '</output>' : '';
     root.innerHTML = '<section class="rq-app cd-room" dir="rtl">' +
       '<header class="rq-head"><h1>השעון של לומה</h1><a href="#class-clock">חזרה לשעון השיגור</a></header>' +
-      '<div class="cd-studio"><div class="cd-model">' + clockFace(minute) + readout + '</div>' +
+      '<div class="cd-studio"><div class="cd-model"' + (done ? '' : ' data-movable') + '>' + clockFace(minute) + readout + '</div>' +
       '<article><small>' + (guided ? 'עם לומה' : 'בעצמך') + ' · ' + (index + 1) + ' מתוך ' + clockStops.length +
       '</small><h2 tabindex="-1">' + stop.title + '</h2><p class="cd-task">' +
       timeInText(done ? stop.result : stop.prompt) + '</p>' +
-      (clue ? '<p class="cd-clue" role="status">' + clue + '</p>' : '') + '</article></div>' +
+      (clue ? '<p class="cd-clue" role="status">' + clue + '</p>' :
+        done ? '' : '<p class="cd-tip">אפשר גם לגרור את המחוג הארוך.</p>') + '</article></div>' +
       '<footer class="cd-controls">' + controls() + '</footer></section>';
 
     const id = 'clock-dial-' + (clue ? phase : stop.id + '-' + phase);
@@ -118,18 +121,63 @@ export function mountClockDial(root, api) {
       minute = stop.start;
       phase = 'prompt';
     }
+    keep();
+    render(focus);
+  }
+
+  function keep() {
     const finished = index === clockStops.length - 1 && phase === 'result';
     const checkpoint = {id: stop.id, minute, phase, finished, at: Date.now()};
     const remember = () => api.save({...readResearch(api.load()), clockDial: checkpoint});
     if (navigator.locks?.request) navigator.locks.request('astromatika-research-save', remember);
     else remember();
     if (api.path[1]) history.replaceState(history.state, '', '#class-clock/dial');
-    render(focus);
   }
-  root.addEventListener('click', click);
+
+  function follow(event) {
+    const dial = root.querySelector('.rq-dial');
+    const face = dial.getBoundingClientRect();
+    const x = event.clientX - face.left - face.width / 2, y = event.clientY - face.top - face.height / 2;
+    // Near the centre a tiny movement would throw the hand to the other side.
+    if (Math.hypot(x, y) < face.width * .1) return;
+    const pointed = Math.round(Math.atan2(x, -y) / (Math.PI / 6)) * 5;
+    // Take the short way round, so passing 12 also moves the hour.
+    const step = ((pointed - minute % 60) % 60 + 90) % 60 - 30;
+    const next = Math.max(stop.start - 60, Math.min(stop.start + 60, minute + step));
+    if (next === minute) return;
+    minute = next;
+    const [hour, long] = dial.querySelectorAll('i');
+    hour.style.setProperty('--hand', minute / 2 + 'deg');
+    long.style.setProperty('--hand', 6 * (minute % 60) + 'deg');
+    const readout = root.querySelector('.cd-model output');
+    if (readout) readout.textContent = time(minute);
+  }
+  function grab(event) {
+    if (!event.isPrimary || event.button || !event.target.closest('.cd-model[data-movable] .rq-dial')) return;
+    event.preventDefault();
+    dragging = { id: event.pointerId, from: minute };
+    root.querySelector('.cd-model').dataset.dragging = '';
+    root.setPointerCapture?.(event.pointerId);
+    follow(event);
+  }
+  function drag(event) {
+    if (dragging?.id === event.pointerId) follow(event);
+  }
+  function release(event) {
+    if (dragging?.id !== event.pointerId) return;
+    const moved = dragging.from !== minute;
+    dragging = null;
+    delete root.querySelector('.cd-model')?.dataset.dragging;
+    if (!moved) return;
+    phase = 'prompt';
+    keep();
+    render('check');
+  }
+  const listeners = { click, pointerdown: grab, pointermove: drag, pointerup: release, pointercancel: release };
+  for (const [name, listener] of Object.entries(listeners)) root.addEventListener(name, listener);
   render();
   return () => {
-    root.removeEventListener('click', click);
+    for (const [name, listener] of Object.entries(listeners)) root.removeEventListener(name, listener);
     root.classList.remove('rq-host');
   };
 }

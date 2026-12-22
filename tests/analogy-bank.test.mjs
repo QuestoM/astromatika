@@ -89,7 +89,7 @@ test('a stem, a keyed answer and a distractor never expose one another, even in 
 
 test('keyed direction matches reviewed examples from every semantic family', () => {
   const expected = {
-    measure: ['דקה', 'משך הפסקה', 'שבוע — משך חופשה'],
+    measure: ['דקה', 'משך הפסקה', 'סנטימטר — אורך מפתח'],
     synonyms: ['מהיר', 'זריז', 'חביב — נחמד'],
     opposites: ['פתוח', 'סגור', 'עמוק — רדוד'],
     intensity: ['חמים', 'לוהט', 'מתקתק — מתוק כדבש'],
@@ -99,7 +99,7 @@ test('keyed direction matches reviewed examples from every semantic family', () 
     'material-product': ['צמר', 'צעיף סרוג', 'קש — כובע קש'],
     workplace: ['מורה', 'בית ספר', 'מלצרית — מסעדה'],
     contents: ['קלמר', 'עפרונות', 'קערת פירות — פירות'],
-    sequence: ['פתיחת מעטפה סגורה', 'הוצאת המכתב מתוכה', 'פתיחת ברז סגור — זרימת מים ממנו'],
+    sequence: ['פתיחת מעטפה סגורה', 'הוצאת המכתב מתוכה', 'הורדת ספר מהמדף — הנחתו בתיק'],
     protection: ['מטרייה', 'הירטבות מגשם', 'מעיל חורף — חשיפה לקור'],
     creator: ['ציירת', 'ציור', 'בונה עפיפונים — עפיפון'],
   };

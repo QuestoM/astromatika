@@ -67,6 +67,31 @@ export async function checkClockDial(browser, base, device={}) {
           assert.notEqual(await state.getAttribute('aria-label'),before);
         }
       }
+      if (i===clockStops.length-1) {
+        // The long hand can also be dragged. Passing 12 carries the hour with it,
+        // and a step past the target can be taken back the same way.
+        await act('back');
+        await saved(stop.target-5,'prompt');
+        await page.locator('.cd-model .rq-dial').scrollIntoViewIfNeeded();
+        const face = await page.locator('.cd-model .rq-dial').boundingBox();
+        const spot = minute => [face.x+face.width/2+face.width*.3*Math.sin(minute*Math.PI/30),
+          face.y+face.height/2-face.height*.3*Math.cos(minute*Math.PI/30)];
+        await page.mouse.move(...spot(stop.target-5));
+        await page.mouse.down();
+        for (let minute=stop.target-5; minute>=stop.start-10; minute-=2) await page.mouse.move(...spot(minute));
+        await page.mouse.move(...spot(stop.start-10));
+        assert.match(await state.getAttribute('aria-label'),/המחוג הארוך/);
+        await page.mouse.up();
+        await saved(stop.start-10,'prompt');
+        assert.match(await state.getAttribute('aria-label'),/הקצר בין 11 ל־12, המחוג הארוך על 9/);
+        await page.mouse.move(...spot(stop.start-10));
+        await page.mouse.down();
+        for (let minute=stop.start-10; minute<stop.target; minute+=3) await page.mouse.move(...spot(minute));
+        await page.mouse.move(...spot(stop.target));
+        await page.mouse.up();
+        await saved(stop.target,'prompt');
+        assert.match(await state.getAttribute('aria-label'),/הקצר בין 12 ל־1, המחוג הארוך על 5/);
+      }
       await act('check');
       await saved(stop.target,'result');
       assert.equal(await page.locator('.cd-task').innerText(),stop.result);

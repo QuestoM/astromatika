@@ -883,7 +883,7 @@ const authored = {
         ],
         [
           'הפתק נכתב עוד לפני שהגיע ה@. הוא קיבל הוראות [ממי לקחת את הפתק ולמי למסור אותו].',
-          'מינינו @ שיעביר את תשובת הקבוצה לשולחן השופטים.',
+          'מסרנו ל@ מעטפה סגורה, והוא הביא אותה אל שולחן השופטים.',
         ],
         [
           'הצוות השאיר דגימה במרפאה. ה@ [קיבל אותה חתומה והעביר אותה סגורה למעבדה].',
@@ -1197,7 +1197,7 @@ const authored = {
       [0, 2, 3, 5, 6],
       [
         [
-          'השלט העניק זמן @ של עשר דקות. [אפשר להגיע בתשע או באחת עשרה ועדיין להתאים לתיאור].',
+          'על השלט נכתב זמן הליכה @ של עשר דקות. [גם הליכה של תשע דקות או של אחת עשרה דקות מתאימה לתיאור].',
           'המחיר @, והסכום הסופי עשוי להיות גבוה מעט יותר.',
         ],
         [
@@ -1562,6 +1562,8 @@ export function makeContextVariant(id, variantIndex = 0) {
     return sentence.replaceAll('@', word);
   });
   const answer = (ordinal + variant) % 4;
+  const choiceHints = meaningsToCompare.map(foil => 'במשפט הזה המשמעות אחרת. ' + foil);
+  choiceHints.splice(answer, 0, '');
   meaningsToCompare.splice(answer, 0, concept.explanation);
   choices.splice(answer, 0, concept.scenes[transferIndex][1].replaceAll('@', word));
   return {
@@ -1580,8 +1582,10 @@ export function makeContextVariant(id, variantIndex = 0) {
       prompt: 'איזו משמעות של ' + word + ' נתמכת בפרט הזה?',
       choices: meaningsToCompare, answer,
       explanation: 'בסיפור המלא הביטוי ״' + clue + '״ הוא הראיה. ' + concept.explanation,
+      hint: 'קראי את הציטוט ואז את המשמעות שבחרת. האם הציטוט באמת מראה אותה?',
     },
     hint: concept.hint,
+    choiceHints,
     explanation: 'הרמז הוא ״' + clue + '״. ' + concept.explanation,
   };
 }
