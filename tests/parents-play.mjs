@@ -69,6 +69,15 @@ async function readAll(page) {
 export async function checkParents(browser, base, options = {viewport:{width:1280, height:720}}) {
   const page = await newSignedInPage(browser, base, options), errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  // A computer whose only Hebrew voice lives on the network: whatever the page hands to it leaves the house.
+  await page.addInitScript(() => {
+    window.heardByDevice = [];
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    Object.defineProperty(window, 'speechSynthesis', {configurable:true, value:{
+      getVoices:() => [{lang:'he-IL', name:'Network voice', localService:false, default:true, voiceURI:'network'}],
+      speak:said => { window.heardByDevice.push(said.text); setTimeout(() => said.onend?.({}), 20); },
+      cancel() {}, pause() {}, resume() {}, addEventListener() {}, removeEventListener() {}, speaking:false, pending:false}});
+  });
   try {
     await page.goto(base + '#parents');
     const start = page.getByRole('link', {name:'למסלול של היום'});
@@ -93,6 +102,20 @@ export async function checkParents(browser, base, options = {viewport:{width:128
     assert.equal(await page.locator('.pr-game:visible').count(), 6);
     assert.equal(await page.locator('academy-header:visible').count(), 0);
     await page.emulateMedia({media:'screen'});
+    // The listen button reads a fixed description: never her name and never a line of her record.
+    const name = await page.evaluate(() => AstroAccounts.status().user.name);
+    const record = await page.locator('.pr-game dd').allTextContents();
+    for (const section of ['', '/how']) {
+      await page.goto(base + '#parents' + section);
+      await page.locator('.pr-page .st-card:visible').first().waitFor();
+      await page.evaluate(() => { window.heardByDevice.length = 0; });
+      await page.locator('academy-voice .av-play').click();
+      await page.getByRole('button', {name:'הקראה בקול המכשיר'}).click();
+      await page.waitForFunction(() => window.heardByDevice.length > 0);
+      const heard = (await page.evaluate(() => window.heardByDevice)).join(' ');
+      assert.match(heard, section ? /מה שמור בחשבון/ : /^דף להורים\./);
+      assert.ok(record.length > 5 && !heard.includes(name) && record.every(line => !heard.includes(line)), 'her record was handed to the voice: ' + heard);
+    }
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 }

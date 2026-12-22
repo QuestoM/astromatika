@@ -269,12 +269,13 @@ async function render() {
   } else if (id === 'parents') {
     main.setAttribute('aria-busy', 'true');
     try {
-      const [{ parentsView, mountParents }] = await Promise.all([import('./parents-page.js'), styleFor('parents')]);
+      const [{ parentsView, mountParents, parentsNarration }] = await Promise.all([import('./parents-page.js'), styleFor('parents')]);
       if (serial !== generation) return;
       main.innerHTML = parentsView(hash.split('/')[1]);
       mountParents(main);
-      // Written for an adult and never read out on its own. The listen button offers the device's voice.
-      voice.setNarration({ id, speaker: 'kepler', auto: false, text: main.querySelector('.pr-page').innerText });
+      // Written for an adult and never read out on its own. The listen button offers the device's voice
+      // a fixed description of the page, without her name or her record.
+      voice.setNarration({ id, speaker: 'kepler', auto: false, text: parentsNarration(hash.split('/')[1]) });
     } catch {
       if (serial !== generation || recoverModule()) return;
       main.innerHTML = '<div class="st-loading"><h1>הדף לא נטען</h1><button type="button" data-retry>ניסיון נוסף</button><a href="#home">למפה</a></div>';
