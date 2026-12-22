@@ -137,7 +137,7 @@ export function home({topic, game, rows}) {
     <dialog class="gm-dialog gm-levels" aria-labelledby="gm-levels"><header><h2 id="gm-levels">איזה תרגיל מתאים לך עכשיו?</h2>
       <button type="button" aria-label="סגירה בלי לשנות" data-hide-levels>×</button></header>
       <div>${trailLevels.map(({id,sample})=>'<button type="button" data-level="'+id+'" aria-pressed="'+(rows[0].level===id)+'"><bdi dir="ltr">'+sample+'</bdi></button>').join('')}</div>
-      <p>הבחירה משנה רק את ההצעות במסלול. כל המשחקים נשארים פתוחים, ואפשר לשנות מתי שרוצים.</p>
+      <p>הבחירה משנה רק את ההצעות במסלול. כל המשחקים נשארים פתוחים, ואפשר לשנות מתי שתרצי.</p>
       <button type="button" class="gm-any" data-level="" aria-pressed="${!rows[0].level}">שיהיה קצת מהכול</button></dialog>
     <span role="status" class="gm-status"></span></div>`;
 }
