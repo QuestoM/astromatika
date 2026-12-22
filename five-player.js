@@ -3,16 +3,16 @@ import { cleanSettings, initialSettings, makeFiveProblem, problemSignature, read
 import { firstScale, scaleLessons, scaleResponses, firstStepVoices } from './five-first-steps.js';
 import { scaleView } from './five-scale-view.js';
 import { stepGuide, stepCues } from './five-step-guide.js';
-import { drawFive, pointOnFiveMap } from './five-art.js';
-import { fiveAlgebra, fiveSubstitution, fiveChoiceTask } from './five-algebra.js';
+import { esc, knob, math, noteCard, prose, signed, stage, track, whenFontArrives } from './five-frame.js';
+import { drawFive, fiveCanvasFits, pointOnFiveMap } from './five-art.js';
+import { fiveAlgebra, fiveChoiceTask } from './five-algebra.js';
+import { choiceFeedback, modelFeedback, modelGoal, valueFeedback } from './five-feedback.js';
 import { fiveWalkthrough, fiveLabCue, walkthroughVoiceLines } from './five-walkthrough.js';
 import { balanceAlgebraView, balanceModelVoice, balanceVoiceLines } from './five-balance.js';
 import { fiveVoices } from './five-voices.js';
 import { fiveQuestionVoiceLines } from './five-question-voices.js';
 import { fiveOrientation, orientationVoiceLines } from './five-orientation.js';
 
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const math=s=>'<bdi dir="ltr">'+esc(s)+'</bdi>';
 const button=(action,label,cls='')=>'<button type="button" data-five-act="'+action+'" class="'+cls+'">'+esc(label)+'</button>';
 const entropy=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const phases=new Set(['intro','model','equation','operation','value','proof','summary']);
@@ -50,6 +50,10 @@ const stages=['foundation','bridge','challenge'];
 const taskStages = {
   model:'בניית הדגם', equation:'כתיבת משוואה', operation:'שינוי המשוואה', value:'מציאת הנעלם', proof:'בדיקה בהצבה'
 };
+const taskTrack = [['model','דגם'],['equation','משוואה'],['operation','צעד'],['value','פתרון'],['proof','בדיקה']];
+// These answer the last action without hiding the picture or the question.
+const inlineHelp = new Set(['feedback','tip','guided']);
+const missLine = 'reply-kepler-miss';
 const orientationScenes=['mission','legend','try','feedback'];
 const firstOrientation=()=>({scene:'mission',choice:null,object:0,fromExample:false});
 const equationReasons={
@@ -73,7 +77,7 @@ function restoredOrientation(raw, firstPractice) {
   return result;
 }
 
-function initialRun(gameId,level,mode,input,familiar) {
+function initialRun(gameId,level,mode,input,familiar,again) {
   const free=mode==='free';
   const valid=input?.schema===1 && input.gameId===gameId && input.mode===mode && input.level===level &&
     Array.isArray(input.seeds) && input.seeds.length===(free?1:3) &&
@@ -90,7 +94,7 @@ function initialRun(gameId,level,mode,input,familiar) {
       if(raw.views?.[key]&&typeof raw.views[key]==='object')views[key]=cleanSettings(makeFiveProblem(gameId,level,seeds[index],true,key),raw.views[key]);
     }
   }
-  const phase=free?'model':valid&&phases.has(raw.phase)?raw.phase:mode==='practice'?'intro':'model';
+  const phase=free?'model':valid&&phases.has(raw.phase)?raw.phase:mode==='practice'&&!again?'intro':'model';
   const attempts=seeds.map((_,i)=>{
     const a=raw.attempts?.[i]||{};
     return {mistakes:Math.min(1000,Math.max(0,Number(a.mistakes)||0)),hint:a.hint===true,complete:a.complete===true};
@@ -100,31 +104,24 @@ function initialRun(gameId,level,mode,input,familiar) {
     ...(gradual?{gradual:true}:{}),
     exampleStep:Number.isSafeInteger(raw.exampleStep) ? Math.max(0,raw.exampleStep) : 0,
     reviewing:mode==='practice' && Object.hasOwn(taskStages,phase) && raw.reviewing===true,
-    orientation:restoredOrientation(raw.orientation,!valid&&!familiar&&mode==='practice'),
+    orientation:restoredOrientation(raw.orientation,!valid&&!familiar&&!again&&mode==='practice'),
     answer:typeof raw.answer==='string'?raw.answer.slice(0,6):'',
     samples:samples&&Number.isSafeInteger(samples.draws)&&Number.isSafeInteger(samples.wins)&&
       samples.draws>=0&&samples.wins>=0&&samples.wins<=samples.draws?{draws:samples.draws,wins:samples.wins}:{draws:0,wins:0}};
 }
-function feedbackFor(p,read) {
-  const r=read.result;
-  switch(p.id){
-    case 'linear': return p.level===2?'בדקי את המחיר בשתי הקבלות. תעריף שמתאים רק לאחת עדיין דורש כיוון.':p.level===1?'השווי את מיקום הרצות באותו רגע. נסי להזיז את הזמן עד שהמרחקים שווים.':'המחיר המוצג עדיין שונה מן המחיר המבוקש. בדקי את מספר הקילומטרים.';
-    case 'balance': return p.level===2?'המשוואה שווה גם עכשיו. כדי לפשט, השאירי סוג אחר של חפץ בכל כף.':'הכף הכבדה נוטה למטה. שני צדי הדגם צריכים להראות אותה מסה.';
-    case 'graph': return 'הכתובת עדיין שונה. בדקי את הציר האופקי ואחריו את האנכי.';
-    case 'scale': return r.similar?'הצורה נשמרת. בדקי גם את הגודל שהתבקשת לבנות.':'הממדים השתנו ביחס שונה. השווי את רוחב הדגם לרוחב התכנית, ואת הגובה לגובה.';
-    case 'chance': return p.level===1&&r.total!==p.g.total?'בדקי קודם את המספר הכולל של האסימונים בשק החדש.':'ספרי כמה תוצאות מוצלחות יש מתוך כל האפשרויות. ההגרלות עצמן אינן משנות את הסיכוי.';
-    case 'growth': return p.level===1?'בדקי את האריחים שנוספו בשוליים, ולא את כל האריחים.':'הכמות בדגם עוד לא מתאימה. השווי שני שלבים סמוכים ונסי שוב.';
-  }
-}
-
-export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,familiar=false,onSave,onFinish,onExit}) {
+export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,familiar=false,again=false,onSave,onFinish,onExit,onAgain,onNext}) {
   const game=fiveGames.find(item=>item.id===gameId);
   if(!game||!['free','practice','placement'].includes(mode)||![0,1,2].includes(level)) throw new RangeError('Unknown math course route');
-  const free=mode==='free',run=initialRun(gameId,level,mode,draft,familiar);
-  let p,algebra,help=null,message='',observation=null,disposed=false,saveTimer=0,completionSent=false,dragId=null;
+  const free=mode==='free',run=initialRun(gameId,level,mode,draft,familiar,again);
+  let p,algebra,help=null,note=null,disposed=false,saveTimer=0,completionSent=false,dragId=null;
+  const tried=new Set();
   let raceTimer=0,earned=0;
   let smallStep=0, smallMiss='', fromLesson=false;
   const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  const resize=new ResizeObserver(()=>{
+    const canvas=qs('.fl-glass canvas');
+    if(canvas&&!fiveCanvasFits(canvas))updateDiagram();
+  });
   const aborted=new AbortController(),opt={signal:aborted.signal};
   const qs=sel=>root.querySelector(sel);
   const current=()=>run.attempts[run.index];
@@ -173,6 +170,8 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
   }
   function narration() {
     const phase=run.phase;
+    // A reminder about an empty field or bag is no answer, so the question stays.
+    const layer=help==='feedback'&&!note.wrong?null:help;
     let id;
     if(help==='small')id=smallMiss?'five-try-'+smallMiss:'five-small-'+scaleLessons[smallStep][0];
     else if(run.orientation){
@@ -181,11 +180,18 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
       else id=scene==='feedback'?orientation.voice.feedback[choice]:orientation.voice[scene];
     }
     else if(viewingExample())id=frame().voiceId;
-    else if(help==='glossary')id=stepGuide(p,phase).voiceId;
-    else if(help==='feedback'&&observation?.action)id='five-try-'+observation.action;
-    else if(help==='peek'||help==='guided')id='five-phase-'+help;
-    else if(help==='feedback')id='five-phase-retry';
-    else if(help==='tip')id='five-phase-tip';
+    else if(layer==='glossary')id=stepGuide(p,phase).voiceId;
+    else if(layer==='feedback'&&note.action)id='five-try-'+note.action;
+    else if(layer==='feedback'){
+      const reply=window.AstroVoiceLines?.[missLine]?.src?missLine:'five-phase-retry';
+      const text=(voiceById.get(reply)||window.AstroVoiceLines[reply])?.text;
+      // A second miss is a new answer. The full reason is offered to the device
+      // voice, because it names numbers that no recording can know.
+      api.setNarration?.({id:'five-miss-'+run.index+'-'+phase+'-'+current().mistakes,recordingId:reply,guideId:reply,
+        speaker:'kepler',text,deviceText:(note.title+'. '+note.text).replace(/[\u2066-\u2069]/g,''),exactOnly:true});
+      return;
+    }
+    else if(inlineHelp.has(layer))id='five-phase-'+layer;
     else if(['equation','operation','value'].includes(phase)){
       api.setNarration?.(fiveQuestionNarration(p,algebra,phase));
       return;
@@ -195,51 +201,96 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
     else if(free)id='five-'+gameId+'-intro';
     else id='five-'+gameId+'-'+stages[level];
     if(!run.orientation&&!viewingExample()&&phase==='model'){
-      if(p.g.race&&!help)id='five-linear-race';
-      if(!help&&gameId==='balance')id=balanceModelVoice(p);
+      if(p.g.race&&!layer)id='five-linear-race';
+      if(!layer&&gameId==='balance')id=balanceModelVoice(p);
     }
     const line=voiceById.get(id) || window.AstroVoiceLines?.[id];
     if(line)api.setNarration?.({id,speaker:'kepler',text:line.text,guideId:id,exactOnly:true});
   }
   function header() {
     const atTask=!run.orientation&&!viewingExample()&&!free&&Object.hasOwn(taskStages,run.phase);
-    const detail=atTask?'משימה '+(run.index+1)+' מתוך 3 · '+taskStages[run.phase]:
-      free?'התנסות חופשית':mode==='placement'?'אתגר קפיצה':'שלב '+(level+1)+' · '+game.levels[level].title;
+    const detail=atTask?'משימה '+(run.index+1)+' מתוך 3<i> · '+taskStages[run.phase]+'</i>':
+      esc(free?'התנסות חופשית':mode==='placement'?'אתגר קפיצה':'שלב '+(level+1)+' · '+game.levels[level].title);
+    const at=taskTrack.findIndex(([key])=>key===run.phase);
+    const guide=!run.orientation&&run.phase!=='summary'&&help!=='small';
     return '<header class="fl-head">'+button('exit','→ חזרה','fl-back')+
-      '<div class="fl-heading"><span>'+esc(detail)+'</span><h1>'+esc(game.title)+'</h1></div>'+
-      (!run.orientation&&run.phase!=='summary'&&help!=='small'?'<button type="button" class="fl-guide-entry" data-five-guide data-five-act="'+(mode==='practice'?'orientation-open':'guide')+'">מה עושים כאן?</button>':'')+
-      '<academy-voice class="fl-voice"></academy-voice></header>';
+      '<div class="fl-heading"><h1>'+esc(game.title)+'</h1><span>'+detail+'</span></div>'+
+      (atTask?track(taskTrack.map(([,name])=>name),run.phase==='proof'?taskTrack.length:at):'')+
+      (guide?'<button type="button" class="fl-guide-entry" data-five-guide data-five-act="'+(mode==='practice'?'orientation-open':'guide')+'"><span>מה עושים כאן?</span></button>':'')+
+      '</header>';
   }
-  function knob(c) {
-    const n=run.settings[c.key];
-    return '<label class="fl-knob"><span>'+esc(c.label)+' <output data-five-output="'+c.key+'">'+n+'</output></span>'+
-      '<input data-five-knob="'+c.key+'" dir="ltr" type="range" min="'+c.min+'" max="'+c.max+'" step="1" value="'+n+'"></label>';
-  }
-  function display(sim) {
+  // The heading takes the focus on arrival. An answer to her last action does
+  // so instead, because that is the new thing to read.
+  const focusable=()=>' tabindex="-1"'+(inlineHelp.has(help)?'':' data-five-focus');
+  function display(sim,goal='') {
     return '<figure class="fl-monitor"><div class="fl-glass"><canvas data-five-canvas role="img" aria-label="'+esc(sim.reading)+'"></canvas></div>'+
-      '<figcaption data-five-reading>'+esc(sim.reading)+'</figcaption></figure>';
+      '<figcaption><span data-five-reading>'+esc(signed(sim.reading))+'</span>'+(goal?'<span class="fl-goal"><b>היעד</b> '+esc(goal)+'</span>':'')+'</figcaption></figure>';
   }
   function sampleText(){
     if(!run.samples.draws)return '';
     return 'התקבלו '+run.samples.wins+' הצלחות ב־'+run.samples.draws+' הגרלות.';
   }
+  function noteBody(){
+    if(!inlineHelp.has(help))return '';
+    const phase=run.phase;
+    let title,text,line='',more='';
+    if(help==='feedback')({title,text}=note);
+    else if(help==='tip'){
+      title='רמז';text=phase==='model'?p.hint:fiveLabCue(p,phase);
+      more=button('guided','הראי את הצעד','fl-quiet');
+    } else {
+      title={model:'כיוונו את הדגם יחד',equation:'המשוואה המסומנת מתאימה',operation:'הצעד המסומן מתאים',value:'כתבנו את המספר בשבילך'}[phase];
+      text=phase==='model'?readFive(p,p.solution).explanation:phase==='equation'?equationReasons[gameId][level]:
+        phase==='operation'?'אחרי הצעד הזה כתוב:':'מציבות '+algebra.target+' במקום x ובודקות:';
+      line=phase==='operation'?algebra.reduced:phase==='value'?algebra.verify:'';
+    }
+    return noteCard({kind:help==='feedback'?note.wrong?'retry':'notice':help,title,text,line,more,
+      subject:help==='feedback'?note.math:''});
+  }
   function modelBody(){
-    const cue=free?'':fiveLabCue(p,'model');
-    return '<p class="fl-prompt" data-five-focus tabindex="-1">'+esc(p.prompt)+'</p>'+
-      '<div class="fl-work">'+display(readFive(p,run.settings))+
-      '<section class="fl-controls" aria-label="כלי הניסוי">'+
-      (cue?'<p class="fl-control-cue">'+esc(cue)+'</p>':'')+
-      (free&&gameId==='linear'?'<div class="fl-variants" role="group" aria-label="בחירת דגם במעבדה">'+
-        [['default','מחירונים'],['race','מרדף']].map(([key,title])=>'<button type="button" data-five-variant="'+key+'" aria-pressed="'+(run.variant===key)+'">'+title+'</button>').join('')+'</div>':'')+
-      p.controls.map(knob).join('')+
-      (p.g.race?'<div class="fl-sample">'+button('race',reduceMotion.matches?'התקדמי שנייה':'הריצי את המרדף')+'</div>':'')+
-      (gameId==='chance'?'<div class="fl-sample">'+button('sample','הגרילי 10 פעמים')+'<output data-five-sample>'+esc(sampleText())+'</output></div>':'')+'</section></div>'+
-      '<footer class="fl-foot">'+(mode==='practice'?button('review-example','חזרה לדוגמה'):'')+
-      (free?button('reset','איפוס הדגם'):button('tip','רמז')+button('check','בדקי את הדגם','fl-primary'))+'</footer>';
+    const cue=free||help?'':fiveLabCue(p,'model');
+    return stage({
+      ask:'<p class="fl-prompt"'+focusable()+'>'+prose(p.prompt)+'</p>',
+      act:noteBody()+(cue?'<p class="fl-control-cue">'+esc(cue)+'</p>':'')+
+        '<section class="fl-controls" aria-label="כלי הניסוי">'+
+        (free&&gameId==='linear'?'<div class="fl-variants" role="group" aria-label="בחירת דגם במעבדה">'+
+          [['default','מחירונים'],['race','מרדף']].map(([key,title])=>'<button type="button" data-five-variant="'+key+'" aria-pressed="'+(run.variant===key)+'">'+title+'</button>').join('')+'</div>':'')+
+        p.controls.map(c=>knob({...c,value:run.settings[c.key]})).join('')+
+        (p.g.race?'<div class="fl-sample">'+button('race',reduceMotion.matches?'התקדמי שנייה':'הריצי את המרדף')+'</div>':'')+
+        (gameId==='chance'?'<div class="fl-sample">'+button('sample','הגרילי 10 פעמים')+'<output data-five-sample>'+esc(sampleText())+'</output></div>':'')+'</section>',
+      foot:(mode==='practice'?button('review-example','חזרה לדוגמה'):'')+
+        (free?button('reset','איפוס הדגם'):button('tip','רמז')+button('check','בדקי את הדגם','fl-primary')),
+      scene:display(readFive(p,run.settings),modelGoal(p)),
+    });
+  }
+  // What she has already established stays above the line she is working on.
+  function ledger(){
+    const [first]=algebra.equations,[step]=algebra.actions;
+    const written={operation:[[],first],value:[[first,step],algebra.reduced],
+      proof:[[first,step,algebra.reduced],algebra.verify]}[run.phase];
+    // The balance prints the same equation above its pans.
+    if(!written||gameId==='balance'&&run.phase==='operation')return '';
+    const [lines,now]=written;
+    return '<div class="fl-ledger">'+(lines.length?'<ol class="fl-lines">'+lines.map((text,i)=>
+      i===1?'<li class="fl-move">'+esc(text)+'</li>':'<li>'+math(text)+'</li>').join('')+'</ol>':'')+
+      '<div class="fl-expression">'+math(now)+'</div></div>';
+  }
+  function algebraScene(){
+    const picture=gameId==='balance'?'<div class="fl-visual">'+scaleView(p,run.phase,help==='feedback'&&note.action||'start')+'</div>':
+      display(readFive(p,run.settings));
+    return picture+ledger();
+  }
+  function optionList(ordered){
+    const equation=run.phase==='equation', authored=equation?algebra.equations:algebra.actions;
+    return '<div class="fl-options">'+ordered.map((choice,i)=>{
+      const missed=tried.has(authored.indexOf(choice.text)), shown=help==='guided'&&choice.correct;
+      return '<button type="button" data-five-option="'+i+'"'+(missed?' disabled data-tried':'')+(shown?' data-shown':'')+
+        (choice.spoken!==choice.text?' aria-description="'+esc(choice.spoken)+'"':'')+'>'+
+        (equation?math(choice.text):esc(choice.text))+'</button>';
+    }).join('')+'</div>';
   }
   function algebraBody(){
-    const phase=run.phase;
-    const idx=['equation','operation','value'].indexOf(phase);
+    const phase=run.phase, idx=['equation','operation','value'].indexOf(phase);
     const {instruction,ordered}=idx<2?fiveChoiceTask(algebra,phase,p.seed):{instruction:'פתרי את המשוואה. מה הערך של x?'};
     const balance=gameId==='balance';
     const feedback=['הדגם נכון','המשוואה נכונה','הצעד נכון'][idx];
@@ -249,29 +300,25 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
       'כל צד של סימן השוויון נקרא אגף. כל אגף מתאר כף אחת במאזניים.',
       p.g.leftBoxes-p.g.rightBoxes===1?'נשארה קופסה אחת. מה המשקל שמולה?':'הקופסאות זהות. המספר שבצד ימין הוא המשקל של כולן יחד.'
     ][idx]:algebra.variable;
-    return '<section class="fl-exercise">'+
-      '<div class="fl-evidence"><div class="fl-visual">'+(balance?scaleView(p,phase):display(taskView()))+'</div>'+
-      (idx!==0?'<div class="fl-expression">'+math(idx===1?algebra.equations[0]:algebra.reduced)+'</div>':'')+'</div>'+
-      '<div class="fl-task"><div class="fl-note"><span data-five-verdict="correct" id="fl-verdict">✓ '+feedback+'<span class="fl-reason">. '+esc(previous)+'</span></span>'+
-      '<h2 data-five-focus tabindex="-1" aria-describedby="fl-verdict">'+esc(instruction)+'</h2><p>'+esc(info)+'</p></div>'+
-      (idx<2?'<div class="fl-options">'+ordered.map((choice,i)=>'<button type="button" data-five-option="'+i+'"'+
-        (choice.spoken!==choice.text?' aria-description="'+esc(choice.spoken)+'"':'')+'>'+
-        (idx===0?math(choice.text):esc(choice.text))+'</button>').join('')+'</div>':
-        '<form class="fl-answer" data-five-form><label><bdi dir="ltr">x =</bdi> <input type="text" autocomplete="off" dir="ltr" inputmode="numeric" data-five-answer aria-label="ערך הנעלם x" maxlength="6" value="'+esc(run.answer)+'"></label>'+(gameId==='graph'?button('sign','±'):'')+'<button type="submit" data-five-act="answer" class="fl-primary">בדקי בהצבה</button>'+button('dismiss-keyboard','סגירת מקלדת','fl-dismiss-keyboard')+'</form>')+
-      '</div></section><footer class="fl-foot fl-tools">'+
-      button('glossary','הסבר ודוגמה','fl-expand')+
-      (balance&&level===0?button('small','ניסוי קצר'):button('model-peek','עיון בדגם'))+
-      button('tip','רמז')+'</footer>';
+    return stage({cls:' fl-exercise',
+      ask:(help?'':'<p class="fl-verdict" data-five-verdict="correct" id="fl-verdict"><strong>✓ '+feedback+'</strong><span class="fl-reason">. '+prose(previous)+'</span></p>')+
+        '<h2'+focusable()+(help?'':' aria-describedby="fl-verdict"')+'>'+esc(instruction)+'</h2><p class="fl-info">'+prose(info)+'</p>',
+      act:noteBody()+(idx<2?optionList(ordered):
+        '<form class="fl-answer" data-five-form><label><bdi dir="ltr">x =</bdi> <input type="text" autocomplete="off" dir="ltr" inputmode="numeric" data-five-answer aria-label="ערך הנעלם x"'+(help==='feedback'?' aria-invalid="true" aria-describedby="fl-note-text"':'')+' maxlength="6" value="'+esc(run.answer)+'"></label>'+(gameId==='graph'?button('sign','±'):'')+'<button type="submit" data-five-act="answer" class="fl-primary">בדקי בהצבה</button>'+button('dismiss-keyboard','סגירת מקלדת','fl-dismiss-keyboard')+'</form>'),
+      foot:button('glossary','הסבר ודוגמה')+(balance&&level===0?button('small','ניסוי קצר'):'')+button('tip','רמז'),
+      scene:algebraScene(),
+    });
   }
   function guideBody(){
     const guide=stepGuide(p,run.phase);
-    return '<section class="fl-explainer"><div class="fl-note"><span>'+esc(taskStages[run.phase])+'</span>'+
-      '<h2 data-five-focus tabindex="-1">'+esc(guide.title)+'</h2><p>'+esc(guide.meaning)+'</p></div>'+
-      '<p class="fl-term"><strong>'+esc(guide.term)+'</strong> · '+esc(guide.definition)+'</p>'+
-      '<div class="fl-sample-box"><strong>דוגמה במספרים אחרים</strong><p>'+esc(guide.example)+'</p></div></section>'+
-      '<footer class="fl-foot fl-tools">'+
-      (gameId==='balance'&&level===0?button('small','ניסוי קצר'):'')+
-      button('model-peek','עיון בדגם')+button('close-help','חזרה לשאלה','fl-primary')+'</footer>';
+    return stage({cls:' fl-explainer',
+      ask:'<span class="fl-kicker">'+esc(taskStages[run.phase])+'</span>'+
+        '<h2 data-five-focus tabindex="-1">'+esc(guide.title)+'</h2><p>'+prose(guide.meaning)+'</p>'+
+        '<p class="fl-term"><strong>'+prose(guide.term)+'</strong> · '+prose(guide.definition)+'</p>'+
+        '<div class="fl-sample-box"><strong>דוגמה במספרים אחרים</strong><p>'+prose(guide.example)+'</p></div>',
+      foot:(gameId==='balance'&&level===0?button('small','ניסוי קצר'):'')+button('close-help','חזרה לשאלה','fl-primary'),
+      scene:algebraScene(),
+    });
   }
   function smallBody(){
     const [key,title,description,action]=scaleLessons[smallStep];
@@ -280,18 +327,23 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
     const choices=key==='left'?button('small-wrong','להוריד שתיים מימין')+button('small-next',action):
       key==='both'?button('small-next','יחידה אחת')+button('small-wrong','שתי יחידות'):
       final?button('small', 'לנסות שוב'):button('small-next',action,'fl-primary');
-    return '<section class="fl-exercise fl-small"><div class="fl-evidence"><div class="fl-visual">'+picture+'</div></div>'+
-      '<div class="fl-task"><div class="fl-note"><span>ניסוי קצר · צעד '+(smallStep+1)+' מתוך 4</span>'+
-      '<h2 data-five-focus tabindex="-1">'+esc(title)+'</h2><p>'+esc(scaleResponses[smallMiss]||description)+'</p></div>'+
-      '<div class="fl-options">'+choices+'</div></div></section>'+
-      '<footer class="fl-foot">'+(smallStep?button('small-back','צעד אחורה'):'')+
-      button('small-leave',fromLesson?'לדוגמה המודרכת':'חזרה לשאלה',final?'fl-primary':'')+'</footer>';
+    return stage({cls:' fl-exercise fl-small',
+      ask:'<span class="fl-kicker">ניסוי קצר · צעד '+(smallStep+1)+' מתוך 4</span>'+
+        '<h2 data-five-focus tabindex="-1">'+esc(title)+'</h2><p>'+esc(scaleResponses[smallMiss]||description)+'</p>',
+      act:'<div class="fl-options">'+choices+'</div>',
+      foot:(smallStep?button('small-back','צעד אחורה'):'')+
+        button('small-leave',fromLesson?'לדוגמה המודרכת':'חזרה לשאלה',final?'fl-primary':''),
+      scene:'<div class="fl-visual">'+picture+'</div>',
+    });
   }
   function proofBody(){
-    return '<section class="fl-paper fl-proof"><div class="fl-note"><span data-five-verdict="correct">התשובה נכונה</span><h2 data-five-focus tabindex="-1">המספר שמצאת מתאים למשוואה</h2></div>'+
-      '<div class="fl-expression">'+math(algebra.verify)+'</div><p>'+esc(proofExplanation())+'</p>'+
-      '<p class="fl-token">'+(current().hint||current().mistakes?'פתרת את המשימה אחרי תרגול.':'פתרת את המשימה בכוחות עצמך.')+'</p></section>'+
-      '<footer class="fl-foot">'+button('model-peek','ראי את הבדיקה בדגם')+button('next',run.index===2?'לסיכום':'למשימה הבאה','fl-primary')+'</footer>';
+    return stage({cls:' fl-proof',
+      ask:'<span class="fl-kicker" data-five-verdict="correct">התשובה נכונה</span><h2 data-five-focus tabindex="-1">המספר שמצאת מתאים למשוואה</h2>'+
+        '<p>'+prose(proofExplanation())+'</p>'+
+        '<p class="fl-token">'+(current().hint||current().mistakes?'פתרת את המשימה אחרי תרגול.':'פתרת את המשימה בכוחות עצמך.')+'</p>',
+      foot:button('next',run.index===2?'לסיכום':'למשימה הבאה','fl-primary'),
+      scene:algebraScene(),
+    });
   }
   function proofExplanation(){
     if(gameId!=='balance')return readFive(p,p.solution).explanation;
@@ -327,68 +379,55 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
     const controls=(outcome?button('orientation-retry','נסי שוב'):mission?'':button('orientation-back','חזרה'))+
       (mission&&hasExample?button('begin',run.reviewing?'חזרה למשימה שלי':'ישר לתרגול'):'')+leave+
       (mission?button('orientation-next','הכירי את הכלים','fl-primary'):scene==='legend'?button('orientation-next','נסי ניסוי קטן','fl-primary'):'');
-    return '<div class="fl-lesson fl-orientation" data-five-orientation="'+scene+'">'+
-      '<section class="fl-lesson-card fl-orient-card" aria-labelledby="fl-orient-title"><span class="fl-orient-label">'+eyebrow+'</span>'+
-      '<h2 tabindex="-1" data-five-focus id="fl-orient-title"'+(mission?' data-five-orientation-question':'')+
-      (mission||outcome?' aria-describedby="fl-orient-detail"':'')+'>'+esc(heading)+'</h2>'+detail+'</section>'+
-      display(orientationView())+'</div><footer class="fl-foot fl-lesson-nav fl-orient-nav">'+controls+'</footer>';
+    return stage({cls:' fl-lesson fl-orientation',attrs:' data-five-orientation="'+scene+'"',card:' fl-lesson-card fl-orient-card',label:'fl-orient-title',
+      ask:'<span class="fl-kicker fl-orient-label">'+eyebrow+'</span>'+
+        '<h2 tabindex="-1" data-five-focus id="fl-orient-title"'+(mission?' data-five-orientation-question':'')+
+        (mission||outcome?' aria-describedby="fl-orient-detail"':'')+'>'+esc(heading)+'</h2>'+(trial?'':detail),
+      act:trial?detail:'',foot:controls,scene:display(orientationView())});
   }
   function introBody(){
     const step=frame(),i=run.exampleStep,final=i===steps.length-1;
     const begin=run.reviewing?'חזרה למשימה שלי':final?'עכשיו תורך':'דלגי לתרגול';
-    return '<div class="fl-lesson" data-five-example-step="'+i+'" data-five-example-count="'+steps.length+'" data-five-example-scene="'+esc(step.id)+'">'+
-      '<section class="fl-lesson-card" aria-labelledby="fl-step-title"><div class="fl-lesson-position">'+
-      '<span>דוגמה מודרכת</span><span id="fl-step-position">צעד '+(i+1)+' מתוך '+steps.length+'</span></div>'+
-      '<div class="fl-lesson-meter" aria-hidden="true">'+steps.map((_,n)=>'<i'+(n<=i?' class="is-filled"':'')+'></i>').join('')+'</div>'+
-      '<h2 id="fl-step-title" tabindex="-1" data-five-focus aria-describedby="fl-step-position fl-step-instruction">'+esc(step.title)+'</h2>'+
-      '<p id="fl-step-instruction">'+esc(step.instruction)+'</p>'+
-      (step.equation?'<div class="fl-lesson-equation">'+math(step.equation)+'</div>':'')+'</section>'+
-      display(frameView())+'</div>'+
-      '<footer class="fl-foot fl-lesson-nav">'+
-      (i>0?button('demo-back','הצעד הקודם'):'')+
-      (final?button('demo-replay','הדגמה מחדש')+button('begin',begin,'fl-primary'):
-        button('begin',begin)+button('demo',step.action || 'הצעד הבא','fl-primary'))+'</footer>';
+    return stage({cls:' fl-lesson',card:' fl-lesson-card',label:'fl-step-title',
+      attrs:' data-five-example-step="'+i+'" data-five-example-count="'+steps.length+'" data-five-example-scene="'+esc(step.id)+'"',
+      ask:'<div class="fl-lesson-position"><span>דוגמה מודרכת</span><span id="fl-step-position">צעד '+(i+1)+' מתוך '+steps.length+'</span></div>'+
+        '<div class="fl-lesson-meter" aria-hidden="true">'+steps.map((_,n)=>'<i'+(n<=i?' class="is-filled"':'')+'></i>').join('')+'</div>'+
+        '<h2 id="fl-step-title" tabindex="-1" data-five-focus aria-describedby="fl-step-position fl-step-instruction">'+esc(step.title)+'</h2>'+
+        '<p id="fl-step-instruction">'+prose(step.instruction)+'</p>'+
+        (step.equation?'<div class="fl-lesson-equation">'+math(step.equation)+'</div>':''),
+      foot:(i>0?button('demo-back','הצעד הקודם'):'')+
+        (final?button('demo-replay','הדגמה מחדש')+button('begin',begin,'fl-primary'):
+          button('begin',begin)+button('demo',step.action || 'הצעד הבא','fl-primary')),
+      scene:display(frameView())});
   }
   function summaryBody(){
-    const r=completed();
-    const transfer=mode==='practice'?'<a class="fl-primary" href="#five/'+gameId+'/transfer/'+(level+1)+'">אתגר מהחיים ←</a>':'';
-    return '<section class="fl-paper fl-proof"><div class="fl-note"><span>שלושה דגמים ושלוש משוואות</span><h2 data-five-focus tabindex="-1">פיצחת את כל 3 המשימות</h2></div>'+
-      '<p>ב־'+r.correct+' מתוך 3 המשימות הגעת לפתרון בניסיון הראשון ובכוחות עצמך.</p><p>'+
-      (r.correct>=2?'השלמת את היעד לשלב הזה.':'אפשר להתאמן שוב בדוגמאות חדשות עד ששתי משימות ייפתרו בכוחות עצמך.')+'</p><p data-five-earned role="status">'+(earned?'נוספו '+earned+' כוכבים לאוסף שלך.':'')+'</p></section>'+
-      '<footer class="fl-foot">'+button('exit','למפת השלבים')+transfer+'<middot-invitation data-mid-slot="thinking" data-mid-context="'+(run.attempts.some(item=>item.hint) ? 'after-help' : 'after-round')+'" data-mid-return="#five/'+gameId+'"></middot-invitation></footer>';
-  }
-  function helpBody(){
-    if(help==='glossary')return guideBody();
-    const observing=help==='peek', hint=help==='tip', guided=help==='guided', retry=help==='feedback';
-    const showDiagram=observing||(guided&&run.phase==='model');
-    const title=observing?'הדגם שלך':guided?'נפתור את הצעד יחד':
-      retry?(observation?{model:'הדגם עדיין לא מתאים',equation:'המשוואה שבחרת לא מתאימה',operation:'הצעד שבחרת לא משיג את המטרה',value:'המספר הזה אינו הפתרון'}[run.phase]:'כדי להמשיך בבדיקה'):hint?'רמז למשימה':'איך חוקרות את הדגם?';
-    const stageHint=run.phase==='model'?p.hint:fiveLabCue(p,run.phase);
-    const guidedText=run.phase==='model'?readFive(p,p.solution).explanation:
-      run.phase==='equation'?'בדגם הזה המשוואה המתאימה היא':run.phase==='operation'?algebra.actions[0]:'אלה ההצבה והבדיקה עבור x = '+algebra.target;
-    const guidedEquation=!guided||run.phase==='model'?'':run.phase==='equation'?algebra.equations[0]:run.phase==='operation'?algebra.reduced:algebra.verify;
-    const notes={
-      peek:run.phase==='proof'?proofExplanation():algebra.variable,
-      guided:guidedText, feedback:message, tip:stageHint
-    };
-    const note=notes[help];
-    const showHint=retry&&observation&&!current().hint&&!free;
-    const evidence=retry&&observation?'<div class="fl-observation"><strong>'+esc(observation.label)+'</strong> '+
-      (observation.math?math(observation.text):esc(observation.text))+'</div>':'';
-    const retryAction={model:'לשינוי הדגם',equation:'לבחירת משוואה אחרת',operation:'לבחירת צעד אחר',value:'לתיקון המספר'};
-    const preview=retry&&observation?.action;
-    if(preview)return '<section class="fl-exercise fl-small"><div class="fl-evidence"><div class="fl-visual">'+scaleView(p,'operation',preview)+'</div></div>'+
-      '<div class="fl-task"><div class="fl-note"><h2 data-five-focus tabindex="-1" data-five-verdict="retry">'+(preview==='left'?'האיזון הופר':'נשארו עוד משקולות')+'</h2>'+
-      evidence+'<p>'+esc(scaleResponses[preview])+'</p></div></div></section><footer class="fl-foot">'+
-      button('small','ניסוי קצר')+button('close-help',retryAction.operation,'fl-primary')+'</footer>';
-    return '<section class="fl-help"><div class="fl-note"><span>'+esc(game.title)+'</span><h2 data-five-focus tabindex="-1"'+(retry&&observation?' data-five-verdict="retry"':'')+'>'+title+'</h2>'+evidence+'<p>'+esc(note)+'</p></div>'+
-      (showDiagram?display(taskView()):'')+(guidedEquation?'<div class="fl-expression">'+math(guidedEquation)+'</div>':'')+'</section><footer class="fl-foot">'+
-      (showHint?button('tip','קבלי רמז'):hint?button('guided','הראי את הצעד'):'')+
-      (mode==='practice'&&observing&&run.phase!=='proof'?button('review-example','חזרה לדוגמה'):'')+
-      button('close-help',retry?retryAction[run.phase]:run.phase==='proof'?'חזרה לדרך הפתרון':'לחזור למשימה','fl-primary')+'</footer>';
-  }
-  function taskView(){
-    return help==='peek'&&gameId==='balance'?balanceAlgebraView(p,run.phase):readFive(p,run.settings);
+    const r=completed(), passed=r.correct>=2, last=level===game.levels.length-1;
+    const stories='#five/'+gameId+'/transfer/'+(level+1);
+    const leap=mode==='placement';
+    // Offer the step she is ready for: new numbers until two tasks are solved
+    // alone, then the next level, and the stories once every level is open.
+    // A leap that did not work out leads to the lesson it tried to skip.
+    const next=!passed?leap?'<a class="fl-primary" href="#five/'+gameId+'/play/'+(level+1)+'">ללמוד את השלב הזה</a>':
+        button('again','עוד סיבוב במספרים חדשים','fl-primary'):
+      last?'<a class="fl-primary" href="'+stories+'">לחידות מהחיים</a>':
+      button('next-level','לשלב '+(level+2)+' · '+game.levels[level+1].title,'fl-primary');
+    const cards=run.seeds.map((seed,i)=>{
+      const task=makeFiveProblem(gameId,level,seed), result=run.attempts[i];
+      const alone=result.complete&&!result.hint&&!result.mistakes;
+      return '<li class="fl-solved" data-alone="'+alone+'"><div class="fl-glass"><canvas data-five-mini="'+i+'" aria-hidden="true"></canvas></div>'+
+        '<div class="fl-check">'+math(fiveAlgebra(task).verify)+'<span class="fl-badge">'+(alone?'✓ בכוחות עצמך':'אחרי תרגול')+'</span></div></li>';
+    }).join('');
+    return stage({cls:' fl-summary',
+      ask:'<span class="fl-kicker">שלושה דגמים ושלוש משוואות</span><h2 data-five-focus tabindex="-1">פיצחת את כל 3 המשימות</h2>'+
+        '<p>ב־'+r.correct+' מתוך 3 המשימות הגעת לפתרון בניסיון הראשון ובכוחות עצמך.</p><p>'+
+        (passed?leap?'שלב '+(level+2)+' נפתח לך.':'השלמת את היעד לשלב הזה.':
+          leap?'כדי לקפוץ פותרות שתיים בכוחות עצמך. בשלב הזה מחכה דוגמה מודרכת, ואחריה תרגול.':
+          'כשתפתרי שתיים בכוחות עצמך, השלב יושלם. אפשר להתאמן שוב בדוגמאות חדשות.')+'</p>'+
+        '<p data-five-earned role="status">'+(earned?'נוספו '+earned+' כוכבים לאוסף שלך.':'')+'</p>',
+      foot:button('exit','למפת השלבים')+(passed&&!leap&&!last?'<a href="'+stories+'">חידות מהחיים</a>':'')+
+        (!passed&&leap?button('again','עוד ניסיון קפיצה'):'')+next+
+        '<middot-invitation data-mid-slot="thinking" data-mid-context="'+(run.attempts.some(item=>item.hint) ? 'after-help' : 'after-round')+'" data-mid-return="#five/'+gameId+'"></middot-invitation>',
+      scene:'<ul class="fl-gallery" aria-label="שלוש המשימות שפתרת">'+cards+'</ul>'});
   }
   function render(focus=false) {
     if(disposed)return;
@@ -397,10 +436,14 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
       orientation=fiveOrientation(gameId,level,variant);
       run.orientation.object=Math.min(run.orientation.object,orientation.legend.length-1);
     }
-    const content=help==='small'?smallBody():run.orientation?orientationBody():viewingExample()?introBody():help?helpBody():run.phase==='model'?modelBody():
+    const content=help==='small'?smallBody():run.orientation?orientationBody():viewingExample()?introBody():help==='glossary'?guideBody():run.phase==='model'?modelBody():
       run.phase==='proof'?proofBody():run.phase==='summary'?summaryBody():algebraBody();
     root.innerHTML='<section class="fl-lab" data-five-game="'+gameId+'" data-five-mode="'+mode+'" data-five-stage="'+run.phase+'"'+
-      (help?' data-five-layer="'+help+'"':'')+'>'+header()+content+'</section>';
+      (help?' data-five-layer="'+help+'"':'')+' data-still>'+header()+content+'</section>';
+    // The glass can change while the page around it stays the same, for example
+    // when a caption wraps. A drawing made for the old size would look squeezed.
+    resize.disconnect();
+    for(const glass of root.querySelectorAll('.fl-glass'))resize.observe(glass);
     updateDiagram();narration();
     if(focus)qs('[data-five-focus]')?.focus({preventScroll:true});
   }
@@ -411,24 +454,28 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
     lab?.toggleAttribute('data-five-keyboard',Boolean(editing && short));
   }
   function updateDiagram(){
+    for(const mini of root.querySelectorAll('[data-five-mini]')){
+      const task=makeFiveProblem(gameId,level,run.seeds[Number(mini.dataset.fiveMini)]);
+      drawFive(mini,task,gameId==='balance'?balanceAlgebraView(task,'proof'):readFive(task,task.solution),{equation:gameId!=='growth'});
+    }
     const canvas=qs('[data-five-canvas]');
     if(!canvas)return;
     if(run.orientation){
       const view=orientationView();
       drawFive(canvas,orientation.problem,view);
       canvas.setAttribute('aria-label',view.description || view.reading);
-      qs('[data-five-reading]').textContent=view.reading;
+      qs('[data-five-reading]').textContent=signed(view.reading);
       return;
     }
     const demo=viewingExample();
-    const ex=demo?example:p, read=demo?frameView():taskView();
-    drawFive(canvas,ex,read);
+    const ex=demo?example:p, read=demo?frameView():readFive(p,run.settings);
+    drawFive(canvas,ex,read,{goal:!free,equation:!demo&&run.phase!=='model'});
     const r=read.result;
-    const facts=!demo&&gameId==='balance'?'בכף הכתומה '+r.lb+' קופסאות ו־'+r.lu+' יחידות מסה. בסגולה '+r.rb+' קופסאות ו־'+r.ru+' יחידות. ':
-      gameId==='chance'?'בשק המכוון '+r.star+' כוכבים מתוך '+r.total+' אסימונים. ':
+    // The balance describes both pans itself.
+    const facts=gameId==='chance'?'בשק המכוון '+r.star+' כוכבים מתוך '+r.total+' אסימונים. ':
       gameId==='graph'?'ציר X עולה ימינה וציר Y עולה למעלה. ':gameId==='scale'?'הדגם שלך ברוחב '+r.w+' ובגובה '+r.h+'. ':'';
     canvas.setAttribute('aria-label',read.description || (demo?frame().title:ex.prompt)+' '+facts+read.reading);
-    qs('[data-five-reading]').textContent=read.reading;
+    qs('[data-five-reading]').textContent=signed(read.reading);
   }
   function updateSettings(patch,save=true) {
     const next=cleanSettings(p,{...run.settings,...patch});
@@ -437,9 +484,13 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
     for(const [k,v] of Object.entries(next)){
       const field=qs('[data-five-knob="'+k+'"]'),out=qs('[data-five-output="'+k+'"]');
       if(field){field.value=String(v);field.setAttribute('aria-valuetext',String(v));}
-      if(out)out.textContent=v;
+      if(out)out.textContent=signed(v);
     }
     const sample=qs('[data-five-sample]');if(sample)sample.textContent='';
+    // The answer described the model as it was. It stays readable while she
+    // corrects it, but no longer claims to describe what is on the screen.
+    const old=qs('.fl-note[data-kind=retry]');
+    if(old&&!old.hasAttribute('data-old')){old.setAttribute('data-old','');old.querySelector('h3').textContent='בבדיקה הקודמת';}
     updateDiagram();if(save)scheduleSave();
   }
   function stopRace(){
@@ -461,25 +512,23 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
     raceTimer=setInterval(stepRace,600);
   }
   function transition(phase) {
-    stopRace();
-    run.phase=phase;run.reviewing=false;run.orientation=null;help=null;message='';persist();render(true);
+    stopRace();tried.clear();
+    run.phase=phase;run.reviewing=false;run.orientation=null;help=null;note=null;persist();render(true);
   }
-  function miss(text, label, selected, isMath=false, action=null) {
-    current().mistakes++;help='feedback';message=text;observation={label,text:selected,math:isMath,action};persist();render(true);
+  function miss(title,text,{math='',action=null}={}) {
+    current().mistakes++;help='feedback';note={wrong:true,title,text,math,action};persist();render(true);
+  }
+  function remind(title,text) {
+    help='feedback';note={title,text};render(true);
   }
   function completeAnswer() {
-    if(run.phase!=='value'||help)return;
+    if(run.phase!=='value')return;
     const raw=run.answer.trim().replace(/−/g,'-');
     if(!/^[+-]?\d+$/.test(raw)){
-      help='feedback';observation=null;message='כתבי מספר שלם בשדה של x. למספר שלילי הקדימי סימן מינוס.';render(true);return;
+      remind('חסר מספר שלם','כתבי מספר שלם בשדה של x.'+(gameId==='graph'?' הכפתור ± מוסיף סימן מינוס.':''));return;
     }
     if(Number(raw)!==algebra.target){
-      const [left,right]=fiveSubstitution(algebra.equations[0],Number(raw));
-      const number=n=>'\u2066'+new Intl.NumberFormat('he-IL',{maximumFractionDigits:4}).format(n)+'\u2069';
-      const why=left!==right?'בהצבה התקבל '+number(left)+' באגף השמאלי ו־'+number(right)+' בימני. נסי ערך שייתן אותה תוצאה בשניהם.':
-        gameId==='scale'?'שני האגפים שווים, אבל גורם ההגדלה חייב להיות חיובי. נסי מספר חיובי.':
-        'שני האגפים שווים, אבל שלבי הבנייה מתחילים בשלב 1. נסי מספר חיובי.';
-      miss(why,'המספר שהצבת',raw,true);return;
+      miss('לא מתאים',valueFeedback(p,algebra,Number(raw)),{math:'x = '+raw});return;
     }
     current().complete=true;transition('proof');report();
   }
@@ -489,9 +538,14 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
     persist();render(true);
   }
   const on=(name,handler)=>root.addEventListener(name,handler,opt);
-  on('focusin',fitKeyboard);
+  on('focusin',e=>{
+    // Typing replaces the number that did not fit.
+    if(e.target.hasAttribute('data-five-answer')&&e.target.getAttribute('aria-invalid'))e.target.select();
+    fitKeyboard();
+  });
   window.visualViewport?.addEventListener('resize',fitKeyboard,opt);
   window.addEventListener('resize',fitKeyboard,opt);
+  on('pointermove',()=>qs('.fl-lab')?.removeAttribute('data-still'));
   on('input',e=>{
     if(e.target.dataset.fiveKnob){stopRace();updateSettings({[e.target.dataset.fiveKnob]:Number(e.target.value)});}
     else if(e.target.hasAttribute('data-five-answer')){run.answer=e.target.value;scheduleSave();}
@@ -519,21 +573,23 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
       qs('[data-five-variant="'+run.variant+'"]')?.focus({preventScroll:true});return;
     }
     if(b.hasAttribute('data-five-option')){
-      if(help||!['equation','operation'].includes(run.phase))return;
-      const eq=run.phase==='equation';
+      if(!['equation','operation'].includes(run.phase))return;
+      const eq=run.phase==='equation', authored=eq?algebra.equations:algebra.actions;
       const {ordered}=fiveChoiceTask(algebra,run.phase,p.seed);
       const choice=ordered[Number(b.dataset.fiveOption)];
       if(!choice)return;
-      if(!choice.correct){
-        let reason='';
-        if(!eq){
-          if(/רק מימין|רק משמאל|האגף הימני/.test(choice.text))reason='הפעולה משנה רק אגף אחד, ולכן השוויון עלול להישבר. ';
-          else if(choice.text.includes('האגפים'))reason='הפעולה שומרת על השוויון, אבל אינה מבצעת את השינוי המבוקש. ';
-        }
-        const action=!eq&&gameId==='balance'&&level===0?(choice.text===algebra.actions[1]?'add':'left'):null;
-        miss(reason+fiveLabCue(p,run.phase),'בחרת',choice.text,eq,action);return;
-      }
-      transition(eq?'operation':'value');return;
+      if(choice.correct){transition(eq?'operation':'value');return;}
+      const index=authored.indexOf(choice.text);
+      if(tried.has(index))return;
+      tried.add(index);
+      // At the first level the pans act out the step she chose.
+      const action=!eq&&gameId==='balance'&&level===0?(index===1?'add':'left'):null;
+      miss(action==='left'?'האיזון הופר':action==='add'?'נשארו עוד משקולות':eq?'המשוואה שבחרת לא מתאימה':'הצעד שבחרת לא משיג את המטרה',
+        action?scaleResponses[action]:choiceFeedback(p,algebra,run.phase,index),{action});return;
+    }
+    if(b.dataset.fiveNudge){
+      const key=b.dataset.fiveFor;stopRace();
+      updateSettings({[key]:run.settings[key]+Number(b.dataset.fiveNudge)});return;
     }
     const act=b.dataset.fiveAct;
     if(!act)return;
@@ -589,7 +645,7 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
     if(act==='check'){
       const reading=readFive(p,run.settings);
       if(reading.correct)transition('equation');
-      else miss(feedbackFor(p,reading),'המדידה שלך',reading.reading);
+      else miss('הדגם עדיין לא מתאים',modelFeedback(p,reading));
       return;
     }
     if(act==='next'){
@@ -599,24 +655,28 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
     if(act==='sample'){
       const res=sampleBag(p,run.settings,10);
       if(res){run.samples.draws+=res.draws;run.samples.wins+=res.wins;qs('[data-five-sample]').textContent=sampleText();persist();}
-      else{help='feedback';observation=null;message='השק ריק. הוסיפי אסימון לפני ההגרלה.';render(true);}
+      else remind('השק ריק','הוסיפי אסימון לפני ההגרלה.');
       return;
     }
     if(act==='reset'){updateSettings(initialSettings(p));run.samples={draws:0,wins:0};persist();render();return;}
-    if(act==='tip'){current().hint=true;help='tip';persist();}
+    if(act==='again'||act==='next-level'){(act==='again'?onAgain:onNext)?.();return;}
+    if(act==='tip'){
+      // The hint is one tap away in both directions once she has asked for it.
+      if(help==='tip')help=null;
+      else {current().hint=true;help='tip';persist();}
+    }
     else if(act==='guided'){
       current().hint=true;help='guided';
       if(run.phase==='model')updateSettings(p.solution,false);
       else if(run.phase==='value')run.answer=String(algebra.target);
       persist();
     }
-    else if(act==='model-peek')help='peek';
     else if(act==='glossary')help='glossary';
     else if(act==='close-help')help=null;
     render(true);
   });
   function point(e){
-    if(gameId!=='graph'||run.phase!=='model'||viewingExample()||run.orientation||help||!e.target.matches('[data-five-canvas]'))return false;
+    if(gameId!=='graph'||run.phase!=='model'||viewingExample()||run.orientation||!e.target.matches('[data-five-canvas]'))return false;
     updateSettings(pointOnFiveMap(e.target,e));return true;
   }
   on('pointerdown',e=>{
@@ -628,7 +688,7 @@ export function mountFiveGame(root,api,{gameId,level=0,mode='practice',draft,fam
   window.addEventListener('pagehide',()=>{stopRace();persist();},opt);
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&raceTimer){stopRace();persist();}},opt);
   reduceMotion.addEventListener('change',stopRace,opt);
-  const resize=new ResizeObserver(updateDiagram);resize.observe(root);
   setProblem();persist();render();report();
+  whenFontArrives(()=>{if(!disposed)updateDiagram();});
   return ()=>{if(saveTimer)persist();disposed=true;stopRace();aborted.abort();resize.disconnect();api.stopNarration?.();};
 }

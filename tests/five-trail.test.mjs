@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fiveGames } from '../five-curriculum.js';
 import { fiveTrailState, fiveRoute } from '../five-road.js';
+import { stationOffer } from '../five-trail.js';
+import { transferProblems } from '../math-transfer-lines.js';
 import { fiveSummary } from '../five-progress.js';
 
 const stops = state => fiveTrailState(state).flatMap(chapter => chapter.stops);
@@ -52,4 +54,41 @@ test('checkpoints point to the practiced level, or the target of a placement cha
   const route = stops({...state,last:old,drafts:{[old]:{},[next]:{}}});
   assert.equal(route.find(stop => stop.recommended).number,16);
   assert.equal(route[10].resume,false);
+});
+
+test('a station offers the step that fits what she has already done there', () => {
+  const offer = (saved, number) => stationOffer(stops(fiveSummary(saved))[number-1]);
+  const first = offer({},1);
+  assert.deepEqual([first.action,first.href,first.state,first.again],['לשחק','#five/linear/play/1','פתוחה',undefined]);
+  const locked = offer({},2);
+  assert.deepEqual([locked.action,locked.href,locked.state],['לאתגר קפיצה','#five/linear/jump/2','אחרי תחנה 1']);
+  const done = offer({completed:{linear:[0]}},1);
+  assert.deepEqual([done.action,done.href,done.state],['לחידות מהחיים','#five/linear/transfer/1','מחכות שתי חידות']);
+  assert.deepEqual(done.again,{href:'#five/linear/play/1',action:'לשחק שוב'});
+  assert.equal(offer({completed:{linear:[0]},transfers:['linear/0/1']},1).state,'נשארה חידה אחת');
+  const solved = offer({completed:{linear:[0]},transfers:['linear/0/0','linear/0/1']},1);
+  assert.deepEqual([solved.action,solved.href,solved.again],['לשחק שוב','#five/linear/play/1',undefined]);
+  // Stories of an unfinished level stay out of the way of its practice.
+  assert.equal(offer({transfers:['linear/0/0']},1).action,'לשחק');
+});
+
+test('every station names its own game, question and recording, also at the end of the road', () => {
+  const completed = Object.fromEntries(fiveGames.map(game => [game.id,[0,1,2]]));
+  const transfers = transferProblems.map(({game,level,index}) => [game,level,index].join('/'));
+  for (const saved of [{},{completed},{completed,transfers}]) {
+    const route = stops(fiveSummary(saved));
+    assert.equal(route.filter(stop => stop.recommended).length,1);
+    for (const stop of route) {
+      const {name,question,state,action,href,cue} = stationOffer(stop);
+      for (const text of [name,question,state,action]) assert.match(text,/[א-ת]{2,}/);
+      const target = fiveRoute(href.slice(6).split('/'),fiveSummary(saved));
+      if (stop.mode === 'workshop') {
+        assert.deepEqual([href,cue,stop.number],['#five/practice',undefined,18]);
+      } else {
+        assert.equal(target.game,stop.game);
+        assert.equal(target.level,stop.level);
+        assert.equal(cue,stop.game.id+'-'+stop.level);
+      }
+    }
+  }
 });

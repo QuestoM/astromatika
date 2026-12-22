@@ -365,12 +365,12 @@ function inverse(c,v) {
       const cut=18+Math.round(284*low/high);
       const width=302-cut;
       const fixedLabel=label((18+cut)/2,66,low,night,14);
-      const base=label(160,19,equation,pale,16)+
+      const base=label(160,17,equation,pale,16)+
         path('M18 41v-8h284v8',grid)+badge(160,33,50,high,honey,14)+
         box(18,49,cut-18,24,iris,4)+fixedLabel;
       if(step===2)return base+ink(repeat(answer,i=>
         box(cut+i*width/answer+1,49,width/answer-2,24,mint,3)+
-        label(cut+(i+0.5)*width/answer,66,m,night,13))+
+        label(cut+(i+0.5)*width/answer,66,m,night,14))+
         badge(160,97,93,'x = '+answer));
       return base+box(cut+1,49,width-1,24,blue,4)+
         label(cut+width/2,66,m+' × x',mint,15)+

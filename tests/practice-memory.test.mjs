@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { practiceAction, practiceMastered, practiceOverview, startPractice } from '../practice-memory.js';
+import { practiceAction, practiceDue, practiceMastered, practiceOverview, startPractice } from '../practice-memory.js';
 import { ids as workshop } from '../practice-content.js';
 import { fiveKey, finishFive, mergeFive, newFiveAttempt, readFive, recoverFiveRuns, saveFiveDraft } from '../five-progress.js';
 import { importGuestProgress, mergeProgressKey } from '../progress-merge.js';
@@ -96,7 +96,9 @@ test('calendar-day spacing advances only on due independent work and preserves e
     [11,true,'2026-04-20'],[25,true,'2026-05-20'],[55,true,'2026-06-19']]) {
     d.day(offset);
     assert.equal(state().due,due);
+    assert.equal(practiceDue(),practiceOverview(ids).due,'the road and the workshop agree on what is waiting');
     await train();
+    assert.equal(practiceDue(),0);
     assert.equal(state().level,3);
     assert.equal(state().next,nextDate);
     assert.equal(practiceMastered(d.read()),1);

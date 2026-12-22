@@ -8,6 +8,7 @@ export async function checkFiveInstruments(browser,base,profile={}) {
   page.on('pageerror',error=>errors.push(error.stack||error.message));
   const act=k=>page.locator('[data-five-act="'+k+'"]');
   const tap=e=>profile.hasTouch?e.tap():e.click();
+  const shown=n=>String(n).replace('-','−');
   async function ensureReachable(el){
     assert.ok(await el.evaluate(node=>{
       const r=node.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
@@ -26,6 +27,21 @@ export async function checkFiveInstruments(browser,base,profile={}) {
       await control.press(await control.inputValue()===max?'Home':'End');
       assert.notEqual(await art(),image,game.id+' instrument visibly reacts');
       assert.notEqual(await page.locator('[data-five-reading]').innerText(),before);
+      // Every slider has a pair of steps for a finger that cannot land on one mark.
+      const knob=await control.getAttribute('data-five-knob');
+      const nudge=n=>page.locator('[data-five-nudge="'+n+'"][data-five-for="'+knob+'"]');
+      await ensureReachable(nudge(1));await ensureReachable(nudge(-1));
+      const [low,high,from]=await control.evaluate(field=>[field.min,field.max,field.value].map(Number));
+      const way=from<high?1:-1;
+      await tap(nudge(way));assert.equal(Number(await control.inputValue()),from+way);
+      assert.equal(await page.locator('[data-five-output="'+knob+'"]').innerText(),shown(from+way));
+      await tap(nudge(-way));assert.equal(Number(await control.inputValue()),from);
+      if(low<0){
+        await control.press('Home');
+        const output=page.locator('[data-five-output="'+knob+'"]');
+        assert.equal(await output.innerText(),shown(low));
+        assert.equal(await output.evaluate(el=>getComputedStyle(el).direction),'ltr','a minus sign stays on the left of its number');
+      }
       if(game.id==='chance'){
         await tap(act('sample'));assert.match(await page.locator('[data-five-sample]').innerText(),/10 הגרלות/);
         await tap(act('reset'));assert.equal(await page.locator('[data-five-sample]').innerText(),'');
@@ -81,12 +97,28 @@ export async function checkFiveInstruments(browser,base,profile={}) {
     await tap(act('demo'));
     assert.equal(await example.getAttribute('data-five-example-scene'),'verify');
     await tap(act('begin'));
-    await tap(act('check'));await page.locator('[data-five-layer="feedback"]').waitFor();
-    await tap(act('tip'));await tap(act('guided'));await tap(act('close-help'));await tap(act('check'));
+    const canvas=page.locator('[data-five-canvas]'), prompt=page.locator('.fl-prompt');
+    const layer=k=>page.locator('[data-five-layer="'+k+'"]');
+    await tap(act('check'));await layer('feedback').waitFor();
+    // Help answers beside the question, the map and the sliders. None of them
+    // leaves the screen and nothing has to be closed before the next attempt.
+    async function stillWorking(){
+      for(const el of [prompt,canvas,act('check'),page.locator('[data-five-knob="x"]'),page.locator('[data-five-knob="y"]')])await ensureReachable(el);
+      assert.ok((await canvas.boundingBox()).height>=80,'the map is large enough to read');
+    }
+    await stillWorking();
+    await page.locator('[data-five-knob="x"]').press('ArrowRight');
+    assert.equal(await page.locator('[data-five-verdict="retry"]').innerText(),'בבדיקה הקודמת','an old answer does not describe the new map');
+    await tap(act('tip'));await layer('tip').waitFor();await stillWorking();
+    await tap(act('tip'));assert.equal(await page.locator('.fl-note').count(),0,'the hint folds away with the same button');
+    await tap(act('tip'));await tap(act('guided'));await layer('guided').waitFor();await stillWorking();
+    await tap(act('check'));
     await page.locator('[data-five-stage="equation"]').waitFor();
-    await tap(act('glossary'));assert.match(await page.locator('[data-five-layer="glossary"]').innerText(),/דוגמה במספרים אחרים/);
-    await tap(act('close-help'));await tap(act('model-peek'));
-    await page.locator('[data-five-layer="peek"] canvas').waitFor();await tap(act('close-help'));
+    // The map she built stays in view while she chooses its equation.
+    await ensureReachable(canvas);await ensureReachable(page.locator('.fl-ask h2'));
+    for(const option of await page.locator('[data-five-option]').all())await ensureReachable(option);
+    await tap(act('glossary'));assert.match(await layer('glossary').innerText(),/דוגמה במספרים אחרים/);
+    await tap(act('close-help'));await ensureReachable(canvas);
     await page.reload();await page.locator('[data-five-stage="equation"]').waitFor();
     const saved=await page.evaluate(async()=>(await import('./five-progress.js')).readFive().drafts['graph/0/practice']);
     assert.ok(saved.attempts[0].hint);assert.equal(saved.attempts[0].mistakes,1);

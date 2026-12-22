@@ -6,6 +6,7 @@ import { makeFiveProblem } from '../five-model.js';
 import { fiveAlgebra, fiveChoiceTask } from '../five-algebra.js';
 import { fiveQuestionVoiceLines } from '../five-question-voices.js';
 import { fiveVoices } from '../five-voices.js';
+import { choiceFeedback, valueFeedback } from '../five-feedback.js';
 
 const recorded = new Map([...fiveVoices, ...fiveQuestionVoiceLines].map(line => [line.id, line.text]));
 
@@ -54,6 +55,7 @@ test('the actual worksheet uses the weights cue, keeps help separate, and change
   const root = new EventTarget();
   root.contains = () => true;
   root.querySelector = () => null;
+  root.querySelectorAll = () => [];
   for (const [key,value] of Object.entries({
     window:new EventTarget(), document:new EventTarget(), matchMedia:() => new EventTarget(),
     ResizeObserver:class {observe(){} disconnect(){}}
@@ -84,7 +86,25 @@ test('the actual worksheet uses the weights cue, keeps help separate, and change
   function pick(phase,correct) {
     click({fiveOption:task(phase).ordered.findIndex(choice => choice.correct===correct)});
   }
+  function pickText(phase,text) {
+    click({fiveOption:task(phase).ordered.findIndex(choice => choice.text===text)});
+  }
+  const plain = text => text.replace(/[\u2066-\u2069]/g,'');
   assert.equal(voices.at(-1).recordingId,'five-ask-equation-balance');
+  // Each miss is answered aloud, and the reason for this very choice is
+  // offered to the device voice. The first one may not be offered again.
+  for (const index of [1,2]) {
+    pickText('equation',a.equations[index]);
+    assert.equal(voices.at(-1).recordingId,'five-phase-retry');
+    assert.equal(voices.at(-1).text,recorded.get('five-phase-retry'));
+    assert.ok(voices.at(-1).deviceText.endsWith(plain(choiceFeedback(p,a,'equation',index))));
+    assert.equal(root.innerHTML.match(/disabled data-tried/g).length,index);
+    assert.ok(root.innerHTML.includes('data-five-canvas') || root.innerHTML.includes('fl-scale'),'The picture stays beside the answer');
+  }
+  assert.notEqual(voices.at(-1).id,voices.at(-2).id,'A second miss is not mistaken for the first one');
+  const answers = voices.length;
+  pickText('equation',a.equations[1]);
+  assert.equal(voices.length,answers,'An answer that was already ruled out is not counted twice');
   pick('equation',true);
   assert.equal(voices.at(-1).recordingId,'five-ask-operation-weights');
   assert.match(recorded.get(voices.at(-1).recordingId), /משקולות.*איזון/);
@@ -95,15 +115,25 @@ test('the actual worksheet uses the weights cue, keeps help separate, and change
   assert.equal(voices.at(-1).id,wrong.text===a.actions[1]?'five-try-add':'five-try-left');
   assert.match(root.innerHTML,/fl-scale/);
   assert.equal(voices.at(-1).deviceText,undefined);
-  click({fiveAct:'close-help'});
-  assert.equal(voices.at(-1).recordingId,'five-ask-operation-weights');
+  assert.ok(root.innerHTML.includes(a.goal),'The question stays above the answer to a wrong step');
   click({fiveAct:'tip'});
   assert.equal(voices.at(-1).id,'five-phase-tip');
-  click({fiveAct:'close-help'});
+  click({fiveAct:'tip'});
+  assert.equal(voices.at(-1).recordingId,'five-ask-operation-weights','The same button folds the hint away');
   pick('operation',true);
   assert.equal(voices.at(-1).recordingId,'five-ask-value-balance');
   root.dataset={};
   root.hasAttribute = name => ['data-five-answer','data-five-form'].includes(name);
+  // An empty field is a reminder. It neither counts as a miss nor sounds like one.
+  const asked = voices.length;
+  root.dispatchEvent(new Event('submit'));
+  assert.match(root.innerHTML,/data-kind="notice"/);
+  assert.ok(voices.slice(asked).every(line=>line.recordingId==='five-ask-value-balance'));
+  root.value=String(a.target+1);
+  root.dispatchEvent(new Event('input'));
+  root.dispatchEvent(new Event('submit'));
+  assert.equal(voices.at(-1).recordingId,'five-phase-retry');
+  assert.ok(voices.at(-1).deviceText.endsWith(plain(valueFeedback(p,a,a.target+1))));
   root.value=String(a.target);
   root.dispatchEvent(new Event('input'));
   root.dispatchEvent(new Event('submit'));

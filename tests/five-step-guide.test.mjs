@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fiveGames} from '../five-curriculum.js';
-import {makeFiveProblem} from '../five-model.js';
+import {makeFiveProblem, mapMove} from '../five-model.js';
 import {fiveAlgebra, fiveSubstitution} from '../five-algebra.js';
 import {stepGuide, stepCues} from '../five-step-guide.js';
 
@@ -101,14 +101,28 @@ test('cancelling boxes down to one does not suggest a further division', () => {
 
 test('graph guide names the actual axis and reverses the direction, including negative steps', () => {
   const cases = new Set();
-  for(let seed=0;seed<60;seed++) {
-    const p = makeFiveProblem('graph',1,seed), i = seed%2;
-    const negative = p.g.shift[i]<0;
-    cases.add(i+'/'+negative);
+  for(const level of [0,1]) for(let seed=0;seed<60;seed++) {
+    const p = makeFiveProblem('graph',level,seed), i = seed%2;
+    const negative = mapMove(p).step<0;
+    cases.add(level+'/'+i+'/'+negative);
     const {example,term} = stepGuide(p,'equation');
     assert.equal(term,i?'רכיב Y':'רכיב X');
     assert.ok(example.includes(negative?'x − 1':'x + 1'));
     assert.match(stepGuide(p,'operation').example, negative?/x = \d+ \+ 1/:/x = \d+ − 1/);
   }
-  assert.equal(cases.size,4);
+  assert.equal(cases.size,8);
+});
+
+test('the map equation describes a move that can be drawn on the map', () => {
+  for(const level of [0,1]) for(let seed=0;seed<600;seed++) {
+    const p = makeFiveProblem('graph',level,seed), {axis,step} = mapMove(p), algebra = fiveAlgebra(p);
+    const from = p.g.end[axis], to = from+step;
+    assert.ok(step && Math.abs(to)<=5,'The arrow stays inside the map');
+    if(level===1) assert.equal(to,p.g.start[axis],'The second level walks back to the first station');
+    assert.equal(algebra.target,from);
+    const [left,right] = fiveSubstitution(algebra.equations[0],from);
+    assert.deepEqual([left,right],[to,to]);
+    assert.ok(algebra.variable.includes(axis?'המספר השני':'המספר הראשון'));
+    assert.ok(algebra.variable.includes(axis?(step>0?'למעלה':'למטה'):(step>0?'ימינה':'שמאלה')));
+  }
 });

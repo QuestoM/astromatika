@@ -1,7 +1,8 @@
 import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 import { fiveGames } from '../five-curriculum.js';
-import { makeFiveProblem } from '../five-model.js';
+import { initialSettings, makeFiveProblem, readFive } from '../five-model.js';
+import { choiceFeedback, modelFeedback, valueFeedback } from '../five-feedback.js';
 import { fiveAlgebra } from '../five-algebra.js';
 
 const mathKey = 'astromatika.progress.v1';
@@ -16,6 +17,13 @@ export async function checkFiveRoad(browser, base, profile = {}) {
   const activate = control => profile.hasTouch ? control.tap() : control.click();
   const act = name => activate(page.locator('[data-five-act="' + name + '"]'));
   const summary = () => page.evaluate(async () => (await import('./five-progress.js')).readFive());
+  // Every screen of the road offers one next step, in the brass of the whole academy.
+  async function oneNextStep(where) {
+    const steps = await page.locator('[data-fr-screen] :is(a,button), .fl-lab :is(a,button)').evaluateAll(controls => controls
+      .filter(control => control.getClientRects().length && getComputedStyle(control).backgroundColor==='rgb(239, 191, 112)')
+      .map(control => control.innerText.trim()));
+    assert.equal(steps.length,1,where+' offers '+JSON.stringify(steps));
+  }
   async function waitForDraft(key, phase, index) {
     await page.waitForFunction(async ({key,phase,index}) => {
       const d=(await import('./five-progress.js')).readFive().drafts[key];
@@ -62,19 +70,26 @@ export async function checkFiveRoad(browser, base, profile = {}) {
     const d=await waitForDraft(key,'model',index);
     const model=makeFiveProblem('balance',level,d.seeds[index]), algebra=fiveAlgebra(model);
     const retry=mode==='practice' && index===0;
-    async function checkRetry(observed) {
-      await page.locator('[data-five-verdict="retry"]').waitFor();
-      const evidence=page.locator('.fl-observation');
-      assert.ok((await evidence.innerText()).includes(observed));
-      const action=page.locator('[data-five-act="close-help"]');
-      const usable=await action.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
-      assert.equal(usable,true);
-      await activate(action);
+    // The answer to a miss names what this very attempt says. The question, the
+    // picture and the controls all stay in reach, with nothing to close first.
+    async function checkRetry(explanation, question, control, ruledOut=[]) {
+      const title=page.locator('[data-five-verdict="retry"]');
+      await title.waitFor();
+      assert.ok(await title.evaluate(el=>el===document.activeElement),'the answer is announced');
+      assert.equal(await page.locator('.fl-note p').textContent(),explanation);
+      assert.deepEqual((await page.locator('[data-tried]').allTextContents()).sort(),[...ruledOut].sort());
+      for(const option of await page.locator('[data-tried]').all()) assert.equal(await option.isDisabled(),true);
+      for(const selector of [question,'.fl-note p','[data-five-canvas], .fl-visual .fl-scale',control]) {
+        const usable=await page.locator(selector).first().evaluate(el=>{
+          const r=el.getBoundingClientRect();
+          return r.height>0 && r.top>=-1 && r.bottom<=innerHeight+1 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        });
+        assert.equal(usable,true,selector+' stays usable beside the answer');
+      }
     }
     if(retry){
-      const reading=await page.locator('[data-five-reading]').innerText();
       await act('check');
-      await checkRetry(reading);
+      await checkRetry(modelFeedback(model,readFive(model,initialSettings(model))),'.fl-prompt','[data-five-act="check"]');
     }
     for (const ctrl of model.controls) {
       const slider=page.locator('[data-five-knob="'+ctrl.key+'"]');
@@ -96,22 +111,24 @@ export async function checkFiveRoad(browser, base, profile = {}) {
     }
     if(retry){
       await activate(page.getByRole('button',{name:algebra.equations[1],exact:true}));
-      await checkRetry(algebra.equations[1]);
+      await checkRetry(choiceFeedback(model,algebra,'equation',1),'.fl-ask h2','[data-five-option]:not([data-tried])',[algebra.equations[1]]);
     }
     await activate(page.getByRole('button',{name:algebra.equations[0],exact:true}));
     await stage('operation');
     assert.match(await page.locator('[data-five-verdict=correct]').innerText(),/המשוואה נכונה/);
     if(retry){
       await activate(page.getByRole('button',{name:algebra.actions[1],exact:true}));
-      await checkRetry(algebra.actions[1]);
+      await checkRetry(choiceFeedback(model,algebra,'operation',1),'.fl-ask h2','[data-five-option]:not([data-tried])',[algebra.actions[1]]);
     }
     await activate(page.getByRole('button',{name:algebra.actions[0],exact:true}));
     await stage('value');
     if(retry){
       await page.locator('[data-five-answer]').fill('0');
       await act('answer');
-      assert.match(await page.locator('.fl-help .fl-note p').innerText(),/באגף השמאלי.*בימני/);
-      await checkRetry('0');
+      assert.match(await page.locator('.fl-note p').innerText(),/באגף השמאלי.*בימני/);
+      assert.match(await page.locator('[data-five-verdict="retry"]').innerText(),/^x = 0 לא מתאים$/);
+      assert.equal(await page.locator('[data-five-answer]').getAttribute('aria-invalid'),'true');
+      await checkRetry(valueFeedback(model,algebra,0),'.fl-ask h2','[data-five-answer]');
     }
     await page.locator('[data-five-answer]').fill(String(algebra.target));
     if(profile.hasTouch && mode==='placement' && index===0) await checkAnswerKeyboard(algebra);
@@ -140,6 +157,7 @@ export async function checkFiveRoad(browser, base, profile = {}) {
     await page.locator('[data-fr-screen="map"]').waitFor();
     const play = page.locator('[data-fr-play]');
     assert.equal(await play.getAttribute('href'),'#five/linear/play/1','a first visit launches a real first chapter');
+    await oneNextStep('the map on a first visit');
     assert.equal(await page.locator('[data-fr-game]').count(),3,'show three routes at a time on every size');
     const seen = await page.locator('[data-fr-game]').evaluateAll(nodes => nodes.map(n=>n.dataset.frGame));
     const pager=page.locator('[data-fr-page]');
@@ -153,14 +171,18 @@ export async function checkFiveRoad(browser, base, profile = {}) {
     await page.locator('[data-fr-screen="levels"]').waitFor();
     assert.equal(await page.locator('[data-fr-level][data-open="true"]').count(),1);
     assert.equal(await page.locator('[data-fr-recommended]').getAttribute('data-fr-level'),'1');
+    await oneNextStep('the levels on a first visit');
     const advanced=page.locator('[data-fr-level="3"]');
     assert.match(await advanced.innerText(),/משוואה/);
     await activate(advanced);
     await page.locator('[data-fr-screen="jump"]').waitFor();
     assert.equal(Object.keys((await summary()).drafts).length,0,'reading a gate does not start an assessment');
+    await oneNextStep('the leap to a locked level');
     await activate(page.locator('a[href="#five/balance/placement/3"]'));
     for(let i=0;i<3;i++) await solveModel('placement',1,i,i===1);
     await stage('summary');
+    assert.match(await page.locator('.fl-foot .fl-primary').innerText(),/^לשלב 3 · /,'the open level is the next step');
+    await oneNextStep('the summary of a leap');
     await activate(page.getByRole('button',{name:'למפת השלבים',exact:true}));
     await page.locator('[data-fr-screen="levels"]').waitFor();
     assert.deepEqual((await summary()).placement,{balance:2});
@@ -176,10 +198,14 @@ export async function checkFiveRoad(browser, base, profile = {}) {
     await act('begin');
     for(let i=0;i<3;i++) await solveModel('practice',2,i,false);
     await stage('summary');
+    assert.equal(await page.locator('.fl-foot .fl-primary').getAttribute('href'),'#five/balance/transfer/3','after the last level the stories come next');
+    assert.equal(await page.locator('.fl-gallery li').count(),3);
+    assert.deepEqual(await page.locator('.fl-gallery li').evaluateAll(items=>items.map(item=>item.dataset.alone)),['false','true','true']);
     await activate(page.getByRole('button',{name:'למפת השלבים',exact:true}));
     await page.locator('[data-fr-screen="levels"]').waitFor();
     assert.deepEqual((await summary()).completed,{balance:[2]});
     assert.match(await advanced.innerText(),/הושלם/);
+    await oneNextStep('the levels after a finished level');
     await page.reload();
     await page.locator('[data-fr-screen="levels"]').waitFor();
     assert.equal(await page.locator('[data-fr-level][data-open="true"]').count(),3);

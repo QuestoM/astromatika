@@ -75,12 +75,12 @@ function balance(level, rand, free) {
   const rightUnits = leftUnits + (leftBoxes-rightBoxes)*mass;
   const g={mass,leftBoxes,rightBoxes,leftUnits,rightUnits};
   if (level===2 && !free) {
-    return {g, controls:[control('boxes','קופסאות שמסירים מכל כף',0,rightBoxes,0),control('units','יחידות שמסירים מכל כף',0,leftUnits,0)],
+    return {g, controls:[control('boxes','קופסאות מכל כף',0,rightBoxes,0),control('units','יחידות מכל כף',0,leftUnits,0)],
       prompt:'הכפות מאוזנות. הסירי משני הצדדים כמויות שוות עד שבשמאל יישארו רק קופסאות ובימין רק משקולות.',
       hint:'הסירי קודם את הקופסאות המשותפות לשתי הכפות, ואחר כך משקולות במסה הידועה שנותרה בשמאל.',
       solution:{boxes:rightBoxes,units:leftUnits}};
   }
-  return {g, controls:[control('mass','ההשערה שלי לקופסה (יח׳)',1,12,free?mass-1:1),
+  return {g, controls:[control('mass','מסה לכל קופסה (יח׳)',1,12,free?mass-1:1),
     ...(free?[control('weight','משקולות בכף הימנית',0,rightUnits+12,rightUnits)]:[])],
     prompt: free?'שני את המסה של כל קופסה ושני את המשקולות בכף הימנית. כמה דרכים תמצאי לאזן את הכפות?':
       'על כל קופסה מסומן x. המספר שעל המשקולת הוא המסה שלה ביחידות. איזו מסה תציבי בכל קופסה כדי לאזן את הכפות?',
@@ -113,7 +113,7 @@ function graph(level, rand, free) {
   return {g, controls:[control('x','אופקי X',-5,5,initialX),control('y','אנכי Y',-5,5,initialY)],
     prompt:free?'הזיזי את הסמן במפה או בצירים. איזה מספר משתנה כשנוסעים שמאלה בלי לעלות?':
       level===0?'החבילה מיועדת לתחנה בכתובת '+pair(x,y)+'. מקמי אותה. בכתובת קוראים קודם X ואחר כך Y.':
-      level===1?'יוצאות מ'+site+' בכתובת '+pair(...g.start)+'. נועות '+dirs.join(' ואז ')+'. היכן נעצור?':
+      level===1?'יוצאות מ'+site+' בכתובת '+pair(...g.start)+'. נעות '+dirs.join(' ואז ')+'. היכן נעצור?':
       'תחנות א׳ וב׳ בכתובות '+pair(...g.start)+' ו־'+pair(...g.far)+'. מצאי את נקודת המפגש שבדיוק באמצע הקטע.',
     hint:level===0?'המספר הראשון שייך לציר האופקי. מספר שלילי נמצא משמאל לאפס או מתחתיו.':
       level===1?'התחילי בכתובת של הנקודה הזהובה. כל משבצת ימינה מגדילה את X באחד, וכל משבצת למעלה מגדילה את Y באחד.':
@@ -189,20 +189,47 @@ export function makeFiveProblem(id, level, seed, free=false, variant='default') 
   }
   return {id, level, seed:seed>>>0, free, ...makers[id](level,randomFor(seed),free)};
 }
+// The map's equation is one more move along a single axis, from the address she
+// found. It has to end inside the map, where the arrow can be drawn. At the
+// second level it is the way back to the station she set out from.
+export function mapMove(p) {
+  const axis=p.seed%2,from=p.g.end[axis],by=2+p.seed%3;
+  return {axis,step:p.level===1?-p.g.shift[axis]:from+by>5?-by:by};
+}
 export function problemSignature(p) {
   // Items in one flight should require different solutions/observations, even when their context differs.
   if(p.id==='balance' && p.level===2) return [p.g.rightBoxes,p.g.leftUnits].join('/');
   return JSON.stringify(p.solution);
 }
-export function seedsForFlight(id,level,entropy=()=>crypto.getRandomValues(new Uint32Array(1))[0]) {
-  const used=new Set(),seeds=[];
-  let fallback=0;
-  while(seeds.length<3) {
-    const seed=(entropy()+fallback++)>>>0, p=makeFiveProblem(id,level,seed);
-    const signature=problemSignature(p);
-    if(!used.has(signature)){used.add(signature);seeds.push(seed);}
+// How much there is to build or count: a larger model asks for more, and so
+// does a negative address on the map.
+const load=p=>Object.values(p.solution).reduce((sum,n)=>sum+Math.abs(n)+(n<0?3:0),0);
+// The number that the equation of a task asks for.
+export function unknownOf({id,level,seed,g,solution}) {
+  switch(id) {
+    case 'linear': return level===2?g.rate:g.dist;
+    case 'balance': return g.mass;
+    case 'graph': return g.end[seed%2];
+    case 'scale': return g.k;
+    case 'chance': return level===2?g.b:solution.star;
+    default: return g.n;
   }
-  return seeds;
+}
+const sameAnswer=(a,b)=>unknownOf(a)===unknownOf(b)||
+  a.id==='growth'&&a.level===1&&a.g.n+a.g.offset===b.g.n+b.g.offset;
+// Three tasks never share a solution. While the draw allows it, their equations
+// ask for three different numbers too, so an answer cannot simply be carried
+// over. A flight opens with its lightest task. The seeds are saved in this
+// order, so a flight that has already started stays as it was.
+export function seedsForFlight(id,level,entropy=()=>crypto.getRandomValues(new Uint32Array(1))[0]) {
+  const tasks=[];
+  let drawn=0;
+  while(tasks.length<3) {
+    const p=makeFiveProblem(id,level,(entropy()+drawn++)>>>0);
+    if(tasks.some(old=>problemSignature(old)===problemSignature(p)||drawn<90&&sameAnswer(old,p)))continue;
+    tasks.push(p);
+  }
+  return tasks.sort((a,b)=>load(a)-load(b)).map(p=>p.seed);
 }
 
 // Keep the seed as the only source of the task. Only newly started
@@ -283,8 +310,8 @@ export function readFive(p, raw) {
       const added=rect?2*n+k-1:p.level===0?g.step:2*side-1;
       result={n,k,side,total,added,rect};
       reading='בשלב '+n+': '+tileCount(total)+(n===1?'':'   ·   נוספו '+added);
-      explanation=p.level===0?'מתחילות ב־'+g.start+' ומוסיפות '+g.step+' בכל מעבר. לשלב '+g.n+' עשינו '+(g.n-1)+' מעברים.':
-        p.level===1?'בשלב '+g.n+' הצלע באורך '+(g.n+g.offset)+'. למסגרת החדשה שורה של '+(g.n+g.offset)+' וטור חדש באורך '+(g.n+g.offset-1)+', יחד '+(2*(g.n+g.offset)-1)+' אריחים.':
+      explanation=p.level===0?'מתחילות ב־'+g.start+' ומוסיפות '+g.step+' בכל מעבר. לשלב '+g.n+' עשינו '+(g.n===2?'מעבר אחד':(g.n-1)+' מעברים')+'.':
+        p.level===1?'בשלב '+g.n+' הצלע באורך '+(g.n+g.offset)+'. למסגרת החדשה שורה של '+(g.n+g.offset)+' ועמודה חדשה באורך '+(g.n+g.offset-1)+', יחד '+(2*(g.n+g.offset)-1)+' אריחים.':
         'בשלב '+g.n+' לחצר יש '+g.n+' שורות של '+(g.n+g.extra)+' אריחים. המכפלה היא '+g.n*(g.n+g.extra)+'.';
       break;
     }

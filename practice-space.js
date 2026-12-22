@@ -113,7 +113,7 @@ function rectangle(c,v) {
       scene += ink(line(x,y,r,y,gold,4) + line(x,b,r,b,gold,4) +
         (step===2 || c===0 ? line(x,y,x,b,mint,4)+line(r,y,r,b,mint,4) : ''));
     }
-    if (c===2) scene += line(106-s,b,106+s,b,night,6) + line(106-s,b,106+s,b,pink,2,true) + text(106,b+14,2,pink,13);
+    if (c===2) scene += line(106-s,b,106+s,b,night,6) + line(106-s,b,106+s,b,pink,2,true) + text(106,b+14,2,pink,14);
     if (c===3 || c===4) scene += rect(77,50,58,24,night,'none',8)+text(106,67,c===3?a:p);
     return scene;
   };
@@ -156,7 +156,7 @@ function cutouts(c,v) {
     let scene = rect(x,Y,W,base,step===2 && c!==5?'#255454':shade,sky) +
       text(106,y+H+15,w,gold) + text(x-14,Y+base*.6+5,h,mint);
     const hole = (X,Z) => rect(X,Z,A,B,step===2?'#592c48':night,pink) +
-      text(X+A/2,Z-4,a,pink,13) + text(X+A+10,Z+B/2+4,b,pink,13);
+      text(X+A/2,Z-4,a,pink,14) + text(X+A+10,Z+B/2+4,b,pink,14);
     if (c===1) {
       const X=x+(W-A)/2, Z=y+(H-B)/2;
       scene += hole(X,Z);
@@ -166,13 +166,13 @@ function cutouts(c,v) {
       if (step) scene += ink(line(r-A,Y,r,Y,gold,2,true));
     } else if (c===3) {
       const T=t*s;
-      scene += rect(x+T,y+T,W-2*T,H-2*T,night,mint) + line(106,y,106,y+T,pink,4) + text(106,y-5,t,pink,13);
+      scene += rect(x+T,y+T,W-2*T,H-2*T,night,mint) + line(106,y,106,y+T,pink,4) + text(106,y-5,t,pink,14);
       if (step) scene += ink(line(r-T,60,r,60,pink,4) + line(x,60,x+T,60,pink,4) + line(106,y+H-T,106,y+H,pink,4));
       if (step===2) scene += text(106,67,(w-2*t)+' × '+(h-2*t),mint,14);
     } else {
       const cut = (X,side) => rect(X-1,y-1,A+2,B+2,night) +
         path(`M${X+(side?0:A)} ${y}v${B}h${side?A:-A}`,pink,2.5) +
-        text(X+A/2,y-4,a,pink,13) + text(X+(side?A+10:-10),y+B/2+4,b,pink,13);
+        text(X+A/2,y-4,a,pink,14) + text(X+(side?A+10:-10),y+B/2+4,b,pink,14);
       scene += cut(r-A,true) + (corner?'':cut(x,false));
       if (step) scene += ink(line(r-A,y,r,y,gold,2,true) + line(r,y,r,y+B,mint,2,true) +
         (corner?'':line(x,y,x+A,y,gold,2,true)+line(x,y,x,y+B,mint,2,true)));
@@ -495,7 +495,7 @@ function turnsArt(c,a,b,n,step) {
     return dot(100,58,47,shade,gold) +
       repeat(n,i=>line(100,58,...point(100,58,46,-90+i*sector),lavender,1.5)) +
       (step?ink(arc(100,58,42,-90,-90+sector,step===2?mint:gold,6)):'') +
-      dot(100,58,8,gold) + text(171,55,n,gold,16)+text(171,72,'גזרות',sky,13);
+      dot(100,58,8,gold) + text(171,55,n,gold,16)+text(171,72,'גזרות',sky,14);
   }
   const start = c===1?180:-90, stop = [90,180,360][c];
   const x=c===0?60:100, y=c===1?84:c===0?80:58, r=44;
@@ -505,7 +505,7 @@ function turnsArt(c,a,b,n,step) {
   else scene += dot(x,y,r+3,'none',blue);
   scene += line(x,y,...end,mint,3)+arc(x,y,27,start,start+a,mint,4);
   if (step) scene += ink(arc(x,y,35,start+a,start+stop,step===2?mint:gold,4));
-  return scene + dot(x,y,5,sky) + text(171,45,a+'°',mint) + text(171,67,'עד כאן',sky,13);
+  return scene + dot(x,y,5,sky) + text(171,45,a+'°',mint) + text(171,67,'עד כאן',sky,14);
 }
 
 function star(x,y,color) {
@@ -521,7 +521,7 @@ function gridArt(c,x,y,d,step) {
   const place = n=>vertical?[100,102-cell*n]:[left+cell*n,62];
   const A = place(at), B = place(end);
   let img = rect(left,top,w,h,shade,blue) + lattice(left,top,w,h,X,Y) +
-    repeat(7,i=>vertical?text(38,107-cell*i*2,2*i,sky,13):text(left+i*cell*2,103,2*i,sky,13));
+    repeat(7,i=>vertical?text(38,107-cell*i*2,2*i,sky,14):text(left+i*cell*2,103,2*i,sky,14));
   if (mirror) img += vertical ? line(left,place(axis)[1],left+w,place(axis)[1],pink,2,true) :
     line(place(axis)[0],top,place(axis)[0],top+h,pink,2,true);
   if (step) {
@@ -530,7 +530,7 @@ function gridArt(c,x,y,d,step) {
     if (step===2) img += ink(line(...part,...B,mint,3)+star(...B,mint));
   }
   return img + star(...A,gold) +
-    (vertical ? text(171,48,at,gold,16)+text(171,66,'התחלה',sky,13) :
+    (vertical ? text(171,48,at,gold,16)+text(171,66,'התחלה',sky,14) :
       text(98,17,(c===2?'סוף':'התחלה')+' · '+at,gold,14));
 }
 

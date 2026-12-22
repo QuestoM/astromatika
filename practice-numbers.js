@@ -220,7 +220,7 @@ function decimal(context,variant) {
           (which && !step ? '' : label(250,y,right[1],which ? honey : lilac,17));
       };
       return rect(57,5,70,103,panel,7)+rect(136,5,70,103,panel,7)+rect(215,5,70,103,panel,7)+
-        label(92,22,'שלמים',pale,13)+label(171,22,'עשיריות',mint,13)+label(250,22,'מאיות',lilac,13)+
+        label(92,22,'שלמים',pale,14)+label(171,22,'עשיריות',mint,14)+label(250,22,'מאיות',lilac,14)+
         label(35,65,sign,honey,17)+row(44,first,true)+row(66,second,false)+stroke('M24 75H291',quiet)+
         (step===2 ? reveal(row(99,answer,false)) : step===1 ?
           reveal(rect(234,28,32,22,'none',4,honey) + label(167,99,'האפס שומר על הערך',honey,14)) : label(171,99,'?',honey,17));
@@ -487,7 +487,7 @@ const scaleScenes = [
     'לכל סנטימטר במפה מתאים אותו מרחק בשטח. כמה פעמים צריך לקחת את המרחק הזה?'],
   ['ס״מ','בדגם','במציאות',false,(k,small,large) => `בדגם של עפיפון כל סנטימטר מייצג ${k} ס״מ במציאות. אורך הזנב בדגם ${small} ס״מ. כמה ס״מ אורכו במציאות?`,
     'הזנב במציאות גדול יותר. כמה סנטימטרים אמיתיים מסתתרים בכל סנטימטר בדגם?'],
-  ['ק״מ','במפה','בדרך',true,(k,small,large) => `במפת אירופה כל סנטימטר מייצג ${k} ק״מ. הדרך לאגם היא ${large} ק״מ. מה אורך הדרך בס״מ במפה?`,
+  ['ק״מ','במפה','בדרך',true,(k,small,large) => `במפת הטיול כל סנטימטר מייצג ${k} ק״מ. הדרך לאגם היא ${large} ק״מ. מה אורך הדרך בס״מ במפה?`,
     'כמה קטעים כמו זה שמייצג סנטימטר אחד נכנסים בדרך לאגם?'],
   ['ס״מ','בציור','במציאות',true,(k,small,large) => `בציור תפאורה כל סנטימטר מייצג ${k} ס״מ במציאות. הטירה על הבמה בגובה ${large} ס״מ. כמה ס״מ גובהה בציור?`,
     'חשבי לכמה קבוצות שוות נחלק את גובה הטירה אם כל קבוצה תתכווץ לסנטימטר אחד.'],
@@ -514,7 +514,7 @@ function scale(context,variant) {
         label(260,y+5,name,pale,14)+stroke(`M28 ${y}H206`,color,3)+
         seq(2,i=>stroke(`M${28+i*178} ${y-7}v14`,color,2))+
         label(19,y+24,'0',pale,14)+label(206,y+24,quantity,color,15)+
-        (step ? reveal(stroke(`M${28+178/small} ${y-7}v14`,color)+label(28+178/small,y+24,one,honey,13)) : '');
+        (step ? reveal(stroke(`M${28+178/small} ${y-7}v14`,color)+label(28+178/small,y+24,one,honey,14)) : '');
       return line(12,mint,model,1,reverse && step!==2 ? '?' : small)+
         line(53,lilac,real,k,!reverse && step!==2 ? '?' : large)+
         (step===0 ? label(230,103,'סנטימטר מייצג',pale,14)+badge(132,97,54,k,honey)+label(64,103,bigUnit,pale,14) :

@@ -50,11 +50,12 @@ const lessons = [
     [['2','2'], ['4'], 0],
   ]},
   // Distance, price; map coordinates; two rectangle dimensions; stars/total; rows/tiles.
-  {id:'linear', seed:277, independent:[[0], /52/], frames:[[0,4],[1,6],[3,10]]},
-  {id:'graph', seed:103, independent:[[0,0], /4, -2/], frames:[[0,0],[-2,0],[-2,3]]},
+  // Each seed is the lightest of the three it draws, so its task opens the flight.
+  {id:'linear', seed:178431, independent:[[0], /52/], frames:[[0,4],[1,6],[3,10]]},
+  {id:'graph', seed:68040, independent:[[0,0], /4, −2/], frames:[[0,0],[-2,0],[-2,3]]},
   {id:'scale', seed:43, independent:[[3,2], /3.*2/], frames:[[2,3],[4,3],[4,6]]},
-  {id:'chance', seed:79, independent:[[0], /4\/5/], frames:[[0,8],[8,8],[2,8]]},
-  {id:'growth', seed:319, independent:[[1], /25/], frames:[[1,3],[2,5],[3,7],[4,9]]},
+  {id:'chance', seed:874, independent:[[0], /4\/5/], frames:[[0,8],[8,8],[2,8]]},
+  {id:'growth', seed:77580, independent:[[1], /25/], frames:[[1,3],[2,5],[3,7],[4,9]]},
 ];
 const compoundBalance = {id:'balance', level:3, seed:583, frames:[
   [['x','x','x','x','3'], ['x','x','3','10'], 0],
@@ -96,7 +97,8 @@ async function expectDrawing(page, id, expected) {
   }
   const coordinate = (position, a, b, axis) => {
     const t=(position-a[axis])/(b[axis]-a[axis]);
-    return 0 + Math.round(Number(a.text) + t*(Number(b.text)-Number(a.text)));
+    const [from,to]=[a,b].map(v=>Number(v.text.replace('−','-')));
+    return 0 + Math.round(from + t*(to-from));
   };
   if (id === 'linear') {
     assert.equal(disks.length,1,'one moving tariff marker');
@@ -108,7 +110,7 @@ async function expectDrawing(page, id, expected) {
     const marker=disks.at(-1);
     assert.ok(disks.some(mark => mark!==marker && mark.x===marker.x && mark.y===marker.y && mark.r>marker.r),'visible map marker has a contrasting outline');
     const endLabels = text => labels.filter(v => v.text===text).sort((a,b) => a.x-b.x);
-    const [yMin,xMin] = endLabels('-5'), [yMax,xMax] = endLabels('5');
+    const [yMin,xMin] = endLabels('−5'), [yMax,xMax] = endLabels('5');
     assert.deepEqual([coordinate(marker.x,xMin,xMax,'x'),coordinate(marker.y,yMin,yMax,'y')],expected,'map marker relative to numbered axes');
   }
 }
@@ -156,7 +158,9 @@ async function checkBothOrientations(page, inspect) {
 }
 
 async function listenTo(page, tap, id) {
-  const button=page.locator('.fl-voice .av-play');
+  // One guide speaks for the whole academy, so the lab has no second player.
+  assert.equal(await page.locator('.fl-lab academy-voice').count(),0);
+  const button=page.locator('academy-header academy-voice .av-play');
   await tap(button);
   await page.waitForFunction(id => {
     const a=window.lessonAudio, src=window.AstroVoiceLines?.[id]?.src;

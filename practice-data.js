@@ -11,7 +11,10 @@ const series = values => ltr(values.map(fmt).join(', '));
 const sum = values => values.reduce((total, value) => total + value, 0);
 
 function label(x, y, value, color = pale, size = 15) {
-  return `<text x="${x}" y="${y}" text-anchor="middle" fill="${color}" font-size="${size}">${value}</text>`;
+  // The drawing runs left to right. A Hebrew caption still reads from the right,
+  // with its number first and its question mark last.
+  const direction = /[א-ת]/.test(value) ? 'rtl' : 'ltr';
+  return `<text x="${x}" y="${y}" text-anchor="middle" direction="${direction}" fill="${color}" font-size="${size}" font-weight="650">${value}</text>`;
 }
 function rect(x, y, w, h, color, radius = 4) {
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${radius}" fill="${color}"/>`;
@@ -136,10 +139,11 @@ function chart(context, variant) {
         const h = 44 * n / max;
         const focus = i === a || i === b;
         picture += rect(x - 15, 79 - h, 30, h, step && !focus ? '#546780' : colors[i], 2);
-        picture += label(x, 73 - h, n) + label(x, 98, names[i], pale, 13);
+        picture += label(x, 73 - h, n) + label(x, 98, names[i], pale, 14);
       });
-      if (step === 2) picture += label(160, 18, `${answer} ${unit}`, mint);
-      return picture;
+      // The answer goes under the chart. Above it, it ran into the number on a high bar.
+      return `<g transform="translate(0 -9)">${picture}</g>` +
+        (step === 2 ? label(160, 109, `${answer} ${unit}`, mint) : '');
     },
   };
 }
@@ -192,21 +196,24 @@ function mean(context, variant) {
       trap(total, 'זה הסכום של כל המדידות. כמה תקבל כל אחת בחלוקה שווה?'),
     art(step) {
       const top = Math.max(...shown, center, missing && step === 2 ? answer : 0) + 3;
-      let picture = '';
+      let picture = '', readings = '';
       const spread = 280 / n;
       for (let i = 0; i < n; i++) {
         const x = 20 + (i + 0.5) * spread;
         const visible = !missing || i < n - 1 || step === 2;
         if (visible) {
           const h = 46 * values[i] / top;
-          picture += rect(x - 14, 81 - h, 28, h, colors[i % 4], 2) + label(x, 75 - h, values[i]);
+          picture += rect(x - 14, 81 - h, 28, h, colors[i % 4], 2);
+          readings += label(x, 75 - h, values[i]);
         } else picture += label(x, 66, '?', gold, 17);
-        picture += label(x, 103, `${tag} ${i + 1}`, pale, 13);
+        picture += label(x, 103, `${tag} ${i + 1}`, pale, 14);
       }
       picture += line(12, 81, 308, 81, '#66809d', 1);
       if (step === 1) picture += label(160, 16, missing ? 'מה הסכום הדרוש לכל המדידות?' : 'איך נחלק את הסכום שווה בשווה?', gold, 14);
       if (step === 2) picture += line(14, 81 - 46 * center / top, 306, 81 - 46 * center / top, gold) + label(160, 16, `קו הממוצע עובר ב־${center}`, gold);
-      return picture;
+      // The average runs just above a low bar, where its number stands. The
+      // number comes last on a patch of the board, so the line passes behind it.
+      return picture + `<g stroke="${navy}" stroke-width="5" stroke-linejoin="round" paint-order="stroke">${readings}</g>`;
     },
   };
 }
@@ -424,11 +431,12 @@ function density(context, variant) {
         label(77, 98, `${m} גרם`) + label(77, 22, 'מסה');
       picture += polygon('205,46 233,32 262,46 234,60', lilac) +
         polygon('205,47 233,61 233,84 205,70', '#7695b7') + polygon('235,61 263,47 263,71 235,84', mint) +
-        label(235, 101, `${v} סמ״ק`) + label(235, 22, 'נפח');
+        label(235, 98, `${v} סמ״ק`) + label(235, 22, 'נפח');
       if (step) picture += label(155, 49, half ? '½' : '1', gold, 17) +
-        label(155, 68, half ? 'דגימה' : 'סמ״ק', gold, 13);
-      if (reveal) picture += label(158, 110, `בכל סמ״ק ${d} גרם`, mint, 13);
-      return picture;
+        label(155, 68, half ? 'דגימה' : 'סמ״ק', gold, 14);
+      // Raised a little, so the finished sentence has a line of its own below.
+      return `<g transform="translate(0 -6)">${picture}</g>` +
+        (reveal ? label(160, 111, `בכל סמ״ק ${d} גרם`, mint, 14) : '');
     },
   };
 }
@@ -439,8 +447,8 @@ const experiments = [
   { setup: 'מרחק גלגול של אותה גולה בס״מ', unit: 'ס״מ', x: ['עץ', 'בד'], z: ['שיפוע קל', 'שיפוע חד'], askX: 'בין המשטחים באותו שיפוע', askZ: 'בין השיפועים על אותו משטח', base: 44, dx: -1, dz: 1 },
   { setup: 'מכל חמישים זרעים נספרו הנבטים', unit: 'נבטים', x: ['חול', 'כבול'], z: ['מעט מים', 'הרבה מים'], askX: 'בין הקרקעות באותה השקיה', askZ: 'בין ההשקיות באותה קרקע', base: 17, dx: 1, dz: -1 },
   { setup: 'זמן ההמסה של קוביות קרח זהות בדקות', unit: 'דקות', x: ['עטופה', 'חשופה'], z: ['בשמש', 'בצל'], askX: 'בין עטופה לחשופה באותו מקום', askZ: 'בין המקומות באותה עטיפה', base: 19, dx: -1, dz: 1 },
-  { setup: 'זמן נפילת דגמי מצנח בעשיריות שנייה', unit: 'עשיריות שנ׳', x: ['רחב', 'צר'], z: ['מגובה מטר', 'משני מטר'], askX: 'בין המצנחים מאותו גובה', askZ: 'בין הגבהים באותו סוג מצנח', base: 20, dx: -1, dz: 1 },
-  { setup: 'קריאות מד קול מול אותו רמקול בדציבלים', unit: 'דציבל', x: ['קיר בד', 'קיר עץ'], z: ['מטר', 'שני מטר'], askX: 'בין הקירות באותו מרחק', askZ: 'בין המרחקים באותו קיר', base: 56, dx: 1, dz: -1 },
+  { setup: 'זמן נפילת דגמי מצנח בעשיריות שנייה', unit: 'עשיריות שנ׳', x: ['רחב', 'צר'], z: ['מגובה מטר', 'משני מטרים'], askX: 'בין המצנחים מאותו גובה', askZ: 'בין הגבהים באותו סוג מצנח', base: 20, dx: -1, dz: 1 },
+  { setup: 'קריאות מד קול מול אותו רמקול בדציבלים', unit: 'דציבל', x: ['קיר בד', 'קיר עץ'], z: ['מטר', 'שני מטרים'], askX: 'בין הקירות באותו מרחק', askZ: 'בין המרחקים באותו קיר', base: 56, dx: 1, dz: -1 },
   { setup: 'כמות המים שעברה במסנן בדקה במ״ל', unit: 'מ״ל', x: ['נייר', 'בד'], z: ['שכבה', 'שתי שכבות'], askX: 'בין החומרים באותו מספר שכבות', askZ: 'בין מספרי השכבות באותו חומר', base: 38, dx: 1, dz: -1 },
 ];
 function experiment(context, variant) {
