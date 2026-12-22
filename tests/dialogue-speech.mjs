@@ -62,12 +62,20 @@ try {
       const tap = selector=>page.locator(selector).first().tap();
       const act = key=>tap('[data-act="'+key+'"]:enabled');
       const fits = async () => {
-        const overflow = await page.locator('.dt-studio').evaluate(d =>
-          [...d.querySelectorAll('button:not([hidden]), p, .dt-studio-line, small')].filter(child => {
+        const overflow = await page.locator('.dt-studio').evaluate(async d => {
+          for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+          return [...d.querySelectorAll('button:not([hidden]), p, .dt-studio-line, small')].filter(child => {
             const r = child.getBoundingClientRect();
             return r.left<0 || r.right>innerWidth+1 || r.top<0 || r.bottom>innerHeight+1;
-          }).map(c=>c.textContent));
+          }).map(c=>c.textContent);
+        });
         assert.deepEqual(overflow, []);
+      };
+      const fitsAt = async (...sizes) => {
+        for (const [width,height] of sizes) {
+          await page.setViewportSize({width,height});
+          await fits();
+        }
       };
       const repeat = async () => {
         await act('record');
@@ -77,14 +85,24 @@ try {
         assert.equal(await page.evaluate(()=>testTrack.readyState),'ended');
         await page.evaluate(()=>finishTest());
       };
+      // One gold button, and it agrees with the feedback: back to the story
+      // after a good take, another try after any other.
+      const agrees = async () => {
+        const good = await page.locator('.dt-studio section').getAttribute('data-success') === 'true';
+        const main = page.locator('.dt-go .dt-action:not(.dt-second)');
+        assert.equal(await main.count(),1);
+        assert.equal(await main.getAttribute('data-act'),good ? null : 'record');
+      };
       await tap('[data-explore]');
       await tap('[data-studio]');
       await page.waitForFunction(()=>window.AstroVoice.active);
       assert.equal(await page.evaluate(()=>micRequests),0);
-      await fits();
+      // On its side, in a low laptop window, and back upright.
+      await fitsAt([568,320],[1366,540],[1280,480],[390,844]);
       await repeat();
       assert.equal(modelRequests,0);
       assert.equal(await page.locator('.dt-heard').count(),0);
+      await agrees();
       await act('check');
       await page.waitForSelector('[data-phase=failed]');
       assert.equal(modelRequests,1);
@@ -93,10 +111,7 @@ try {
       await page.waitForSelector('.dt-heard',{timeout:50000});
       assert.equal(modelRequests,2);
       assert.equal(await page.evaluate(()=>micRequests),1);
-      await page.setViewportSize({width:568,height:320});
-      await fits();
-      await page.setViewportSize({width:320,height:480});
-      await fits();
+      await fitsAt([568,320],[320,480]);
       // Reopen the sheet to force another worker. The host now rejects
       // every model request, so a new result needs the verified cache.
       await tap('[data-close]');
@@ -108,11 +123,30 @@ try {
       // An uncertain result should let the reader try again.
       await page.waitForSelector('.dt-studio [data-result]:not([data-result=""])',{timeout:50000});
       assert.equal(modelRequests,2);
+      await fits();
+      await agrees();
       for (const key of ['take','slow']) {
         await act(key);
         await page.waitForFunction(()=>!window.AstroVoice.active);
         assert.equal(await page.evaluate(()=>window.AstroVoice.notice),'');
       }
+      // Speaking needs no sound from the device. With the sound off her take
+      // is still recorded, and it is there to hear once the sound is back.
+      await tap('[data-close]');
+      await tap('academy-header .av-mute');
+      await tap('[data-explore]');
+      await tap('[data-studio]');
+      await page.waitForSelector('[data-act=record]:enabled');
+      assert.equal(await page.locator('[data-act=model]').isDisabled(),true);
+      await fits();
+      await repeat();
+      await page.waitForSelector('.dt-studio [data-result]:not([data-result=""])',{timeout:50000});
+      assert.equal(await page.locator('[data-act=take]').isDisabled(),true);
+      assert.equal(await page.evaluate(()=>window.AstroVoice.active),false);
+      await tap('dialog [data-sound]');
+      await act('take');
+      await page.waitForFunction(()=>!window.AstroVoice.active);
+      assert.equal(await page.evaluate(()=>window.AstroVoice.notice),'');
       await act('switch');
       assert.equal(await page.locator('[data-act=take]').count(),0);
       await page.evaluate(()=>{window.deny=true;});
@@ -124,6 +158,20 @@ try {
       await tap('[data-close]');
       await page.waitForFunction(()=>testTrack.readyState==='ended');
       await page.evaluate(()=>finishTest());
+      // An example that never arrived can still be asked for after she looked away.
+      const lines = '**/assets/dialogue/runway/en/*.mp3';
+      await page.route(lines,route=>route.abort());
+      await tap('[data-explore]');
+      await tap('[data-studio]');
+      await page.waitForSelector('[data-act=reload]');
+      await page.evaluate(()=>{
+        Object.defineProperty(document,'hidden',{configurable:true,value:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete document.hidden;
+      });
+      await page.unroute(lines);
+      await act('reload');
+      await page.waitForSelector('[data-act=record]:enabled');
       assert.deepEqual(requests.filter(([method,url])=>!(method==="GET" && url.startsWith("blob:"+base)) && !(url.startsWith(base) &&
         (method==='GET' || url.startsWith(base+'api/academy/progress/')))),[]);
       console.log(engine.name(),'auto-stop, retry, progress, cached word checks, replay, denial and cancellation passed');

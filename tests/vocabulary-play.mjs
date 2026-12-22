@@ -1,4 +1,5 @@
 import { newSignedInPage } from './signed-in-fixture.mjs';
+import { checkOlderBrowser } from './dialogue-older-play.mjs';
 import assert from 'node:assert/strict';
 
 export async function checkVocabularyBulk(page) {
@@ -60,7 +61,177 @@ export async function checkVocabularyBulk(page) {
   return { listId, imported };
 }
 
+// The map opens before the dictionary does. A tap that comes too early is kept,
+// and a dictionary that never arrives leaves a way to ask for it again.
+export async function checkWordsArrival(browser, base, device = {}) {
+  const page = await newSignedInPage(browser, base, {...device, viewport:{width:390,height:844}, reducedMotion:'reduce', hasTouch:true});
+  const library = /vocabulary-library[^/]*\.js/;
+  const view = name => page.locator('.vw-app[data-view="' + name + '"]').waitFor();
+  const act = name => page.locator('.vw-app [data-action="' + name + '"]').click();
+  const notice = page.locator('.vw-notice');
+  try {
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    await page.route(library, async route => { await held; await route.continue().catch(() => {}); });
+    await page.goto(base + '#english-vocabulary');
+    await view('home');
+    assert.equal(await page.locator('.vw-app [data-stop]').count(), 4);
+    await act('travel');
+    assert.match(await notice.innerText(), /המילון/);
+    assert.equal(await page.locator('.vw-app').getAttribute('data-view'), 'home');
+    // Her next tap replaces the one that is waiting.
+    await act('lists');
+    await view('lists');
+    assert.equal(await notice.innerText(), '');
+    await act('home');
+    await act('travel');
+    release();
+    await view('play');
+    assert.equal(await page.locator('.vw-app').getAttribute('data-mode'), 'flash');
+    assert.equal(await notice.innerText(), '');
+
+    await page.unroute(library);
+    await page.route(library, route => route.abort());
+    await page.reload();
+    await view('home');
+    const retry = page.locator('.vw-notice [data-retry]');
+    for (let i = 0; i < 3 && !await retry.isVisible(); i++) {
+      await view('home');
+      await act('setup').catch(() => {});
+      await retry.waitFor({timeout:4000}).catch(() => {});
+    }
+    assert.match(await notice.innerText(), /החיבור/);
+    await page.unroute(library);
+    await retry.click();
+    await view('home');
+    await act('setup');
+    await view('setup');
+  } finally { await page.close(); }
+}
+
+// On a phone held sideways the lesson of a wrong answer stays in one piece, and
+// a finished round shows all of its words, even the longest ones.
+export async function checkSideways(browser, base, device = {}) {
+  const page = await newSignedInPage(browser, base, {...device, viewport:{width:740,height:360}, reducedMotion:'reduce', hasTouch:true});
+  const act = name => page.locator('.vw-app [data-action="' + name + '"]').click();
+  // Every line of the card is whole, inside its window, and under nothing else.
+  const covered = selectors => page.locator('.vw-app').evaluate((app, list) => {
+    const bad = [], box = app.getBoundingClientRect();
+    for (const selector of list) {
+      const found = [...app.querySelectorAll(selector)];
+      if (!found.length) bad.push(selector + ' is missing');
+      for (const el of found) {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        for (const r of range.getClientRects()) {
+          if (r.width < 2) continue;
+          const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          if (r.top < box.top || r.bottom > Math.min(box.bottom, innerHeight) + 1 || r.left < box.left || r.right > box.right ||
+              !(top && (el.contains(top) || top.contains(el)))) bad.push(selector + ' ' + el.textContent.trim().slice(0, 30));
+        }
+      }
+    }
+    return bad;
+  }, selectors);
+  try {
+    await page.goto(base + '#english-vocabulary');
+    await page.locator('.vw-app[data-view=home]').waitFor();
+    // Four answers into a round of the longest entries that have a sentence.
+    const run = await page.evaluate(async key => {
+      const {vocabulary} = await import('./vocabulary-library.js');
+      const {vocabularyState, beginRound, answerTurn, advanceRound} = await import('./vocabulary-engine.js');
+      const size = w => w.en.length + w.he.length;
+      const words = vocabulary.filter(w => w.example).sort((a, b) => size(b) - size(a)).slice(0, 5);
+      const state = vocabularyState();
+      beginRound(state, words, {mode:'meaning'});
+      while (state.run.index < 4) {
+        answerTurn(state, state.run.current.correctIndex);
+        advanceRound(state, words);
+      }
+      AstroAccounts.save(key, state);
+      return state.run;
+    }, 'astromatika.vocabulary.v1');
+    await page.reload();
+    await act('resume');
+    await page.locator('[data-answer="' + (run.current.correctIndex + 1) % run.current.options.length + '"]').click();
+    await page.locator('.vw-app[data-phase=feedback]').waitFor();
+    assert.deepEqual(await covered(['.vw-verdict', '.vw-chosen p', '.vw-lesson .vw-word', '.vw-lesson .vw-said p, .vw-lesson .vw-line', '[data-action=advance]']), []);
+    // Turning the phone writes the card again and leaves the keyboard on its button.
+    const next = await page.locator('[data-action=advance]').elementHandle();
+    await next.focus();
+    for (const [width, height] of [[360,740], [740,360]]) {
+      await page.setViewportSize({width, height});
+      await page.waitForFunction(width => innerWidth === width, width);
+      await page.evaluate(async () => { for (let frame = 0; frame < 8; frame++) await new Promise(requestAnimationFrame); });
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.action), 'advance');
+    }
+    assert.equal(await next.evaluate(button => button.isConnected), false);
+    // Another word comes between the mistake and its second chance.
+    for (const name of ['advance', 'flip', 'card-next']) await act(name);
+    await page.locator('.vw-app[data-phase=prompt] [data-answer]').first().waitFor();
+    const again = await page.evaluate(key => AstroAccounts.load(key).run, 'astromatika.vocabulary.v1');
+    assert.equal(again.current.key, run.current.key);
+    await page.locator('[data-answer="' + again.current.correctIndex + '"]').click();
+    await act('advance');
+    await page.locator('.vw-app[data-view=results]').waitFor();
+    assert.equal(await page.locator('.vw-written li').count(), 5);
+    assert.deepEqual(await covered(['.vw-verdict', '.vw-written bdi', '.vw-written small', '[data-action=repeat]', '[data-action=setup]']), []);
+    await checkTurningTheDictionary(page, act);
+    await checkTheMap(page);
+  } finally { await page.close(); }
+}
+// In a low window as well, every number stays on one line of its round pin, and
+// the text and the button of every stop stay between the strips around them.
+export async function checkTheMap(page) {
+  for (const [width, height] of [[844,390], [932,430], [1366,540], [568,320]]) {
+    await page.setViewportSize({width, height});
+    assert.deepEqual(await page.evaluate(async () => {
+      const {cityStops} = await import('./vocabulary-map.js');
+      const frames = async n => { while (n--) await new Promise(requestAnimationFrame); };
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const faults = [];
+      await frames(5);
+      for (const {id, title} of cityStops) {
+        location.hash = '#english-vocabulary/city/' + id;
+        for (let wait = 0; document.querySelector('.vw-stop h2')?.textContent !== title; wait++) {
+          if (wait > 300) return ['The map did not open at ' + title];
+          await frames(1);
+        }
+        await frames(3);
+        const town = box('.vw-town'), copy = box('.vw-stop-copy'), launch = box('.vw-launch');
+        if (copy.top < town.top || copy.bottom > launch.top || launch.bottom > town.bottom) faults.push(title);
+        for (const pin of document.querySelectorAll('.vw-city-map button b')) {
+          const {width, height} = pin.getBoundingClientRect();
+          if (Math.abs(width - height) > 1.5) faults.push('Pin ' + pin.textContent);
+        }
+      }
+      return [...new Set(faults)];
+    }), [], width + 'x' + height);
+  }
+}
+
+// Turning the phone counts the rows of the open dictionary again. No word is cut and no line is wasted.
+export async function checkTurningTheDictionary(page, act) {
+  await act('home');
+  await act('browse');
+  for (const [width, height] of [[390,844], [740,360], [320,568], [568,320]]) {
+    await page.setViewportSize({width, height});
+    const list = await page.evaluate(async () => {
+      for (let frame = 0; frame < 8; frame++) await new Promise(requestAnimationFrame);
+      const rows = document.querySelector('.vw-rows'), style = getComputedStyle(rows);
+      return {
+        spare:Math.round(rows.getBoundingClientRect().bottom - rows.lastElementChild.getBoundingClientRect().bottom),
+        line:parseFloat(style.getPropertyValue('--row')) + parseFloat(style.rowGap),
+      };
+    });
+    assert.ok(list.spare >= 0 && list.spare < list.line, width + 'x' + height + ' ' + JSON.stringify(list));
+  }
+}
+
 export async function checkVocabulary(browser, base, device = {}) {
+  await checkWordsArrival(browser, base, device);
+  await checkSideways(browser, base, device);
+  await checkOlderBrowser(browser, base, device);
   const p = await newSignedInPage(browser, base, { ...device, viewport:{width:320,height:480}, reducedMotion:'reduce', hasTouch:true });
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
@@ -139,6 +310,8 @@ export async function checkVocabulary(browser, base, device = {}) {
     assert.ok(await field('he').evaluate(el => el === document.activeElement));
     await submit('he','שועל ירח');await wait('list');
     await act('list-tools');await act('pick-word');await wait('browse');await fits();
+    // The marks keep 1001 before 1500 inside a Hebrew option.
+    assert.equal(await field('band').locator('option').nth(3).textContent(),'מילים \u20661001–1500\u2069');
     const before=await p.locator('.vw-row').first().getAttribute('data-word');
     await act('next');
     assert.notEqual(await p.locator('.vw-row').first().getAttribute('data-word'),before);
@@ -178,9 +351,18 @@ export async function checkVocabulary(browser, base, device = {}) {
     const wrong=(listen.current.correctIndex+1)%listen.current.options.length;
     await p.locator('[data-answer="'+wrong+'"]').click();await find('advance').waitFor();
     assert.equal((await read()).run.results[0].assisted,true);
-    await act('compare');await wait('compare');await fits();
-    assert.ok((await p.locator('.vw-body p').textContent()).includes(listen.current.options[wrong]));
-    await act('feedback');
+    await fits();
+    // The explanation is part of the answer: what she chose, the English word it
+    // belongs to, and the word she heard with its own meaning.
+    const heard=listen.wordSnapshots.find(w=>w.id===listen.current.key);
+    const {vocabulary}=await import('../vocabulary-data.js');
+    const why=await p.locator('.vw-chosen').innerText();
+    assert.ok(why.includes(listen.current.options[wrong]),why);
+    const named=await p.locator('.vw-chosen bdi').innerText();
+    assert.ok(vocabulary.some(w=>w.en===named && w.he===listen.current.options[wrong] && w.en!==heard.en),named);
+    assert.equal(await p.locator('.vw-lesson .vw-word > bdi').innerText(),heard.en);
+    assert.equal(await p.locator('.vw-lesson .vw-word strong').innerText(),heard.he);
+    assert.equal(await find('compare').count(),0);
     await act('pause');await act('saved');await p.locator('[data-saved="'+homeRun.id+'"]').click();await wait('play');
     assert.equal((await read()).run.id,homeRun.id);
     await act('pause');await act('lists');await p.locator('[data-list]').first().click();
@@ -214,10 +396,25 @@ export async function checkVocabulary(browser, base, device = {}) {
     await act('list-tools');await act('new-entry');await submit('en','quiet moon path');
     const gloss='שביל שקט על הירח, שחולף ליד שלושה סלעים קטנים ומגיע עד המכתש העגול שליד המחנה שבו מחכה לנו פיפ.';
     await submit('he',gloss);await wait('list');await act('study-list');await field('mode').selectOption('meaning');
-    await act('begin');await wait('play');await fits();await act('choose');
+    await act('begin');await wait('play');await fits();
     const long=(await read()).run;
+    const longAnswer=p.locator('[data-answer="'+long.current.correctIndex+'"]');
+    const complete=async () => {
+      assert.equal(await longAnswer.innerText(),gloss);
+      assert.ok(await longAnswer.evaluate(el => el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1),'the long meaning is cut');
+    };
+    await complete();
+    // With the browser bars open there is no room for four of them, so each gets a page.
+    await p.setViewportSize({width:568,height:235});
+    await find('choose').waitFor();await fits();
+    assert.equal(await p.locator('.vw-app [data-answer]').count(),0);
+    assert.equal(await p.locator('.vw-prompt strong bdi').innerText(),'quiet moon path');
+    await act('choose');
     for (let i=0;i<long.current.correctIndex;i++) await act('choice-next');
-    await fits();await p.locator('[data-answer="'+long.current.correctIndex+'"]').click();
+    await fits();await complete();
+    await act('read');await find('choose').waitFor();
+    await p.setViewportSize({width:568,height:320});
+    await longAnswer.click();
     await find('advance').waitFor();await fits();
     assert.equal(await p.locator('.vw-word strong').textContent(),gloss);
     await checkVocabularyBulk(p);
@@ -236,7 +433,7 @@ export async function checkVocabulary(browser, base, device = {}) {
     assert.equal((await read()).run.current.mode,'listen');
     assert.equal(await p.locator('.vw-app [data-answer]').count(),0);
     await act('hint');
-    await p.locator('.vw-city-card .vw-line').waitFor();
+    await p.locator('.vw-app[data-city] .vw-bubble .vw-line').waitFor();
     await fits();
     assert.equal(await p.locator('.vw-app [data-answer]').count(),3);
     assert.equal((await read()).run.current.hinted,true);

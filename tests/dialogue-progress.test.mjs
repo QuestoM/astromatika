@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dialogueKey, getBookmark, markPage, togglePhrase } from '../dialogue-progress.js';
+import { dialogueKey, getBookmark, markPage, nextBook, resumePage, togglePhrase } from '../dialogue-progress.js';
 import { library } from '../dialogue-catalog.js';
 import { importGuestProgress, mergeProgressKey } from '../progress-merge.js';
 import { validateDoc } from '../api/src/protocol.js';
@@ -172,6 +172,44 @@ test('import strips invalid panel numbers independently for each story length', 
     'en-scoop': {...shared, seen: [18], marks: {18: mark}},
     'en-balloon': {...shared, seen: [18, 19, 48], marks: {18: mark, 19: mark, 48: mark}},
   }});
+});
+
+test('the shelf invites her back to an unfinished story, then to a new one, and a finished story starts over', t => {
+  const d = accounts(t);
+  t.mock.timers.enable({apis: ['Date'], now: 1000});
+  const ids = ['frame', 'runway', 'midnight', 'scoop'];
+  const read = (id, pages) => pages.forEach(page => { t.mock.timers.tick(5); markPage('en', id, page); });
+  const all = Array.from({length: 18}, (_, i) => i + 1);
+  assert.equal(nextBook('en', ids), 'frame');
+  assert.equal(resumePage('en', 'frame'), 1);
+  read('scoop', [1, 2, 7]);
+  assert.equal(nextBook('en', ids), 'scoop');
+  assert.equal(resumePage('en', 'scoop'), 7);
+  read('midnight', [3]);
+  assert.equal(nextBook('en', ids), 'midnight');
+  assert.equal(nextBook('it', ids), 'frame');
+  // Looking at the last panel is not the same as reading the story.
+  read('midnight', [18]);
+  assert.equal(resumePage('en', 'midnight'), 18);
+  assert.equal(nextBook('en', ids), 'midnight');
+  read('midnight', all);
+  assert.equal(resumePage('en', 'midnight'), 1);
+  assert.equal(nextBook('en', ids), 'scoop');
+  read('scoop', all);
+  assert.equal(nextBook('en', ids), 'frame');
+  // Opening a finished book again keeps its place.
+  read('scoop', [5]);
+  assert.equal(resumePage('en', 'scoop'), 5);
+  assert.equal(nextBook('en', ids), 'frame');
+  read('frame', all);
+  read('runway', all);
+  assert.equal(nextBook('en', ids), undefined);
+  assert.equal(nextBook('en', ['radio']), 'radio');
+  // Where to resume is worked out from the bookmark. Nothing new is saved.
+  assert.deepEqual(Object.keys(getBookmark('en', 'scoop')), ['page', 'seen', 'saved']);
+  d.switchTo('guest');
+  assert.equal(nextBook('en', ids), 'frame');
+  assert.equal(resumePage('en', 'scoop'), 1);
 });
 
 test('all panels and phrase edits in both languages fit in a single account save', t => {

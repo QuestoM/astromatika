@@ -1,9 +1,6 @@
 export default {
   id: "scoop",
-  title: "The Runaway Cone",
   he: "הגביע שברח",
-  hook: "תמר בסך הכול ביקשה גלידה לקחת. אז למה היא צריכה לרוץ?",
-  skill: "להזמין גלידה ולהציע החלפה",
   names: ["תמר", "ליבי"],
   pages: [
     {

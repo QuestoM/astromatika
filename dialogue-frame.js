@@ -255,13 +255,10 @@ const scenes = [
   },
 ];
 
-function edition(lang, title) {
+function edition(lang) {
   return {
     id: 'frame',
-    title,
     he: 'מחוץ למסגרת',
-    hook: 'מאיה וליב רוצות תמונה אחרונה לפני המעבר. לחתול הדיו יש תוכניות אחרות.',
-    skill: 'לתאם פעולה ולבקש עזרה ברגע הנכון',
     names: ['מאיה', 'ליב'],
     pages: scenes.map(scene => {
       const [first, last, phrase] = scene[lang];
@@ -271,5 +268,4 @@ function edition(lang, title) {
   };
 }
 
-export const frame = edition('en', 'Out of Frame');
-export const frameIT = edition('it', 'Fuori dal fumetto');
+export default {en: edition('en'), it: edition('it')};

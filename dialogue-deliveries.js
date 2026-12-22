@@ -1,8 +1,7 @@
 // One order has one unambiguous goal in both editions. The letters identify
 // the first line, second line or hidden sound of the actual comic panel.
 // The labels beside the voice clips describe the job, not its translation.
-import { books, speakerAt } from './dialogue-books.js';
-import { finds } from './dialogue-find.js';
+import { books, finds, speakerAt } from './dialogue-stories.js';
 import { clip } from './dialogue-player.js';
 
 const parcel = (request, choices, job, tip, payoff) =>
@@ -77,6 +76,8 @@ export const districts = [
 
 // References remain stable if a shelf is reordered. A letter refers to a
 // recorded line, not to a particular character (roles swap on some pages).
+// The story has to be open. The gloss is the whole line in Hebrew; a mixed
+// story already tells most of the line in Hebrew and has none.
 export function message(lang,id,ref) {
   const page = parseInt(ref,10);
   const slot = {a:0,b:1,s:'spot'}[ref.at(-1)];
@@ -84,7 +85,7 @@ export function message(lang,id,ref) {
   const scene = book.pages[page-1];
   const spot = slot==='spot';
   const text = spot ? finds[id][page-1][lang==='en'?4:5] : scene.lines[slot][0];
-  const gloss = spot ? finds[id][page-1][6] : (scene.lines[slot][1] || scene.targets[slot]?.[1]);
+  const gloss = spot ? finds[id][page-1][6] : scene.lines[slot][1];
   const sender = spot ? null : speakerAt(scene,slot);
   return {page,src:clip(lang,id,page,slot),text,gloss,sender,name:spot ? book.he : book.names[sender]};
 }

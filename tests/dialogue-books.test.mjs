@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { address, books, covers, image, labels, parseStory, phraseSlot, speakerAt, wordsFor } from '../dialogue-books.js';
+import { address, books, covers, image, invitations, labels, parseStory, phraseSlot, speakerAt, wordsFor } from '../dialogue-books.js';
 import radio from '../dialogue-radio.js';
 import balloon from '../dialogue-balloon.js';
 import { faces, finds, sceneArt } from '../dialogue-find.js';
 import { propIcon } from '../dialogue-props.js';
 import { clip, dialogueTrack, segment } from '../dialogue-player.js';
-import { indexSheet, reader, shelf } from '../dialogue-view.js';
+import { indexSheet, reader } from '../dialogue-view.js';
+import { shelf } from '../dialogue-shelf.js';
 import frameTimes from '../dialogue-frame-times.js';
 import frameWords from '../dialogue-frame-words.js';
 import timings from '../dialogue-times.js';
@@ -61,16 +62,17 @@ function text(value, where, alphabet = /[א-ת]/) {
 test('the editions share covers, unique WebP panels and characters across the paginated shelves', () => {
   assert.deepEqual(Object.keys(books).sort(), languages);
   assert.deepEqual(Object.keys(covers).sort(), stories);
+  assert.deepEqual(Object.keys(invitations).sort(), stories);
   for (const lang of languages) {
     text(labels[lang], lang);
     assert.deepEqual(Object.keys(books[lang]).sort(), stories);
     for (const bridge of [true, false]) {
       const expected = stories.filter(id => !!mixed[id] === bridge);
       const ids = [];
-      for (let leaf = 1; leaf <= Math.ceil(expected.length / 3); leaf++) {
+      for (let leaf = 1; leaf <= Math.ceil(expected.length / 4); leaf++) {
         const markup = shelf(lang, bridge, String(leaf));
         ids.push(...Array.from(markup.matchAll(/data-book="([\w-]+)"/g), m => m[1]));
-        assert.equal(markup.includes('dt-pager'), expected.length > 3);
+        assert.equal(markup.includes('dt-pager'), expected.length > 4);
       }
       assert.deepEqual(ids.sort(), expected);
     }
@@ -83,7 +85,11 @@ test('the editions share covers, unique WebP panels and characters across the pa
     const {names, he, pages: panels} = books.en[id];
     assert.deepEqual(books.it[id].names, names);
     assert.equal(books.it[id].he, he);
-    assert.notEqual(books.it[id].title, books.en[id].title);
+    const {title, hook, skill} = invitations[id];
+    assert.deepEqual(Object.keys(title), languages, id);
+    for (const lang of languages) text(title[lang], lang + '-' + id, /\p{Script=Latin}/u);
+    assert.notEqual(title.it, title.en);
+    for (const line of [hook, skill]) text(line, id);
     for (const page of [cover, peek]) assert.ok(Number.isInteger(page) && panels[page - 1], id);
     for (const [i, panel] of panels.entries()) {
       assert.equal(books.it[id].pages[i].alt, panel.alt, id);
@@ -188,7 +194,6 @@ for (const [id, source] of Object.entries(mixed)) {
     for (const lang of languages) {
       const book = books[lang][id];
       assert.equal(book.mixed, true);
-      assert.equal(book.title, source.title[lang]);
       assert.deepEqual(book.chapters, source.chapters);
       const jumps = [];
       for (const [i, name] of source.chapters.entries()) {
@@ -217,8 +222,7 @@ for (const lang of languages) {
     const edition = lang + '-' + id;
     test(edition + ' opens every page with two speakers, word guides and a phrase from the right line', () => {
       assert.equal(book.id, id);
-      text(book.title, edition, /\p{Script=Latin}/u);
-      for (const field of ['he', 'hook', 'skill']) text(book[field], edition + ' ' + field);
+      text(book.he, edition);
       tuple(book.names, 2, edition);
       for (const name of book.names) text(name, edition);
       assert.notEqual(...book.names);

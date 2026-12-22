@@ -1,7 +1,5 @@
 // Each independent retrieval can extend a word's interval once per UTC day.
 // Seeing a translation, uncovering a hint, or turning a card over never proves recall.
-import { wordScenes } from './vocabulary-scenes.js';
-
 const day = 86400000;
 const intervals = [0, 1, 3, 7, 14, 30, 60];
 export const modes = {
@@ -91,7 +89,7 @@ export function parseVocabularyPaste(text, list, inventory) {
     const he = parts.length === 1 ? known?.he || '' : parts[1];
     const row = {line:index+1, en, he, status:'new'};
     if (parts.length > 2) row.reason = 'צריך מפריד אחד בין המילה לפירוש.';
-    else if (!en || !/\p{Script=Latin}/u.test(en) || /\p{Script=Hebrew}/u.test(en)) row.reason = 'כתבו קודם את המילה באנגלית.';
+    else if (!en || !/\p{Script=Latin}/u.test(en) || /\p{Script=Hebrew}/u.test(en)) row.reason = 'כתבי קודם את המילה באנגלית.';
     else if (!he) row.reason = 'צריך להוסיף פירוש למילה.';
     else if (en.length > 80 || he.length > 160) row.reason = 'אפשר עד 80 תווים באנגלית ו־160 בפירוש.';
     if (row.reason) {row.status='invalid';result.invalid++;}
@@ -188,9 +186,11 @@ function currentTurn(run, inventory, random) {
     c.correctIndex = c.options.indexOf(word.en);
     return c;
   }
-  const scene = mode === 'context' && wordScenes[normalize(word.en)];
-  if (scene && scene.sentence === word.example) {
-    c.options = shuffled([word.en, ...scene.foils], random);
+  // A sentence may come with wrong options of its own. They are read from the
+  // dictionary, never from the saved round, and only while the sentence is the same.
+  const foils = mode === 'context' && inventory.find(w => w.id === word.id && w.example === word.example)?.foils;
+  if (foils) {
+    c.options = shuffled([word.en, ...foils], random);
     c.correctIndex = c.options.indexOf(word.en);
     return c;
   }

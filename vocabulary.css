@@ -1,47 +1,67 @@
 .station-module:has(.vw-app) {container: wordAtlas / size;}
 .vw-app {
-  height: 100%; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
-  border: 1px solid #ded5c8; border-radius: 18px; background: #fffaf0; color: #312837;
+  --tap:46px;
+  height:100%; display:flex; flex-direction:column; overflow:hidden; box-sizing:border-box;
+  border:1px solid #153937; border-radius:18px; background:#fffaf0; color:#15353d;
 }
-.vw-app *, .vw-app *::before, .vw-app *::after {box-sizing: border-box;}
-.vw-app header {padding: clamp(7px, 1.7cqh, 18px) clamp(12px, 3cqw, 35px); background:#312b46; color:#fff;}
-.vw-app h1 {margin:0;font-size:clamp(18px, 3cqw, 30px);line-height:1.18;overflow-wrap:anywhere;}
-.vw-body {width:100%;max-width:940px;align-self:center;flex:1;min-height:0;display:flex;flex-direction:column;gap:clamp(5px, 1.4cqh, 16px);justify-content:center;padding:clamp(6px, 2.2cqh, 30px) clamp(10px, 3cqw, 42px);}
-.vw-app p {margin:0;line-height:1.5;}
-.vw-app button,.vw-app select,.vw-app input {font:inherit; font-size:clamp(14px, 1.8cqw, 19px);border:1px solid #c8baac; border-radius:8px; color:#352c39;text-overflow:ellipsis;min-width:0;}
-.vw-app button {overflow-wrap:anywhere;cursor:pointer;padding:7px 13px;line-height:1.25;background:#fffdf8;}
-.vw-app select,.vw-app input {padding:6px 8px;max-width:100%;background:white;}
-.vw-app :is(a,button,input,textarea,select):focus-visible {outline:3px solid #71559b;outline-offset:2px;}
-.vw-app h1[tabindex="-1"]:focus {outline:0;}
-.vw-app button:disabled {opacity:.4;cursor:default;}
-.vw-app .vw-primary {background:#ffd09b;border-color:#bd8d61;font-weight:700;}
-.vw-actions,.vw-filters,.vw-settings,.vw-app form {display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;}
-.vw-settings {align-items:end;}
+.vw-app *, .vw-app *::before, .vw-app *::after {box-sizing:border-box;}
+.vw-app header {position:relative; display:flex; align-items:center; justify-content:space-between; gap:3px 12px; padding:clamp(6px,1.2cqh,12px) clamp(12px,3cqw,35px); background:#102d35; color:#fff8e7;}
+.vw-title {flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:baseline; gap:0 16px;}
+.vw-title small {color:#ffe2a1; font-weight:600;}
+.vw-app[data-view=home] .vw-title {justify-content:space-between;}
+.vw-app header button {flex:none; min-height:42px; background:transparent; color:#fff8e7; border-color:#7d999b;}
+.vw-app header button:hover {background:#1d4650;}
+.vw-app h1 {margin:0; font-size:clamp(17px,2.4cqw,28px); line-height:1.18; overflow-wrap:anywhere;}
+.vw-app h1:focus,.vw-verdict:focus {outline:0;}
+/* The round fills a thin line under the title, the same on every screen. */
+.vw-app progress {position:absolute; inset:auto 0 0; width:100%; height:5px; border:0; -webkit-appearance:none; appearance:none; background:#2f5058; color:#ffd581;}
+.vw-app progress::-webkit-progress-bar {background:#2f5058;}
+.vw-app progress::-webkit-progress-value {background:#ffd581; border-radius:3px;}
+.vw-app progress::-moz-progress-bar {background:#ffd581;}
+.vw-app p {margin:0; line-height:1.45;}
+.vw-app small {line-height:1.3; font-size:clamp(14px,1.4cqw,17px);}
+.vw-app button,.vw-app select,.vw-app input {
+  font:inherit; font-size:clamp(15px,1.7cqw,20px); min-height:var(--tap); min-width:0; border:1px solid #c5bcab; border-radius:11px; color:#223a40;
+}
+.vw-app button {overflow-wrap:anywhere; cursor:pointer; padding:6px 16px; line-height:1.2; background:#fffdf8;}
+.vw-app select,.vw-app input {padding:6px 10px; max-width:100%; background:#fff;}
+.vw-app :is(a,button,input,textarea,select):focus-visible {outline:3px solid #13818a; outline-offset:2px;}
+.vw-app button:disabled {opacity:.4; cursor:default;}
+.vw-app .vw-primary {background:var(--action,#efbf70); color:var(--action-ink,#142234); border-color:#c4933f; box-shadow:0 3px 0 #b07b35; font-weight:750;}
+.vw-app .vw-primary:hover {background:#f6cd89;}
+.vw-body {width:100%; max-width:1180px; align-self:center; flex:1; min-height:0; display:flex; flex-direction:column; gap:clamp(6px,1.6cqh,16px); padding:clamp(8px,2.2cqh,26px) clamp(10px,3cqw,42px);}
+.vw-actions,.vw-filters,.vw-app form {display:flex; flex-wrap:wrap; align-items:center; gap:7px 10px;}
 .vw-actions {flex-shrink:0;}
-.vw-actions .vw-experiment {display:inline-flex;gap:7px;align-items:center;padding:7px 13px;background:#175453;color:#fff;border:1px solid #184548;border-radius:8px;font-weight:700;font-size:clamp(14px,1.8cqw,19px);line-height:1.25;text-decoration:none;}
-.vw-actions .vw-experiment:hover {background:#286761;}
-.vw-app label {display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;}
-.vw-app form label {flex:1;}
-.vw-app form input {flex:1;width:7em;}
+.vw-actions:empty {display:none;}
+.vw-hear {display:inline-flex; align-items:center; gap:8px;}
+.vw-hear svg {flex-shrink:0;}
+.vw-app .vw-say {flex:none; display:inline-grid; place-items:center; width:calc(var(--tap) + 2px); min-height:calc(var(--tap) + 2px); padding:0; border-radius:50%; background:#e4f1ea; border-color:#8db9aa; color:#175453;}
+.vw-said {display:flex; align-items:center; gap:clamp(8px,1.6cqw,20px);}
+.vw-said > div:first-child {flex:1; min-width:0; display:flex; gap:inherit;}
+.vw-said > div:not(.vw-word) {flex-direction:column; gap:calc(var(--gap)*.4);}
+.vw-actions .vw-experiment {display:inline-flex; gap:7px; align-items:center; min-height:var(--tap); padding:6px 14px; background:#e4f1ea; color:#175453; border:1px solid #8db9aa; border-radius:11px; font-weight:650; font-size:clamp(15px,1.7cqw,20px); line-height:1.2; text-decoration:none;}
+.vw-actions .vw-experiment:hover {background:#d3ebdf;}
+.vw-actions > .vw-primary {min-height:clamp(var(--tap),6.6vh,58px);}
+.vw-actions .ac-postcard {min-height:var(--tap); padding:4px 14px; border-radius:11px; font-size:clamp(14px,1.5cqw,18px); line-height:1.2;}
+.vw-notice {display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; background:#ffebb5; color:#352512; padding:6px 14px; font-size:clamp(14px,1.5cqw,17px); line-height:1.3;}
+.vw-notice button {min-height:38px;}
+.vw-notice:empty {display:none;}
 /* A numbered walk through the districts. The native controls remain
    focusable over the same locations as the painted landmarks. */
 .vw-app[data-view=home] .vw-body {max-width:none; padding:0;}
 .vw-atlas {display:grid; height:100%; min-height:0; grid-template-rows:auto minmax(0,1fr) auto;}
-.vw-app:is([data-view=home],[data-city]) {background:#103c40; color:#fff8e7; border-color:#153937;}
-.vw-app:is([data-view=home],[data-city]) header {background:#102d35;}
-.vw-app[data-view=home] header {padding-block:clamp(6px,1.4cqh,14px);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px;}
-.vw-written-count {color:#ffd581;font-size:clamp(12px,1.5cqw,19px);}
-.vw-app[data-view=home] h1 {font-size:clamp(18px,2.4cqw,28px);}
+.vw-app[data-view=home] {background:#103c40; color:#fff8e7;}
+.vw-written-count {color:#ffd581;font-size:clamp(14px,1.5cqw,19px);}
 .vw-districts {display:flex; align-items:center; background:#102d35; gap:clamp(5px,1.3cqw,20px); padding:2px clamp(5px,1.2cqw,16px) 9px;}
 .vw-districts button {
   color:#f6efdf; padding:clamp(5px,1cqh,10px) 6px; background:#163942; border:1px solid transparent;
-  border-radius:10px; min-height:36px; font-weight:600; flex:1;
+  border-radius:10px; font-weight:600; flex:1;
 }
 .vw-districts button:not(:disabled):hover {background:#23535b;}
 .vw-districts button[aria-pressed=true] {background:#215956; color:#ffe1a1; border-color:#e4b971;}
 .vw-districts [data-shift] {
   flex:none;display:grid;place-items:center;padding:5px;border-radius:50%;aspect-ratio:1;
-  width:clamp(38px,5cqw,48px);background:#21434c;color:#ffe2a1;
+  width:clamp(42px,5cqw,48px);background:#21434c;color:#ffe2a1;
 }
 .vw-districts [data-shift="-1"] svg {transform:rotate(180deg);}
 .vw-districts [data-shift]:disabled {opacity:.35;}
@@ -49,7 +69,7 @@
 .vw-districts strong {display:block; font-size:clamp(14px,1.8cqw,22px);}
 .vw-districts span {display:flex; width:76%; margin:5px auto 0; gap:4px;}
 .vw-districts i {height:4px; flex:1; border-radius:4px; background:linear-gradient(to left,#ffd581 var(--written),#ffffff33 var(--written));}
-.vw-town {display:grid; min-height:0; grid-template-columns:minmax(0,1fr) minmax(265px,33%); direction:ltr;}
+.vw-town {display:grid; min-height:0; grid-template:minmax(0,1fr) / minmax(0,1fr) minmax(265px,33%); direction:ltr;}
 .vw-window {position:relative;min-height:0;overflow:hidden;touch-action:pan-y pinch-zoom;isolation:isolate;background:#387c75;}
 .vw-city-map,.vw-outgoing {position:absolute;inset:0;width:100%;height:100%;}
 .vw-outgoing {object-fit:cover;pointer-events:none;}
@@ -61,14 +81,16 @@
   position:absolute; display:grid; justify-items:center; gap:2px; transform:translate(-50%,-40%); background:none;
   border:none; padding:2px; color:white; width:max-content; max-width:39%; font-weight:800; direction:rtl;
 }
+/* The number grows with its pin, so that two digits always stay inside it. */
 .vw-city-map button b {
-  display:grid; place-items:center; width:clamp(30px,min(5cqw,10cqh),60px); aspect-ratio:1;
+  --pin:clamp(30px,min(5cqw,10cqh),60px); white-space:nowrap;
+  display:grid; place-items:center; width:var(--pin); aspect-ratio:1;
   background:linear-gradient(#286361,#113a3e); border:2px solid #fff0cd; border-radius:50%;
-  box-shadow:0 3px 0 2px #142d35,0 6px 16px #291a16a8; font-size:clamp(16px,min(3cqw,6cqh),30px);
+  box-shadow:0 3px 0 2px #142d35,0 6px 16px #291a16a8; font-size:calc(var(--pin)*.53);
 }
 .vw-city-map button span {
   color:#fff9e0; padding:.2em .56em; background:#102d35; border-radius:.4em; line-height:1.15;
-  font-size:clamp(13px,1.5cqw,20px); box-shadow:0 3px 6px #3324105e;
+  font-size:clamp(14px,1.5cqw,20px); box-shadow:0 3px 6px #3324105e;
 }
 .vw-city-map button[aria-pressed=true] :is(span,b) {color:#442b13; background:#ffe2a1;}
 .vw-city-map button[aria-pressed=true] b {border-color:#774922; outline:3px solid #fff9d0;}
@@ -77,27 +99,31 @@
   position:absolute; top:0; left:4%; border:1px solid #f8e2a1; border-radius:50%; background:#117248; color:white;
   font-style:normal; width:1.4em; line-height:1.3; box-shadow:0 1px 4px #2228;
 }
-.vw-app:is([data-view=home],[data-city]) :is(button,input):focus-visible {outline:3px solid #e89a32; box-shadow:0 0 0 6px #17373b;}
+.vw-app[data-view=home] button:focus-visible {outline:3px solid #e89a32; box-shadow:0 0 0 6px #17373b;}
 .vw-stop {
   position:relative; display:flex; flex-direction:column; justify-content:center; gap:clamp(8px,5cqh,46px); direction:rtl;
   padding:clamp(10px,2.8cqw,42px); background:radial-gradient(ellipse at 0 0,#25605a,transparent 78%),#103c40;
 }
-.vw-stop small {font-size:clamp(13px,1.4cqw,18px); color:#c6e7db;}
+.vw-stop small {font-size:clamp(14px,1.4cqw,18px); color:#c6e7db;}
 .vw-stop h2 {font-size:clamp(28px,min(4.5cqw,10cqh),58px); margin:.15em 0; line-height:1.1;}
 .vw-stop p {font-size:clamp(15px,1.8cqw,23px); line-height:1.42;}
 .vw-launch {display:grid; gap:8px;}
-.vw-launch button,.vw-city-card .vw-primary {font-weight:800; background:#ffd581; border-color:#d9a746; box-shadow:0 3px 0 #ad7545; padding:10px 20px;}
-.vw-launch button:hover,.vw-city-card .vw-primary:hover {background:#ffe3a9;}
+.vw-launch button {font-size:clamp(17px,1.9cqw,22px); padding:10px 20px;}
+/* The three words of a stop. A tick marks the ones she already wrote by herself. */
+.vw-stop-words {list-style:none; display:flex; flex-wrap:wrap; gap:7px; padding:0; margin:clamp(10px,2.4cqh,24px) 0 0;}
+.vw-stop-words li {display:flex; align-items:center; gap:6px; border:1px solid #6fa39a; border-radius:20px; padding:4px 13px; font-size:clamp(15px,1.5cqw,19px); font-weight:650; color:#eafaf2;}
+.vw-stop-words [data-written] {background:#cfeadc; border-color:#cfeadc; color:#174a3c;}
+.vw-stop-words i {font-style:normal;}
 .vw-atlas-shelf {display:flex; align-items:stretch; background:#faf1de; border-top:3px solid #c3a777;}
 .vw-app .vw-atlas-shelf button {display:flex;align-items:center;gap:clamp(4px,1.1cqw,13px);flex:1;min-width:0;padding:clamp(8px,2cqh,22px) clamp(5px,1.4cqw,16px);text-align:start;border:0;border-inline-end:1px solid #d4c5aa;border-radius:0;background:transparent;}
 .vw-app .vw-atlas-shelf button:last-child {border-inline-end:none;}
 .vw-app .vw-atlas-shelf button:hover {background:#efe2c8;}
 .vw-atlas-shelf .s-icon {flex-shrink:0; width:clamp(19px,2.5cqw,30px); height:auto; color:#216160;}
 .vw-atlas-shelf strong,.vw-atlas-shelf small {display:block; line-height:1.2;}
-.vw-atlas-shelf strong {font-size:clamp(12px,1.55cqw,18px);}
-.vw-atlas-shelf small {font-size:clamp(12px,1.25cqw,16px); color:#595361; margin-block-start:.25em;}
+.vw-atlas-shelf strong {font-size:clamp(14px,1.55cqw,18px);}
+.vw-atlas-shelf small {font-size:clamp(13px,1.25cqw,16px); color:#595361; margin-block-start:.25em;}
 @container wordAtlas (max-width:750px) {
-  .vw-districts button {padding:5px 3px; font-size:13px;}
+  .vw-districts button {padding:5px 3px;}
   .vw-app .vw-atlas-shelf button {justify-content:center; text-align:center;}
   .vw-atlas-shelf small,.vw-atlas-shelf .s-icon {display:none;}
   .vw-town {grid-template-columns:minmax(0,1fr) 39%;}
@@ -107,6 +133,7 @@
   .vw-districts [aria-pressed=false] {display:none;}
   .vw-districts {padding:2px 7px 6px;gap:9px;}
   .vw-districts strong {font-size:16px;}
+  .vw-districts small {font-size:14px;}
 }
 @container wordAtlas (max-aspect-ratio:11/10) {
   .vw-town {grid-template-columns:100%; grid-template-rows:minmax(0,1fr) minmax(max-content,calc(100% - 72cqw));}
@@ -116,74 +143,311 @@
   .vw-stop p {font-size:clamp(14px,2.6cqw,20px); line-height:1.3;}
   .vw-launch {width:36%;}
   .vw-launch button {padding:8px 3px;}
+  .vw-stop-words {display:none;}
 }
-@container wordAtlas (max-aspect-ratio:72/100) and (min-height:520px) {
+@container wordAtlas (max-aspect-ratio:72/100) and (min-height:600px) {
   .vw-stop {flex-direction:column; justify-content:center; align-items:stretch; gap:clamp(8px,2.3cqh,32px); padding-inline:5cqw;}
   .vw-stop-copy {flex:none;}
   .vw-stop h2 {font-size:clamp(24px,7cqw,38px);}
   .vw-stop p {font-size:clamp(16px,2.5cqh,22px);}
   .vw-launch {width:auto;}
-  .vw-launch button {font-size:17px;}
+  .vw-launch button {font-size:18px; min-height:52px;}
+  .vw-stop-words {display:flex;}
   .vw-atlas-shelf strong {font-size:14px;}
   .vw-app .vw-atlas-shelf button {padding:10px 4px;}
 }
-@container wordAtlas (max-height:345px) {
+/* A wide and low window: the text beside the map follows the height as well. */
+@container wordAtlas (min-aspect-ratio:11/10) and (max-height:540px) {
+  .vw-stop {gap:clamp(6px,2.6cqh,14px); padding-block:6px;}
+  .vw-stop h2 {font-size:clamp(20px,min(4.5cqw,6.8cqh),38px); margin:.08em 0 .14em;}
+  .vw-stop p {font-size:clamp(14px,min(1.8cqw,3.5cqh),19px); line-height:1.3;}
+  .vw-stop-words {margin-block-start:8px;}
+  .vw-stop-words li {padding:2px 11px; font-size:15px;}
+}
+@container wordAtlas (min-aspect-ratio:11/10) and (max-height:440px) {
+  .vw-stop-words {display:none;}
+}
+/* A phone on its side. */
+@container wordAtlas (max-height:400px) {
   .vw-app[data-view=home] header {display:none;}
   .vw-stop {padding:7px 10px; gap:6px;}
   .vw-stop p {line-height:1.24;font-size:14px;}
-  .vw-stop small {font-size:12px;}
+  .vw-stop-words {display:none;}
   .vw-stop h2 {font-size:20px;}
   .vw-launch {gap:4px;}
-  .vw-launch button {padding:6px 2px;}
+  .vw-launch button {padding:6px 2px; font-size:16px;}
   .vw-districts {padding-block:3px;}
-  .vw-districts button {min-height:32px;padding-block:2px;}
-  .vw-districts strong {font-size:13px;}
+  .vw-districts button {min-height:40px;padding-block:2px;}
+  .vw-districts strong {font-size:14px;}
   .vw-districts span {margin-top:3px;}
   .vw-districts i {height:3px;}
-  .vw-city-map button b {width:27px;}
+  .vw-city-map button b {--pin:clamp(27px,9cqh,36px);}
   .vw-atlas-shelf small {display:none;}
 }
 @container wordAtlas (max-height:345px) and (max-width:410px) {
-  .vw-stop-copy p {font-size:13px;}
   .vw-launch small {display:none;}
 }
-.vw-word,.vw-prompt,.vw-summary {display:flex; flex-direction:column;gap:5px; min-height:0; overflow-wrap:anywhere;}
-.vw-word > bdi,.vw-prompt > strong {font-size:clamp(20px,min(5cqw,7cqh),46px);line-height:1.18;}
-.vw-prompt > strong small {display:block;font-size:clamp(13px,2cqw,18px);font-weight:normal;margin-top:3px;}
-.vw-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(3px,1.3cqh,12px);}
-.vw-app small {line-height:1.25;}
-.vw-rows {min-height:0;flex:1;display:flex;flex-direction:column;gap:4px;overflow:hidden;}
-.vw-app .vw-row {height:40px;min-height:40px;display:flex;align-items:center;gap:12px;justify-content:space-between;text-align:start;}
-.vw-row :is(strong,span,bdi) {text-overflow:ellipsis;white-space:nowrap;overflow:hidden;}
-.vw-row bdi {font-weight:bold;flex-shrink:0;max-width:60%;}
-.vw-pager {display:flex;align-items:center;gap:9px;}
-.vw-pager[hidden],.vw-notice:empty{display:none;}
-.vw-notice {background:#ffebb5;color:#352512;padding:4px 12px;font-size:.9rem;line-height:1.25;}
-@container wordAtlas (max-width:500px) {
-  .vw-body {padding-inline:10px;}
-  .vw-filters select {max-width:165px;}
+
+/* One frame for every card. Pip keeps a place beside the task, which starts at the
+   top and keeps its actions at the bottom, so nothing jumps from step to step.
+   The sizes of the card live here, so that a small window only has to restate them. */
+.vw-app {
+  --copy:17px; --ask:18px; --verdict:23px; --line:24px; --word:30px; --gloss:21px; --prompt:30px; --answer:17px;
+  --pad:14px 18px; --gap:12px; --choice:48px;
 }
-@container wordAtlas (max-height:280px) {
-  .vw-body{padding-block:4px;gap:3px;}
-  .vw-app header{padding-block:4px;}
-  .vw-app h1{font-size:16px;}
-  .vw-app input,.vw-app select,.vw-app button{padding:4px 7px;font-size:14px;}
-  .vw-word > bdi,.vw-prompt > strong{font-size:18px;}
+@supports (width:1cqw) {
+  .vw-app {
+    --copy:clamp(16px,1.75cqw,22px); --ask:clamp(17px,2cqw,25px); --verdict:clamp(21px,2.7cqw,34px);
+    --line:clamp(20px,min(3.2cqw,6cqh),42px); --word:clamp(24px,min(4.4cqw,8cqh),54px); --gloss:clamp(18px,min(2.8cqw,5cqh),34px);
+    --prompt:clamp(22px,min(4.6cqw,8cqh),58px); --answer:clamp(16px,1.9cqw,23px);
+    --pad:clamp(10px,3cqh,32px) clamp(14px,2.6cqw,36px); --gap:clamp(8px,2.2cqh,20px); --choice:clamp(46px,8.6cqh,74px);
+  }
+  .vw-app[data-phase=feedback] {--line:clamp(18px,min(2.4cqw,4.8cqh),30px); --word:clamp(22px,min(3.4cqw,6.4cqh),42px);}
+  .vw-actions > .vw-primary {padding-inline:clamp(16px,3cqw,44px); font-size:clamp(16px,1.9cqw,23px);}
 }
+.vw-app[data-framed] .vw-body {
+  max-width:none; display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr) 34%; gap:0; padding:0; overflow:hidden;
+}
+.vw-scene {position:relative; overflow:hidden; grid-area:1/2; background-size:auto 173%; isolation:isolate;}
+.vw-scene::before {content:""; position:absolute; inset:0; background:linear-gradient(0deg,#14293398,transparent 55%);}
+.vw-scene img {position:absolute; bottom:0; left:8%; width:84%; height:62%; object-fit:contain; object-position:center bottom; filter:drop-shadow(0 4px 8px #2f20135e);}
+.vw-card {
+  grid-area:1/1; min-width:0; min-height:0; display:flex; flex-direction:column; gap:var(--gap);
+  padding:clamp(10px,3.2cqh,32px) clamp(12px,3.4cqw,52px); font-size:var(--copy);
+}
+.vw-ask {font-weight:700; color:#175453; font-size:var(--ask);}
+/* Auto margins centre the task, and let a long one start at the top. Nothing on
+   the stage shrinks, so that a card that is too long can be noticed (see tooLong). */
+.vw-stage {flex:1; min-height:0; display:flex; flex-direction:column; gap:var(--gap);}
+.vw-stage > * {flex-shrink:0;}
+.vw-stage > :first-child {margin-top:auto;}
+.vw-stage > :last-child {margin-bottom:auto;}
+.vw-bubble,.vw-prompt,.vw-lesson {
+  position:relative; background:#fff; border:1px solid #d8cdb9; border-radius:20px; box-shadow:0 5px 16px #6a553114;
+  padding:var(--pad); display:flex; flex-direction:column; gap:calc(var(--gap)*.75);
+}
+/* The tail points at Pip, because this line is his. */
+.vw-bubble[data-says]::after {
+  content:""; position:absolute; left:-11px; bottom:clamp(14px,30%,90px); width:20px; height:20px; transform:rotate(45deg);
+  background:#fff; border:solid #d8cdb9; border-width:0 0 1px 1px;
+}
+.vw-line {direction:ltr; text-align:left; font-weight:700; font-size:var(--line);}
+.vw-app .vw-line {line-height:1.24;}
+.vw-app mark {background:#ffdf8b; color:#18393c; border-radius:.16em; padding-inline:.08em;}
+.vw-means {color:#3d5a5f;}
+.vw-listen {align-items:center;}
+.vw-app .vw-listen button,.vw-prompt > strong > button.vw-primary {min-height:calc(var(--choice)*1.1); padding-inline:1.5em; font-size:calc(var(--answer)*1.2); border-radius:40px;}
+.vw-listen .vw-hear svg,.vw-prompt > strong .vw-hear svg {width:1.6em; height:1.6em;}
+.vw-prompt {align-items:center; text-align:center; overflow-wrap:anywhere;}
+.vw-prompt > strong {font-size:var(--prompt); line-height:1.18; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px .5em;}
+.vw-app[data-mode=context] .vw-prompt {align-items:stretch; text-align:start;}
+.vw-app[data-mode=context] .vw-prompt > strong {display:block; direction:ltr; text-align:left; overflow-wrap:break-word; font-size:var(--line);}
+.vw-app [data-context-gloss] {width:fit-content; border-radius:8px; padding:4px 11px; color:#174a3c; background:#d9eee4; font-size:clamp(15px,1.6cqw,19px);}
+/* A word and its meaning are one unit, side by side. */
+.vw-app .vw-word {display:flex; flex-wrap:wrap; align-items:baseline; gap:2px clamp(12px,2cqw,28px); overflow-wrap:anywhere; min-width:0;}
+.vw-word > bdi {font-weight:800; color:#143f3e; font-size:var(--word); line-height:1.12;}
+.vw-word > strong {font-weight:650; font-size:var(--gloss); line-height:1.2;}
+.vw-word > span {flex-basis:100%; color:#3d5a5f; line-height:1.35;}
+.vw-app[data-view=example] .vw-word > bdi {font-size:var(--line); text-align:left; flex-basis:100%;}
+.vw-app .vw-example {display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 14px; text-align:start; padding:10px 16px; font-size:calc(var(--copy)*1.1); font-weight:600;}
+.vw-example small {color:#1d6562; font-weight:500;}
+.vw-choices {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(6px,1.4cqh,13px);}
+.vw-app .vw-choices button {min-height:var(--choice); font-weight:650; font-size:var(--answer);}
+.vw-app[data-city][data-mode=listen] .vw-choices {grid-template-columns:1fr;}
+.vw-app[data-city][data-mode=listen] .vw-choices button {text-align:start;}
+.vw-card form > input {flex:1; width:7em; font-size:calc(var(--answer)*1.3); font-weight:650; min-height:var(--choice);}
+.vw-card form > button {min-height:var(--choice); padding-inline:clamp(18px,2.6cqw,38px);}
+.vw-option button {max-width:100%; text-align:start;}
+/* The result first, then what her own answer meant, then the word itself. */
+.vw-verdict {margin:0; line-height:1.15; font-size:var(--verdict); color:#166059;}
+.vw-verdict[data-correct=true]::before {content:"✓"; display:inline-grid; place-items:center; width:1.35em; height:1.35em; margin-inline-end:.4em; border-radius:50%; background:#bfe8d6; color:#28634e; font-size:.8em;}
+.vw-verdict[data-correct=false] {color:#8f3d2b;}
+.vw-chosen {background:#fff0ec; border:1px solid #e3b7ab; border-radius:14px; padding:var(--pad); padding-block:calc(var(--gap)*.75); color:#54281e; display:grid; gap:calc(var(--gap)*.3);}
+/* An English sentence inside a Hebrew one moves to the next line whole. */
+.vw-chosen p:not(.vw-spelled) > bdi {display:inline-block;}
+.vw-spelled {display:flex; flex-wrap:wrap; gap:2px 26px;}
+.vw-spelled bdi {font-weight:750; font-size:1.25em; letter-spacing:.03em;}
+.vw-why {border-inline-start:3px solid #307268; padding-inline-start:11px; color:#265448; font-size:.94em;}
+.vw-again {color:#54666a;}
+.vw-written {padding:0; list-style:none; display:grid; grid-template-columns:minmax(0,1fr); gap:0; background:#fff; border:1px solid #d8cdb9; border-radius:18px; overflow:hidden; margin:0;}
+.vw-written li {display:flex; align-items:center; gap:clamp(8px,1.6cqw,20px); padding:calc(var(--gap)*.85) clamp(12px,1.8cqw,24px); border-bottom:1px solid #e4dccc;}
+.vw-written li:last-child {border-bottom:0;}
+.vw-written p {flex:1; min-width:0;}
+.vw-written bdi {font-weight:750; font-size:1.18em; margin-left:.35em;}
+.vw-written small {flex:none; border-radius:14px; padding:2px 10px; background:#efe9dc; color:#4d4a40;}
+.vw-written :is([data-outcome=own],[data-outcome=later]) small {background:#cfeadc; color:#1f5a44;}
+.vw-star-note {color:#22534f;}
+/* Tools of the atlas: the dictionary, the lists and the choice of a round. */
+.vw-app label {display:flex; align-items:center; gap:4px 9px; flex-wrap:wrap;}
+.vw-card form {align-items:end;}
+.vw-card label {flex:1 1 13em; flex-direction:column; align-items:stretch; gap:4px;}
+.vw-card label > span {font-size:clamp(14px,1.4cqw,17px); color:#3d5a5f;}
+.vw-card label > :is(select,input) {width:100%;}
+.vw-settings {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:calc(var(--gap)*.75) clamp(8px,1.6cqw,20px);}
+.vw-plan {background:#e4f1ea; border-radius:16px; padding:var(--pad); display:grid; gap:5px; color:#184640;}
+.vw-plan strong {font-size:1.08em;}
+.vw-tools {align-items:stretch;}
+.vw-filters select {max-width:230px;}
+.vw-search {flex:1 1 260px;}
+.vw-search input {flex:1; min-width:120px;}
+.vw-rows {--row:46px; min-height:0; flex:1; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); grid-auto-rows:var(--row); align-content:start; gap:6px 10px; overflow:hidden;}
+.vw-app[data-view=saved] .vw-rows {grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));}
+.vw-app .vw-row {min-height:0; height:var(--row); display:flex; align-items:center; gap:12px; text-align:start; padding:4px 14px;}
+.vw-row :is(strong,span,bdi) {text-overflow:ellipsis; white-space:nowrap; overflow:hidden;}
+.vw-row bdi {font-weight:750; flex-shrink:0; max-width:60%;}
+.vw-row > :last-child:not(:first-child) {margin-inline-start:auto;}
+.vw-row small {flex:none;}
+.vw-rows > p {grid-column:1/-1;}
+.vw-pager {display:flex; align-items:center; gap:10px;}
+.vw-pager[hidden] {display:none;}
+.vw-import-counts {display:flex; flex-wrap:wrap; gap:4px 24px; font-weight:650;}
+.vw-app .vw-paste {display:flex; align-items:stretch; flex-direction:column; flex-wrap:nowrap; min-height:0; flex:0 1 420px;}
+.vw-paste textarea {width:100%; flex:1; min-height:0; resize:none; border:1px solid #c5bcab; border-radius:11px; padding:10px 12px; font:inherit; font-size:18px; line-height:1.5;}
+.vw-import-row {background:#fff; border:1px solid #ded5c4; border-radius:11px;}
+.vw-import-row small {flex:none;}
+.vw-import-row[data-status=invalid] {color:#8a2819; border-color:#e3b7ab;}
+@media(hover:hover) {
+  .vw-app .vw-choices button:hover {background:#e1f1e9; border-color:#367167;}
+  .vw-row:hover,.vw-app .vw-example:hover,.vw-app .vw-say:hover {background:#d3ebdf;}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .vw-app[data-phase=revealed] .vw-bubble {animation:vw-turn .34s ease-out;}
+  .vw-verdict[data-correct=true]::before {animation:vw-tick .36s ease-out;}
+}
+@keyframes vw-turn {from {transform:perspective(900px) rotateX(-64deg); opacity:.3;}}
+@keyframes vw-tick {from {transform:scale(.3);} 65% {transform:scale(1.18);}}
+@media(pointer:coarse) {
+  .vw-app :is(input,select) {font-size:max(16px,1em);}
+}
+@container wordAtlas (max-width:750px) {
+  .vw-app[data-framed] .vw-body {grid-template-columns:minmax(0,1fr) 26%;}
+  .vw-scene img {width:94%; left:3%;}
+}
+/* A phone held sideways keeps a narrow strip of the place she is visiting. */
+@container wordAtlas (max-height:410px) {
+  .vw-app {
+    --tap:42px; --copy:16px; --ask:clamp(16px,5cqh,19px); --verdict:19px; --line:clamp(21px,6.6cqh,26px); --word:clamp(24px,7.4cqh,29px); --gloss:18px;
+    --prompt:clamp(27px,8.5cqh,34px); --answer:clamp(16px,4.9cqh,19px); --pad:clamp(7px,2.4cqh,10px) 14px; --gap:clamp(7px,2.4cqh,10px); --choice:clamp(43px,13.5cqh,54px);
+  }
+  .vw-app[data-phase=feedback] {--line:18px; --word:24px; --pad:7px 14px; --gap:7px;}
+  .vw-app h1 {font-size:16px;}
+  .vw-app header {padding-block:4px 6px;}
+  .vw-app header button {min-height:40px; padding-block:3px;}
+  .vw-app[data-framed] .vw-body {grid-template-columns:minmax(0,1fr) 23%;}
+  .vw-card {padding:8px 12px;}
+  .vw-bubble,.vw-prompt,.vw-lesson {border-radius:15px;}
+  .vw-app p {line-height:1.32;}
+  .vw-app[data-city][data-mode=listen] .vw-choices {grid-template-columns:repeat(3,minmax(0,1fr));}
+  .vw-app[data-city][data-mode=listen] .vw-choices button {text-align:center; padding:4px 8px;}
+  .vw-rows {--row:42px;}
+  .vw-paste textarea {font-size:16px;}
+}
+/* There the buttons of a round stand on that strip, under the thumb, and the
+   task has the whole height of the card. */
+@container wordAtlas (max-height:410px) and (min-width:561px) {
+  .vw-app[data-view=play] .vw-body {position:relative;}
+  .vw-app[data-view=play] .vw-actions {position:absolute; left:9px; bottom:10px; width:calc(23% - 18px); flex-direction:column; align-items:stretch; gap:8px;}
+  .vw-app[data-view=play] .vw-actions button {justify-content:center; padding-inline:6px;}
+  .vw-app[data-view=play] .vw-body:has(.vw-actions > *) .vw-scene img {bottom:38px;}
+}
+@container wordAtlas (max-width:560px) {
+  .vw-app {--pad:9px 13px; --gap:9px;}
+  .vw-app[data-framed] .vw-body {grid-template:minmax(0,1fr) / 100%;}
+  .vw-scene,.vw-bubble[data-says]::after {display:none;}
+  .vw-title {flex-direction:column; gap:0;}
+  .vw-settings label:is(:first-child,:last-child) {grid-column:1/-1;}
+  .vw-app .vw-atlas-shelf button {padding-inline:3px;}
+  .vw-app .vw-atlas-shelf :is(button:nth-last-child(5),button:nth-last-child(5) ~ button) {padding-inline:clamp(0px,4.4cqw - 12px,5px); letter-spacing:-.03em;}
+  .vw-written li {padding-inline:11px; gap:8px;}
+  .vw-written bdi {font-size:1.05em;}
+  .vw-written small {padding-inline:7px;}
+  .vw-app[data-tight] .vw-written li {padding-block:3px;}
+  .vw-app[data-tight] .vw-written p {display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; line-height:1.2;}
+  .vw-app[data-view=saved] .vw-rows {--row:58px;}
+  .vw-app[data-view=saved] .vw-row {flex-direction:column; align-items:flex-start; justify-content:center; gap:1px;}
+  .vw-app[data-view=saved] .vw-row span {margin:0;}
+  .vw-app[data-city][data-mode=listen] .vw-choices {grid-template-columns:1fr;}
+  .vw-app[data-city][data-mode=listen] .vw-choices button {text-align:start;}
+  .vw-filters {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px;}
+  .vw-filters .vw-search,.vw-filters .vw-search + :last-child {grid-column:1/-1;}
+  /* The first choice of each filter already names it. */
+  .vw-filters label:not(.vw-search) {position:relative;}
+  .vw-filters label:not(.vw-search) > span {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;}
+  .vw-filters label:not(.vw-search) select {flex:1; max-width:none; width:0; padding-inline:8px 2px;}
+  .vw-actions > .vw-primary:first-child {flex:1 1 auto;}
+}
+@container wordAtlas (max-width:330px) {
+  .vw-filters {grid-template-columns:1.2fr 1fr; gap:7px 5px;}
+  .vw-filters label:not(.vw-search) select {padding-inline:5px 0; letter-spacing:-.02em;}
+}
+/* A small phone on its side: one line, shared by the length of what each field says. */
+@container wordAtlas (min-width:530px) and (max-width:560px) {
+  .vw-filters {grid-template-columns:minmax(0,1.9fr) minmax(0,1.17fr) minmax(0,1fr);}
+  .vw-filters .vw-search {grid-column:auto; column-gap:6px;}
+  .vw-filters .vw-search input {padding-inline:6px;}
+  .vw-filters .vw-search + :last-child {grid-column:2/-1;}
+  .vw-filters label:not(.vw-search) select {padding-inline:5px 0; letter-spacing:-.02em;}
+}
+@container wordAtlas (max-width:560px) and (min-height:590px) {
+  .vw-app {--copy:17px; --gap:14px; --pad:14px 16px; --choice:56px;}
+  .vw-app[data-phase=feedback] {--gap:12px;}
+  .vw-app[data-framed] .vw-body {grid-template-rows:21% minmax(0,1fr);}
+  .vw-app[data-phase=feedback] .vw-body {grid-template-rows:17% minmax(0,1fr);}
+  .vw-scene {display:block; grid-area:1/1; background-size:180% auto;}
+  .vw-scene img {width:36%; height:96%; left:0;}
+  .vw-card {grid-area:2/1; padding:16px 15px 14px;}
+  .vw-app :is(.vw-actions,.vw-launch) .vw-primary {min-height:52px;}
+  .vw-actions > .vw-primary:first-child {flex:1 1 100%;}
+  .vw-bubble[data-says]::after {display:block; left:60px; bottom:auto; top:-11px; border-width:1px 0 0 1px;}
+}
+/* Up to four buttons close a round: hers, and the invitations that join them. */
+@container wordAtlas (max-height:410px) and (min-width:480px) {
+  .vw-app[data-view=results] .vw-actions {flex-wrap:nowrap; gap:8px;}
+  .vw-app[data-view=results] .vw-actions > * {flex:0 1 auto; min-width:0; padding-inline:11px; line-height:1.1; text-align:center;}
+  .vw-written li {padding:clamp(2px,1.1cqh,5px) 12px; gap:10px; font-size:15px;}
+  .vw-written p {overflow:hidden; white-space:nowrap; text-overflow:ellipsis;}
+  .vw-written small {padding-block:1px;}
+}
+/* The lowest windows put the actions on the line of the question. */
+@container wordAtlas (max-height:290px) {
+  .vw-app {
+    --tap:38px; --copy:15px; --ask:15px; --verdict:17px; --line:18px; --word:20px; --gloss:16px; --prompt:24px; --answer:15px;
+    --pad:4px 12px; --gap:5px; --choice:38px;
+  }
+  .vw-app[data-phase=feedback] {--line:16px; --word:20px; --gap:5px;}
+  .vw-app header {padding-block:2px 6px;}
+  .vw-app header button {min-height:36px; padding:2px 14px; font-size:15px;}
+  .vw-app h1 {font-size:15px;}
+  .vw-title {flex-direction:row; gap:0 12px;}
+  .vw-body {padding-block:5px; gap:5px;}
+  .vw-card {padding:5px 10px 6px;}
+  .vw-card:has(> .vw-actions):has(> .vw-ask, > .vw-verdict) {display:grid; grid-template:auto minmax(0,1fr) auto / minmax(8.5em,1fr) minmax(0,max-content);}
+  .vw-card:has(> .vw-actions) > :is(.vw-ask,.vw-verdict) {grid-area:1/1; align-self:center;}
+  .vw-card:has(> .vw-ask, > .vw-verdict) > .vw-actions {grid-area:1/2;}
+  .vw-card:has(> .vw-actions):has(> .vw-ask, > .vw-verdict) > .vw-stage {grid-area:2/1/3/3;}
+  .vw-card:has(> .vw-actions):has(> .vw-ask, > .vw-verdict) > :is(.vw-choices,form) {grid-area:3/1/4/3;}
+  .vw-app[data-city][data-mode=listen] .vw-choices {grid-template-columns:repeat(3,minmax(0,1fr));}
+  .vw-app[data-city][data-mode=listen] .vw-choices button {text-align:center;}
+  .vw-app small {font-size:13px;}
+  .vw-stop {padding-block:4px;}
+  .vw-star-note,.vw-plan small {display:none;}
+  .vw-card .vw-settings label {grid-column:auto; flex-direction:row; flex-wrap:nowrap; align-items:center; gap:7px;}
+  .vw-card .vw-settings label > select {flex:1; width:0;}
+  .vw-rows {--row:38px; gap:4px 8px;}
+  .vw-app .vw-paste {gap:2px;}
+  .vw-import-help {font-size:14px;}
+}
+@container wordAtlas (max-width:560px) and (max-height:430px) {
+  .vw-plan small {display:none;}
+}
+/* A card that is still too long for its window (see tooLong in vocabulary-game.js). */
+.vw-app[data-tight] {--copy:15px; --ask:15px; --verdict:17px; --line:17px; --word:20px; --gloss:16px; --prompt:22px; --answer:15px; --pad:5px 11px; --gap:5px; --choice:42px;}
+.vw-app[data-tight] p {line-height:1.3;}
+.vw-app[data-tight] .vw-card {padding-block:8px;}
+.vw-app[data-tight] .vw-again {display:none;}
 @media(max-height:500px) {
   #content:has(.vw-app) {grid-template-rows:minmax(0,1fr);}
   #content:has(.vw-app) > .st-crumbs {display:none;}
-}
-@container wordAtlas (max-height:145px) {
-  .vw-app:has(input):focus-within header,.vw-app:has(input):focus-within .vw-actions,
-  .vw-app:has(input):focus-within .vw-notice,.vw-app:has(input):focus-within .vw-pager,
-  .vw-app:has(input):focus-within .vw-prompt small {display:none;}
-  .vw-app[data-mode=type]:has(input):focus-within .vw-prompt strong {font-size:16px;}
-}
-
-.vw-option button {max-width:100%;text-align:start;}
-@media(pointer:coarse) {
-  .vw-app input,.vw-app select {font-size:16px;}
 }
 @media(max-height:520px) {
   .academy-shell:has(.vw-app :is(input,textarea)) {grid-template-rows:minmax(0,1fr);}
@@ -191,147 +455,15 @@
   .academy-shell:has(.vw-app :is(input,textarea)) .st-crumbs {display:none;}
   .academy-shell:has(.vw-app :is(input,textarea)) #content {grid-template-rows:minmax(0,1fr);padding-block:0;}
 }
-
-.vw-app header:has(progress) {display:flex;align-items:center;justify-content:space-between;gap:10px;}
-.vw-app progress {width:clamp(44px,18%,145px);height:7px;accent-color:#ffc780;}
-.vw-app[data-view=play] .vw-word,.vw-app[data-view=play] .vw-prompt {
-  border-inline-start:4px solid #cc9459;padding-inline-start:clamp(9px,2cqw,22px);
-}
-.vw-app[data-mode=context] .vw-prompt strong {
-  direction:ltr;
-  text-align:left;
-  overflow-wrap:break-word;
-}
-.vw-app[data-mode=context] [data-context-gloss] {
-  width:fit-content;
-  border-radius:6px;
-  padding:3px 8px;
-  color:#483b54;
-  background:#f0e7d8;
-}
-@container wordAtlas (min-width:860px) and (min-height:390px) {
-  .vw-app[data-mode=context]:not([data-city]) {
-    background:
-      radial-gradient(ellipse at 9% 96%,#4637544d 0,transparent 30%),
-      linear-gradient(90deg,transparent 18%,#fffaf0 39%),
-      url(./assets/area-english.webp) left center / auto 100% no-repeat #fffaf0;
-    position:relative;
-    isolation:isolate;
-  }
-  .vw-app[data-mode=context]:not([data-city])::before {
-    content:'';
-    position:absolute;
-    z-index:-1;
-    left:1%;
-    bottom:5%;
-    width:32%;
-    height:73%;
-    background:url(./assets/crew-pip.webp) center bottom / contain no-repeat;
-    pointer-events:none;
-  }
-  .vw-app[data-mode=context]:not([data-city]) .vw-body { width:65%; align-self:flex-start; margin-inline-start:2%; }
-  .vw-app[data-mode=context] .vw-prompt {
-    background:#ffffffbc;
-    border:1px solid #d9c9b7;
-    border-inline-start:4px solid #ab7845;
-    border-radius:12px;
-    padding:clamp(12px,2cqh,26px);
-  }
-  .vw-app[data-mode=context] .vw-prompt > strong { font-size:clamp(24px,min(3.1cqw,5.2cqh),42px); }
-  .vw-app[data-mode=context] .vw-choices button { min-height:44px; }
-  .vw-app[data-mode=context] .vw-choices button:hover { background:#f5e9d4; border-color:#947758; }
-}
-.vw-app .vw-paste {display:flex;align-items:stretch;flex-direction:column;min-height:0;}
-.vw-paste textarea {width:100%;height:clamp(70px,26cqh,170px);resize:none;border:1px solid #c8baac;border-radius:8px;padding:8px;font:inherit;font-size:16px;}
-.vw-import-row {border-bottom:1px solid #ded5c8;}
-.vw-import-row small {flex:none;}
-.vw-import-row[data-status=invalid] {color:#8a2819;}
+/* With the keyboard open sideways only the word, the field and its button stay. */
 @container wordAtlas (max-height:175px) {
-  .vw-app[data-view=bulk] header,.vw-app[data-view=bulk] .vw-import-help {display:none;}
-  .vw-app .vw-paste {gap:2px;font-size:12px;}
-  .vw-paste textarea {min-height:28px;height:clamp(28px,41cqh,70px);padding:3px;}
-}
-
-/* The district scene stays beside the exercise, leaving the reading surface quiet. */
-.vw-app[data-city] .vw-body {
-  max-width:none; width:100%; display:grid; grid-template-columns:minmax(0,1fr) 37%; align-items:stretch;
-  direction:rtl; background:#fffaf0; color:#15353d; gap:0; padding:0; overflow:hidden;
-}
-.vw-app[data-city]::before {content:none;}
-.vw-app[data-city] progress {accent-color:#ffd581;}
-.vw-city-scene {
-  position:relative; overflow:hidden; grid-column:2; grid-row:1; background-size:auto 173%; isolation:isolate;
-}
-.vw-city-scene::before {content:""; position:absolute; inset:0; background:linear-gradient(0deg,#14293398,transparent 55%);}
-.vw-city-scene img {position:absolute; bottom:0; left:10%; width:80%; height:67%; object-fit:contain; object-position:center bottom; filter:drop-shadow(0 4px 8px #2f20135e);}
-.vw-city-card {
-  grid-area:1/1; min-width:0; display:flex; flex-direction:column; justify-content:center;
-  padding:clamp(12px,3.8cqw,62px); gap:clamp(9px,2.5cqh,28px); font-size:clamp(16px,2cqw,24px);
-}
-.vw-city-card h2 {color:#166059; margin:0; line-height:1.1;}
-.vw-city-card .vw-word {gap:2px;}
-.vw-city-card .vw-word > bdi {font-weight:800;}
-.vw-city-card .vw-line {font-size:clamp(24px,min(4.2cqw,7.5cqh),48px); line-height:1.23; text-align:left; direction:ltr; font-weight:700;}
-.vw-city-card .vw-word + .vw-line {font-size:clamp(19px,2.8cqw,32px);}
-.vw-city-card mark {background:#ffdf8b; color:#18393c; border-radius:.13em; padding-inline:.05em;}
-.vw-city-card .vw-why {border-inline-start:3px solid #307268; padding-inline:10px; color:#265448; line-height:1.35; font-size:.88em;}
-.vw-city-card .vw-hear {background:#175453; color:white; display:inline-flex; align-self:flex-start; gap:6px; align-items:center; border-color:#103c40;}
-.vw-city-card .vw-hear svg {flex-shrink:0;}
-.vw-city-card input {width:0; flex:1; min-height:44px; font-size:20px;}
-.vw-city-card .vw-choices {gap:8px;}
-.vw-city-card .vw-choices button {padding:11px; font-weight:600;}
-.vw-city-card .vw-choices button:hover {background:#e1f1e9; border-color:#367167;}
-.vw-app[data-city][data-mode=listen] .vw-choices {grid-template-columns:1fr;}
-.vw-app[data-city][data-mode=listen] .vw-choices button {text-align:start;}
-.vw-written {padding:0; list-style:none; display:grid; gap:6px; margin:0;}
-.vw-written li {color:#194747; display:flex; align-items:baseline; gap:8px; border-bottom:1px solid #c0d7ca; padding-block:clamp(4px,1.8cqh,16px);}
-.vw-written bdi {font-weight:750; font-size:1.2em;}
-.vw-star-note {color:#22534f;}
-.vw-written small {margin-inline-start:auto;}
-@container wordAtlas (max-width:750px) {
-  .vw-app[data-city] .vw-body {grid-template-columns:minmax(0,1fr) 26%;}
-  .vw-city-card {padding:12px; gap:8px;}
-  .vw-city-card p {line-height:1.3;}
-  .vw-city-scene img {width:94%; left:3%;}
-}
-@container wordAtlas (max-width:560px) or (max-height:365px) {
-  .vw-app[data-city] .vw-body {grid-template-columns:100%;}
-  .vw-city-scene {display:none;}
-  .vw-city-card {padding:10px; gap:7px; font-size:16px;}
-  .vw-city-card .vw-actions {gap:6px;}
-  .vw-city-card .vw-choices button {padding:8px;}
-  .vw-city-card button {padding:7px 9px;}
-  .vw-app[data-city] h1 {font-size:16px;}
-}
-@container wordAtlas (max-width:560px) and (min-height:590px) {
-  .vw-app[data-city] .vw-body {grid-template-rows:24% 1fr;}
-  .vw-city-scene {display:block; grid-area:1/1; background-size:180% auto;}
-  .vw-city-scene img {width:36%; height:95%; left:0;}
-  .vw-city-card {grid-area:2/1; font-size:17px; gap:12px; padding:14px;}
-}
-@container wordAtlas (max-height:410px) {
-  .vw-city-card {font-size:15px; padding:7px 10px; gap:7px;}
-  .vw-city-card .vw-actions {gap:6px;}
-  .vw-city-card h2 {font-size:18px;}
-  .vw-city-card .vw-choices {gap:4px;}
-  .vw-city-card .vw-choices button {padding:6px;}
-  .vw-city-card button {padding:6px 8px;}
-  .vw-city-card .vw-line {font-size:19px;}
-  .vw-city-card .vw-word + .vw-line {font-size:17px;}
-  .vw-city-card .vw-word {flex-direction:row;align-items:center;gap:9px;}
-  .vw-city-card .vw-word > bdi {font-size:20px;}
-  .vw-city-card p {line-height:1.25;}
-}
-@container wordAtlas (max-height:280px) {
-  .vw-written li {padding-block:1px;}
-  .vw-star-note {font-size:12px;}
-  .vw-city-card {font-size:14px; padding:4px 10px; gap:4px;}
-  .vw-city-card .vw-choices button,.vw-city-card button {padding:4px 7px;}
-  .vw-city-card .vw-word + .vw-line {font-size:16px;}
-  .vw-city-card .vw-why {font-size:13px;}
-  .vw-app[data-city][data-mode=listen] .vw-choices {grid-template-columns:repeat(3,minmax(0,1fr));}
-  .vw-city-card .vw-line {font-size:17px;}
+  .vw-app[data-view=bulk] header,.vw-app[data-view=bulk] .vw-import-help,.vw-paste > span {display:none;}
+  .vw-paste textarea {padding:4px 8px; font-size:16px; line-height:1.3;}
 }
 @container wordAtlas (max-height:145px) {
-  .vw-city-card input {min-height:30px;}
+  .vw-app:has(input):focus-within :is(header,.vw-card > .vw-actions,.vw-notice,.vw-pager,.vw-ask,.vw-prompt small) {display:none;}
+  .vw-app:has(input):focus-within .vw-card {padding-block:3px; gap:3px;}
+  .vw-app:has(input):focus-within .vw-prompt {border:0; padding:0; box-shadow:none; background:none;}
+  .vw-app[data-mode=type]:has(input):focus-within .vw-prompt strong {font-size:16px;}
+  .vw-app:has(input):focus-within .vw-card form :is(input,button) {min-height:34px;}
 }

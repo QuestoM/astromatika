@@ -1,18 +1,21 @@
-import { image, speakerAt } from './dialogue-books.js';
+import { image } from './dialogue-catalog.js';
+import { faces, finds, speakerAt } from './dialogue-stories.js';
 import { playSecret } from './dialogue-player.js';
 import { propIcon } from './dialogue-props.js';
-import originals from './dialogue-secrets.js';
-import radio from './dialogue-radio-secrets.js';
-import balloon from './dialogue-balloon-secrets.js';
-import frame from './dialogue-frame-secrets.js';
-import cast from './dialogue-cast.js';
-import radioCast from './dialogue-radio-cast.js';
-import balloonCast from './dialogue-balloon-cast.js';
-import frameCast from './dialogue-frame-cast.js';
+export { faces, finds };
 
-export const finds = {...originals,radio,balloon,frame};
-export const faces = {...cast,radio:radioCast,balloon:balloonCast,frame:frameCast};
 const label = {peek:'מה מסתתר בפנים?',zoom:'מה רואים מקרוב?',sound:'מה שומעים?',spin:'לסובב',flutter:'להעיף',trail:'לאן זה זז?',bounce:'להקפיץ',spark:'מה מנצנץ?'};
+
+// A round close-up of one character. It comes from the first panel that shows
+// both, so the same two portraits return on pages where someone is off-screen.
+export function portrait(id,actor) {
+  const cast = faces[id];
+  const together = cast.findIndex(pair => pair.every(Boolean));
+  const panel = together<0 ? cast.findIndex(pair => pair[actor]) : together;
+  if (panel<0) return '';
+  const [x,y] = cast[panel][actor];
+  return `<i class="dt-portrait" aria-hidden="true" style="--pic:url('${image(id,panel+1)}');--x:${x};--y:${y}"></i>`;
+}
 
 export function sceneArt({book,lang,id,page}) {
   const scene = book.pages[page-1];
@@ -84,10 +87,8 @@ export function bindArt(wrap,{lang,id,page},events) {
       const text = note.lastElementChild;
       text.hidden = !text.hidden;
       meaning.setAttribute('aria-expanded',String(!text.hidden));
-    } else if (action?.matches('[data-repeat]')) {
-      if (window.AstroVoice.muted) window.AstroVoice.enableSound();
-      perform();
-    } else if (action?.matches('[data-line]')) reset();
+    } else if (action?.matches('[data-repeat]')) perform();
+    else if (action?.matches('[data-line]')) reset();
     else if (action?.matches('[data-dismiss]') || !note.hidden && !note.contains(e.target)) dismiss();
     else if (note.hidden) perform();
   },events);

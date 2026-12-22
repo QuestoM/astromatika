@@ -1,6 +1,7 @@
 // Learning order combines authored starter groups and common everyday headwords.
 // Attribution and licenses for the adapted data are in assets/english/SOURCES.md.
 import { examples } from './vocabulary-examples.js';
+import { foilMeanings, wordScenes } from './vocabulary-scenes.js';
 const rows = `hello	שלום	greeting
 goodbye	להתראות	greeting
 please	בבקשה	greeting
@@ -565,7 +566,7 @@ missing	חסר	daily
 wedding	חתונה	daily
 tired	עייף	daily
 worse	גרוע יותר	daily
-court	מגרש משחקים או בית משפט	daily
+court	מגרש ספורט או בית משפט	daily
 building	בניין	daily
 birthday	יום הולדת	daily
 born	נולד	daily
@@ -1281,7 +1282,7 @@ guitar	גיטרה	stories
 composer	מלחין או מלחינה	stories
 chorus	פזמון חוזר או מקהלה	stories
 verse	בית בשיר	stories
-beat	לנצח	stories
+beat	פעמה במוזיקה, וגם לנצח במשחק	stories
 tempo	מפעם, מהירות הנגינה של קטע	stories
 tune	לחן, וגם לכוון כלי נגינה	stories
 coach	מאמן או מאמנת	movement
@@ -1732,7 +1733,7 @@ practice	להתאמן
 manager	מנהל
 pardon	סליחה
 vote	להצביע
-super	סופר
+super	מעולה, ממש טוב
 natural	טבעי
 cake	עוגה
 freedom	חרות
@@ -2325,7 +2326,7 @@ necklace	שרשרת לצוואר
 loyalty	נאמנות
 junk	גרוטאה
 southern	דרומי
-liver	כבד
+liver	כבד, איבר בגוף
 surgeon	מנתח
 dancer	רקדן
 remote	רחוק
@@ -2399,7 +2400,7 @@ tooth	שן
 wicked	רע
 native	יליד
 poetry	שירה
-goddess	אלה
+goddess	אלילה
 anxious	חרד
 basketball	כדורסל
 appearance	מראה חיצוני
@@ -2747,7 +2748,7 @@ companion	חבר
 worm	תולעת
 establish	לכונן
 presentation	מצגת
-administration	מנהל
+administration	מינהל, ניהול
 lawn	מדשאה
 opponent	יריב
 convention	ועידה
@@ -2899,14 +2900,14 @@ reduce	להפחית
 peg	יתד
 accountant	רואה חשבון
 stadium	אצטדיון
-ignorant	בור
+ignorant	חסר ידע
 salvation	ישועה
 maintenance	תחזוקה
 discount	הנחה
 modest	צנוע
 grain	גרגיר
 pinky	זרת
-cord	מיתר
+cord	חבל דק או כבל חשמל
 origin	מוצא
 corruption	שחיתות
 shutter	תריס
@@ -3019,7 +3020,7 @@ robe	גלימה
 voyage	מסע
 grill	לצלות
 occupation	מקצוע
-shin	שוק
+shin	קדמת הרגל מתחת לברך
 define	להגדיר
 urine	שתן
 reject	לדחות
@@ -3107,7 +3108,7 @@ phenomenon	תופעה
 ape	קוף אדם
 probe	גשושית
 rebellion	מרד
-barber	ספר
+barber	מעצב שיער לגברים
 aged	זקן
 stray	תועה
 void	ריק
@@ -3124,7 +3125,7 @@ cupboard	ארון
 surgical	כירורגי
 elderly	זקן
 crop	יבול
-dove	צלל או צללה למים (צורת עבר של dive)
+dove	יונה, כמו יונת השלום
 lizard	לטאה
 tab	לשונית
 comb	מסרק
@@ -3718,7 +3719,7 @@ strengthen	לחזק
 removal	הסרה
 sensitivity	רגישות
 dew	טל
-harp	נבל
+harp	נבל, כלי מיתרים
 superstition	אמונה תפלה
 sincerity	כנות
 casualty	נפגע
@@ -4167,8 +4168,8 @@ palate	חך
 stature	קומה
 vibration	תנודה
 attentive	קשוב
-sculptor	פסל
-tulip	צבעוני
+sculptor	אמן או אמנית פיסול
+tulip	צבעוני, סוג של פרח
 sharpen	להשחיז
 cosmetic	תמרוק
 induce	לגרום
@@ -4294,7 +4295,7 @@ cavalier	פרש
 advancement	התקדמות
 beneficiary	מוטב
 buoy	מצוף
-lenient	מקל
+lenient	סלחן, לא מחמיר
 telepathy	טלפתיה
 demolish	להרוס
 loudspeaker	רמקול
@@ -4483,7 +4484,7 @@ tablecloth	מפה
 vanguard	חיל חלוץ
 comprehension	הבנה
 expiration	תפוגה
-packer	אורז
+packer	עובד או עובדת אריזה
 wobble	להתנדנד
 libel	לשון הרע
 starch	עמילן
@@ -4494,7 +4495,7 @@ lieu	מקום
 smog	ערפיח
 amethyst	אחלמה
 wart	יבלת
-adoptive	מאמץ
+adoptive	של אימוץ, כמו הורה מאמץ
 stead	מקום
 wallow	להתבוסס
 imprison	לאסור
@@ -4692,7 +4693,7 @@ insurrection	התקוממות
 seclusion	התבודדות
 unanimously	פה אחד
 drizzle	טפטוף
-presumption	חזקה
+presumption	הנחה מוקדמת
 precedence	קדימות
 goalkeeper	שוער
 quiver	לרעוד
@@ -5001,9 +5002,14 @@ recede	לסגת
 astrophysics	אסטרופיזיקה
 nit	ביצת כינה
 prevalent	נפוץ`;
+const capitalized = new Set(['i', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'roman']);
 export const vocabulary = rows.split('\n').map((row, index) => {
   const [headword, he, topic] = row.split('\t');
   const [example, exampleHe] = Object.hasOwn(examples, headword) ? examples[headword] : [];
-  return { id: 'word-' + headword, en: headword === 'i' ? 'I' : headword, he,
-    band: Math.floor(index / 500) + 1, topic: topic || undefined, example, exampleHe };
+  return { id: 'word-' + headword, en: capitalized.has(headword) ? headword[0].toUpperCase() + headword.slice(1) : headword, he,
+    band: Math.floor(index / 500) + 1, topic: topic || undefined, example, exampleHe,
+    // The wrong options written for this word's own sentence, where there are any.
+    foils: Object.hasOwn(wordScenes, headword) ? wordScenes[headword].foils : undefined };
 });
+const meanings = new Map(vocabulary.map(word => [word.en.toLowerCase(), word.he]));
+export const meaningOf = english => meanings.get(english.toLowerCase()) || foilMeanings[english];

@@ -1,5 +1,5 @@
-// Foils are matched to each scene: plausible words in English, but only one
-// fits what the characters have seen or done. The first word is the headword.
+// Foils are matched to each scene: words she can weigh up in English, but only
+// one fits what the characters have seen or done. The first word is the headword.
 export const wordScenes = Object.fromEntries([
   ['hello', 'It is our first meeting. I smile and say hello.', 'זאת הפגישה הראשונה שלנו. אני מחייכת ואומרת שלום.', 'goodbye', 'sorry', 'thanks'],
   ['goodbye', 'My friend boards the last bus home. I wave goodbye.', 'חברתי עולה על האוטובוס האחרון הביתה. אני מנופפת לה לשלום.', 'hello', 'please', 'yes'],
@@ -21,4 +21,29 @@ export const wordScenes = Object.fromEntries([
   ['estimate', 'We have no ruler yet. First we estimate the length and write “about 20 cm.”', 'עדיין אין לנו סרגל. תחילה אנחנו אומדות את האורך וכותבות ״בערך 20 ס״מ״.', 'double', 'copy', 'reduce'],
   ['predict', 'The ball is still at the top. Before I let go, I predict where it will land.', 'הכדור עדיין למעלה. לפני שאני משחררת אותו, אני חוזה היכן ינחת.', 'forget', 'measure', 'remember'],
   ['evidence', 'Someone says the class plant grew. Two dated photos beside a ruler give us evidence.', 'מישהו אומר שהצמח בכיתה גדל. שתי תמונות מתוארכות ליד סרגל נותנות לנו ראיה לכך.', 'permission', 'shade', 'ink'],
+  ['touch', 'At the museum we can touch a smooth piece of moon rock.', 'במוזיאון אפשר לגעת בפיסה חלקה של סלע מהירח.', 'sleep', 'sing', 'drink'],
+  ['lead', 'The guide asks me to lead the group down the marked path.', 'המדריכה מבקשת ממני להוביל את הקבוצה במורד השביל המסומן.', 'paint', 'eat', 'forget'],
+  ['thin', 'A thin strip of light comes in under the door.', 'פס אור דק נכנס מתחת לדלת.', 'loud', 'hungry', 'sleepy'],
+  ['tall', 'The tall sunflower is higher than the garden fence.', 'החמנייה הגבוהה מתנשאת מעל גדר הגינה.', 'short', 'tiny', 'flat'],
+  ['bring', 'Please bring the class map so we can mark our route.', 'הביאו את המפה הכיתתית כדי שנוכל לסמן את המסלול.', 'hide', 'lose', 'forget'],
+  ['proud', 'I feel proud when the bridge I built holds all five toy cars.', 'אני גאה כשהגשר שבניתי מחזיק את כל חמש מכוניות הצעצוע.', 'sad', 'thirsty', 'sick'],
+  ['cold', 'My fingers feel cold after I hold the snowball.', 'קר לי באצבעות אחרי שאני מחזיקה את כדור השלג.', 'loud', 'hungry', 'early'],
+  ['purple', 'The grapes are the same color as this purple balloon.', 'הענבים באותו צבע כמו הבלון הסגול הזה.', 'orange', 'gray', 'brown'],
+  ['build', 'We build a little shelter from sticks for the toy explorer.', 'אנחנו בונים מחסה קטן ממקלות לחוקרת הצעצוע.', 'drink', 'sing', 'read'],
+  ['watch', 'We watch the caterpillar slowly crawl up the leaf.', 'אנחנו מתבוננים בזחל בזמן שהוא זוחל לאט במעלה העלה.', 'eat', 'paint', 'open'],
+  ['fall', 'Red leaves fall from the tree and cover our path.', 'עלים אדומים נושרים מהעץ ומכסים את השביל שלנו.', 'sing', 'read', 'cook'],
+  ['dance', 'We dance in a circle while my cousin plays the drum.', 'אנחנו רוקדים במעגל בזמן שבת דודתי מנגנת בתוף.', 'sleep', 'cook', 'borrow'],
+  ['copy', 'I copy the three symbols from the board into my notebook.', 'אני מעתיקה את שלושת הסמלים מהלוח למחברת.', 'forget', 'climb', 'invite'],
+  ['measure', 'We measure our shadows with the same tape each afternoon.', 'אנחנו מודדים את הצללים שלנו באותו סרט מדידה בכל אחר צהריים.', 'borrow', 'drink', 'invite'],
+  ['paste', 'We paste the pictures in order to tell the story without words.', 'אנחנו מדביקים את התמונות לפי הסדר כדי לספר את הסיפור בלי מילים.', 'lose', 'forget', 'drink'],
+  ['swamp', 'Frogs call from the wet swamp beside the forest.', 'צפרדעים מקרקרות מתוך הביצה הרטובה שליד היער.', 'desert', 'library', 'kitchen'],
+  ['ecosystem', 'In the pond ecosystem, insects feed fish and fish feed birds.', 'במערכת האקולוגית שבבריכה הדגים אוכלים חרקים והעופות אוכלים דגים.', 'recipe', 'ticket', 'alphabet'],
+  ['trophy', 'Both captains lift the team trophy together.', 'שתי הקפטניות מניפות יחד את גביע הקבוצה.', 'river', 'birthday', 'holiday'],
 ].map(([word, sentence, translation, ...foils]) => [word, { sentence, translation, foils }]));
+// Wrong options that are not headwords of the dictionary, here and in the city.
+// The feedback can still say what the word she chose means.
+export const foilMeanings = {
+  tunnel:'מנהרה', 'bring back':'להחזיר', extra:'נוסף, מיותר', ink:'דיו', bike:'אופניים', pool:'בריכה', bill:'שטר כסף',
+  clouds:'עננים', leaves:'עלים', flowers:'פרחים', raindrop:'טיפת גשם', shrink:'להתכווץ', spotlight:'זרקור',
+  suitcase:'מזוודה', collar:'צווארון', hood:'קפוצ׳ון', curly:'מתולתל', sunny:'שטוף שמש', boiling:'רותח', loose:'רפוי, לא צמוד',
+};

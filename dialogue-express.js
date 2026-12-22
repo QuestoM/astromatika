@@ -1,8 +1,14 @@
-import { address, books, image, labels, parseStory } from './dialogue-books.js';
+// The comic post office. A character asks for something in the language she is
+// learning, and she sends a parcel or an answer. The map opens without any
+// story; a district opens the story it takes its messages from.
+import { image, labels, library } from './dialogue-catalog.js';
+import { address, books, expectStory, openStory, parseStory, storyReady } from './dialogue-stories.js';
 import { spokenChoices } from './spoken-choices.js';
+import { loadingScreen } from './loading-screen.js';
+import { recoverModule } from './module-recovery.js';
 import { propIcon } from './dialogue-props.js';
-import { faces } from './dialogue-find.js';
-import { icon } from './dialogue-view.js';
+import { portrait } from './dialogue-find.js';
+import { escape, foreign, icon, mixed } from './dialogue-markup.js';
 import { deliveryKey, dispatchStatus, rotateChoices, updateAttempt } from './dialogue-dispatch.js';
 import { readDeliveries, recordDelivery } from './dialogue-progress.js';
 import { practiceCard, practiceRound } from './dialogue-drills.js';
@@ -25,13 +31,8 @@ function parcel(id) {
 }
 const cue=id=>window.AstroVoiceLines?.['express-'+id];
 const note=(id,fallback)=>(cue(id)?.text || fallback).replace(/^\[[^\]]+\]\s*/u,'');
-const escaped=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const line=(text,lang)=>{
-  const value=escaped(text);
-  const bilingual=/[א-ת]/.test(text);
-  return bilingual ? value.replace(/[a-zA-ZÀ-ÿ'’]+(?: [a-zA-ZÀ-ÿ'’]+)*[!?]?/gu,w=>`<bdi dir="ltr" lang="${lang}">${w}</bdi>`) :
-    `<bdi dir="ltr" lang="${lang}">${value}</bdi>`;
-};
+const storyName=id=>library.find(book=>book.id===id).he;
+const line=(text,lang)=>/[א-ת]/.test(text) ? mixed(lang,text) : foreign(lang,escape(text));
 
 // Keep available replies in display order. Picture labels, questions and
 // hints are Hebrew text for the optional device reader, never automatic audio.
@@ -96,7 +97,7 @@ function soundtrack(host,clips,pace=1) {
 export function mountDispatch(root,parts) {
   const lang=parts[0]==='it'?'it':'en';
   const source=parseStory([lang,...parts.slice(2)]);
-  const back=source.book ? address(lang,source.id,source.page) : address(lang);
+  const back=source.id ? address(lang,source.id,parts[3] && source.page) : address(lang);
   const voice=window.AstroVoice;
   const wrap=document.createElement('article');
   wrap.className='dt dx-post';
@@ -107,6 +108,7 @@ export function mountDispatch(root,parts) {
   const $=selector=>wrap.querySelector(selector);
   const course=()=>districts.map(d=>dispatchStatus(route,d.id));
   let route=readDeliveries(lang),district,index,mode,flyer,choices,mail,sending,justSent,reviewing;
+  let gone=false,visit=0;
   let byEar=false,drill=null,turn=0;
   const state=()=>route[deliveryKey(district.id,index)];
   const job=()=>drill?.card || district.jobs[index];
@@ -153,15 +155,21 @@ export function mountDispatch(root,parts) {
     return {id:'dialogue-express-'+lang+'-'+(district?.id||'route')+'-'+index,speaker:'pip',
       perform:soundtrack(wrap,items.filter(item=>item?.src),pace)};
   }
+  // The words are on screen, so a tap on a message never turns the sound on
+  // by itself. It points at the button that does.
   const listen=(data,pace)=>{
-    if(voice.muted)voice.enableSound();
-    if(!voice.muted)voice.play(false,playlist(data,pace));
+    if(!voice.muted)return voice.play(false,playlist(data,pace));
+    const button=$('[data-sound]');
+    button?.classList.remove('dx-nudge');
+    button?.getBoundingClientRect();
+    button?.classList.add('dx-nudge');
   };
-  const link=`<a href="${back}" class="dx-exit">${icon('right')} ${source.book?'לסיפור':'לסיפורים'}</a>`;
+  const link=`<a href="${back}" class="dx-exit">${icon('right')} ${source.id?'לסיפור':'לסיפורים'}</a>`;
   const backMap=`<button data-map>${icon('right')} למסלול</button>`;
   function home() {
     drill=null;
     byEar=false;
+    visit++;
     const stats=course();
     const count=stats.filter(s=>s.stamped).length;
     const active=stats.findIndex(s=>s.pending>=0);
@@ -180,21 +188,36 @@ export function mountDispatch(root,parts) {
       return `<button class="dx-station" data-route="${i}" data-place="${d.id}" ${i===next?'aria-current="step"':''}>
         <img src="${image(d.id,d.cover)}" alt="" draggable="false">
         <i>${i+1}</i>${s.stamped?`<em aria-label="קיבלת בול">${parcel(d.badge)}</em>`:''}
-        <strong>${d.title}</strong><small>${s.stamped?'הבול באוסף ✓':s.delivered?'הגיעו '+s.delivered+' מתוך 8':books[lang][d.id].he}</small></button>`;
+        <strong>${d.title}</strong>${s.stamped?'<small>הבול באוסף ✓</small>':s.delivered?`<small>הגיעו ${s.delivered} מתוך 8</small>`:`<small class="dx-from">${storyName(d.id)}</small>`}</button>`;
     }).join('');
     const chapter=districts[next];
     const destination=stats[next].pending>=0 || stats[next].delivered>0?'להמשיך':'לצאת לדרך';
     change('map',`<header>${link}<h1>דואר הקומיקס</h1>
-      <a class="dx-lang" href="${address(lang==='en'?'it':'en','express')}" aria-label="להחליף שפה. עכשיו ${labels[lang]}">${labels[lang]} ⇄</a></header>
+      <a href="${address(lang==='en'?'it':'en','express')}" aria-label="להחליף שפה. עכשיו ${labels[lang]}">${labels[lang]} ⇄</a></header>
       <section class="dx-splash"><img src="./assets/crew-pip.webp" alt="פיפ">
-        <div><strong>${story}</strong><p>הקשיבי להודעה ושלחי לדמויות את מה שחסר להן.</p></div>
+        <div><strong>${story}</strong>${Object.keys(route).length?'':'<p>הקשיבי להודעה ושלחי לדמויות את מה שחסר להן.</p>'}</div>
         <button data-route="${next}" class="dx-gold">${count===districts.length?'סיבוב חדש':destination} ${icon('left')}</button>
       </section>
       <nav class="dx-stops" aria-label="יעדי המשלוח">${trail}</nav>
       <footer><b>${count} מתוך ${districts.length} בולים</b><span>היעד שלך · ${chapter.title}</span></footer>`);
     voice.setNarration({id:title,speaker:'pip',exactOnly:true,text:story});
+    // The main action opens this district. Its story can start on the way.
+    expectStory(lang,chapter.id);
   }
+  // Every message is a line from the comic, so its story has to arrive first.
   function open(i,n) {
+    const {id,title,cover}=districts[i], ticket=++visit;
+    if(storyReady(lang,id))return start(i,n);
+    district=null;
+    change('wait',`<header>${backMap}<h1>${title}</h1><b>${labels[lang]}</b></header>
+      ${loadingScreen({title,art:image(id,cover).replace('./assets/','')})}`);
+    openStory(lang,id).then(()=>{ if(!gone && ticket===visit)start(i,n); }).catch(error=>{
+      if(gone || ticket!==visit || recoverModule())return;
+      console.error('Could not open the mail',error);
+      $('.st-opening').outerHTML='<div class="st-loading"><p>ההודעות לא הגיעו. בדקי את החיבור ונסי שוב.</p><button type="button" data-retry>לנסות שוב</button></div>';
+    });
+  }
+  function start(i,n) {
     drill=null;
     turn=0;
     district=districts[i];
@@ -207,18 +230,20 @@ export function mountDispatch(root,parts) {
   }
   const progress=()=>`<div class="dx-route" aria-label="משלוח ${index+1} מתוך 8">${district.jobs.map((_,n)=>
     `<i ${n===index?'aria-current="step"':''} data-level="${route[deliveryKey(district.id,n)]?.best||0}">${n+1}</i>`).join('')}</div>`;
+  // With the sound off there is nothing to slow down.
+  const soundButton=()=>voice.muted?`<button data-sound>${icon('mute')} להפעיל קול</button>`:
+    `<button data-slow>${icon('voice')} לאט</button>`;
   function mast() {
     if(drill)return `<header><button data-end-practice>${icon('right')} חזרה</button><h1>עוד תרגול</h1><b>${labels[lang]}</b></header>`;
-    const count=`<b>${labels[lang]} · <bdi dir="ltr">${index+1}/8</bdi></b>`;
-    return `<header>${backMap}<h1>${district.title}</h1>${source.book?link:count}</header>`;
+    const count=`<b><span>${labels[lang]} ·</span> <bdi dir="ltr">${index+1}/8</bdi></b>`;
+    return `<header>${backMap}<h1>${district.title}</h1>${source.id?link:count}</header>`;
   }
-  function portrait() {
-    if(mail.sender===null) return parcel(district.badge);
-    const sheet=faces[district.id].findIndex(row=>row[mail.sender]);
-    if(sheet<0) return parcel(district.badge);
-    const [x,y]=faces[district.id][sheet][mail.sender];
-    const center=n=>Math.max(0,Math.min(100,(n*2.6-50)/1.6));
-    return `<span class="dx-face" style="--pos-x:${center(x)}%;--pos-y:${center(y)}%;--pic:url('${image(district.id,sheet+1)}')"></span>`;
+  const caller=()=>mail.sender!==null && portrait(district.id,mail.sender) || `<i>${parcel(district.badge)}</i>`;
+  // What came back, in her own language. A mixed line needs no translation.
+  function returned(value) {
+    if(!sending)return `שלחת ״${names[value]}״. `;
+    const {gloss}=message(lang,district.id,value);
+    return gloss?`שלחת: ״${gloss}״ `:'';
   }
   function paint() {
     const d=district.id;
@@ -233,31 +258,29 @@ export function mountDispatch(root,parts) {
     const reveal=hidden ? '<button data-reveal>לקרוא</button>' : '';
     const choicesUI=choices.map((value,i)=>{
       const target=task.choices[0]===value;
-      const label=sending?line(message(lang,d,value).text,lang):parcel(value);
+      const label=sending?`<span>${line(message(lang,d,value).text,lang)}</span>${icon('left')}`:parcel(value);
       return `<div class="dx-choice" ${value===chosen?'data-bounced':''} ${target && attempt.help?'data-guided':''}>
         ${sending?`<button data-hear="${i}" aria-label="לשמוע תשובה ${i+1}">${icon('speaker')}</button>`:''}
         <button data-send="${i}" ${sending?'':'aria-label="לשלוח '+names[value]+'"'} ${value===chosen?'disabled':''}>
-          ${label}${sending?icon('left'):''}</button></div>`;
+          ${label}</button></div>`;
     }).join('');
     const retry=attempt.miss ? cue('retry') : null;
-    // On short displays give the specific hint priority over the generic invitation to retry.
-    const detail = attempt.miss ? note('retry','המשלוח חזר.').replace(/^([^.]+\.)\s*(.*)$/u,
-      '$1 <span class="dx-retry-more">$2 </span>')+task.tip :
-      attempt.help ? task.tip : sending ? 'שמעי ברמקול. נגיעה במשפט שולחת אותו.' :
+    const detail = attempt.miss ? 'המשלוח חזר. '+returned(chosen)+task.tip :
+      attempt.help ? task.tip : sending ? 'נגיעה במשפט שולחת אותו.' :
       (hidden?'שמעי את ההודעה ובחרי ציור.':'נגיעה בציור שולחת אותו.');
     const hint=attempt.help ? '' : `<button data-hint>${attempt.miss?'להראות לי':'רמז מפיפ'} ?</button>`;
     change('game',`${mast()}
       <div class="dx-window" data-place="${d}" data-type="${task.kind}">
         <section class="dx-inbox">
-          <div class="dx-caller"><i>${portrait()}</i><strong>${mail.name}</strong></div>
+          <div class="dx-caller">${caller()}<strong>${mail.name}</strong></div>
           <button class="dx-message" data-audio>${icon('speaker')}<span>${prompt}</span></button>
-          <div class="dx-belt">${hidden?reveal:progress()}<button data-slow>${icon('voice')} לאט</button>${hint}</div>
+          <div class="dx-belt">${hidden?reveal:progress()}${soundButton()}${hint}</div>
         </section>
         <section class="dx-work">
           <h2>${task.job}</h2>
           <p role="status" class="dx-hint ${guided?'dx-highlight':''}">${detail}</p>
           <div class="dx-options">${choicesUI}</div>
-          <div class="dx-info"><span>${drill?'תרגול חופשי · ההתקדמות שלך שמורה':attempt.help===2?'ניסיון יחד עם פיפ':attempt.miss||attempt.help?'תרגול בעזרה':sending?'שליחת תשובה':'שליחת חבילה'}</span></div>
+          ${drill||attempt.help===2&&!attempt.miss?`<p class="dx-info">${drill?'תרגול חופשי. ההתקדמות שלך שמורה.':'הפעם יחד עם פיפ'}</p>`:''}
         </section>
       </div>`);
     const sounds=[];
@@ -280,19 +303,19 @@ export function mountDispatch(root,parts) {
     const d=district.id, task=job(), attempt=attemptNow();
     const response=sending?message(lang,d,task.choices[0]):null;
     const photo=response?.page||mail.page;
-    const delivered=sending?line(response.text,lang):parcel(task.choices[0]);
+    const said=({text,gloss})=>`<span>${line(text,lang)}${gloss?`<small>${gloss}</small>`:''}</span>`;
     const practice=Boolean(attempt.help||attempt.miss);
     const sounds=[{...mail,target:'[data-audio]'}];
     if(response)sounds.push({...response,target:'[data-answer]'});
     change('win',`${mast()}
-    <div class="dx-window" data-place="${d}">
+    <div class="dx-window" data-place="${d}" data-type="${task.kind}">
       <div class="dx-reveal"><img src="${image(d,photo)}" alt="${books[lang][d].pages[photo-1].alt.replaceAll('"','&quot;')}">
         <strong>✓ ${drill?'התרגול הצליח!':'המשלוח הגיע!'}</strong>
         <a href="${address(lang,d,photo)}" data-open-story>לעמוד ${photo} בסיפור ${icon('left')}</a></div>
       <section class="dx-receipt">
-        <button data-audio class="dx-message">${icon('speaker')}<span>${line(mail.text,lang)}</span></button>
-        ${sending?`<button data-answer class="dx-message">${icon('speaker')}<span>${delivered}</span></button>`:
-          `<span class="dx-token">${delivered}</span>`}
+        <button data-audio class="dx-message">${icon('speaker')}${said(mail)}</button>
+        ${sending?`<button data-answer class="dx-message">${icon('speaker')}${said(response)}</button>`:
+          `<span class="dx-token">${parcel(task.choices[0])}<b>${names[task.choices[0]]}</b></span>`}
         <p role="status">${task.payoff}</p>
         <div class="dx-next"><small>${practice?'עם עזרה':'בעצמך'} ✓</small>
           <button data-extra>${drill?'עוד אחד':'עוד תרגול'}</button>
@@ -309,12 +332,13 @@ export function mountDispatch(root,parts) {
     const title=note('delivered','כל המשלוחים הגיעו! אפשר לצאת לעוד סיבוב.');
     const body=stamped?'הבול שלך! שלחת לפחות שתי חבילות ושתי תשובות בלי עזרה.' :
       'לבול צריך לשלוח בלי עזרה שתי חבילות ושתי תשובות.';
+    const need=(n,what,glyph)=>`<li ${n>=2?'data-met':''}><span aria-hidden="true">${glyph}</span>${what}: ${Math.min(n,2)} מתוך 2${n>=2?' ✓':''}</li>`;
     change('finish',`${mast()}<section class="dx-final">
       <div class="dx-stamp">${parcel(stamped?district.badge:'gift')}<b>${stamped?'בדואר מהיר':'נמסר'}</b></div>
-      <p>${title}</p><p>${body}</p>
-      <p>בלי עזרה · ${solo[0]} חבילות · ${solo[1]} תשובות</p>
-      <div>${stamped?'<button data-listen-run>סיבוב בהאזנה</button>':`<button data-review>לנסות ${request}</button>`}
-        <button data-next-stop class="dx-gold">${last?'לאוסף שלי':'ליעד הבא'} ${icon('left')}</button></div></section>`);
+      <div class="dx-done"><p>${title}</p><p>${body}</p>
+        ${stamped?'':`<ul>${need(solo[0],'חבילות בלי עזרה',parcel('gift'))}${need(solo[1],'תשובות בלי עזרה',icon('chat'))}</ul>`}
+        <div class="dx-next">${stamped?'<button data-listen-run>סיבוב בהאזנה</button>':`<button data-review>לנסות ${request}</button>`}
+          <button data-next-stop class="dx-gold">${last?'לאוסף שלי':'ליעד הבא'} ${icon('left')}</button></div></div></section>`);
     voice.setNarration({id:'express-delivered',speaker:'pip',exactOnly:true,text:title,deviceText:body});
   }
   function send(btn) {
@@ -352,6 +376,7 @@ export function mountDispatch(root,parts) {
     else if('endPractice' in data && drill)backToReceipt();
     else if('map' in data)home();
     else if('route' in data)open(+data.route);
+    else if('sound' in data)voice.enableSound();
     else if('audio' in data || 'slow' in data)listen([{...mail,target:'[data-audio]'}],'slow' in data ? .78 : 1);
     else if('reveal' in data) {
       const call=$('[data-audio]');
@@ -373,10 +398,24 @@ export function mountDispatch(root,parts) {
     else if('nextStop' in data){byEar=false;if(i===districts.length-1)home();else open(i+1);}
   }
   wrap.addEventListener('click',click,{signal:ctrl.signal});
+  const reach=event=>{
+    const station=event.target.closest?.('[data-route]');
+    if(station)expectStory(lang,districts[+station.dataset.route].id);
+  };
+  for(const type of ['pointerover','pointerdown','focusin'])
+    wrap.addEventListener(type,reach,{passive:true,signal:ctrl.signal});
+  window.addEventListener('academy-audio-mute',()=>{
+    const button=$('[data-sound],[data-slow]');
+    if(!button)return;
+    const focused=button===document.activeElement;
+    button.outerHTML=soundButton();
+    if(focused)$('[data-sound],[data-slow]').focus({preventScroll:true});
+  },{signal:ctrl.signal});
   const preferred=districts.findIndex(d=>d.id===source.id);
   if(preferred>=0)open(preferred);
   else home();
   function dispose() {
+    gone=true;
     ctrl.abort();
     voice.stop();
     root.classList.remove('dt-host');
@@ -387,6 +426,7 @@ export function mountDispatch(root,parts) {
     const prev=district && state();
     route=latest;
     if(mode==='map')home();
+    else if(mode==='wait')return;
     else if(drill && state()?.done)return;
     else if(state()?.at!==prev?.at){
       drill=null;

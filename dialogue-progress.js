@@ -67,6 +67,23 @@ export function getBookmark(lang, id) {
   return bookmark(lang, id);
 }
 
+// Where to open a story again. A finished one starts over.
+export function resumePage(lang, id) {
+  const {page, seen} = bookmark(lang, id), pages = storyPages.get(id).length;
+  return page === pages && seen.length === pages ? 1 : page;
+}
+
+// The story to invite her back to: the last one she opened that still has
+// pages left, or the first one she has not opened yet.
+export function nextBook(lang, ids) {
+  const signedIn = globalThis.window?.AstroAccounts?.confirmedProgress?.(dialogueKey);
+  const {books} = mergeDialogueProgress(signedIn ? load(dialogueKey) : null);
+  const visits = ids.map(id => ({id, ...(books[lang + '-' + id] ?? emptyBook())}));
+  const started = visits.filter(({id, seen}) => seen.length && seen.length < storyPages.get(id).length)
+    .sort((a, b) => b.at - a.at);
+  return (started[0] ?? visits.find(({seen}) => !seen.length))?.id;
+}
+
 export function markPage(lang, id, page) {
   return bookmark(lang, id, page, book => {
     book.page = page;
