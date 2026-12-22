@@ -26,6 +26,9 @@
   --station-navy: #16233e;
   --station-purple: #76549c;
   --station-peach: #ffb17e;
+  /* The one main action of a screen, everywhere in the academy. */
+  --action: #efbf70;
+  --action-ink: #142234;
 }
 * {
   box-sizing: border-box;
