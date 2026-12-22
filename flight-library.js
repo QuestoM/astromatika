@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
-import { playMode, playModes } from './game-directory.js';
-import { findGames, searchIndex, searchText } from './game-search.js';
+import { directory, playMode, playModes, searchEntries } from './game-directory.js';
+import { fold, searchGames, searchIndex, searchText, stem } from './game-search.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -17,14 +17,20 @@ const covers = {
 
 export const flightGameCover = (track, fallback) => covers[track] || fallback;
 
+const modeTitle = game => playModes.find(item => item.id === (game.mode || playMode(game.id)))?.title || '';
+// What the search reads about a game, the most telling first: its name, its search words, what
+// is inside it and where it stands, and the sentence that describes it.
+export const gameSearchText = game => searchText([game.searchTitle || game.title,[game.keywords,game.id,game.track].join(' '),
+  [game.subject,modeTitle(game),game.stories].join(' '),game.description]);
+
 // Index only authored text. A query stays on this device, outside the URL,
 // account records, narration and any other learner's search.
 function tile(game) {
-  const mode = playModes.find(item => item.id === (game.mode || playMode(game.id)))?.title || '';
+  const mode = modeTitle(game);
   const note = (game.note || '').replace(/<\/?bdi>/g,'');
   const src = './assets/'+flightGameCover(game.track, game.cover);
   const action = esc(game.resumeHref || game.href);
-  const search = searchText([game.title,[game.keywords,game.id,game.track].join(' '),[game.subject,mode,game.stories].join(' '),game.description]);
+  const search = gameSearchText(game);
   return '<a class="st-card flight-tile" href="'+action+'" data-game-href="'+esc(game.href)+'"'+
     (game.track ? ' data-track="'+esc(game.track)+'"' : '')+' data-search="'+esc(search)+'"'+
     ' data-feature-action="'+action+'" data-intro="'+esc(game.description)+'"'+
@@ -71,7 +77,8 @@ export function flightLibrary(games, filters, modes) {
     '<div class="flight-search" role="search">'+
     '<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6" stroke-linecap="round"/></svg>'+
     '<input type="search" data-flight-search dir="auto" placeholder="שם משחק או נושא" aria-label="חיפוש לפי שם משחק או נושא" aria-controls="flight-results" enterkeyhint="search" autocomplete="off" maxlength="70">'+
-    '<button type="button" data-clear-search aria-label="לנקות את החיפוש" hidden>×</button></div></header>'+
+    '<button type="button" data-clear-search aria-label="לנקות את החיפוש" hidden>×</button></div>'+
+    '<p class="flight-search-note" hidden></p></header>'+
     '<article class="flight-spot" aria-labelledby="flight-feature-name">'+
     '<div class="flight-spot-picture"><img alt="" data-feature-image>'+
     '<nav class="flight-preview-arrows" aria-label="הצצה למשחקים">'+
@@ -89,7 +96,8 @@ export function flightLibrary(games, filters, modes) {
     '<div class="flight-empty" hidden><strong>לא מצאנו משחק מתאים</strong>'+
     '<div class="flight-ideas" role="group" aria-label="רעיונות לחיפוש"><span>אפשר לנסות</span>'+
     ideas.map(word => '<button type="button" data-search-idea>'+word+'</button>').join('')+'</div>'+
-    '<a href="#games" data-reset-search>להציג את כל המשחקים</a></div>'+
+    '<div class="flight-ways"><a href="#games" data-search-everywhere hidden></a><a data-search-place hidden></a>'+
+    '<a href="#games" data-reset-search>להציג את כל המשחקים</a></div></div>'+
     '<span class="flight-announcement" role="status"></span></section>'+sheet+'</div>';
 }
 
@@ -103,6 +111,47 @@ export function flightColumns(width) {
 
 // Offered when nothing was found. Each one has games waiting.
 export const ideas = ['שברים', 'אנגלית', 'חלל', 'סיפורים'];
+
+// Screens she may look for by name. They are not games, so one is offered when no game answers
+// to all her words, every word she typed is in its name, and the word that names it is among them.
+const places = [
+  {href:'#passport', link:'לדרכון התגליות', name:'דרכון', words:'דרכון התגליות'},
+  {href:'#log', link:'ליומן הטיסה', name:'יומן', words:'יומן הטיסה'},
+  {href:'#parents', link:'לדף להורים', name:'הורים', words:'דף להורים הורים'},
+];
+const placeIndexes = places.map(place => searchIndex(searchText([place.words,'','',''])));
+function placeFor(query) {
+  const found = searchGames(query, placeIndexes), place = places[found.games[0]];
+  return !place || found.all || found.partial || found.guess || found.layout || !fold(query).includes(fold(place.name).slice(0, 3)) ? undefined : place;
+}
+
+// On a shelf the words are still read against every game. A word then means what it means in
+// the whole academy, and she can be told when the games it finds stand on other shelves.
+function searchPool(tiles, shelf) {
+  const pool = tiles.map(tile => ({tile, index:searchIndex(tile.dataset.search)}));
+  if (!shelf) return pool;
+  const here = new Set(tiles.map(tile => tile.dataset.gameHref)), read = () => ({});
+  const others = directory(read).flatMap(group => searchEntries(group, read)).filter(game => !here.has(game.href));
+  return [...pool, ...others.map(game => ({index:searchIndex(gameSearchText(game))}))];
+}
+
+// What the search understood, when it is not what she typed. Pieces: a string, {lead} for the
+// sentence that small screens leave out, {word} for a word that keeps its own direction.
+function understood(found, lists) {
+  const quoted = word => ['״', {word}, '״'];
+  if (found.layout) return [{lead:found.layout === 'he' ? 'נראה שהמקלדת באנגלית.' : 'נראה שהמקלדת בעברית.'}, ' חיפשנו ', ...quoted(found.meant), '.'];
+  // Two forms of one word (כוכב, כוכבים) are one thing to have meant.
+  const forms = new Set(), words = lists.flat().filter(word => !forms.has(stem(fold(word))) && forms.add(stem(fold(word)))).slice(0, 2);
+  if (!words.length) return [];
+  return [{lead:lists.some(list => list.length > 1) ? 'לא מצאנו את המילים האלה.' : 'לא מצאנו את המילה הזאת.'},
+    ' אולי התכוונת ל', ...quoted(words[0]), ...(words[1] ? [' או ל', ...quoted(words[1])] : []), '?'];
+}
+function piece(part) {
+  if (typeof part === 'string') return part;
+  const el = document.createElement(part.lead ? 'span' : 'bdi');
+  el.textContent = part.lead || part.word;
+  return el;
+}
 let focusAfterFiltering;
 
 function mountSubjectPicker(gallery) {
@@ -193,12 +242,25 @@ export function mountFlightPreview(gallery, tiles, reveal, onFilter) {
   const clear = gallery.querySelector('[data-clear-search]');
   const empty = gallery.querySelector('.flight-empty');
   const count = gallery.querySelector('.flight-count');
+  const note = gallery.querySelector('.flight-search-note');
+  const nothing = empty.querySelector('strong');
+  const ideaBox = empty.querySelector('.flight-ideas');
+  const everywhere = empty.querySelector('[data-search-everywhere]');
+  const placeLink = empty.querySelector('[data-search-place]');
   const all = tiles.slice();
-  const indexes = all.map(tile => searchIndex(tile.dataset.search));
   const scope = window.AstroAccounts?.scope() || 'guest';
   const route = location.hash;
+  const pool = searchPool(all, route !== '#games');
+  const indexes = pool.map(item => item.index);
+  let said = '';
   function applyQuery(restore) {
-    const matches = input.value.trim() ? findGames(input.value, indexes).map(i => all[i]) : all;
+    const query = input.value.trim();
+    const found = query ? searchGames(query, indexes) : null;
+    const shown = found ? found.games.filter(i => pool[i].tile) : [];
+    // A screen she named comes before games that share one word with its name.
+    const place = found && (!found.games.length || found.partial || found.guess) ? placeFor(query) : undefined;
+    const matches = !found ? all : place ? [] : shown.map(i => pool[i].tile);
+    const wider = !!found && !place && !matches.length && found.games.length > 0;
     // The preview, the keyboard and the pager must all index the same list.
     if (tiles[selected]) delete tiles[selected].dataset.featured;
     selected = -1;
@@ -207,10 +269,24 @@ export function mountFlightPreview(gallery, tiles, reveal, onFilter) {
     clear.hidden = !input.value;
     empty.hidden = !!matches.length;
     count.textContent = matches.length === 1 ? 'משחק אחד' : matches.length+' משחקים';
+    const told = found && matches.length ? understood(found, found.guess ? shown.map(i => found.guess.get(i) || []) : []) : [];
+    note.replaceChildren(...told.map(piece));
+    note.hidden = !told.length;
+    nothing.textContent = wider ? 'כאן לא מצאנו משחק מתאים' : 'לא מצאנו משחק מתאים';
+    everywhere.replaceChildren(...(wider ? ['לחפש ״', piece({word:query}), '״ בכל המשחקים'] : []));
+    everywhere.hidden = !wider;
+    placeLink.textContent = place?.link || '';
+    placeLink.hidden = !place;
+    if (place) placeLink.href = place.href;
+    else placeLink.removeAttribute('href');
+    ideaBox.hidden = wider || !!place;
+    // One sentence for a screen reader: what was understood, then how many games, or what to do next.
+    said = matches.length ? [note.textContent, count.textContent].filter(Boolean).join(' ')
+      : [nothing.textContent, everywhere.textContent || placeLink.textContent].filter(Boolean).join('. ');
     const state = {...history.state};
     if (!restore) {
       delete state.academyDeck;
-      announcement.textContent = matches.length ? count.textContent : 'לא מצאנו משחק מתאים';
+      announcement.textContent = said;
     }
     if (input.value) state.academySearch={scope,route,query:input.value};
     else delete state.academySearch;
@@ -224,8 +300,17 @@ export function mountFlightPreview(gallery, tiles, reveal, onFilter) {
   }
   const saved = nextSearch || history.state?.academySearch;
   nextSearch = undefined;
-  if (saved?.scope === scope && saved.route === route && typeof saved.query === 'string') input.value=saved.query;
+  const kept = saved?.scope === scope && saved.route === route && typeof saved.query === 'string';
+  if (kept) input.value=saved.query;
   applyQuery(true);
+  // She chose to search here from another shelf. The page has just opened, and it moves the
+  // focus to its start, so the answer is said and its first game is reached one frame later.
+  if (kept && saved.arrive) requestAnimationFrame(() => {
+    if (!gallery.isConnected) return;
+    announcement.textContent = said;
+    if (tiles.length) reveal(0,true);
+    (tiles[0] || input).focus({preventScroll:true});
+  });
   input.addEventListener('input', () => applyQuery(false));
   input.addEventListener('keydown',event => {
     if (event.isComposing) return;
@@ -235,7 +320,7 @@ export function mountFlightPreview(gallery, tiles, reveal, onFilter) {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       if (tiles.length) reveal(0,true);
-      (tiles[0] || empty.querySelector('a')).focus({preventScroll:true});
+      (tiles[0] || empty.querySelector('.flight-ways a:not([hidden])')).focus({preventScroll:true});
     }
   });
   clear.addEventListener('click',reset);
@@ -244,7 +329,7 @@ export function mountFlightPreview(gallery, tiles, reveal, onFilter) {
     if (!idea) return;
     // An idea may live outside the subject she is browsing.
     if (route !== '#games') {
-      nextSearch = {route:'#games', scope, query:idea.textContent};
+      nextSearch = {route:'#games', scope, query:idea.textContent, arrive:true};
       location.hash = '#games';
       return;
     }
@@ -252,6 +337,10 @@ export function mountFlightPreview(gallery, tiles, reveal, onFilter) {
     applyQuery(false);
     if (tiles.length) reveal(0,true);
     (tiles[0] || input).focus({preventScroll:true});
+  });
+  // The same words, on every shelf.
+  everywhere.addEventListener('click', event => {
+    if (!event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) nextSearch = {route:'#games', scope, query:input.value, arrive:true};
   });
   gallery.querySelector('[data-reset-search]').addEventListener('click', event => {
     if (route === '#games') {

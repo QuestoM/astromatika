@@ -6,6 +6,7 @@ import { comicKey, lastComicBookmark } from './comic-progress.js';
 import { comicTitles } from './comic-titles.js';
 import { dialogueKey } from './dialogue-progress.js';
 import { library as books } from './dialogue-catalog.js';
+import { fiveGames } from './five-curriculum.js';
 
 export const playModes = [
   {id:'puzzle', title:'לפצח חידה'},
@@ -53,32 +54,32 @@ const extras = {
   middot:['מה קרה אחר כך?','#knowledge/middot','knowledge/middot.webp'],
 };
 const cards = {
-  sky:[null,'הטיסי את הרחפת דרך הטבעות והתחמקי מהמכשולים האדומים.','arcade-sky','מירוץ מרוץ טיסה טבעות מהירות רחפת טורבו מטוס חללית'],
-  cat:[null,'קפצי מגג לגג ואספי פנסים. נסי לקפוץ שוב כשאת באוויר!','arcade-cat','חתול ריצה קפיצה כפולה פלטפורמות לרוץ לקפוץ'],
-  reef:[null,'כמה פנינים תצליחי לאסוף בין המדוזות? כוכב הים יגן עלייך.','arcade-reef','צלילה שחייה צב ים צדפה דג דגים אוקיינוס מים'],
-  times:['לוח הכפל בשליפה','כמה זה שבע כפול שמונה? חזרי על המכפלות עד שהתשובה תגיע מיד.','math-times','כפולות מכפלות כפל לכפול חישוב חשבון שינון multiplication times tables מהיר'],
+  sky:[null,'הטיסי את הרחפת דרך הטבעות והתחמקי מהמכשולים האדומים.','arcade-sky','מירוץ מרוץ טיסה טייסת טבעות מהירות רחפת טורבו מטוס חללית ענן עננים'],
+  cat:[null,'קפצי מגג לגג ואספי פנסים. נסי לקפוץ שוב כשאת באוויר!','arcade-cat','חתול ריצה קפיצה כפולה פלטפורמות לרוץ לקפוץ גג גגות'],
+  reef:[null,'כמה פנינים תצליחי לאסוף בין המדוזות? כוכב הים יגן עלייך.','arcade-reef','צלילה שחייה צב ים צדפה דג דגים מדוזה מדוזות אוקיינוס מים'],
+  times:['לוח הכפל בשליפה','כמה זה שבע כפול שמונה? חזרי על המכפלות עד שהתשובה תגיע מיד.','math-times','כפולות מכפלות כפל לכפול חישוב חשבון שינון multiplication times tables math maths מהיר'],
   math:['חידות במספרים','מה מסתתר במכונת המספרים? גלי את החוק בארבעה כוכבים של חידות.','math-reasoning','סדרות פעולות מכונות מסלולים מספרים חשבון maths arithmetic'],
-  five:['הדרך ל־5 יחידות','מי תשיג את מי במרוץ? התחילי בציור, וגלי איך לבנות ממנו משוואה.','math-five','חמש אלגברה algebra משוואה משוואות נעלם איקס x גרף גרפים פונקציה מאזניים הסתברות סיכוי סיכויים קואורדינטות וקטור נקודות גיאומטריה הנדסה שטח היקף קנה מידה אחוזים הכנה לתיכון חטיבת ביניים בגרות maths'],
-  quant:['בעיות מילוליות','כמה ציוד אפשר לקחת בסירה? תכנני משלחת בלי לעבור את מגבלת המשקל.','math-word-problems','חשבון שאלות מילוליות חיבור חיסור כפל חילוק חלוקה שארית שברים אחוזים ממוצע שטח היקף מלבן גיאומטריה הנדסה מהירות מרחק קצב זמן תרשים סקר כסף maths word problems'],
+  five:['הדרך ל־5 יחידות','מי תשיג את מי במרוץ? התחילי בציור, וגלי איך לבנות ממנו משוואה.','math-five','חמש אלגברה algebra משוואה משוואות נעלם איקס x גרף גרפים פונקציה מאזניים הסתברות סיכוי סיכויים קואורדינטות וקטור נקודות גיאומטריה גאומטריה הנדסה שטח היקף קנה מידה אחוזים הכנה לתיכון חטיבת ביניים בגרות maths'],
+  quant:['בעיות מילוליות','כמה ציוד אפשר לקחת בסירה? תכנני משלחת בלי לעבור את מגבלת המשקל.','math-word-problems','חשבון שאלות מילוליות חיבור חיסור כפל חילוק חלוקה שארית שברים אחוזים ממוצע שטח היקף מלבן גיאומטריה גאומטריה הנדסה מהירות מרחק קצב זמן תרשים סקר כסף maths word problems'],
   daily:[null,'איזה אתגר מסתתר היום בין הכוכבים?','map-daily','מתמטיקה יומית חידה יומית חשבון daily maths'],
-  mind:['מועדון החידות','קפלי נייר בדמיון, סובבי קוביות ופצחי את הקוד לכספת של קפלר.','thinking-visual','דמיון מרחבי חשיבה פסיפס קוביות קובייה גלגל גלגלים גלגלי קיפול נייר אוריגמי סימטריה סיבוב צורות גיאומטריה כספת צופן משקל רכבת puzzle'],
-  analogies:[null,'מפתח פותח מנעול. איזה זוג מילים מתחבר באותה דרך?','verbal-word-relations','אנלוגיות אנלוגיה חשיבה מילולית מילים אוצר מילים עברית'],
-  context:[null,'מה פירוש המילה המומצאת? חפשי רמזים בתוך הודעה שקיבלת.','verbal-word-detectives','מילים שפה עברית הבנת הנקרא קריאה פירוש'],
+  mind:['מועדון החידות','קפלי נייר בדמיון, סובבי קוביות ופצחי את הקוד לכספת של קפלר.','thinking-visual','דמיון מרחבי חשיבה פסיפס קוביות קובייה קוביה גלגל גלגלים גלגלי קיפול נייר אוריגמי סימטריה סיבוב צורות כספת צופן משקל רכבת puzzle'],
+  analogies:[null,'מפתח פותח מנעול. איזה זוג מילים מתחבר באותה דרך?','verbal-word-relations','אנלוגיות אנלוגיה חשיבה מילולית מילים אוצר מילים עברית לשון'],
+  context:[null,'מה פירוש המילה המומצאת? חפשי רמזים בתוך הודעה שקיבלת.','verbal-word-detectives','מילים שפה עברית לשון הבנת הנקרא קריאה לקרוא פירוש'],
   logic:['בלשי ההיגיון','מי הגיעה ראשונה? סדרי את העדויות ובדקי מה אפשר לדעת בוודאות.','verbal-logic-clues','הגיון לוגיקה מסקנות מרמזים בלשית תעלומה סדר logic'],
   expedition:['מסע משולב','מה קורה כשמספרים ומילים נפגשים? נסי לפצח עשרים חידות במסע אחד.','thinking-expedition','חקר מספרים ומילים מעורב'],
-  'class-clock':[null,'את חוזרת מחוג, וחברה צריכה לצאת. כמה דקות באמת נשארו לכן לשחק יחד?','classroom-time','שעות דקות שעונים מחוגים לקרוא שעון זמנים משך לוח זמנים clock time'],
-  'class-measure':[null,'יש ליטר מיץ וכוסות קטנות. לכמה חברות הוא יספיק? מדדי וחלקי.','classroom-measurement','מדידה מדידות נפח משקל אורך סנטימטר ס״מ מטר קילומטר קילוגרם קילו גרם ליטר מיליליטר המרה סרגל measure'],
-  market:[null,'בדוכן מחשבים עודף. בפיצרייה הזמינו חצי פיצה עם זיתים. כמה פרוסות תכיני?','classroom-shopping','שבר שברים חצי רבע שליש פיצה פיצרייה כסף קניות תקציב shopping money budget fractions שקל שקלים מחיר עודף מבצעים הנחה חיבור חיסור חשבון'],
-  rover:[null,'שישה רובוטים תקועים בחלל. תכנתי את הרובוט של רוני כדי להחזיר אותם הביתה.','skills-programming','רובוט קוד פקודות לולאה לולאות אלגוריתם ניווט מחשב מחשבים לתכנת מבוך robot code coding programming תכנות'],
-  typing:[null,'איזו אצבע מגיעה לכל אות? למדי להקליד הודעה בלי להביט במקלדת.','skills-touch-typing','מקלדת מחשב מחשבים אותיות אצבעות הקלדה מהירה typing keyboard'],
-  morse:[null,'צליל קצר וצליל ארוך. איזו אות רוני מנסה לשדר?','skills-hebrew-morse','קוד רדיו שידור צופן אותיות האזנה הקשבה morse'],
-  en:[null,'הקשיבי לדמויות ונסי לדבר במקומן באנגלית. נגיעה במילה תגלה את הפירוש.','english-en-only','english אנגלית דיבור לדבר שיחה הקשבה סיפור סיפורים עברית comic דואר משלוחים'],
-  it:[null,'איך נשמעת אותה שיחה באיטלקית? בחרי סיפור ונסי לדבר במקום אחת הדמויות.','english-it-only','italiano italian איטלקית דיבור לדבר שיחה הקשבה סיפור סיפורים עברית comic דואר משלוחים'],
+  'class-clock':[null,'את חוזרת מחוג, וחברה צריכה לצאת. כמה דקות באמת נשארו לכן לשחק יחד?','classroom-time','שעות דקות שעה דקה שעונים מחוגים שעון זמנים משך לוח זמנים clock time'],
+  'class-measure':[null,'יש ליטר מיץ וכוסות קטנות. לכמה חברות הוא יספיק? מדדי וחלקי.','classroom-measurement','מדידה מדידות נפח משקל אורך סנטימטר ס״מ מטר קילומטר קילוגרם קילו גרם ליטר מיליליטר המרה המרת יחידות סרגל measure'],
+  market:[null,'בדוכן מחשבים עודף. בפיצרייה הזמינו חצי פיצה עם זיתים. כמה פרוסות תכיני?','classroom-shopping','שבר שברים חצי רבע שליש פיצה פיצרייה כסף קניות תקציב shopping money budget fractions שקל שקלים מחיר עודף מבצעים הנחה חשבון'],
+  rover:[null,'שישה רובוטים תקועים בחלל. תכנתי את הרובוט של רוני כדי להחזיר אותם הביתה.','skills-programming','רובוט קוד פקודות לולאה לולאות אלגוריתם ניווט מחשב מחשבים לתכנת מבוך robot code coding programming תכנות תוכנה'],
+  typing:[null,'איזו אצבע מגיעה לכל אות? למדי להקליד הודעה בלי להביט במקלדת.','skills-touch-typing','מקלדת מחשב מחשבים אותיות אצבעות הקלדה מהירה תא הטייס typing keyboard'],
+  morse:[null,'צליל קצר וצליל ארוך. איזו אות רוני מנסה לשדר?','skills-hebrew-morse','קוד רדיו שידור צופן אותיות האזנה הקשבה תחנת הקשר morse'],
+  en:[null,'הקשיבי לדמויות ונסי לדבר במקומן באנגלית. נגיעה במילה תגלה את הפירוש.','english-en-only','english אנגלית דיבור לדבר שיחה הקשבה comic דואר משלוחים'],
+  it:[null,'איך נשמעת אותה שיחה באיטלקית? בחרי סיפור ונסי לדבר במקום אחת הדמויות.','english-it-only','italiano italian איטלקית דיבור לדבר שיחה הקשבה comic דואר משלוחים'],
   'english-vocabulary':['העיר של פיפ','מה מבקשים ממך בשער בית הספר? הקשיבי באנגלית ובחרי איך להגיב.','english-atlas','אנגלית אטלס המילים אוצר מילים כרטיסיות הקשבה english words abc'],
-  'english-words':[null,'מה אורזים לבית הספר? התאימי מילים לחפצים וחפשי אותן במשפטים.','english-vocabulary','english words abc אוצר מילים'],
-  'english-radio':['שיחות באנגלית','חברה מבקשת לשאול עט באנגלית. מה תעני לה?','english-instructions','הוראות דיבור לדבר שיחה שמע הקשבה english'],
-  physics:[null,'מה יקרה כשהמנוע של המעבורת יכבה? בחרי ניסוי, שני דבר אחד ובדקי מה השתנה.','area-physics','ניסוי ניסויים מדע מדעים פיסיקה חלקיקים אטומים מאזניים קלווין חשמל מעגל חשמלי מטען אור קרן מראה עדשה קול צליל גלים תנועה כוח כוחות אנרגיה חיכוך נפילה מנוף גלגלת קפיץ מטוטלת מגנט מצפן ציפה לחץ חום טמפרטורה קרח התכה התנגשות גלגל גלגלים גלגלי science physics'],
-  astronomy:[null,'הירח עגול כל הזמן. למה לפעמים רואים רק סהר? הציצי בטלסקופ וחקרי את השמיים.','area-astronomy','כוכבים כוכב לכת כוכבי לכת מאדים צדק שבתאי נוגה ירח שמש חלל מערכת השמש כדור הארץ עונות השנה יום ולילה טלסקופ קשת צבעים מדע מדעים אסטרונומיה space moon planets science astronomy'],
+  'english-words':[null,'מה אורזים לבית הספר? התאימי מילים לחפצים וחפשי אותן במשפטים.','english-vocabulary','english אנגלית words abc אוצר מילים'],
+  'english-radio':['שיחות באנגלית','חברה מבקשת לשאול עט באנגלית. מה תעני לה?','english-instructions','הוראות דיבור לדבר שיחה שמע הקשבה english אנגלית'],
+  physics:[null,'מה יקרה כשהמנוע של המעבורת יכבה? בחרי ניסוי, שני דבר אחד ובדקי מה השתנה.','area-physics','ניסוי ניסויים מדע מדעים פיסיקה חלקיקים אטומים מאזניים קלווין חשמל מעגל חשמלי מטען אור קרן מראה עדשה קול צליל גלים תנועה כוח כח כוחות משיכה כבידה אנרגיה חיכוך נפילה מנוף גלגלת קפיץ מטוטלת מגנט מצפן ציפה לחץ חום טמפרטורה קרח התכה התנגשות גלגל גלגלים גלגלי science physics'],
+  astronomy:[null,'הירח עגול כל הזמן. למה לפעמים רואים רק סהר? הציצי בטלסקופ וחקרי את השמיים.','area-astronomy','כוכבים כוכב לכת כוכבי לכת פלנטה פלנטות מאדים צדק שבתאי נוגה אורנוס נפטון ירח שמש חלל מערכת השמש כדור הארץ עונות השנה יום ולילה טלסקופ קשת צבעים מדע מדעים אסטרונומיה space moon planets science astronomy'],
   body:[null,'איך החמצן מהאוויר מגיע עד הרגליים? הובילי כדורית דם מהריאות לשריר.','home-feature-body','בריאות מדע מדעים ביולוגיה אנטומיה anatomy human science מוח עצבים לב דם חמצן ריאות נשימה שריר שרירים עצם עצמות שלד ברך יד עור שיער עין עיניים אוזן אוזניים אף ריח טעם שן שיניים עיכול בטן שינה עקיצה יתושה קרסול'],
   knowledge:[null,'איך שממית מצליחה לרוץ על התקרה? חפשי את הרמז בכפות הרגליים שלה.','map-discover','ידע כללי תגלית תגליות ראיות עובדות מדע מדעים היסטוריה חיה חיות בעלי חיים צמחים טבע ים אוקיינוס כדור הארץ הר געש חלל המצאה המצאות ממציאים מדענים אנשים מקומות שפה תרבות יהדות חגים מכונת הזמן science animals history'],
   comics:[null,'מה היה קורה אילו בחרת אחרת? בסוף כל פרק אפשר להציץ גם בסוף השני.','comic-library','סיפור סיפורים קומיקס ספר ספרים קריאה לקרוא עברית comics'],
@@ -86,15 +87,38 @@ const cards = {
   middot:[null,'לפעמים סיפור שלם משתנה בגלל משפט אחד. מה תבחרי להגיד?','middot-guide','חברות חברה מידות סיפור סיפורים ביחד כבוד אדיבות עזרה לעזור נתינה'],
 };
 
-// She may remember who was there and not what the game is called.
+// She may remember who was there and not what the game is called. The host of a shelf opens most
+// of its games; a game that another member of the crew opens is found by her name.
 const hosts = {thinking:'קפלר', skills:'רוני', classroom:'לומה', english:'פיפ', physics:'ניצה', body:'ניצה', astronomy:'לירה'};
+const guides = {feelings:'לומה', middot:'רוני'};
 // Each number planet has its own card in the search.
 const planetWords = {
   sequences:'סדרה סדרות דפוס דפוסים חוקיות המשך',
-  operators:'פעולה פעולות סימנים חיבור חיסור כפל חילוק סוגריים תרגילים',
+  operators:'פעולה פעולות סימנים חיבור חיסור כפל חילוק פלוס מינוס סוגריים תרגילים חשבון arithmetic',
   machines:'מכונה מכונות קלט פלט פונקציה פונקציות חוק',
-  routes:'מסלול מסלולים מבוך חצים רשת דרך מפה',
+  routes:'מסלול מסלולים מבוך חצים רשת דרך מפה מפות',
 };
+
+// Where a word stands decides the order of the answers. A search word says what a game is about.
+// A word in "stories" is true of the game and is not what it is about, so it counts for half:
+// the game is found by it and stands after the games that are about that word.
+const inside = {
+  // The foreign comics tell stories with Hebrew beside them. The Hebrew stories come first.
+  en:'סיפור סיפורים עברית', it:'סיפור סיפורים עברית',
+  // Reading a clock is not reading. The comics come first for "לקרוא".
+  'class-clock':'לקרוא',
+  // The puzzle club turns shapes in the mind. Geometry as she learns it at school is in the
+  // maths games, and they come first.
+  mind:'גיאומטריה גאומטריה',
+  // The market counts money by adding and subtracting. The planet of the operations is about
+  // the sums themselves and comes first.
+  market:'חיבור חיסור',
+  // The rooms of the road to 5 units are names she sees on its map.
+  five:fiveGames.map(room=>room.title).join(' '),
+};
+// The planets are number puzzles. For "חשבון" they come after the games that practise sums;
+// the planet of the operations is about the sums themselves and has the word among its own.
+const planetInside = {sequences:'חשבון arithmetic', machines:'חשבון arithmetic', routes:'חשבון arithmetic'};
 
 const representatives = new Map(areas.flatMap(gamesIn).map(g=>[g.track,g]));
 export function directory(read) {
@@ -138,8 +162,8 @@ export function directory(read) {
       } catch { resumeHref=''; note=''; bookmark=null; }
       return {id,subject:subject.title,title:label || extra || t.title,description,
         cue:/^(math-|thinking-|classroom-|skills-|verbal-|english-)/.test(cue)?'map-pin-'+cue:cue,mode:playMode(id),
-        keywords: [keywords,t?.title,hosts[subject.host],subject.id==='arcade'?'ארקייד משחק חופשי arcade action':''].filter(Boolean).join(' '),
-        stories: (id==='comics'?Object.values(comicTitles):id==='en'||id==='it'?books.map(b=>b.he):[]).join(' '),
+        keywords: [keywords,t?.title,guides[id] || hosts[subject.host],subject.id==='arcade'?'ארקייד משחק חופשי arcade action':''].filter(Boolean).join(' '),
+        stories: [...(id==='comics'?Object.values(comicTitles):id==='en'||id==='it'?books.map(b=>b.he):[]),inside[id]].filter(Boolean).join(' '),
         track:t?id:id==='daily'?'math':undefined,href,cover:bookmark?'comic/'+bookmark.id+'-'+Math.ceil(bookmark.page/5)+'.webp':
           id==='math'?'journeys/area-math.webp':representatives.get(id)?.art || cover,
         note,resumeHref};
@@ -156,8 +180,11 @@ export function searchEntries(group,read) {
     return areas.flatMap(gamesIn).filter(g=>Number.isInteger(g.world)).map(g=>{
       const count=suffix=>Array.from({length:6},(_,n)=>state.completed?.[g.world+'-'+n+suffix]===true).filter(Boolean).length;
       const classic=count(''),field=count('-field');
+      // In a planet's name the word "כוכב" says only that it is one of the four, so the search
+      // reads it as a word of the shelf: for "כוכבים" the observatory comes before the planets.
       return {...item,id:g.id,title:g.title,cover:g.art,description:g.description,href:gameHref(g),
-        keywords:planetWords[g.id]+' חידה חידות מספרים maths '+hosts.thinking,
+        searchTitle:g.title.replace(/^כוכב /,''),stories:['כוכב',planetInside[g.id]].filter(Boolean).join(' '),
+        keywords:planetWords[g.id]+' חידה חידות מספרים math maths '+hosts.thinking,
         note:classic||field?'חידות '+classic+'/6 · שטח '+field+'/6':'',
         resumeHref:String(recentMathMission(state)||'').startsWith(g.world+'-')?item.resumeHref:''};
     });

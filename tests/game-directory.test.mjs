@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { areas, gamesIn, gameHref, recentMathMission, tracks } from '../catalog.js';
 import { library as stories } from '../dialogue-catalog.js';
 import { dialogueKey } from '../dialogue-progress.js';
+import { fiveGames } from '../five-curriculum.js';
 import { browseHref, directory, parentOf, playModes, searchEntries } from '../game-directory.js';
 import { mapSelection, rememberReading } from '../game-map.js';
 
@@ -178,4 +181,39 @@ test('a comic resumes the last book, its actual chapter art and page from both e
   }
   for (const [id,page] of [['kepler',51],['made-up',2],['nitza','4']])
     assert.equal(snapshot({[comicKey]:{lastBook:id,bookmarks:{[id]:page}}}).card('comics').resumeHref, '');
+});
+
+test('a game is found by the name of whoever opens it', async () => {
+  const window = {};
+  runInNewContext(await readFile(new URL('../voice-lines.js', import.meta.url), 'utf8'), {window});
+  const names = {kepler:'קפלר', roni:'רוני', nitza:'ניצה', lyra:'לירה', luma:'לומה', pip:'פיפ'};
+  const { results } = snapshot();
+  for (const game of results) {
+    const speaker = window.AstroVoiceLines[game.cue]?.speaker;
+    assert.ok(names[speaker], game.id + ' is opened by a member of the crew');
+    const found = Object.values(names).filter(name => game.keywords.split(' ').includes(name));
+    assert.deepEqual(found, [names[speaker]], game.id + ' is opened by ' + speaker);
+  }
+});
+
+test('names on the screen are search words, and a shared word does not outrank what a game is about', () => {
+  const { results, card } = snapshot();
+  const game = id => results.find(item => item.id === id);
+  for (const room of fiveGames) assert.ok(game('five').stories.includes(room.title), room.title);
+  assert.ok(game('morse').keywords.includes('תחנת הקשר') && game('typing').keywords.includes('תא הטייס'));
+  // A planet keeps its name on the tile. The search reads the name without the word all four share.
+  for (const planet of ['sequences', 'operators', 'machines', 'routes']) {
+    assert.match(game(planet).title, /^כוכב /);
+    assert.equal('כוכב ' + game(planet).searchTitle, game(planet).title);
+    assert.ok(game(planet).stories.split(' ').includes('כוכב'));
+    assert.ok((game(planet).keywords + ' ' + game(planet).stories).includes('חשבון'), planet + ' is found by חשבון');
+  }
+  assert.equal(card('math').searchTitle, undefined, 'the home card of the maths map is not a search entry');
+  // The foreign comics are found by "סיפורים" and "עברית" after the Hebrew stories.
+  for (const id of ['en', 'it']) {
+    assert.ok(!game(id).keywords.includes('סיפור') && game(id).stories.includes('סיפורים') && game(id).stories.includes('עברית'));
+    for (const story of stories) assert.ok(game(id).stories.includes(story.he));
+  }
+  assert.ok(game('comics').keywords.includes('סיפורים') && game('comics').keywords.includes('לקרוא'));
+  assert.ok(!game('class-clock').keywords.split(' ').includes('לקרוא') && game('class-clock').stories.includes('לקרוא'));
 });
