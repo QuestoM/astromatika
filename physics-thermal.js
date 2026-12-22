@@ -135,7 +135,7 @@ function paintSpheres(ctx, positions, yaw, tracked) {
 function thermometer(ctx, temperature) {
   const base=264, high=67, x=680;
   roundBox(ctx,615,30,158,333,16,'#152b38','#547178');
-  text(ctx,'מדחום',691,49,'#e6f3ea',22);
+  text(ctx,'מדחום',691,46,'#e6f3ea',20);
   roundBox(ctx,x-9,high-5,18,base-high+10,8,'#263d45','#9aaba2');
   for (let kelvin = 100; kelvin <= 600; kelvin += 100) {
     const y=base-(kelvin-100)*(base-high)/500;

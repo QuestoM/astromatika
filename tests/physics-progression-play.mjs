@@ -36,8 +36,9 @@ export async function checkPhysicsUnlock(a, b, base) {
     const { b: target, changed, challenge } = scenario(scene, run);
     if (run.phase === 'tune') {
       for (const c of changed) {
-        const input = a.locator('.sc-visible [data-param="' + c.id + '"]');
-        if (c.options) await input.selectOption(String(target[c.id]));
+        const input = a.locator('.sc-visible [data-param="' + c.id + '"]' +
+          (c.options ? '[value="' + target[c.id] + '"]' : ''));
+        if (c.options) await input.check();
         else await input.fill(String(target[c.id]));
       }
       await action(a, 'predict').click();

@@ -159,7 +159,7 @@ function drawRope(ctx, p, t) {
     circle(ctx, x, y, 6, lilac);
     line(ctx, x, 305, x, 314, lilac, 4);
   }
-  text(ctx, 'אורך גל ' + fmt(model.wavelength, 2) + ' מ׳', (left + right) / 2, 72, chalk, 24);
+  text(ctx, 'אורך גל ' + fmt(model.wavelength, 2) + ' מ׳', Math.max(174, (left + right) / 2), 72, chalk, 24);
   for (let m = 0; m <= 8; m++) {
     const x = x0 + m * scale;
     line(ctx, x, 312, x, 322, dim, 2);
@@ -419,7 +419,8 @@ function drawCompass(ctx, p) {
   roundBox(ctx, 542, 130, 208, 84, 11, '#203448', '#708b97');
   text(ctx, 'סטייה מהצפון', 646, 152, dim, 19);
   text(ctx, fmt(Math.abs(b.bearing)) + '°', 646, 186, chalk, 29);
-  text(ctx, p.current === 0 ? 'אין זרם' : p.current > 0 ? 'זרם אלייך' : 'זרם פנימה', wx, 365, peach, 22);
+  text(ctx, 'תיל · ' + (p.current === 0 ? 'אין זרם' : p.current > 0 ? 'זרם אלייך' : 'זרם פנימה'), wx, 365, peach, 22);
+  text(ctx, 'מצפן', px - 72, py, chalk, 20);
 }
 const liquidNames = ['מים', 'שמן'];
 function drawPressure(ctx, p) {
@@ -451,7 +452,7 @@ function drawPressure(ctx, p) {
   for (let d = 0; d <= 12; d += 3) {
     const ry = y + (h * d) / 12;
     line(ctx, x - 12, ry, x, ry, dim, 2);
-    text(ctx, String(d), x - 32, ry + 6, dim, 19);
+    text(ctx, String(d), x - 28, ry + 2, dim, 19);
   }
   dashed(ctx, x, probeY, probeX - 18, probeY, '#e6ede7');
   dashed(ctx, probeX, 39, probeX, probeY, '#e0dbb7');
@@ -476,9 +477,9 @@ function drawPressure(ctx, p) {
   orb(ctx, probeX, probeY, 17, '#f0c68a');
   text(ctx, liquidNames[p.liquid], x + w - 54, y + 36, chalk, 23);
   text(ctx, 'עומק במטרים', x, 358, dim, 21);
-  roundBox(ctx, 272, 329, 369, 55, 10, '#1d3343', '#7d9eaa');
-  text(ctx, 'תוספת לחץ בעומק הזה', 514, 357, chalk, 18);
-  text(ctx, fmt(pressure / 1000) + ' kPa', 345, 357, '#ffe1a6', 24);
+  roundBox(ctx, 246, 329, 420, 55, 10, '#1d3343', '#7d9eaa');
+  text(ctx, 'תוספת לחץ בעומק הזה', 532, 357, chalk, 19);
+  text(ctx, fmt(pressure / 1000) + ' kPa', 325, 357, '#ffe1a6', 24);
 }
 function drawCharges(ctx, p) {
   sky(ctx, '#232a46', '#313b5c');

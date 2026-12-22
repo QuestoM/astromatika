@@ -243,14 +243,14 @@ function drawInertia(ctx, p, t) {
     motion.pushing ? gold : ink,
     24,
   );
-  text(ctx, 'נקודה בכל חצי שנייה', 170, 73, muted, 19);
+  text(ctx, 'נקודה בכל חצי שנייה', 222, 74, muted, 19);
   const lastMark = Math.floor(t * 2 + 1e-8) / 2;
   if (lastMark >= 1.5) {
     const gaps = [1, 0.5, 0].map(lag => {
       const end = lastMark - lag;
       return Math.round(100 * (coastSample(p.pulse, end).distance - coastSample(p.pulse, end - 0.5).distance));
     });
-    text(ctx, 'רווחים אחרונים בס״מ  ⁦' + gaps.join(' · ') + '⁩', 202, 105, mint, 19);
+    text(ctx, 'רווחים אחרונים בס״מ  ⁦' + gaps.join(' · ') + '⁩', 226, 107, mint, 19);
   }
 }
 
@@ -282,7 +282,7 @@ function drawForce(ctx, p, t) {
     const d = sledSample(row.force, row.mass, t).distance;
     const position = left + d * scale;
     text(ctx, row.name, 682, row.y - 64, ink, 23);
-    text(ctx, row.mass + ' kg  ·  ' + row.force + ' N', 145, row.y - 65, muted, 18);
+    text(ctx, row.mass + ' kg  ·  ' + row.force + ' N', 164, row.y - 65, muted, 18);
     line(ctx, left - 30, row.y + 10, 755, row.y + 10, '#527485', 6);
     line(ctx, left, row.y + 18, position, row.y + 18, row.color, 4);
     for (let i = 0; i <= 8; i++)

@@ -2,8 +2,10 @@ import { finishFirstReading, visibleScienceChoice } from './physics-observations
 import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 import { checkHeliumPrediction } from './science-prediction-play.mjs';
+import { checkDrawingLabels } from './science-labels-play.mjs';
+import { checkClueOnSmallPhone, checkScienceRoom } from './science-room-play.mjs';
 import { science } from '../science-tracks.js';
-import { defaults, scenario } from '../science-engine.js';
+import { controlLabel, defaults, scenario } from '../science-engine.js';
 import { scienceFieldNotes } from '../science-field-notes.js';
 
 const unisolate = (text) => text.replace(/[\u2066-\u2069]/g, '');
@@ -68,9 +70,12 @@ export async function checkScience(browser, base) {
     assert.deepEqual(problems, []);
   }
   async function setControl(control, value) {
-    const el = await panelControl('[data-param="' + control.id + '"]');
-    if (control.options) await el.selectOption(String(value));
-    else {
+    const el = await panelControl('[data-param="' + control.id + '"]' +
+      (control.options ? '[value="' + value + '"]' : ''));
+    if (control.options) {
+      await el.check();
+      assert.ok(await el.isChecked());
+    } else {
       await el.focus();
       await page.keyboard.press('Home');
       const step = Number(await el.getAttribute('step'));
@@ -290,6 +295,7 @@ export async function checkScience(browser, base) {
     const inertia = physics.find((s) => s.id === science.physics.first);
     const physicsUrl = base + '#physics';
     await page.goto(physicsUrl);
+    await checkDrawingLabels(page);
     await page.locator('[data-journey-launch][href="#physics/' + inertia.id + '"]').click();
     await firstLesson('physics', inertia);
     await page.goto(base + '#physics/' + inertia.id);
@@ -381,8 +387,13 @@ export async function checkScience(browser, base) {
       assert.equal(entry.run.phase, mystery ? 'predict' : 'tune');
       if (mystery) {
         assert.equal(step, 'clean');
-        const observation = await panelControl('p:has-text("המדידה המסתורית")');
+        // The clue stays in the table of measurements, beside her own reading
+        // and in the same view as every answer.
+        const observation = page.locator('.sc-board [data-row="b"] .sc-measured');
         assert.equal(unisolate(await observation.innerText()), 'המדידה המסתורית · ' + model.challenge.observation);
+        assert.equal(unisolate(await page.locator('.sc-board [data-row="a"] .sc-measured').innerText()), moon.readout(model.a, moon.duration));
+        assert.equal(await page.locator('.sc-board [data-set="b"]').innerText(), '?', 'The table never gives away the setting she is looking for');
+        assert.equal(await page.locator('[data-sc="answer"]:visible').count(), model.challenge.choices.length);
         await page.reload();
         await action('answer').waitFor();
         assert.equal((await record('astronomy', moon.id)).run.index, entry.run.index);
@@ -401,7 +412,14 @@ export async function checkScience(browser, base) {
         unisolate(await page.locator('.sc-reading').innerText()),
         moon.readout(model.a, moon.duration),
       );
-      if (!mystery) await action('predict').click();
+      const rows = side => page.locator('.sc-board [data-row="' + side + '"] .sc-measured');
+      if (!mystery) {
+        await action('predict').click();
+        await action('answer').waitFor();
+        assert.match(await rows('b').innerText(), /זו התחזית שלך/);
+        assert.ok(!unisolate(await page.locator('.sc-bench').innerText()).includes(moon.readout(model.b, moon.duration)),
+          'The second measurement stays hidden until she has made a prediction');
+      }
       const answer =
         step === 'wrong'
           ? (model.challenge.answer + 1) % model.challenge.choices.length
@@ -452,8 +470,14 @@ export async function checkScience(browser, base) {
       const expectedClean = i < 5 ? 0 : i - 4;
       assert.equal(new Set(entry.clean).size, expectedClean);
       assert.equal(entry.mastered, expectedClean >= 2);
+      const news = await page.locator('template[data-content]').evaluate(t => t.content.querySelector('.sc-seal p').textContent);
+      assert.match(news, entry.run.guided && step !== 'wrong' ? /תרגול עם לירה/ : step === 'wrong' ? /לירה תלווה אותך/ :
+        entry.run.helped ? /נרשם כתרגול/ : entry.mastered ? /חותם חקר הושג/ : /תחזית עצמאית אחת נרשמה/,
+        'The result says what this prediction added to the seal: ' + step);
+      for (const side of ['a', 'b'])
+        assert.equal(unisolate(await rows(side).innerText()), moon.readout(model[side], moon.duration), 'Both measurements stay on the table');
       if (i === 0) {
-        await (await panelControl('[data-sc="compare"]')).click();
+        await page.locator('.sc-sides [data-sc="compare"]').click();
         await compareAt(moon, model.a, model.b);
         await page.setViewportSize({ width: 320, height: 480 });
         await fits();
@@ -495,6 +519,28 @@ export async function checkScience(browser, base) {
       Number(await page.locator('.sc-visible [data-param=pulse]').inputValue()),
       held.params.pulse,
     );
+    // A mystery may hide the very setting she has just measured. The table still
+    // names that setting, or there is nothing to compare the clue with.
+    const repeated = inertia.challenges.findIndex((c, index) => c.kind === 'mystery' && !scenario(inertia, { index }).changed.length);
+    const known = scenario(inertia, { index: repeated }).a;
+    await page.evaluate(([index, params, t]) => {
+      const key = 'astromatika.physics.v1', doc = AstroAccounts.load(key);
+      const run = { id: 'repeated-setting', index, phase: 'predict', guided: false, helped: false, params, t, answer: null, scored: false };
+      AstroAccounts.save(key, { ...doc, scenes: { ...doc.scenes, inertia: { ...doc.scenes.inertia, run } } });
+    }, [repeated, known, inertia.duration]);
+    await page.goto(base + '#physics/inertia/mission');
+    await page.reload();
+    await page.locator('.sc-app[data-phase="predict"]').waitFor();
+    const settingOf = side => page.locator('.sc-board [data-set="' + side + '"]');
+    assert.equal(unisolate(await settingOf('a').innerText()), controlLabel(control, known[control.id]));
+    assert.equal(await settingOf('b').innerText(), '?');
+    assert.match(await page.locator('.sc-board-head').innerText(), /מחפשות: משך הדחיפה/);
+    await page.locator('[data-sc="answer"][data-choice="' + inertia.challenges[repeated].answer + '"]').click();
+    await action('next').waitFor();
+    await page.locator('.sc-sides [data-sc="compare"]').click();
+    for (const caption of await page.locator('.sc-duet-card figcaption').allInnerTexts())
+      assert.ok(caption.includes(control.label + ' · ' + controlLabel(control, known[control.id])), caption);
+    await action('close').click();
     // Starting directly keeps the first observation available at the learner's
     // pace. Rewinding or leaving the screen cannot count as a prediction.
     for (const [area, id, next] of [['physics', 'wave-rope', 'reading'], ['astronomy', 'rotation', 'change']]) {
@@ -515,6 +561,8 @@ export async function checkScience(browser, base) {
     }
     await page.setViewportSize({width:1280, height:720});
     await checkHeliumPrediction(page, base);
+    await checkScienceRoom(page, base);
+    await checkClueOnSmallPhone(browser, base);
     assert.deepEqual(errors, []);
   } finally {
     await page.close();

@@ -309,16 +309,19 @@ async function otherHidingPlaces(page, base, touch) {
   ]) {
     await page.goto(base + route);
     await activate(page.locator('[data-sc="lesson-skip"]:visible').first(), touch);
-    const control = page.locator('[data-param="' + param + '"]');
+    const switchAt = value => page.locator('[data-param="closed"][value="' + value + '"]');
+    const control = param === 'closed' ? switchAt(1) : page.locator('[data-param="' + param + '"]');
     const clue = page.locator('[data-secret-clue="' + id + '"]');
     for (let i = 0; i < 6 && !(await control.isVisible()); i++) {
       await activate(page.locator('[data-sc="read-next"]:visible').first(), touch);
     }
     await reachable(control, 'exploration control on ' + route);
     if (param === 'closed') {
-      await control.selectOption('0');
+      const choose = value => touch ? switchAt(value).tap() : switchAt(value).check();
+      await choose(0);
       await clue.waitFor({ state: 'hidden' });
-      await control.selectOption('1');
+      await choose(1);
+      assert.ok(await switchAt(1).isChecked());
     } else {
       await clue.waitFor({ state: 'hidden' });
       if (touch) {

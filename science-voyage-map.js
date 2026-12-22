@@ -7,6 +7,7 @@ import { icon } from './icons.js';
 import { stationLine } from './station-narration.js';
 import { paintTrail, trailLink, trailView, trailVoices } from './science-trail.js';
 import { secretSlot } from './secrets-catalog.js';
+import { setDrawingScale } from './space-art.js';
 
 const escape = text => String(text).replace(/[&<>"']/g, ch => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -127,9 +128,14 @@ export function scienceMapView(area, path, meta, byId, store, access) {
     const lockedList = physics && !topics && !inTopic && access.seals < chapter.threshold;
     const section = topics ? meta.title : inTopic ? 'נושאי החקר' : 'פרק ' + (selected + 1) + (lockedList ? ' · הצצה לפרק נעול' : '');
     const items = topics
-      ? meta.groups.map((g, i) => '<a class="voy-row" data-journey-topic="' + (i + 1) + '" href="' +
-        topicRoute(i) + '"><span class="voy-stop-icon" aria-hidden="true">◇</span><span><strong>' + escape(g.name) +
-        '</strong><small>' + stationName(area,g.ids.length) + '</small></span><i aria-hidden="true">←</i></a>')
+      ? meta.groups.map((g, i) => {
+        const earned = g.ids.filter(id => store.scenes[id]?.mastered).length;
+        return '<a class="voy-row" data-journey-topic="' + (i + 1) + '" href="' +
+          topicRoute(i) + '"><span class="voy-stop-icon" aria-hidden="true">◇</span><span><strong>' + escape(g.name) +
+          '</strong><small>' + stationName(area,g.ids.length) + '</small></span>' +
+          (earned ? '<span class="voy-state is-earned">' + (earned === 1 ? 'חותם אחד' : earned + ' חותמים') + '</span>' : '<span></span>') +
+          '<i aria-hidden="true">←</i></a>';
+      })
       : group.ids.map(id => {
         const rec = store.scenes[id], canEnter = allowed(id);
         const state = stationProgress(rec, canEnter, physicsLevelFor(id));
@@ -141,7 +147,7 @@ export function scienceMapView(area, path, meta, byId, store, access) {
           '"><span class="sc-sr">תחנה </span><bdi dir="ltr">' + stationNumbers.get(id) + '</bdi></span><span><strong>' +
           (!canEnter ? '<span class="sc-sr">נעולה · </span>' : '') +
           escape(stop.title) + '</strong><small>' + escape(scienceLessons[id]?.question || stop.intro || '') +
-          '</small></span><span class="voy-state">' + escape(state) + '</span>' +
+          '</small></span><span class="voy-state' + (canEnter && rec?.mastered ? ' is-earned' : '') + '">' + escape(state) + '</span>' +
           (canEnter ? '<i aria-hidden="true">←</i></a>' : '<i aria-hidden="true" class="voy-lock"></i></div>');
       });
     const invitation = lockedList ? '<a href="' + chapterRoute(recommended) + '">חזרה לפרק פתוח</a>' : !topics && !inTopic ? '<middot-invitation data-mid-slot="' + area +
@@ -259,6 +265,7 @@ export function paintStationPreview(canvas, scene, animate = false, params, stil
   canvas.width = 800;
   canvas.height = 400;
   params ??= scenario(scene, {index:0}).a;
+  setDrawingScale(ctx, Math.min(canvas.clientWidth / 800, canvas.clientHeight / 400));
   const draw = fraction => {
     ctx.save();
     ctx.clearRect(0, 0, 800, 400);
@@ -340,16 +347,20 @@ export function paintScienceMap(root, requestedPage, pageDelta = 0, byId) {
     const needsPager = list.scrollHeight > list.clientHeight + 1;
     pager.hidden = !needsPager;
     const available = list.clientHeight;
-    const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+    const {rowGap, gridTemplateColumns} = getComputedStyle(list);
+    const gap = parseFloat(rowGap) || 0;
+    // A phone on its side shows two stations in every row of the list.
+    const columns = gridTemplateColumns === 'none' ? 1 : gridTemplateColumns.split(' ').length;
     let used = 0;
     let page = 0;
-    for (const row of rows) {
-      const height = row.getBoundingClientRect().height;
+    for (let i = 0; i < rows.length; i += columns) {
+      const line = rows.slice(i, i + columns);
+      const height = Math.max(...line.map(row => row.getBoundingClientRect().height));
       if (needsPager && used && used + gap + height > available + 0.5) {
         page++;
         used = 0;
       }
-      row.dataset.page = String(page);
+      for (const row of line) row.dataset.page = String(page);
       used += (used ? gap : 0) + height;
     }
     list.dataset.pageCount = String(page + 1);

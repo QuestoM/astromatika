@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { instrumentData } from '../physics-instrument-data.js';
 import { science } from '../science-tracks.js';
-import { unitReadingParts } from '../science-unit-readings.js';
+import { isolateAmounts, unitReadingParts } from '../science-unit-readings.js';
 import { scienceUnits } from '../science-units.js';
 
 test('the units printed on physics dials and workshop readings each open a single matching definition', async () => {
@@ -33,4 +33,14 @@ test('all accepted aliases, including the international notations, resolve unamb
   }
   assert.equal(scienceUnits.speed.brief, 'מטרים בשנייה');
   assert.equal(scienceUnits.speed.example, '2 m/s');
+});
+
+test('an amount keeps its sign, its range and its symbol in one run from left to right', () => {
+  const runs = text => isolateAmounts(text).replace(/\u2066/g, '<').replace(/\u2069/g, '>');
+  for (const amount of ['0.5 Hz', '-3 A', '−15 °', '45°', '3 Ω', '20°C', '50%', '12:00', '380–780', '4'])
+    assert.equal(runs(amount), '<' + amount + '>');
+  assert.equal(runs('תגדל ל־45°'), 'תגדל ל־<45°>');
+  assert.equal(runs('בקירוב 380–780 ננומטרים.'), 'בקירוב <380–780> ננומטרים.');
+  assert.equal(runs('2 ק״ג · 20 ס״מ'), '<2> ק״ג · <20> ס״מ');
+  assert.equal(runs('מדידה ב׳'), 'מדידה ב׳');
 });

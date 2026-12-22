@@ -69,10 +69,18 @@ export function diagramLabels(draw) {
   draw(ctx);
   return [...labels];
 }
+// A page says how many of its pixels one unit of the drawing takes. Labels
+// that would be too small to read on a phone grow, up to a size every drawing
+// leaves room for (tests/science-labels-play.mjs checks each of them).
+const pixelsPerUnit = new WeakMap();
+export const setDrawingScale = (ctx, scale) => pixelsPerUnit.set(ctx, scale);
+const readable = 12, largest = 26;
+export const labelSize = (ctx, size) =>
+  Math.max(size, Math.min(largest, readable / (pixelsPerUnit.get(ctx) || 1)));
 export function text(ctx, string, x, y, color = '#fff', size = 20, align = 'center') {
   ctx.save();
   labelsForTextView.get(ctx)?.add(String(string));
-  ctx.font = '550 ' + size + 'px Rubik, Arial, sans-serif';
+  ctx.font = '550 ' + labelSize(ctx, size) + 'px Rubik, Arial, sans-serif';
   ctx.fillStyle = color;
   ctx.textAlign = align;
   ctx.direction = /[א-ת]/.test(String(string)) ? 'rtl' : 'ltr';
@@ -81,9 +89,19 @@ export function text(ctx, string, x, y, color = '#fff', size = 20, align = 'cent
   ctx.restore();
 }
 export function roundBox(ctx, x, y, w, h, r, fill, stroke) {
+  const radius = Math.min(Math.abs(w) / 2, Math.abs(h) / 2, r);
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, Math.min(Math.abs(w) / 2, Math.abs(h) / 2, r));
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, radius);
+  else {
+    // Safari 15 draws canvases without roundRect.
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
+  }
   if (fill) {
     ctx.fillStyle = fill;
     ctx.fill();
