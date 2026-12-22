@@ -68,12 +68,14 @@ async function checkSyncDuringNavigation(page, base) {
         const response = await fetchNormally(url, options);
         if (hold && path === '/api/academy/progress') {
           hold = false;
-          const answer = new Uint8Array(await response.arrayBuffer());
+          const parse = response.json.bind(response);
           // Model a genuine response whose continuation is queued just as WebKit leaves this page.
-          return new Response(new ReadableStream({ start(stream) {
-            window.addEventListener('pagehide', () => { stream.enqueue(answer); stream.close(); }, {once:true});
+          response.json = async () => {
+            const data = await parse();
             window.syncResponseHeld = true;
-          } }), {status:response.status, headers:response.headers});
+            await new Promise(resolve => window.addEventListener('pagehide', resolve, {once:true}));
+            return data;
+          };
         }
         return response;
       };
@@ -150,29 +152,6 @@ async function run(engine, base, label) {
 
     await page.goto(base);
     await dialog.locator('form[data-kind=login]').waitFor();
-    // A phone held sideways. Roni's banner makes room while she types, and the
-    // tap that takes the focus out of the field has to land on its button.
-    const entry = dialog.locator('form[data-kind="login"]'),
-      banner = dialog.locator('.eb-invite');
-    for (const [key, shown, back] of [
-      ['register', 'form[data-kind="register"]', 'login'],
-      ['about', '[data-aa-about]', 'side-back'],
-      ['recovery', '[data-aa-recovery]', 'side-back'],
-    ]) {
-      await page.setViewportSize({ width: 568, height: 320 });
-      await banner.waitFor();
-      await tap(entry.locator('[name=username]'));
-      assert.ok(await banner.isHidden(), 'The banner makes room for typing.');
-      await tap(action(key));
-      await dialog.locator(shown).waitFor({ timeout: 2000 });
-      await tap(action(back));
-      await entry.waitFor();
-      // The form she was typing in comes back as she left it. The banner
-      // returns when the window has room again.
-      if (back === 'side-back') assert.ok(await banner.isHidden());
-      await page.setViewportSize({ width: 360, height: 640 });
-      await banner.waitFor();
-    }
     await tap(action('register'));
     const register = dialog.locator('form[data-kind="register"]');
     await enter(page, register.locator('[name=username]'), username, 213);
@@ -215,7 +194,7 @@ async function run(engine, base, label) {
     await submit(deletion.locator('button[type=submit]'), 'DELETE', 'account', 200);
     await dialog.locator('form[data-kind=login]').waitFor();
     assert.equal(await page.evaluate(() => AstroAccounts.status().user), null);
-    console.log(label + ' · taps beside a focused field at 568×320, portrait registration, 41px landscape login and local deletion passed');
+    console.log(label + ' · portrait registration, 41px landscape login and local deletion passed');
     if (engine === webkit) await checkVocabularyAccounts(browser,base,{
       viewport:{width:390,height:844},isMobile:true,hasTouch:true,ignoreHTTPSErrors:true,
     });

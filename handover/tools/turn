@@ -1,5 +1,0 @@
-#!/bin/bash
-# Run a browser command in one of four shared slots. usage: turn COMMAND ARGS...
-export NODE_OPTIONS="--require /tmp/claude-0/s/332371888917/scratchpad/tools/shim.cjs"
-D=/tmp/claude-0/s/332371888917/scratchpad/slots; mkdir -p $D
-while true; do for i in 1 2 3 4; do exec 9>"$D/$i"; if flock -n 9; then "$@"; exit $?; fi; done; sleep 1; done

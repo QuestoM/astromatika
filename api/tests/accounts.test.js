@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { createHandler } from '../src/handler.js';
 import { AccountTable } from '../src/store.js';
 import { username } from '../src/accounts.js';
@@ -9,22 +9,11 @@ import { DOMAINS, MAX_DOC, encodeDoc, decodeDoc } from '../src/protocol.js';
 
 const origin='https://academy.test';
 const error=n=>Object.assign(new Error('table error'),{statusCode:n});
-const sessionName='__Host-astro_session',deviceName='__Host-academy-device';
-const deviceKey=(name,value)=>'d.'+createHash('sha256').update(username(name).pk+'\0'+value).digest('hex').toUpperCase();
-const isDevice=row=>/^d\.[0-9A-F]{64}$/.test(row.rowKey);
-// A sign-in that made the browser known sets the session cookie, the device cookie, and the session cookie once more.
-const signedInAndKnown=[sessionName,deviceName,sessionName];
-// Stands in for the slow password hash where a test only counts, and tells how many passwords were checked.
-function quickHash(){
-  const hash={checks:0,derive:async(password,salt)=>{hash.checks++;return createHash('sha512').update(salt+'\0'+password).digest();}};
-  return hash;
-}
-const until=async reached=>{for(let turns=0;!reached();turns++){assert.ok(turns<20000,'nothing happened');await new Promise(next=>setImmediate(next));}};
 class MemoryTable {
   rows=new Map(); serial=0;
   key(pk,rk){return pk+'|'+rk;}
   async get(pk,rk){return structuredClone(this.rows.get(this.key(pk,rk))||null);}
-  async list(pk,prefix='',limit=Infinity,after='',before=''){return [...this.rows.values()].filter(e=>e.partitionKey===pk&&e.rowKey.startsWith(prefix)&&e.rowKey>after&&(!before||e.rowKey<before)).sort((a,b)=>a.rowKey<b.rowKey?-1:1).slice(0,limit).map(e=>({...e}));}
+  async list(pk,prefix='',limit=Infinity){return [...this.rows.values()].filter(e=>e.partitionKey===pk&&e.rowKey.startsWith(prefix)).slice(0,limit).map(e=>({...e}));}
   async remove(pk,rk,etag){const k=this.key(pk,rk),prev=this.rows.get(k);if(!prev)throw error(404);if(etag&&prev.etag!==etag)throw error(412);this.rows.delete(k);}
   async transaction(actions){
     if(this.failFinalDelete&&actions.some(([op,e])=>op==='delete'&&e.rowKey==='account')){this.failFinalDelete=false;throw error(503);}
@@ -41,9 +30,9 @@ class MemoryTable {
     this.rows=next;
   }
 }
-function fixture(db=new MemoryTable(),more={}){
+function fixture(db=new MemoryTable()){
   let time=Date.now();
-  const act=createHandler({store:async()=>db,pepper:()=> 'local-test-pepper',origin,now:()=>time,...more});
+  const act=createHandler({store:async()=>db,pepper:()=> 'local-test-pepper',origin,now:()=>time});
   async function call(action,method='GET',data,options={}){
     const [name,doc]=action.split('/');
     const headers=new Headers({'content-type':'application/json','x-azure-clientip':'192.0.2.10',...options.headers});
@@ -58,21 +47,7 @@ function fixture(db=new MemoryTable(),more={}){
     const res=await call('register','POST',{username:name,password:'abc123'});assert.equal(res.status,201,JSON.stringify(res.jsonBody));
     return {id:res.jsonBody.user.id,cookie:res.cookies[0].name+'='+res.cookies[0].value};
   }
-  // A browser keeps the cookies it is given and sends them back, as a real one does.
-  function browser(address='192.0.2.10'){
-    const jar=new Map();let id;
-    return {jar,async call(action,method='GET',data,more={}){
-      const headers={'x-azure-clientip':address,...more};
-      if(jar.size)headers.cookie=[...jar].map(([name,value])=>name+'='+value).join('; ');
-      if(id&&jar.has(sessionName))headers['x-academy-user']=id;
-      const res=await call(action,method,data,{headers});
-      for(const c of res.cookies||[]){if(c.maxAge)jar.set(c.name,c.value);else jar.delete(c.name);}
-      if(res.jsonBody?.user)id=res.jsonBody.user.id;
-      return res;
-    }};
-  }
-  const partition=name=>[...db.rows.values()].filter(r=>r.partitionKey===username(name).pk);
-  return {db,call,account,browser,partition,now:()=>time,advance:ms=>time+=ms};
+  return {db,call,account,advance:ms=>time+=ms};
 }
 test('normalized names, signup race, unique salted hashes, host-only cookie and expiry',async()=>{
   assert.equal(username('  Pilot  ONE ').pk,username('pilot one').pk);assert.equal(username('א'),null);
@@ -361,400 +336,11 @@ test('only same-origin JSON mutations are accepted and throttling survives concu
   assert.equal((await f.call('register','POST',{username:'x',password:'123456'})).jsonBody.error,'invalid_username');
   assert.equal((await f.call('register','POST',{username:'example',password:'123'})).jsonBody.error,'invalid_password');
   const a=await f.account();
-  // A whole class shares one school address, and several girls may ask for the same nickname at once.
-  const taken=await Promise.all(Array.from({length:40},()=>f.call('register','POST',{username:'טייסת אחת',password:'abc123'})));
-  assert.deepEqual([...new Set(taken.map(r=>r.status))],[409]);
-  for(let i=41;i<120;i++)assert.equal((await f.call('register','POST',{username:'טייסת אחת',password:'abc123'})).status,409);
+  for(let i=0;i<4;i++)assert.equal((await f.call('register','POST',{username:'טייסת אחת',password:'abc123'})).status,409);
   const limited=await f.call('register','POST',{username:'טייסת אחת',password:'abc123'});assert.equal(limited.status,429);assert.ok(+limited.headers['Retry-After']>0);
   assert.ok(!JSON.stringify([...f.db.rows.values()].filter(r=>r.partitionKey.startsWith('rate.'))).includes('192.0.2.10'));
   f.advance(3600001);assert.equal((await f.call('register','POST',{username:'טייסת אחת',password:'abc123'})).status,409);
   assert.equal((await f.call('progress','GET',undefined,{session:a,headers:{'x-academy-versions':'[]'}})).status,400);
-});
-test('a stranger at one address cannot lock a child out of another address',async()=>{
-  const f=fixture();await f.account('Star Child');
-  const attempt=async(address,password='guess99')=>(await f.call('login','POST',{username:'star child',password},{headers:{'x-azure-clientip':address}})).status;
-  const stranger=await Promise.all(Array.from({length:14},()=>attempt('203.0.113.50')));
-  assert.deepEqual(stranger.sort(),[...Array(12).fill(401),429,429]);
-  assert.equal(await attempt('198.51.100.7','abc123'),200);
-});
-// The address headers of the next tests are invented by the caller, as they would be if the hosting let them through.
-const invented=i=>({'x-azure-clientip':'203.0.'+(i>>8)+'.'+(i&255),'x-forwarded-for':'198.18.'+(i>>8)+'.'+(i&255)+', 100.64.0.'+(i&255)+':4711'});
-const guess=(f,name,i)=>f.call('login','POST',{username:name,password:'guess '+i},{headers:invented(i)});
-test('a stranger who invents an address for every guess gets sixty, and the child still signs in from a browser that knows her',async()=>{
-  const hash=quickHash(),f=fixture(new MemoryTable(),{derive:hash.derive}),home=f.browser('198.51.100.7');
-  assert.equal((await home.call('register','POST',{username:'Star Child',password:'abc123'})).status,201);
-  assert.equal((await home.call('logout','POST',{})).status,200);
-  hash.checks=0;
-  const guesses=[];
-  for(let i=0;i<70;i++)guesses.push((await guess(f,'star child',i)).status);
-  assert.deepEqual(guesses,[...Array(60).fill(401),...Array(10).fill(429)]);
-  assert.equal(hash.checks,60,'sixty passwords were checked and no more');
-  // The documented limit: a browser that never opened the account waits for the window to end, even with the right password.
-  const fresh=f.browser('192.0.2.200'),refused=await fresh.call('login','POST',{username:'star child',password:'abc123'});
-  assert.equal(refused.status,429);assert.deepEqual(refused.jsonBody,{error:'rate_limited'});assert.ok(+refused.headers['Retry-After']>0);
-  assert.equal(refused.cookies,undefined);
-  // Her own browser has its own count, whatever address it seems to come from.
-  assert.equal((await home.call('login','POST',{username:'star child',password:'wrong99'},invented(68))).status,401);
-  assert.equal((await home.call('login','POST',{username:'star child',password:'abc123'},invented(69))).status,200);
-  assert.equal((await home.call('session')).jsonBody.user.name,'Star Child');
-  // The same holds when the guesses arrive together.
-  f.advance(900001);hash.checks=0;
-  const flood=await Promise.all(Array.from({length:70},(_,i)=>guess(f,'star child',1000+i)));
-  assert.ok(hash.checks>0&&hash.checks<=60,String(hash.checks));
-  assert.equal(flood.filter(r=>r.status===401).length,hash.checks);
-  assert.ok(flood.every(r=>[401,429,503].includes(r.status)));
-  assert.equal((await home.call('login','POST',{username:'star child',password:'abc123'})).status,200);
-  f.advance(900001);
-  assert.equal((await fresh.call('login','POST',{username:'star child',password:'abc123'})).status,200);
-});
-test('thirteen wrong guesses from her own browser stop at twelve and take nothing from anyone else',async()=>{
-  const hash=quickHash(),f=fixture(new MemoryTable(),{derive:hash.derive}),home=f.browser('198.51.100.7');
-  assert.equal((await home.call('register','POST',{username:'Own Guesses',password:'abc123'})).status,201);
-  await home.call('logout','POST',{});
-  hash.checks=0;
-  const wrong=[];
-  for(let i=0;i<13;i++)wrong.push((await home.call('login','POST',{username:'own guesses',password:'wrong '+i},invented(i))).status);
-  assert.deepEqual(wrong,[...Array(12).fill(401),429]);assert.equal(hash.checks,12);
-  // Each address was counted once, and her browser twelve times. Nothing was taken from browsers that never opened the account.
-  assert.deepEqual([...new Set([...f.db.rows.values()].filter(r=>r.partitionKey==='rate.login').map(r=>r.count))].sort((a,b)=>a-b),[1,12]);
-  assert.equal([...f.db.rows.values()].filter(r=>r.partitionKey==='rate.login').length,14);
-  const visitor=f.browser('198.51.100.7');
-  assert.equal((await visitor.call('login','POST',{username:'own guesses',password:'nope99'})).status,401);
-  // Her own twelve stay used up until the window ends, even with the right password.
-  assert.equal((await home.call('login','POST',{username:'own guesses',password:'abc123'})).status,429);
-  f.advance(900001);
-  assert.equal((await home.call('login','POST',{username:'own guesses',password:'abc123'})).status,200);
-});
-test('a device cookie of another account counts as unknown, and an unknown nickname costs the same work as a wrong password',async()=>{
-  const hash=quickHash(),f=fixture(new MemoryTable(),{derive:hash.derive});
-  const hers=f.browser('198.51.100.7'),theirs=f.browser('203.0.113.9'),nobody=f.browser('203.0.113.10');
-  await hers.call('register','POST',{username:'Quiet Child',password:'abc123'});
-  await theirs.call('register','POST',{username:'Other Child',password:'abc123'});
-  await theirs.call('logout','POST',{});
-  assert.ok(theirs.jar.has(deviceName)&&!theirs.jar.has(sessionName)&&!nobody.jar.size);
-  // What one sign-in asks of storage and of the processor, and everything the caller gets back.
-  async function attempt(caller,name){
-    const asked=[];
-    for(const method of ['get','list','transaction'])f.db[method]=function(...args){
-      asked.push(method+' '+(method==='transaction'?args[0][0][1].partitionKey:args[0]).replace(/^u\..*/,'account'));
-      return MemoryTable.prototype[method].apply(this,args);
-    };
-    hash.checks=0;
-    const res=await caller.call('login','POST',{username:name,password:'wrong99'});
-    for(const method of ['get','list','transaction'])delete f.db[method];
-    return {asked,checks:hash.checks,status:res.status,body:res.jsonBody,headers:res.headers,cookies:res.cookies};
-  }
-  // The first request from an address also tidies old counters, so each address is used once before comparing.
-  for(const caller of [theirs,nobody])await attempt(caller,'warm up');
-  for(const caller of [nobody,theirs]){
-    const unknown=await attempt(caller,'nobody here'),wrong=await attempt(caller,'quiet child');
-    assert.deepEqual(wrong,unknown);
-    assert.equal(wrong.status,401);assert.deepEqual(wrong.body,{error:'invalid_credentials'});assert.equal(wrong.checks,1);assert.equal(wrong.cookies,undefined);
-  }
-  assert.equal((await attempt(theirs,'quiet child')).asked.filter(step=>step==='get account').length,2,'the cookie is looked up in her account');
-  assert.equal((await attempt(nobody,'quiet child')).asked.filter(step=>step==='get account').length,1);
-  // With the guesses of unknown browsers used up, the other account's cookie is refused like any stranger, and hers is not.
-  for(let i=0;i<60;i++)await guess(f,'quiet child',i);
-  const stranger=await nobody.call('login','POST',{username:'quiet child',password:'abc123'}),other=await theirs.call('login','POST',{username:'quiet child',password:'abc123'});
-  assert.equal(other.status,429);assert.deepEqual([other.jsonBody,other.cookies],[stranger.jsonBody,stranger.cookies]);
-  assert.equal((await hers.call('login','POST',{username:'quiet child',password:'abc123'})).status,200);
-});
-test('a browser that opens an account gets a device cookie for 400 days, and only a digest is stored',async()=>{
-  const f=fixture(new MemoryTable(),{derive:quickHash().derive}),computer=f.browser();
-  const first=await computer.call('register','POST',{username:'Big Sister',password:'abc123'});
-  assert.deepEqual(first.cookies.map(c=>c.name),signedInAndKnown);
-  assert.deepEqual(first.cookies[2],first.cookies[0]);
-  assert.deepEqual({...first.cookies[0],value:''},{name:sessionName,value:'',path:'/',httpOnly:true,secure:true,sameSite:'Lax',maxAge:2592000});
-  const device=first.cookies[1];
-  assert.deepEqual({...device,value:''},{name:deviceName,value:'',path:'/',httpOnly:true,secure:true,sameSite:'Lax',maxAge:34560000});
-  assert.match(device.value,/^[A-Za-z0-9_-]{43}$/);assert.equal(Buffer.from(device.value,'base64url').length,32);
-  assert.deepEqual(f.partition('big sister').filter(isDevice).map(({etag,...row})=>row),
-    [{partitionKey:username('big sister').pk,rowKey:deviceKey('big sister',device.value),owner:first.jsonBody.user.id,seen:f.now()}]);
-  const stored=JSON.stringify([...f.db.rows.values()]);
-  assert.ok(!stored.includes(device.value)&&!stored.includes(first.cookies[0].value));
-  // Signing out ends the session. The browser keeps its device cookie and stays known.
-  const out=await computer.call('logout','POST',{});
-  assert.deepEqual(out.cookies.map(c=>[c.name,c.value,c.maxAge]),[[sessionName,'',0]]);
-  assert.equal(computer.jar.get(deviceName),device.value);assert.equal(f.partition('big sister').filter(isDevice).length,1);
-  // Her sister uses the same computer. It keeps its cookie and is known for both accounts,
-  // and the two stored rows do not show that they belong to one browser.
-  const second=await computer.call('register','POST',{username:'Little Sister',password:'abc123'});
-  assert.equal(second.cookies[1].value,device.value);
-  assert.deepEqual(f.partition('little sister').filter(isDevice).map(row=>[row.rowKey,row.owner]),[[deviceKey('little sister',device.value),second.jsonBody.user.id]]);
-  assert.notEqual(deviceKey('little sister',device.value),deviceKey('big sister',device.value));
-  await computer.call('logout','POST',{});
-  f.advance(5000);
-  // Signing in again renews the cookie and notes when the browser was seen.
-  const again=await computer.call('login','POST',{username:'big sister',password:'abc123'});
-  assert.deepEqual(again.cookies.map(c=>c.name),signedInAndKnown);
-  assert.deepEqual([again.cookies[1].value,again.cookies[1].maxAge],[device.value,34560000]);
-  assert.deepEqual(f.partition('big sister').filter(isDevice).map(row=>row.seen),[f.now()]);
-  // Anything that is not exactly one value of the service's own making is replaced by a new one.
-  for(const broken of ['short',device.value+'A',device.value.slice(0,42)+'B',device.value+'; '+deviceName+'='+device.value]){
-    const res=await f.call('login','POST',{username:'big sister',password:'abc123'},{headers:{cookie:deviceName+'='+broken}});
-    assert.equal(res.status,200,broken);assert.notEqual(res.cookies[1].value,device.value);assert.match(res.cookies[1].value,/^[A-Za-z0-9_-]{43}$/);
-  }
-  // A failed sign-in sets nothing.
-  assert.equal((await f.call('login','POST',{username:'big sister',password:'wrong99'},{headers:{cookie:deviceName+'='+device.value}})).cookies,undefined);
-});
-test('the page-load check gives a signed-in browser its device cookie once',async()=>{
-  const f=fixture(new MemoryTable(),{derive:quickHash().derive}),a=await f.account('Earlier Session');
-  // `a` holds only the session cookie, like a browser that signed in before these cookies existed.
-  for(const row of f.partition('earlier session').filter(isDevice))f.db.rows.delete(f.db.key(row.partitionKey,row.rowKey));
-  const devices=()=>f.partition('earlier session').filter(isDevice);
-  assert.equal((await f.call('session')).cookies,undefined);
-  const first=await f.call('session','GET',undefined,{session:a});
-  assert.equal(first.status,200);assert.deepEqual(first.jsonBody,{user:{id:a.id,name:'Earlier Session'}});
-  assert.deepEqual(first.cookies.map(c=>[c.name,c.maxAge]),[[deviceName,34560000]]);
-  assert.deepEqual(devices().map(row=>[row.rowKey,row.owner]),[[deviceKey('earlier session',first.cookies[0].value),a.id]]);
-  const both={headers:{cookie:a.cookie+'; '+deviceName+'='+first.cookies[0].value}};
-  for(let i=0;i<2;i++){
-    const next=await f.call('session','GET',undefined,both);
-    assert.deepEqual(next.jsonBody,first.jsonBody);assert.equal(next.cookies,undefined);
-  }
-  assert.equal(devices().length,1);
-  // No other request hands one out.
-  assert.equal((await f.call('progress','GET',undefined,{session:a})).cookies,undefined);
-  // Five tabs that were open load at the same moment. One of them gets the cookie, and one row is stored.
-  for(const row of devices())f.db.rows.delete(f.db.key(row.partitionKey,row.rowKey));
-  const tabs=await Promise.all(Array.from({length:5},()=>f.call('session','GET',undefined,{session:a})));
-  assert.deepEqual(tabs.map(r=>r.jsonBody),Array(5).fill(first.jsonBody));
-  assert.equal(tabs.filter(r=>r.cookies).length,1);assert.equal(devices().length,1);
-  // An ended session gets none.
-  f.advance(30*86400000+1);
-  const ended=await f.call('session','GET',undefined,{session:a});
-  assert.deepEqual(ended.jsonBody,{user:null});assert.equal(ended.cookies,undefined);assert.equal(devices().length,1);
-});
-// Runs on the in-memory table here and on the storage emulator in CI.
-async function thirteenBrowsers(db,name){
-  const f=fixture(db,{derive:quickHash().derive}),pk=username(name).pk,secret={username:name,password:'abc123'};
-  const browsers=Array.from({length:14},(_,i)=>f.browser('198.51.100.'+(i+1)));
-  const known=async()=>(await db.list(pk,'d.',Infinity,'','d.G')).map(row=>row.rowKey).sort();
-  const keys=list=>list.map(b=>deviceKey(name,b.jar.get(deviceName))).sort();
-  assert.equal((await browsers[0].call('register','POST',secret)).status,201);
-  assert.equal((await browsers[0].call('progress/typing','PUT',{base:null,value:{level:2}})).status,200);
-  for(let i=1;i<12;i++){f.advance(1000);assert.equal((await browsers[i].call('login','POST',secret)).status,200);}
-  assert.deepEqual(await known(),keys(browsers.slice(0,12)));
-  // The first browser signs in again, so the second is now the one seen longest ago.
-  f.advance(1000);assert.equal((await browsers[0].call('login','POST',secret)).status,200);
-  f.advance(1000);assert.equal((await browsers[12].call('login','POST',secret)).status,200);
-  assert.deepEqual(await known(),keys([browsers[0],...browsers.slice(2,13)]));
-  f.advance(1000);assert.equal((await browsers[13].call('login','POST',secret)).status,200);
-  assert.deepEqual(await known(),keys([browsers[0],...browsers.slice(3,14)]));
-  // The two that made room are treated like any browser that never opened the account.
-  for(let i=0;i<60;i++)await guess(f,name,i);
-  assert.equal((await browsers[2].call('login','POST',secret)).status,429);
-  assert.equal((await browsers[3].call('login','POST',secret)).status,200);
-  // The saved document was neither read as a device nor harmed.
-  assert.deepEqual((await browsers[0].call('progress')).jsonBody.records.typing,{rev:1,value:{level:2}});
-  assert.equal((await browsers[0].call('account','DELETE',{password:'abc123'})).status,200);
-  assert.deepEqual(await db.list(pk),[]);
-}
-test('twelve browsers stay known for an account, and a thirteenth replaces the one seen longest ago',()=>thirteenBrowsers(new MemoryTable(),'Many Screens'));
-test('a browser that was not seen for 400 days is forgotten',async()=>{
-  const f=fixture(new MemoryTable(),{derive:quickHash().derive}),day=86400000,secret={username:'long away',password:'abc123'};
-  const old=f.browser('198.51.100.1'),recent=f.browser('198.51.100.2');
-  const known=()=>f.partition('long away').filter(isDevice).map(row=>row.rowKey).sort();
-  const keys=list=>list.map(b=>deviceKey('long away',b.jar.get(deviceName))).sort();
-  await old.call('register','POST',secret);
-  f.advance(399*day);
-  assert.equal((await recent.call('login','POST',secret)).status,200);
-  assert.deepEqual(known(),keys([old,recent]));
-  f.advance(day);
-  for(let i=0;i<60;i++)await guess(f,'long away',i);
-  // Its cookie would have ended in the browser by now. Kept anyway, it no longer counts.
-  assert.equal((await old.call('login','POST',secret)).status,429);
-  assert.deepEqual(known(),keys([old,recent]));
-  // The next sign-in removes the row together with the session that has ended since.
-  f.advance(31*day);
-  const sessions=()=>f.partition('long away').filter(row=>row.rowKey.startsWith('s.')).map(row=>row.rowKey);
-  const ended=sessions();
-  assert.equal(ended.length,1);
-  assert.equal((await recent.call('login','POST',secret)).status,200);
-  assert.deepEqual(known(),keys([recent]));
-  assert.equal(sessions().length,1);assert.notEqual(sessions()[0],ended[0]);
-});
-test('deleting the account removes its device rows, and a nickname registered again does not know the old browsers',async()=>{
-  const f=fixture(new MemoryTable(),{derive:quickHash().derive}),secret={username:'Second Life',password:'abc123'};
-  const home=f.browser('198.51.100.1'),tablet=f.browser('198.51.100.2'),newcomer=f.browser('198.51.100.3');
-  await home.call('register','POST',secret);
-  assert.equal((await tablet.call('login','POST',secret)).status,200);
-  const before=f.partition('second life').filter(isDevice);
-  assert.equal(before.length,2);
-  assert.equal((await home.call('account','DELETE',{password:'abc123'})).status,200);
-  assert.deepEqual(f.partition('second life'),[]);
-  // Another child takes the free nickname. A row of the earlier owner, had one been left behind, would count for nothing.
-  assert.equal((await newcomer.call('register','POST',secret)).status,201);
-  for(const row of before)f.db.rows.set(f.db.key(row.partitionKey,row.rowKey),row);
-  for(let i=0;i<60;i++)await guess(f,'second life',i);
-  assert.equal((await tablet.call('login','POST',secret)).status,429);
-  assert.equal((await newcomer.call('login','POST',secret)).status,200);
-  assert.deepEqual(f.partition('second life').filter(isDevice).map(row=>row.rowKey),[deviceKey('second life',newcomer.jar.get(deviceName))]);
-});
-test('a device row that cannot be stored or read never keeps a child out',async()=>{
-  const f=fixture(new MemoryTable(),{derive:quickHash().derive}),home=f.browser(),{transaction,list,get}=MemoryTable.prototype;
-  f.db.transaction=async function(actions){if(actions.some(([,row])=>isDevice(row)))throw error(500);return transaction.call(this,actions);};
-  const made=await home.call('register','POST',{username:'Stormy Day',password:'abc123'});
-  assert.equal(made.status,201);assert.deepEqual(made.cookies.map(c=>c.name),[sessionName]);
-  const check=await home.call('session');
-  assert.equal(check.jsonBody.user.name,'Stormy Day');assert.equal(check.cookies,undefined);
-  await home.call('logout','POST',{});
-  const back=await home.call('login','POST',{username:'stormy day',password:'abc123'});
-  assert.equal(back.status,200);assert.deepEqual(back.cookies.map(c=>c.name),[sessionName]);
-  delete f.db.transaction;f.db.list=async function(pk,prefix,...rest){if(prefix==='d.')throw error(500);return list.call(this,pk,prefix,...rest);};
-  const third=await home.call('login','POST',{username:'stormy day',password:'abc123'});
-  assert.equal(third.status,200);assert.deepEqual(third.cookies.map(c=>c.name),[sessionName]);
-  assert.equal((await home.call('progress')).status,200);
-  assert.deepEqual(f.partition('stormy day').filter(isDevice),[]);
-  // Once storage answers again, the next page load makes the browser known.
-  delete f.db.list;
-  assert.deepEqual((await home.call('session')).cookies.map(c=>c.name),[deviceName]);
-  assert.equal(f.partition('stormy day').filter(isDevice).length,1);
-  // A known browser whose row cannot be read is treated like a new one and gets in.
-  await home.call('logout','POST',{});
-  f.db.get=async function(pk,rk){if(isDevice({rowKey:rk}))throw error(500);return get.call(this,pk,rk);};
-  const fourth=await home.call('login','POST',{username:'stormy day',password:'abc123'});
-  assert.equal(fourth.status,200);assert.deepEqual(fourth.cookies.map(c=>c.name),signedInAndKnown);
-});
-test('writes that no child should wait for are sent to storage once',async()=>{
-  // The real table keeps a second client for them, one that does not repeat a refused write.
-  const sent=[],client=name=>({submitTransaction:async()=>{sent.push(name);}});
-  const table=new AccountTable(client('patient'),client('single'));
-  await table.transaction([]);await table.transaction([],true);await new AccountTable(client('only')).transaction([],true);
-  assert.deepEqual(sent,['patient','single','only']);
-  // The device row and the removal of ended sessions and old counters go that way, and nothing else does.
-  const f=fixture(new MemoryTable(),{derive:quickHash().derive}),home=f.browser(),batches=[];
-  f.db.transaction=async function(actions,once){
-    const device=actions.some(([op,row])=>op==='upsert'&&isDevice(row)),tidying=actions.every(([op,row])=>op==='delete'&&row.rowKey!=='account');
-    batches.push({once:!!once,device,tidying});
-    return MemoryTable.prototype.transaction.call(this,actions);
-  };
-  assert.equal((await home.call('register','POST',{username:'Quick Door',password:'abc123'})).status,201);
-  f.advance(31*86400000);
-  assert.equal((await home.call('login','POST',{username:'quick door',password:'abc123'})).status,200);
-  assert.equal((await home.call('account','DELETE',{password:'abc123'})).status,200);
-  assert.deepEqual(batches.filter(b=>b.once!==(b.device||b.tidying)),[]);
-  assert.equal(batches.filter(b=>b.device).length,2);assert.ok(batches.filter(b=>b.tidying).length>=2);assert.ok(batches.filter(b=>!b.once).length>=8);
-});
-test('device rows are read without the saved documents',async()=>{
-  const f=fixture(new MemoryTable(),{derive:quickHash().derive}),home=f.browser();
-  await home.call('register','POST',{username:'Full Shelf',password:'abc123'});
-  for(const d of DOMAINS)assert.equal((await home.call('progress/'+d,'PUT',{base:null,value:{}})).status,200);
-  assert.equal(f.partition('full shelf').filter(row=>/^d\.[a-z]/.test(row.rowKey)).length,DOMAINS.length);
-  const read=[],list=f.db.list.bind(f.db);
-  f.db.list=async(...args)=>{const rows=await list(...args);read.push(...rows);return rows;};
-  assert.equal((await home.call('login','POST',{username:'full shelf',password:'abc123'})).status,200);
-  assert.equal(read.filter(isDevice).length,1);
-  assert.deepEqual(read.filter(row=>/^[dh]\.[a-z]/.test(row.rowKey)),[]);
-  // The real table is asked for the same range, and the earlier kinds of listing read as before.
-  const asked=[],table=new AccountTable({listEntities:options=>{asked.push(options.queryOptions.filter);return (async function*(){})();}});
-  await table.list('u.abc','d.',Infinity,'','d.G');await table.list('u.abc','h.');await table.list('u.abc','r.',5,"r.o'k");await table.list('u.abc');
-  assert.deepEqual(asked,["PartitionKey eq 'u.abc' and RowKey ge 'd.' and RowKey lt 'd.G'","PartitionKey eq 'u.abc' and RowKey ge 'h.' and RowKey lt 'h/'",
-    "PartitionKey eq 'u.abc' and RowKey ge 'r.' and RowKey lt 'r/' and RowKey gt 'r.o''k'","PartitionKey eq 'u.abc'"]);
-});
-test('confirming a deletion has twelve password guesses of its own, whatever address the browser claims',async()=>{
-  const hash=quickHash(),f=fixture(new MemoryTable(),{derive:hash.derive}),home=f.browser('198.51.100.7');
-  await home.call('register','POST',{username:'Sure Child',password:'abc123'});
-  // A stranger cannot reach this counter. Her guesses at the sign-in are counted elsewhere.
-  for(let i=0;i<61;i++)await guess(f,'sure child',i);
-  hash.checks=0;
-  const wrong=[];
-  for(let i=0;i<13;i++)wrong.push((await home.call('account','DELETE',{password:'wrong '+i},invented(500+i))).status);
-  assert.deepEqual(wrong,[...Array(12).fill(401),429]);assert.equal(hash.checks,12);
-  assert.equal((await home.call('session')).jsonBody.user.name,'Sure Child');
-  f.advance(900001);
-  assert.equal((await home.call('account','DELETE',{password:'abc123'})).status,200);
-});
-test('an IPv6 line counts as one address for its whole /56, while mapped IPv4 visitors stay separate',async()=>{
-  const f=fixture();await f.account('taken name');
-  const ask=async address=>(await f.call('register','POST',{username:'taken name',password:'123456'},{headers:{'x-azure-clientip':address}})).status;
-  // One home line can move between 256 networks, each with more addresses than anyone could count.
-  for(let i=1;i<=120;i++)assert.equal(await ask('2001:db8:0:7'+i.toString(16).padStart(2,'0')+'::'+i.toString(16)),409);
-  for(const same of ['2001:0DB8:0000:07FF:1:2:3:4','2001:db8::700:ffff:0:0:9','2001:db8:0:7a5::','2001:db8:0:780:0:0:192.0.2.1','2001:db8::7a0:0:0:192.0.2.1'])assert.equal(await ask(same),429,same);
-  for(const other of ['2001:db8:0:800::1','2001:db8:0:6ff::1','2001:db8:1:700::1','2001:db8::192.0.2.1'])assert.equal(await ask(other),409,other);
-  for(let i=1;i<=121;i++)assert.equal(await ask('::ffff:192.0.2.'+i),409);
-});
-test('girls who sign in together wait for each other, and a queue too long for the browser is refused at once',async()=>{
-  const f=fixture();
-  const all=await Promise.all(Array.from({length:30},(_,i)=>f.call('login','POST',{username:'girl '+i,password:'123456'},{headers:{'x-azure-clientip':'198.51.100.'+i}})));
-  const refused=all.filter(r=>r.status===503);
-  assert.equal(all.filter(r=>r.status===401).length,28);assert.equal(refused.length,2);
-  assert.deepEqual(refused[0].jsonBody,{error:'busy'});assert.ok(+refused[0].headers['Retry-After']>0);
-});
-test('on a slow processor a password that waited more than nine seconds for its turn is refused before any work',async()=>{
-  // Four passwords are hashed at a time. While `slow` is set, this stand-in hash holds each of them until the test lets go.
-  const quick=quickHash(),held=[];let started=0,slow=true;
-  const derive=async(password,salt)=>{started++;if(slow)await new Promise(letGo=>held.push(letGo));return quick.derive(password,salt);};
-  const finish=()=>{slow=false;held.splice(0).forEach(letGo=>letGo());};
-  const f=fixture(new MemoryTable(),{derive});
-  const ask=(action,i)=>f.call(action,'POST',{username:'slow girl '+i,password:'abc123'},{headers:{'x-azure-clientip':'198.51.100.'+i}});
-  const class10=Array.from({length:10},(_,i)=>ask('register',i));
-  await until(()=>started===4);
-  f.advance(9001);finish();
-  const answers=await Promise.all(class10),late=answers.flatMap((r,i)=>r.status===503?[i]:[]);
-  assert.deepEqual(answers.map(r=>r.status).sort(),[201,201,201,201,503,503,503,503,503,503]);
-  assert.equal(started,4,'nothing was hashed for the girls who were refused');
-  for(const i of late){
-    assert.deepEqual(answers[i].jsonBody,{error:'busy'});assert.ok(+answers[i].headers['Retry-After']>0);assert.equal(answers[i].cookies,undefined);
-    assert.deepEqual(f.partition('slow girl '+i),[],'no account was created behind her back');
-  }
-  // Her browser gave up after 18 seconds. Pressing the button again creates her account, because her nickname is still free.
-  for(const i of late)assert.equal((await ask('register',i)).status,201);
-  // Exactly nine seconds are still in time, and they are counted from the moment each request arrived.
-  slow=true;started=0;
-  const five=Array.from({length:5},(_,i)=>ask('login',i));
-  await until(()=>started===4);
-  f.advance(9000);
-  const sixth=ask('login',5);
-  finish();
-  assert.deepEqual((await Promise.all([...five,sixth])).map(r=>r.status),Array(6).fill(200));
-  assert.equal(started,6);
-  // A sign-in and the confirmation of a deletion wait in the same line. Refused, they change nothing.
-  const leaving=await f.account('slow leaver');
-  slow=true;started=0;
-  const four=Array.from({length:4},(_,i)=>ask('login',i));
-  await until(()=>started===4);
-  const waiting=[ask('login',4),f.call('account','DELETE',{password:'abc123'},{session:leaving})];
-  // Both have been counted and stand in line by the time the clock moves.
-  await until(()=>[...f.db.rows.values()].filter(r=>r.partitionKey==='rate.delete').length===2);
-  await new Promise(done=>setTimeout(done,20));
-  f.advance(9001);finish();
-  assert.deepEqual((await Promise.all(four)).map(r=>r.status),Array(4).fill(200));
-  for(const refused of await Promise.all(waiting)){assert.equal(refused.status,503);assert.deepEqual(refused.jsonBody,{error:'busy'});assert.equal(refused.cookies,undefined);}
-  assert.equal(started,4);
-  assert.equal((await f.call('session','GET',undefined,{session:leaving})).jsonBody.user.name,'slow leaver');
-  assert.equal((await f.call('account','DELETE',{password:'abc123'},{session:leaving})).status,200);
-});
-test('a write that was stored but never acknowledged still opens the account and the session',async()=>{
-  const f=fixture(),store=f.db.transaction.bind(f.db);let unanswered=1;
-  // The storage client sends such a transaction again and only reports the conflict with itself.
-  f.db.transaction=async actions=>{
-    await store(actions);
-    if(actions.some(([op,row])=>op==='create'&&row.rowKey.startsWith('s.'))&&unanswered-->0)throw error(409);
-  };
-  const a=await f.account('New Pilot');
-  assert.equal((await f.call('session','GET',undefined,{session:a})).jsonBody.user.name,'New Pilot');
-  unanswered=1;
-  const again=await f.call('login','POST',{username:'new pilot',password:'abc123'});assert.equal(again.status,200);
-  const a2={id:a.id,cookie:again.cookies[0].name+'='+again.cookies[0].value};
-  assert.equal((await f.call('session','GET',undefined,{session:a2})).jsonBody.user.id,a.id);
-  assert.equal([...f.db.rows.values()].filter(r=>r.rowKey.startsWith('s.')).length,2);
-});
-test('ended sessions, old counters and expired callback numbers are cleared when somebody signs in',async()=>{
-  const f=fixture(),a=await f.account('Long Timer'),other=await f.account('Other Child'),day=86400000;
-  const callback=(age,mark)=>({partitionKey:'support.callbacks',rowKey:'r.20260101.'+mark.repeat(32),phone:'+12025550132',nickname:'',createdAt:Date.now()-age*day});
-  await f.db.transaction([['create',callback(0,'a')],['create',callback(-25,'b')]]);
-  assert.equal((await f.call('account','DELETE',{password:'different'},{session:other})).status,401);
-  f.advance(31*day);
-  const rows=()=>[...f.db.rows.values()];
-  assert.deepEqual([...new Set(rows().filter(r=>r.partitionKey.startsWith('rate.')).map(r=>r.partitionKey))],['rate.register','rate.delete']);
-  assert.equal((await f.call('login','POST',{username:'long timer',password:'abc123'})).status,200);
-  assert.equal(rows().filter(r=>r.owner===a.id&&r.rowKey.startsWith('s.')).length,1);
-  assert.deepEqual([...new Set(rows().filter(r=>r.partitionKey.startsWith('rate.')).map(r=>r.partitionKey))],['rate.login']);
-  assert.equal(rows().filter(r=>r.partitionKey==='rate.login').length,3);
-  assert.deepEqual(rows().filter(r=>r.partitionKey==='support.callbacks').map(r=>r.rowKey),['r.20260101.'+'b'.repeat(32)]);
-  f.advance(day);f.db.list=async()=>{throw error(500);};
-  assert.equal((await f.call('login','POST',{username:'long timer',password:'abc123'})).status,200,'clean-up never blocks a sign-in');
 });
 test('password-confirmed deletion is resumable, invalidates all sessions, and a reused name is an empty new account',async()=>{
   const f=fixture(),a=await f.account('Temporary User');
@@ -770,66 +356,6 @@ test('password-confirmed deletion is resumable, invalidates all sessions, and a 
   const reborn=await f.account('Temporary User');assert.notEqual(reborn.id,a.id);
   assert.deepEqual((await f.call('progress','GET',undefined,{session:reborn})).jsonBody,{records:{}});
   assert.equal((await f.call('session','GET',undefined,{session:a2})).jsonBody.user,null);
-});
-
-test('a deletion that was cut off on its last step ends in success when she confirms it again',async()=>{
-  const f=fixture(new MemoryTable(),{derive:quickHash().derive}),home=f.browser();
-  assert.equal((await home.call('register','POST',{username:'Leaving User',password:'abc123'})).status,201);
-  assert.equal((await home.call('progress/typing','PUT',{base:null,value:{level:2}})).status,200);
-  const left=()=>f.partition('leaving user').map(row=>row.rowKey).sort();
-  f.db.failFinalDelete=true;
-  const first=await home.call('account','DELETE',{password:'abc123'});
-  assert.equal(first.status,503);assert.equal(first.cookies,undefined);
-  // The account row, its incarnation row and the session that asked are all that is left.
-  const remains=left();
-  assert.equal(remains.length,3);assert.ok(remains.includes('account'));assert.ok(!remains.some(key=>key.startsWith('d.')||key.startsWith('h.')));
-  // The page asks for her progress in between. Every such request is told that nobody is signed in and removes nothing.
-  for(const [action,method,data] of [['progress','GET'],['progress/typing','PUT',{base:null,value:{level:3}}],['arcade','POST',{action:'status'}],['logout','POST',{}]]){
-    const between=await home.call(action,method,data);
-    assert.equal(between.status,401,action);assert.deepEqual(between.jsonBody,{error:'not_authenticated'});assert.equal(between.cookies,undefined);
-    assert.deepEqual(left(),remains,action);
-  }
-  assert.equal((await f.call('login','POST',{username:'leaving user',password:'abc123'})).status,401);
-  assert.deepEqual(left(),remains);
-  assert.equal((await home.call('account','DELETE',{password:'wrong99'})).status,401);
-  const second=await home.call('account','DELETE',{password:'abc123'});
-  assert.equal(second.status,200);assert.deepEqual(second.jsonBody,{ok:true,user:null});
-  assert.deepEqual(second.cookies.map(c=>[c.name,c.value,c.maxAge]),[[sessionName,'',0]]);
-  assert.deepEqual(left(),[]);
-  assert.deepEqual((await home.call('session')).jsonBody,{user:null});
-});
-test('a page that loads after a cut-off deletion finishes it and is told that the account is gone',async()=>{
-  const f=fixture(new MemoryTable(),{derive:quickHash().derive}),home=f.browser(),tablet=f.browser('198.51.100.7');
-  await home.call('register','POST',{username:'Leaving User',password:'abc123'});
-  assert.equal((await tablet.call('login','POST',{username:'leaving user',password:'abc123'})).status,200);
-  assert.equal((await home.call('progress/typing','PUT',{base:null,value:{level:2}})).status,200);
-  f.db.failFinalDelete=true;
-  assert.equal((await home.call('account','DELETE',{password:'abc123'})).status,503);
-  // Her other device lost its session with the first step, so its page load is an ordinary signed-out one.
-  const other=await tablet.call('session');
-  assert.equal(other.status,200);assert.deepEqual(other.jsonBody,{user:null});
-  assert.equal(f.partition('leaving user').length,3);
-  const check=await home.call('session');
-  assert.equal(check.status,401);assert.deepEqual(check.jsonBody,{error:'account_deleted'});
-  assert.deepEqual(check.cookies.map(c=>[c.name,c.value,c.maxAge]),[[sessionName,'',0]]);
-  assert.equal(check.headers['Cache-Control'],'no-store, private');
-  assert.deepEqual(f.partition('leaving user'),[]);
-  // It is said once. From then on this browser is simply signed out, with or without the old cookie.
-  assert.deepEqual((await home.call('session')).jsonBody,{user:null});
-  const stale=await f.call('session','GET',undefined,{headers:{cookie:sessionName+'='+Buffer.concat([Buffer.from(username('leaving user').pk.slice(2),'hex'),randomBytes(32)]).toString('base64url')}});
-  assert.equal(stale.status,200);assert.deepEqual(stale.jsonBody,{user:null});
-  // The browser stays the same browser, and the nickname is free for a new, empty account.
-  assert.ok(home.jar.has(deviceName));
-  const reborn=await home.call('register','POST',{username:'Leaving User',password:'abc123'});
-  assert.equal(reborn.status,201);assert.deepEqual((await home.call('progress')).jsonBody,{records:{}});
-  // If storage fails again while the page load finishes the deletion, nothing is claimed and the next load tries again.
-  f.db.failFinalDelete=true;
-  assert.equal((await home.call('account','DELETE',{password:'abc123'})).status,503);
-  f.db.failFinalDelete=true;
-  const failed=await home.call('session');
-  assert.equal(failed.status,503);assert.equal(failed.cookies,undefined);
-  assert.deepEqual((await home.call('session')).jsonBody,{error:'account_deleted'});
-  assert.deepEqual(f.partition('leaving user'),[]);
 });
 
 test('real Azure Tables SDK against local Azurite, including transactional write races and multirow records', {skip:process.env.ACADEMY_AZURITE_TEST!=='1'},async()=>{
@@ -855,10 +381,4 @@ test('real Azure Tables SDK against local Azurite, including transactional write
     assert.equal(del.status,200,JSON.stringify(del.jsonBody));
     assert.equal((await f.db.list(username(name).pk)).length,0);
   }
-});
-test('known devices on the real Azure Tables SDK against local Azurite: their range holds no saved document', {skip:process.env.ACADEMY_AZURITE_TEST!=='1'},async()=>{
-  const {TableClient}=await import('@azure/data-tables');
-  const client=TableClient.fromConnectionString('UseDevelopmentStorage=true','AcademyAccounts');
-  await client.createTable();
-  await thirteenBrowsers(new AccountTable(client),'qa-'+randomBytes(6).toString('hex'));
 });

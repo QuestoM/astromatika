@@ -15,10 +15,6 @@ const syncText = {
   offline: 'השינויים נשמרים במכשיר. ננסה שוב כשיהיה חיבור.',
   reauth: 'כדי להמשיך לסנכרן, היכנסי שוב לחשבון.',
 };
-// Until the account has been read she cannot play, so there are no changes
-// of hers to speak of. The line says what the account waits for.
-const statusText = (s) =>
-  !s.canPlay && s.sync === 'offline' ? 'ההתקדמות מחכה לחיבור. אפשר לנסות לטעון אותה שוב.' : syncText[s.sync];
 const messages = {
   invalid_username: 'בחרי כינוי בן 2–24 תווים, ובו לפחות אות אחת בעברית או באנגלית.',
   invalid_password: 'בחרי סיסמה של 6 עד 128 תווים.',
@@ -30,7 +26,6 @@ const messages = {
   expired_copy: 'החיבור פג. אפשר להיכנס שוב או לצאת מהמכשיר.',
   pending: 'יש שינויים שעדיין נשמרים. נסי שוב בעוד רגע.',
   busy: 'השירות עסוק לרגע. נסי שוב.',
-  import_waiting: 'ההתקדמות המקומית עדיין לא צורפה. היא שמורה במכשיר הזה, ואפשר לנסות שוב.',
 };
 const button = (key, text, primary = false) =>
   '<button type="button" data-aa="' +
@@ -102,7 +97,7 @@ function openAbout(opener) {
     '<p>אקדמיה של משחקים לבנות: חידות, מתמטיקה, מדעים, שפות, תכנות וסיפורים.</p><dl class="aa-about">' +
     '<dt>איך משחקים?</dt><dd>בכל יום מחכה מסלול קצר של שלוש תחנות. אפשר גם לבחור כל משחק מהמפה, לעצור ולהמשיך אחר כך.</dd>' +
     '<dt>מה צריך כדי להתחיל?</dt><dd>כינוי וסיסמה. לא מבקשים שם מלא, טלפון או דואר אלקטרוני, ואין פרסומות.</dd>' +
-    '<dt>ומה עם ההורים?</dt><dd>אחרי הכניסה יש דף להורים. רואים בו מה הבת שלכם כבר עושה לבד ועל מה אפשר לדבר איתה.</dd></dl>')
+    '<dt>ומה עם ההורים?</dt><dd>אחרי הכניסה יש דף להורים. רואים בו מה היא כבר עושה לבד ועל מה אפשר לדבר איתה.</dd></dl>')
     .dataset.aaAbout = '';
 }
 let stylesheet;
@@ -125,29 +120,13 @@ function style() {
 }
 function signInMode() {
   const s = api.status();
-  if (!s.user) return 'login';
-  if (s.canPlay) return 'profile';
-  // Only an answer of the service says that a session ended. Without a line,
-  // or while the account is still being read, the panel waits with her.
-  return s.sync === 'reauth' ? 'expired' : 'waiting';
+  return s.user ? (s.canPlay ? 'profile' : 'expired') : 'login';
 }
-// The screen for an account that has just opened behind the entrance.
-const openedMode = () => (dialog.hasAttribute('data-entry-required') && api.canPlay() ? 'signed' : signInMode());
-// On a tight window Roni's banner makes room while she types. It used to come
-// back the moment the field lost focus. That moved the window under her finger,
-// and the tap that took the focus away missed its button. The banner now stays
-// away until the window is measured and has room again.
-let bannerAway = false;
 function compact() {
   if (!dialog) return;
   const h = window.visualViewport?.height || innerHeight;
   const field = document.activeElement;
-  const typing = !!field?.matches('.aa-dialog input:not([type=checkbox])');
-  if (h >= 380) bannerAway = false;
-  else if (typing) bannerAway = true;
-  const banner = dialog.querySelector('.eb-invite');
-  if (banner) banner.style.display = bannerAway ? 'none' : '';
-  if (h < 135 && typing) {
+  if (h < 135 && field?.matches('.aa-dialog input:not([type=checkbox])')) {
     dialog.dataset.entry = field.name;
     const go = dialog.querySelector('[data-aa=key-next]');
     if (go)
@@ -207,14 +186,6 @@ function paint(focus = false) {
       button('login', 'כניסה מחדש', true) +
       (s.sync === 'reauth' ? button('forget', 'יציאה מהמכשיר') : '') +
       '</div>';
-  } else if (mode === 'waiting') {
-    title = s.user?.name ? 'החשבון של ' + s.user.name : title;
-    body =
-      '<p class="aa-status" role="status">' +
-      statusText(s) +
-      '</p><div class="aa-message" role="alert"></div><div class="aa-buttons">' +
-      button('restore', 'ניסיון נוסף', true) +
-      '</div>';
   } else if (mode === 'discard' && discardTarget) {
     title = 'למחוק את העותק המקומי?';
     body =
@@ -272,7 +243,7 @@ function paint(focus = false) {
       '<p>במכשיר אחר נכנסים עם <b>' +
       e(s.user?.name) +
       '</b> ואותה סיסמה.</p><p class="aa-status" role="status">' +
-      statusText(s) +
+      syncText[s.sync] +
       '</p><div class="aa-buttons">' +
       (s.canPlay ? button('close', 'למשחק', true) : button('restore', 'טעינת ההתקדמות', true)) +
       '</div>';
@@ -280,7 +251,7 @@ function paint(focus = false) {
     title = s.user?.name ? 'החשבון של ' + s.user.name : 'החשבון במשחוק';
     body =
       '<p class="aa-status" role="status">' +
-      statusText(s) +
+      syncText[s.sync] +
       '</p><div class="aa-message" role="alert"></div>' +
       '<div class="aa-buttons">' +
       button('sync', 'סנכרון עכשיו', true) +
@@ -301,7 +272,6 @@ function paint(focus = false) {
     '</header>' +
     body + (hasBeacon ? beaconInvite() : '') +
     '<button type="button" data-aa="key-next" class="aa-key-next">הבא ←</button></div>';
-  bannerAway = false;
   const narration = mode === 'gate' ? 'account-gate' : mode === 'register' ? 'account-register' : 'account';
   // Speak the public welcome or sign-in instructions once. Profile details,
   // typed fields and account management are never read automatically.
@@ -469,12 +439,7 @@ export async function openAccountPanel({ required = false } = {}) {
         return;
       }
       if (key === 'restore') {
-        action(async () => {
-          const signed = mode === 'signed';
-          await api.sync();
-          mode = signed && api.status().sync !== 'reauth' ? 'signed' : openedMode();
-          paint(true);
-        });
+        action(async () => { await api.sync(); mode = api.status().sync === 'reauth' ? 'expired' : 'signed'; paint(true); });
         return;
       }
       if (key === 'sync') {
@@ -486,10 +451,9 @@ export async function openAccountPanel({ required = false } = {}) {
       }
       if (key === 'import') {
         action(async () => {
-          // A failed attempt rejects, and its message says that the progress still waits here.
-          const attached = await api.attachLocal();
+          await api.attachLocal();
           paint();
-          promptMessage(attached === false ? 'לא נמצאה במכשיר הזה התקדמות לצירוף.' : 'ההתקדמות המקומית צורפה.');
+          promptMessage('ההתקדמות המקומית צורפה.');
         });
         return;
       }
@@ -502,8 +466,7 @@ export async function openAccountPanel({ required = false } = {}) {
         });
         return;
       }
-      // The way back from the sign-in form leads to what is true by now.
-      mode = key === 'expired' ? signInMode() : key;
+      mode = key;
       paint(true);
     });
     dialog.addEventListener('focusin', compact);
@@ -541,23 +504,23 @@ export async function openAccountPanel({ required = false } = {}) {
       if (dialog?.open && !api.canPlay() && document.documentElement.hasAttribute('data-academy-entry')) {
         dialog.setAttribute('data-entry-required', '');
         updateClosePolicy();
-        if (!busy && ['profile','signed','delete','waiting'].includes(mode)) { mode = signInMode(); paint(true); }
+        if (!busy && ['profile','signed','delete'].includes(mode)) { mode = signInMode(); paint(true); }
       }
     });
     window.addEventListener('academy-account-status', () => {
       if (dialog?.open) {
-        if (!busy && ['profile','waiting'].includes(mode) && api.status().sync === 'reauth') {
+        if (!busy && mode === 'profile' && api.status().sync === 'reauth') {
           mode = 'expired';
           paint(true);
           return;
         }
         const v = dialog.querySelector('.aa-status');
-        if (v) v.textContent = statusText(api.status());
+        if (v) v.textContent = syncText[api.status().sync];
       }
     });
     window.addEventListener('academy-account-changed', () => {
       if (dialog?.open && !busy) {
-        mode = openedMode();
+        mode = dialog.hasAttribute('data-entry-required') && api.canPlay() ? 'signed' : signInMode();
         paint(true);
       }
     });

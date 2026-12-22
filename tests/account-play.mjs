@@ -359,36 +359,6 @@ async function leaveUnsentDraft(p, world) {
   await expireSession(p);
   await p.unroute('**/api/academy/progress/progress');
 }
-// The brand book has no entrance, so its account window can open before the
-// account has loaded. Only an answer of the service may say that a session ended.
-async function waitsForConnection(p) {
-  const waiting = () => dialog(p).locator('.aa-status').filter({ hasText: 'ההתקדמות מחכה לחיבור' });
-  const again = () => dialog(p).getByRole('button', { name: 'ניסיון נוסף', exact: true });
-  await p.route('**' + endpoint + '**', (route) => route.abort());
-  try {
-    await go(p, '/brand.html');
-    await p.waitForFunction(() => AstroAccounts.status().sync === 'offline');
-    await p.locator('academy-header .ac-account').click();
-    await waiting().waitFor();
-    check(
-      !(await dialog(p).innerText()).includes('פג') &&
-        (await dialog(p).locator('[data-aa=login],[data-aa=forget],form').count()) === 0,
-      'The account window asked her to sign in again while the service was only out of reach.',
-    );
-    await again().click();
-    await p.waitForFunction(
-      () => !document.querySelector('.aa-dialog[open]')?.hasAttribute('aria-busy') && AstroAccounts.status().sync === 'offline',
-    );
-    await waiting().waitFor();
-  } finally {
-    await p.unroute('**' + endpoint + '**');
-  }
-  await again().click();
-  await dialog(p).locator('[data-aa=sync]').waitFor();
-  await dialog(p).locator('.aa-status').filter({ hasText: 'מסונכרנת לחשבון' }).waitFor();
-  check(await p.evaluate(() => AstroAccounts.canPlay()), 'The account did not load when the service answered again.');
-  await closeAccount(p);
-}
 async function expiredOptions(p) {
   await dialog(p).waitFor();
   await dialog(p).locator('[data-aa=forget]').waitFor();
@@ -604,9 +574,6 @@ async function run(browser) {
   await syncProfile(a);
   await badgeState(a, 150, { world: true, exam: false });
 
-  milestone('say that the account waits for a connection while the service is out of reach, and load it on request');
-  await waitsForConnection(a);
-
   milestone('sign out, reload and verify the entrance and original legacy save');
   await signOut(c);
   if (pages) {
@@ -766,5 +733,5 @@ if (failure) {
   process.exitCode = 1;
 } else
   console.log(
-    'PASS: numeric password, guest adoption, two-way real game progress, wrong password, guest isolation, waiting without a connection, sign-out/reload, expired-session recovery and local discard, and verified QA account deletion.',
+    'PASS: numeric password, guest adoption, two-way real game progress, wrong password, guest isolation, sign-out/reload, expired-session recovery and local discard, and verified QA account deletion.',
   );

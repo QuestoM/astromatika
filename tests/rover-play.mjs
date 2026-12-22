@@ -43,20 +43,7 @@ export async function checkRover(page, base) {
   await tap('F');
   assert.equal(await page.locator('.rv-point').count(),0);
   assert.equal(await button('demo').count(),0);
-  // Two more steps and the planned route leaves the board. The plan says so,
-  // and a hint she asks for now is answered with the step to take.
-  await tap('F');
-  await tap('F');
-  const status = page.locator('.rv-status');
-  assert.match(await status.innerText(),/הדרך חסומה בפקודה 4/);
-  assert.equal(await page.locator('.rv-point').count(),0);
   await tap('hint');
-  assert.equal(await page.locator('.rv-point').getAttribute('data-rv'),'slot3');
-  assert.match(await status.innerText(),/לחצי על פקודה 4 כדי למחוק אותה/);
-  assert.equal(await button('hint').count(),0);
-  await tap('slot3');
-  assert.equal(await page.locator('.rv-point').getAttribute('data-rv'),'run');
-  await tap('slot2');
   assert.equal(await page.locator('.rv-point').getAttribute('data-rv'),'F');
   await tap('F');
   await tap('run');

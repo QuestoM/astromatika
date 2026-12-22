@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import test from 'node:test';
+import {runInNewContext} from 'node:vm';
 import {academyStars} from '../academy-stars.js';
 import {tracks} from '../catalog.js';
 import {mergeProgressKey} from '../progress-merge.js';
-import {deepMath as deep} from '../math-deep.js';
-import {getQuestion,replaySeed} from '../math-puzzles.js';
+
+const file = async name => readFile(new URL('../'+name,import.meta.url),'utf8');
+const html = await file('math.html');
+const ctx = {window:{}};
+runInNewContext(html.slice(html.indexOf('  var math ='),html.indexOf('  // work/offline-src/play.js')),ctx);
+runInNewContext(await file('math-deep.js'),ctx);
+const deep = ctx.window.AstroDeepMath;
 
 // Check proposed answers against the visible statement, independently of
 // the generator's saved answer. A distractor must never pass the same test.
@@ -97,7 +104,7 @@ for (const [world,verify] of [signals,buttons,machines,paths].entries()) {
       for (let i=0;i<5;i++) {
         const samples = new Set();
         for (let seed=0;seed<64;seed++) {
-          const q = getQuestion(world,level,i,seed,field);
+          const q = ctx.getQuestion(world,level,i,seed,field);
           const label = [world,field,level,i,seed].join('/');
           assert.equal(new Set(q.options).size,4,label);
           assert.ok(q.options.every(n=>/^\d+$/.test(n)),label);
@@ -126,18 +133,19 @@ test('the journal, stars and synced receipts credit each stage once across devic
   const math=academyStars(key=>key===tracks.math.storage ? merged : null).areas.find(a=>a.id==='progress');
   assert.equal(math.stars,1+48*3);
   assert.equal(math.goal,false);
-  assert.throws(()=>getQuestion(0,6,0,10,false),/Invalid puzzle location/);
+  assert.throws(()=>ctx.getQuestion(0,6,0,10,false),/Invalid puzzle location/);
 });
 
-test('extra practice changes the visible puzzles in all 48 routes even with a repeated random seed', () => {
+test('extra practice changes the visible puzzles in all 48 routes even with a repeated random seed', async () => {
+  runInNewContext(await file('math-field.js'),ctx);
   for (const field of [true, false]) for (let world = 0; world < 4; world++) for (let level = 0; level < 6; level++) {
     let seed = 2147483646;
     for (let n = 0; n < 8; n++) {
-      const next = replaySeed(world, level, field, seed, seed);
+      const next = ctx.replaySeed(world, level, field, seed, seed);
       assert.ok(Number.isInteger(next) && next >= 0 && next < 2147483647);
       for (let i = 0; i < 5; i++) {
         const visible = s => {
-          const q = getQuestion(world, level, i, s, field);
+          const q = ctx.getQuestion(world, level, i, s, field);
           return [q.prompt, q.display, q.diagram, q.pairs];
         };
         assert.notDeepEqual(visible(next), visible(seed), [field, world, level, i, n].join('/'));

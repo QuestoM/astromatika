@@ -20,79 +20,72 @@
   const identityKey = 'astromatika.account.identity.v1';
   const accountHostPreference = 'astromatika.account.use-cloud.v1';
   const manualLogin = 'astromatika.account.explicit-login.v1';
-  // What the browser has no room for, or cannot read back, stays in memory.
-  // The other documents go on saving to the device.
   const fallback = new Map();
-  const unreadable = new Set();
   // WebKit charges UTF-16 storage against its quota. A full vocabulary
   // notebook can coexist with a signed-in copy and an offline import queue.
+  const packedCopies = new Map();
   const compressed = '~deflate1:';
-  const packFrom = 180000; // characters
-  function base64(bytes) {
+  function pack(text) {
+    const bytes = window.fflate.deflateSync(new TextEncoder().encode(text), { level: 1 });
     let binary = '';
     for (let start = 0; start < bytes.length; start += 8192)
       binary += String.fromCharCode(...bytes.subarray(start, start + 8192));
-    return btoa(binary);
-  }
-  function pack(text) {
-    if (text.length <= packFrom || !window.fflate) return text;
-    return compressed + base64(window.fflate.deflateSync(new TextEncoder().encode(text), { level: 1 }));
+    return compressed + btoa(binary);
   }
   function unpack(text) {
     const bytes = Uint8Array.from(atob(text.slice(compressed.length)), (ch) => ch.charCodeAt(0));
     return new TextDecoder().decode(window.fflate.inflateSync(bytes));
   }
-  const durable = () => !fallback.size;
-  function keepInMemory(k, text) {
-    const first = durable();
-    fallback.set(k, text);
-    if (first) window.dispatchEvent(new Event('stationstorageerror'));
-  }
-  function stored(k) {
-    if (fallback.has(k)) return fallback.get(k);
-    try {
-      return localStorage.getItem(k);
-    } catch {
-      keepInMemory(k, null);
-      return null;
-    }
-  }
-  function store(k, text) {
-    if (!unreadable.has(k))
+  let durable = true;
+  function read(k, def = null) {
+    let v;
+    if (durable)
       try {
-        localStorage.setItem(k, text);
-        fallback.delete(k);
-        return;
-      } catch {}
-    keepInMemory(k, text);
-  }
-  function decode(k, text) {
-    if (text?.startsWith(compressed))
-      try {
-        text = unpack(text);
+        v = localStorage.getItem(k);
+        if (v?.startsWith(compressed)) {
+          if (packedCopies.get(k) === v) v = fallback.get(k);
+          else {
+            const packed = v;
+            v = unpack(packed);
+            packedCopies.set(k,packed);
+          }
+        } else packedCopies.delete(k);
+        if (v !== null) fallback.set(k, v);
       } catch {
-        // The compression script did not arrive. The stored copy may hold
-        // unsent work, so it waits untouched for the next visit.
-        unreadable.add(k);
-        keepInMemory(k, null);
-        return null;
+        durable = false;
+        window.dispatchEvent(new Event('stationstorageerror'));
       }
+    if (!durable) v = fallback.get(k);
+    if (v == null) return def;
     try {
-      return JSON.parse(text);
+      return JSON.parse(v);
     } catch {
-      return null;
+      return def;
     }
   }
-  const read = (k, def = null) => decode(k, stored(k)) ?? def;
   function write(k, value) {
-    const text = JSON.stringify(value);
-    const vocabulary = k === vocabKey || (k.endsWith('.awaitingImport') && value?.[vocabKey]);
-    store(k, vocabulary ? pack(text) : text);
+    const serialized = JSON.stringify(value);
+    fallback.set(k, serialized);
+    if (durable)
+      try {
+        const vocabulary = k.endsWith('astromatika.vocabulary.v1') ||
+          (k.endsWith('.awaitingImport') && value?.['astromatika.vocabulary.v1']);
+        if (vocabulary && serialized.length > 180000 && window.fflate) {
+          const packed = pack(serialized);
+          localStorage.setItem(k,packed);
+          packedCopies.set(k,packed);
+        } else {
+          localStorage.setItem(k,serialized);
+          packedCopies.delete(k);
+        }
+      } catch {
+        durable = false;
+        window.dispatchEvent(new Event('stationstorageerror'));
+      }
   }
   function remove(k) {
     fallback.delete(k);
-    unreadable.delete(k);
-    opened.delete(k);
+    packedCopies.delete(k);
     try {
       localStorage.removeItem(k);
     } catch {}
@@ -108,66 +101,23 @@
     state = user ? 'checking' : 'guest',
     lastSync = 0;
   let timer = 0,
-    timerAt = 0, // on the clock of performance.now(), like the other times here
     inflight = null,
-    landing = null, // Settles when the pass under way has opened the games, or has ended.
-    quietUntil = 0, // The line did not answer. Nothing is tried before this time.
     streak = 0,
-    stale = true, // The account may hold changes that this page has not asked for.
-    whole = false, // The next request for changes asks about every document.
-    wholeAt = -Infinity,
-    looked = false, // This page has checked that the account still holds the small documents.
-    importTries = 0,
     authBusy = false,
     scopeEpoch = 0,
     leavingPage = false,
     pageHidden = false;
-  // The stored text of each document that the service would not take. It waits
-  // for a change, for the next page or for her request, instead of going out
-  // again with every save of another game.
-  const refused = new Map();
-  // A document that just went out rests in proportion to its size, so that a
-  // notebook that changes with every letter takes about 20 KB a second each
-  // way. One that was not taken waits longer after each try. Every document
-  // keeps its own time, and the others go on at their usual pace.
-  const paced = new Map(); // key → time
-  const failed = new Map(); // key → { tries, until }
-  // Documents whose copy in the account could not be merged with the one here.
-  // The next try has to ask for that copy again.
-  const unmerged = new Set();
-  // Requests that outlive the page, by document. A browser lets about 64 KB of
-  // them be on their way at a time.
-  const leaving = new Map(); // key → { doc, size, done }
-  const tooLarge = new Map(); // key → stored text that does not fit in such a request
-  function forgetWaits() {
-    for (const list of [refused, paced, failed, unmerged, tooLarge]) list.clear();
-  }
   const scope = () => user?.id || 'guest';
   const currentScope = (id, epoch) => !leavingPage && epoch === scopeEpoch && id === scope();
   const prefix = (id, k) => 'astromatika.profile.' + id + '.' + k;
-  // Until this page has the account's records, a new game checkpoint must not
-  // race the account's existing mission.
-  let restoring = user?.id || null;
+  // Mark the first download durably. Reloading on a deep link during sign-in
+  // must not let a new game checkpoint race the account's existing mission.
+  let restoring = user && read(prefix(user.id, 'restoring'), false) ? user.id : null;
   const empty = () => ({ base: {}, local: {}, rev: null, dirty: false });
   const vocabKey = keyFor('vocabulary');
   const vocabMaps = new Set(['words', 'lists', 'parked', 'finished']);
-  // Envelopes as this page last read or wrote them, next to their stored text.
-  // Nobody edits these objects: games get copies, and a save writes a new one.
-  const opened = new Map();
-  // Documents that another tab changed. This page may read the new text before
-  // the storage event arrives.
-  const outside = new Set();
   function envelope(id, k) {
-    const key = prefix(id, k),
-      text = stored(key),
-      known = opened.get(key);
-    if (known?.text === text) return known.doc;
-    const doc = unfold(k, decode(key, text) || empty());
-    opened.set(key, { text, doc });
-    if (known && !same(known.doc.local, doc.local)) outside.add(k);
-    return doc;
-  }
-  function unfold(k, doc) {
+    const doc = read(prefix(id, k), null) || empty();
     // An old tab could cache only its calendar and first few choices under
     // the full book's revision. Fetch the canonical record once on upgrade.
     if (k === keyFor('comics') && doc.base?.days) return { ...doc, rev: null };
@@ -185,31 +135,9 @@
     }
     return { ...doc, local };
   }
-  // An answer changes a few words of a notebook that can hold thousands. The
-  // acknowledged part is encoded once, and the pending part goes in front.
-  const encodedBases = new WeakMap();
-  function notebookText(base, pending) {
-    const head = pending.slice(0, -1) + ',"base":';
-    let tail = encodedBases.get(base);
-    if (!tail) encodedBases.set(base, (tail = pack(JSON.stringify(base) + '}')));
-    if (!tail.startsWith(compressed)) return pack(head + tail);
-    // A deflate stream may begin with a block of plain bytes. Spaces fill the
-    // block up to a multiple of three, which lets the two base64 texts join.
-    const bytes = new TextEncoder().encode(head),
-      gap = (4 - (bytes.length % 3)) % 3,
-      size = gap + bytes.length;
-    if (size > 65535) return pack(head + JSON.stringify(base) + '}');
-    const block = new Uint8Array(5 + size).fill(32);
-    block.set([0, size & 255, size >> 8, ~size & 255, (~size >> 8) & 255]);
-    block.set(bytes, 5 + gap);
-    return compressed + base64(block) + tail.slice(compressed.length);
-  }
   function writeEnvelope(id, k, doc) {
-    const key = prefix(id, k);
     if (k !== vocabKey) {
-      const text = JSON.stringify(doc);
-      store(key, text);
-      opened.set(key, { text, doc: JSON.parse(text) });
+      write(prefix(id, k), doc);
       return;
     }
     // A full library has thousands of review records. Keep the acknowledged
@@ -229,39 +157,17 @@
     const removedFields = doc.dirty
       ? Object.keys(doc.base).filter((field) => !Object.hasOwn(doc.local, field))
       : [];
-    const pending = JSON.stringify({
+    write(prefix(id, k), {
+      base: doc.base,
       rev: doc.rev,
       dirty: doc.dirty,
       changes,
       ...(removedFields.length ? { removedFields } : {}),
     });
-    const text = notebookText(doc.base, pending);
-    store(key, text);
-    opened.set(key, { text, doc: unfold(k, { base: doc.base, ...JSON.parse(pending) }) });
   }
   const json = (value) =>
     value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-  // Two devices can list the same fields in a different order.
-  function same(a, b) {
-    if (a === b) return true;
-    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
-      return false;
-    let extra = 0;
-    for (const key in a)
-      if (a[key] !== undefined) {
-        if (!same(a[key], b[key])) return false;
-        extra++;
-      }
-    for (const key in b) if (b[key] !== undefined) extra--;
-    return !extra;
-  }
-  function copy(value) {
-    if (!value || typeof value !== 'object') return value;
-    if (Array.isArray(value)) return value.map(copy);
-    const result = {};
-    for (const key in value) result[key] = copy(value[key]);
-    return result;
-  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const canPlay = () => onCloud && !!verifiedId && verifiedId === user?.id && !restoring && state !== 'reauth';
   const readyToPlay = () => canPlay() && !document.querySelector('.aa-dialog[data-entry-required][open]');
   function accessChanged() {
@@ -283,7 +189,7 @@
       cloud: onCloud,
       restoring: restoring !== null,
       canPlay: canPlay(),
-      durable: durable(),
+      durable,
     };
   }
   // A confirmed expiry remains actionable even after reloading without a network.
@@ -297,7 +203,6 @@
     window.dispatchEvent(new CustomEvent('academy-account-status', { detail: status() }));
   }
   function changed(list) {
-    for (const k of list) outside.delete(k);
     if (list.length)
       window.dispatchEvent(
         new CustomEvent('academy-progress-updated', {
@@ -308,15 +213,6 @@
   function identity(next) {
     if (scope() === (next?.id || 'guest')) return;
     scopeEpoch++;
-    // A pass of the former account must not hold up the next one.
-    progressRequest?.abort();
-    inflight = landing = null;
-    outside.clear();
-    // What this page remembers about the former account's documents goes with it.
-    forgetWaits();
-    leaving.clear();
-    importTries = 0;
-    whole = looked = false;
     window.dispatchEvent(
       new CustomEvent('academy-account-changing', {
         detail: { from: scope(), to: next?.id || 'guest' },
@@ -326,13 +222,15 @@
     if (!next) verifiedId = null;
     lastSync = 0;
     restoring = next?.id || null;
-    if (next) write(identityKey, next);
-    else remove(identityKey);
+    if (next) {
+      write(prefix(next.id, 'restoring'), true);
+      write(identityKey, next);
+    } else remove(identityKey);
     accessChanged();
     window.dispatchEvent(new CustomEvent('academy-account-changed', { detail: status() }));
   }
   function load(k) {
-    return user && allowed.has(k) ? copy(json(envelope(user.id, k).local)) : json(read(k, {}));
+    return user && allowed.has(k) ? json(envelope(user.id, k).local) : json(read(k, {}));
   }
   function save(k, value) {
     if (!user || !allowed.has(k)) {
@@ -341,115 +239,51 @@
     }
     const doc = envelope(user.id, k);
     if (same(doc.local, value)) return;
-    writeEnvelope(user.id, k, { ...doc, local: value, dirty: !same(doc.base, value) });
+    doc.local = value;
+    doc.dirty = !same(doc.base, value);
+    writeEnvelope(user.id,k,doc);
     if (state !== 'reauth') announce('pending');
-    if (authBusy) return;
-    schedule(1250);
-    // A page that is hidden or on its way out may not live to see that timer.
-    if (document.hidden || pageHidden) soon();
+    if (!authBusy) schedule(1250);
   }
-  // Sets the next try, or moves it up. A later time never replaces an earlier
-  // one, so a document that has to wait does not hold up the others.
   function schedule(ms) {
-    if (!onCloud || !user || authBusy || state === 'reauth') return;
-    const at = Math.max(performance.now() + ms, quietUntil);
-    if (timer && timerAt <= at) return;
-    clearTimeout(timer);
-    timerAt = at;
+    if (!onCloud || !user || timer || authBusy || state === 'reauth') return;
     timer = setTimeout(() => {
       timer = 0;
-      if (leavingPage) return;
       // WebKit can run the timer after a navigation has hidden the document
-      // but before pagehide, and rejects ordinary requests by then.
-      if (document.hidden) verifiedId && carry(false);
-      else (verifiedId ? sync() : verifySession()).catch(() => {});
-    }, at - performance.now());
-  }
-  const wait = (tries) => Math.min(60000, 2000 * 2 ** Math.min(tries, 5));
-  const backoff = () => wait(++streak);
-  // The line or the service did not answer. Everything waits, a little longer
-  // after each failure in a row, also the saves she makes meanwhile.
-  function lineTrouble() {
-    announce('offline');
-    if (quietUntil <= performance.now()) quietUntil = performance.now() + backoff();
-    clearTimeout(timer);
-    timer = 0;
-    schedule(0);
-  }
-  const due = (k) => {
-    const now = performance.now();
-    // The pause after a large document is for a page she is typing in.
-    return !(failed.get(k)?.until > now) && (document.hidden || !(paced.get(k) > now));
-  };
-  function postpone(k) {
-    const tries = (failed.get(k)?.tries || 0) + 1;
-    failed.set(k, { tries, until: performance.now() + wait(tries) });
+      // but before pagehide. Foregrounding the page retries the durable queue.
+      if (!leavingPage && !document.hidden) finishArrival().catch(() => {});
+    }, ms);
   }
   const endpoint = '/api/academy/';
-  async function api(
-    action,
-    {
-      method = 'GET',
-      body,
-      text = body === undefined ? undefined : JSON.stringify(body),
-      expected,
-      versions,
-      keepalive = false,
-      request = new AbortController(),
-    } = {},
-  ) {
+  async function api(action, { method = 'GET', body, expected, versions, signal } = {}) {
     const headers = { Accept: 'application/json' };
-    if (text !== undefined) headers['Content-Type'] = 'application/json';
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (expected) headers['X-Academy-User'] = expected;
     if (versions) headers['X-Academy-Versions'] = JSON.stringify(versions);
-    // A weak line gets time in proportion to what it sends, and an answer that
-    // is still arriving is never cut off. Old iPhones have no
-    // AbortSignal.timeout.
-    let limit;
-    function allow(ms) {
-      clearTimeout(limit);
-      limit = setTimeout(() => request.abort(), ms);
-    }
+    const res = await fetch(endpoint + action, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: signal ?? AbortSignal.timeout(18000),
+    });
+    let data = {};
     try {
-      allow(18000 + (text?.length || 0) / 20);
-      const res = await fetch(endpoint + action, {
-        method,
-        headers,
-        credentials: 'same-origin',
-        cache: 'no-store',
-        body: text,
-        signal: request.signal,
-        ...(keepalive ? { keepalive } : {}),
-      });
-      let data = {};
-      try {
-        const reader = res.body.getReader(),
-          decoder = new TextDecoder();
-        let answer = '';
-        for (let done = false; !done; ) {
-          allow(18000);
-          const part = await reader.read();
-          done = part.done;
-          answer += decoder.decode(part.value, { stream: !done });
-        }
-        data = JSON.parse(answer);
-      } catch (error) {
-        // Only a complete answer of the service can confirm a session or a
-        // save. A navigation can interrupt it, and a network that asks for a
-        // sign-in of its own answers with a page.
-        if (res.ok) throw error;
-      }
-      if (!res.ok) {
-        const error = new Error(data.error || 'unavailable');
-        error.code = data.error;
-        error.http = res.status;
-        error.record = data.record;
-        throw error;
-      }
-      return data;
-    } finally {
-      clearTimeout(limit);
+      data = await res.json();
+    } catch (error) {
+      // A progress request needs its complete revision/records before it can
+      // acknowledge a save. A navigation or timeout can interrupt the body.
+      if (res.ok && signal) throw error;
     }
+    if (!res.ok) {
+      const error = new Error(data.error || 'unavailable');
+      error.code = data.error;
+      error.http = res.status;
+      error.record = data.record;
+      throw error;
+    }
+    return data;
   }
   let progressRequest;
   async function progressApi(action, options) {
@@ -457,9 +291,11 @@
     // while leaving the page are independent and retain their existing lifetime.
     const request = new AbortController();
     progressRequest = request;
+    const timeout = setTimeout(() => request.abort(), 18000);
     try {
-      return await api(action, { ...options, request });
+      return await api(action, { ...options, signal: request.signal });
     } finally {
+      clearTimeout(timeout);
       if (progressRequest === request) progressRequest = null;
     }
   }
@@ -469,95 +305,35 @@
       mergeModule = null;
       throw err;
     }));
-  // Takes in records of the account. All of them change in one step, and the
-  // game on screen hears about it before it can save again. Resolves to the
-  // documents that could not be merged.
-  async function acceptRemote(id, records, acknowledged) {
+  async function acceptRemote(id, k, record, modified, acknowledged) {
     const epoch = scopeEpoch;
-    const differs = ([k, record]) => {
-      const e = envelope(id, k);
-      return (acknowledged ? !same(e.local, acknowledged) : e.dirty) && !same(e.local, json(record.value));
-    };
-    // A tab from before a release may no longer find the merge rules, so they
-    // are loaded only for a real difference.
-    const rules = records.some(differs) ? await merger().catch(() => null) : null;
-    if (!currentScope(id, epoch)) return [];
-    const modified = [],
-      waiting = [];
-    for (const [k, record] of records) {
-      const e = envelope(id, k),
-        remote = json(record.value);
-      if (!(record.rev > 0) || (e.rev !== null && e.rev >= record.rev)) continue;
-      let local = remote;
-      try {
-        if (differs([k, record])) local = rules.mergeProgressKey(k, acknowledged ?? e.base, e.local, remote);
-      } catch {
-        waiting.push(k);
-        continue;
-      }
-      writeEnvelope(id, k, { base: remote, local, rev: record.rev, dirty: !same(local, remote) });
-      if (!same(e.local, local)) modified.push(k);
-    }
-    changed(modified);
-    return waiting;
+    if (!currentScope(id, epoch) || !record || !(record.rev > 0)) return;
+    const helpers = await merger();
+    if (!currentScope(id, epoch)) return;
+    const e = envelope(id, k);
+    if (e.rev !== null && e.rev >= record.rev) return;
+    const remote = json(record.value);
+    const edited = acknowledged ? !same(e.local, acknowledged) : e.dirty;
+    const local = edited ? helpers.mergeProgressKey(k, acknowledged ?? e.base, e.local, remote) : remote;
+    writeEnvelope(id,k,{ base: remote, local, rev: record.rev, dirty: !same(local, remote) });
+    if (!same(e.local, local)) modified.push(k);
   }
-  const dirtyKeys = (id) => keys.filter((k) => envelope(id, k).dirty);
   function hasPending(id = scope()) {
-    return id !== 'guest' && dirtyKeys(id).length > 0;
-  }
-  const isRefused = (id, k) => refused.get(k) === stored(prefix(id, k));
-  // About how many characters a document takes on the line. Only a large one
-  // is stored compressed.
-  function weight(id, k) {
-    const text = opened.get(prefix(id, k))?.text || '';
-    return text.startsWith(compressed) ? 1e9 : text.length;
-  }
-  // Small documents come first, so that a large one holds up nothing else.
-  const unsent = (id) =>
-    dirtyKeys(id)
-      .filter((k) => !isRefused(id, k))
-      .sort((a, b) => weight(id, a) - weight(id, b));
-  // A guest import that has not been merged yet, also one that this page
-  // cannot unpack.
-  const importWaits = (id) =>
-    stored(prefix(id, 'awaitingImport')) !== null || unreadable.has(prefix(id, 'awaitingImport'));
-  // What the status line says when nothing is on its way.
-  function standing(id) {
-    if (unsent(id).some((k) => !failed.has(k))) return 'pending';
-    return hasPending(id) || importWaits(id) ? 'partial' : 'saved';
-  }
-  // Sets the next try for what still waits on this device: soon for a new
-  // save, later for a document that rests or that was not taken.
-  function plan(id) {
-    const now = performance.now(),
-      hidden = document.hidden;
-    let next = Infinity;
-    for (const k of unsent(id))
-      if (!leaving.has(k))
-        next = Math.min(
-          next,
-          Math.max(hidden ? 0 : 1200, (failed.get(k)?.until || 0) - now, hidden ? 0 : (paced.get(k) || 0) - now),
-        );
-    if (importTries && stored(prefix(id, 'awaitingImport')) !== null) next = Math.min(next, wait(importTries));
-    if (whole) next = Math.min(next, Math.max(1200, wholeAt + 60000 - now));
-    if (next < Infinity) schedule(next);
+    return id !== 'guest' && keys.some((k) => envelope(id, k).dirty);
   }
   function clearProfile(id) {
     identity(null);
-    const kept = read(prefix(id, 'kept'), []);
-    for (const k of [...keys, 'awaitingImport', 'imports', 'expired', 'restoring'])
-      if (!kept.includes(k)) remove(prefix(id, k));
+    for (const k of [...keys, 'awaitingImport', 'imports', 'expired', 'restoring']) remove(prefix(id, k));
     clearArrival();
     announce('guest');
   }
   function expiredCopy() {
     if (!user || state !== 'reauth') throw Error('scope_changed');
     window.dispatchEvent(new Event('academy-account-checkpoint'));
-    const id = user.id;
     return {
-      id,
+      id: user.id,
       name: user.name,
-      pending: hasPending(id) || importWaits(id) || keys.some((k) => unreadable.has(prefix(id, k))),
+      pending: hasPending(user.id) || !!read(prefix(user.id, 'awaitingImport')),
     };
   }
   function discardExpiredCopy(expectedId) {
@@ -576,309 +352,107 @@
     timer = 0;
     try {
       write(manualLogin, true);
-      remove(prefix(expectedId, 'kept'));
       clearProfile(expectedId);
     } finally {
       authBusy = false;
     }
   }
-  // Deferred scripts have run by then. Until there is a page to show, the
-  // entrance keeps its own screen.
-  const ready = new Promise((resolve) => {
-    if (document.readyState === 'loading')
-      document.addEventListener('DOMContentLoaded', resolve, { once: true });
-    else resolve();
-  });
-  // Asking about every document downloads them all. It is kept for an account
-  // that was seen to have gone back to an older copy, and to once a minute.
-  const wholeDue = () => whole && performance.now() - wholeAt > 60000;
-  // The documents that cost little to download, about 20 KB between them.
-  // The stored text holds each of them twice.
-  function small(id) {
-    const size = (d) => weight(id, keyFor(d));
-    let left = 40000;
-    return domains
-      .filter((d) => Number.isInteger(envelope(id, keyFor(d)).rev))
-      .sort((a, b) => size(a) - size(b))
-      .filter((d) => (left -= size(d)) >= 0);
-  }
-  // Asks the account what changed and takes it in. Resolves to false when the
-  // page has moved on meanwhile.
-  //
-  // An account that went back to an older copy (a restored backup) no longer
-  // knows the revisions this device holds. The device then meets it like one
-  // that never synchronised, and its copy is merged into the account's. This
-  // goes for every document, also one she does not touch again and one that
-  // the older copy does not have at all. The request for changes names a
-  // document only when its revision differs, so a missing one shows only when
-  // the device asks without naming its revision. Once on each page, behind
-  // the open games, it asks so about the small documents, and about all of
-  // them when one of them shows that the account went back.
-  async function refresh(id, active) {
-    for (;;) {
-      const all = wholeDue(),
-        look = !all && !looked && restoring !== id;
-      const held = domains
-        .map((d) => [d, envelope(id, keyFor(d)).rev])
-        .filter(([, rev]) => Number.isInteger(rev));
-      const unnamed = new Set(all ? held.map(([d]) => d) : look ? small(id) : []);
-      const { records = {} } = await progressApi('progress', {
-        expected: id,
-        versions: Object.fromEntries(held.filter(([d]) => !unnamed.has(d))),
-      });
-      if (!active()) return false;
-      stale = false;
-      if (look) looked = true;
-      if (all) {
-        whole = false;
-        wholeAt = performance.now();
-      }
-      let back = false;
-      for (const [d, rev] of held) {
-        const k = keyFor(d),
-          doc = envelope(id, k),
-          record = records[d];
-        // Another tab has dealt with this document meanwhile.
-        if (doc.rev !== rev) continue;
-        if (
-          record
-            ? record.rev < rev || (all && record.rev === rev && !same(doc.base, json(record.value)))
-            : unnamed.has(d)
-        ) {
-          writeEnvelope(id, k, { ...doc, base: {}, rev: null, dirty: !same(doc.local, {}) });
-          back = true;
-        }
-      }
-      const taken = domains.filter((d) => records[d]).map((d) => [keyFor(d), records[d]]);
-      const waiting = await acceptRemote(id, taken);
-      if (!active()) return false;
-      for (const [k] of taken)
-        if (waiting.includes(k)) {
-          unmerged.add(k);
-          postpone(k);
-        } else if (unmerged.delete(k)) failed.delete(k);
-      if (all || !back) return true;
-      whole = true;
-      if (!wholeDue()) return true;
-    }
-  }
-  async function synchronize(id, land) {
+  async function synchronize(id) {
     const epoch = scopeEpoch;
     const active = () => currentScope(id, epoch) && !authBusy;
+    const modified = [];
     try {
       if (!active()) return;
-      if ([...unmerged].some(due)) stale = true;
-      const asks = stale || wholeDue();
-      // A try that finds every document still resting leaves the status line alone.
-      const work = asks || importWaits(id) || unsent(id).some((k) => due(k) && !leaving.has(k));
-      if (work && (state !== 'saved' || hasPending(id))) announce('saving');
-      // A save that meets a newer record gets that record back, so the saves
-      // of one sitting do not each have to ask for changes first.
-      if (asks && !(await refresh(id, active))) return;
-      const guest = read(prefix(id, 'awaitingImport'));
-      if (guest)
-        try {
-          await importGuest(id, guest);
-          if (active()) remove(prefix(id, 'awaitingImport'));
-          importTries = 0;
-        } catch {
-          importTries++;
-        }
-      await ready;
+      if (state !== 'saved' || hasPending(id)) announce('saving');
+      const versions = Object.fromEntries(
+        domains
+          .map((d) => [d, envelope(id, keyFor(d)).rev])
+          .filter(([, rev]) => Number.isInteger(rev)),
+      );
+      const data = await progressApi('progress', { expected: id, versions });
       if (!active()) return;
-      // The games open here. Sending what waits on this device can take minutes
-      // on a weak line, and she can play meanwhile.
-      if (restoring === id) {
-        restoring = null;
-        accessChanged();
-        window.dispatchEvent(new CustomEvent('academy-account-changed', { detail: status() }));
-        // A tab can stay open through a release, which takes this file away.
-        setTimeout(() => merger().catch(() => {}), 15000);
-      }
-      land();
-      for (const k of unsent(id).filter(due)) {
-        // A request that outlives the page is already carrying this one.
-        if (leaving.has(k)) continue;
-        if (!(await upload(id, k, active))) postpone(k);
+      for (const [d, record] of Object.entries(data.records || {})) {
         if (!active()) return;
+        if (domains.includes(d)) await acceptRemote(id, keyFor(d), record, modified);
       }
-      streak = quietUntil = 0;
-      if (!importTries && !unsent(id).some((k) => failed.has(k))) lastSync = Date.now();
-      announce(standing(id));
-      plan(id);
+      let deferred = false;
+      for (const d of domains) {
+        const k = keyFor(d);
+        for (let i = 0; i < 4; i++) {
+          if (!active()) return;
+          const sent = envelope(id, k);
+          if (!sent.dirty) break;
+          try {
+            const ack = await progressApi('progress/' + d, {
+              method: 'PUT',
+              expected: id,
+              body: { base: sent.rev, value: sent.local },
+            });
+            if (!active()) return;
+            // Pending saves from the former daily reader receive the account's
+            // full set of choices and bookmarks in place of the old calendar.
+            if (d === 'comics' && !sent.local.bookmarks && ack.value?.bookmarks) {
+              await acceptRemote(id, k, ack, modified, sent.local);
+              break;
+            }
+            const current = envelope(id, k);
+            if (current.rev === null || current.rev <= ack.rev)
+              writeEnvelope(id,k,{
+                base: sent.local,
+                local: current.local,
+                rev: ack.rev,
+                dirty: !same(sent.local, current.local),
+              });
+            break;
+          } catch (e) {
+            if (!active()) return;
+            if (e.http === 409 && e.record) {
+              await acceptRemote(id, k, e.record, modified);
+              continue;
+            }
+            // Keep the local envelope dirty. A rejected or temporarily unavailable
+            // document must not prevent later games from reaching this account.
+            if ([400, 413, 500, 502, 503, 504].includes(e.http)) {
+              deferred = true;
+              break;
+            }
+            throw e;
+          }
+        }
+      }
+      if (active()) {
+        if (deferred) {
+          announce('partial');
+          streak++;
+          schedule(Math.min(60000, 2000 * 2 ** Math.min(streak, 5)));
+        } else {
+          streak = 0;
+          lastSync = Date.now();
+          announce(hasPending(id) ? 'pending' : 'saved');
+          if (hasPending(id)) schedule(1200);
+        }
+      }
     } catch (e) {
       if (!active()) return;
       if (e.http === 401 || e.code === 'scope_changed') announce('reauth');
-      else lineTrouble();
-      throw e;
-    }
-  }
-  // Sends one document. Resolves to false when it has to go out again later.
-  async function upload(id, k, active, keepalive = false) {
-    for (let i = 0; i < 4; i++) {
-      const sent = envelope(id, k);
-      if (!active() || !sent.dirty) return true;
-      const onDevice = opened.get(prefix(id, k)).text,
-        text = JSON.stringify({ base: sent.rev, value: sent.local });
-      let ack;
-      try {
-        ack = await (keepalive ? api : progressApi)('progress/' + k.split('.')[1], {
-          method: 'PUT',
-          expected: id,
-          text,
-          keepalive,
-        });
-      } catch (e) {
-        if (!active()) return true;
-        if (e.http === 409 && e.record) {
-          if ((await acceptRemote(id, [[k, e.record]])).length) return false;
-          // The account went back to an older copy and does not know this
-          // revision. Meet it like a device that never synchronised, and look
-          // at the other documents too.
-          if (active() && envelope(id, k) === sent) {
-            writeEnvelope(id, k, { ...sent, base: {}, rev: null });
-            whole = stale = true;
-          }
-          continue;
-        }
-        if (!e.http || e.http === 401 || e.code === 'scope_changed') throw e;
-        // Only these two answers are about the document itself. Any other one
-        // can come from a gateway or a deployment that is under way, so the
-        // document goes out again later, and the others do not wait for it.
-        if (e.http !== 400 && e.http !== 413) return false;
-        refused.set(k, onDevice);
-        return true;
-      } finally {
-        paced.set(k, performance.now() + text.length / 20);
+      else {
+        announce('offline');
+        streak++;
+        schedule(Math.min(60000, 2000 * 2 ** Math.min(streak, 5)));
       }
-      if (!active()) return true;
-      failed.delete(k);
-      unmerged.delete(k);
-      // Pending saves from the former daily reader receive the account's
-      // full set of choices and bookmarks in place of the old calendar.
-      if (k === keyFor('comics') && !sent.local.bookmarks && ack.value?.bookmarks)
-        return !(await acceptRemote(id, [[k, ack]], sent.local)).length;
-      const current = envelope(id, k);
-      if (current.rev === null || current.rev <= ack.rev)
-        writeEnvelope(id, k, {
-          base: sent.local,
-          local: current.local,
-          rev: ack.rev,
-          dirty: !same(sent.local, current.local),
-        });
-      return true;
+      throw e;
+    } finally {
+      if (active()) changed(modified);
     }
-    return false;
   }
   function sync() {
     if (leavingPage || !user || user.id !== verifiedId || !onCloud || authBusy || state === 'reauth') return Promise.resolve();
     if (inflight) return inflight;
-    let land;
-    const landed = new Promise((resolve) => {
-      land = resolve;
-    });
-    const pending = synchronize(user.id, land).finally(() => {
+    const pending = synchronize(user.id).finally(() => {
       if (inflight === pending) inflight = null;
     });
     inflight = pending;
-    landing = Promise.race([landed, pending]);
-    // Callers that only start a pass are not asked to handle its failure.
-    landing.catch(() => {});
-    pending.catch(() => {});
     return pending;
-  }
-  // Starts a pass unless one is under way. Resolves when it has read the
-  // account and opened the games: what this device still has to send can take
-  // minutes on a weak line, and goes on behind her.
-  function arrive() {
-    const pass = sync();
-    return pass === inflight ? landing : pass;
-  }
-  const ableToSend = () =>
-    onCloud && !!user && user.id === verifiedId && !authBusy && navigator.onLine && state !== 'reauth';
-  const room = () => [...leaving.values()].reduce((left, { size }) => left - size, 55000);
-  // While the page is hidden nobody knows how long it has. Every document that
-  // waits goes out at once, in a request that outlives the page. When the page
-  // does live to see the answer, what changed meanwhile follows. When she has
-  // just put the phone away, a document that was resting goes as well.
-  function carry(all) {
-    if (leavingPage || !ableToSend()) return;
-    const id = user.id,
-      epoch = scopeEpoch;
-    const active = () => currentScope(id, epoch) && !authBusy;
-    let ordinary = false;
-    for (const k of unsent(id)) {
-      if (leaving.has(k) || !(all || due(k))) continue;
-      const onDevice = opened.get(prefix(id, k)).text;
-      let size = Infinity;
-      if (!unmerged.has(k) && tooLarge.get(k) !== onDevice) {
-        const doc = envelope(id, k);
-        size = new Blob([JSON.stringify({ base: doc.rev, value: doc.local })]).size;
-        if (size > 55000) tooLarge.set(k, onDevice);
-      }
-      // A large document, and one whose copy in the account has to be read
-      // first, need a pass of the usual kind.
-      if (size > 55000) ordinary = true;
-      else if (size <= room()) {
-        const mark = { doc: envelope(id, k), size };
-        leaving.set(k, mark);
-        mark.done = carried(id, k, active, mark);
-      }
-    }
-    if (leaving.size) announce('saving');
-    if (ordinary) sync().catch(() => {});
-  }
-  async function carried(id, k, active, mark) {
-    let answered = true;
-    try {
-      if (!(await upload(id, k, active, true)) && active()) postpone(k);
-    } catch (e) {
-      answered = false;
-      if (active()) {
-        if (e.http === 401 || e.code === 'scope_changed') announce('reauth');
-        else lineTrouble();
-      }
-    }
-    if (leaving.get(k) === mark) leaving.delete(k);
-    if (!answered || !active() || inflight) return;
-    streak = quietUntil = 0;
-    if (!leaving.size) announce(standing(id));
-    plan(id);
-  }
-  let queued = false;
-  // A game may save several documents, or one of them twice, while the page is
-  // being hidden. What it wrote last goes out, once it is done.
-  function soon() {
-    if (queued) return;
-    queued = true;
-    Promise.resolve().then(() => {
-      queued = false;
-      if (pageHidden) lastChance();
-      else if (document.hidden) carry(false);
-    });
-  }
-  // A new session and her own request look at everything again, including what
-  // was refused or has to wait.
-  function startOver() {
-    forgetWaits();
-    stale = true;
-    quietUntil = 0;
-  }
-  async function syncNow() {
-    if (user && !verifiedId) {
-      if (state === 'offline') announce('checking');
-      return verifySession();
-    }
-    // The account is still being read. Her request is to get in, and the pass
-    // under way does just that.
-    if (restoring) {
-      if (!inflight) startOver();
-      return arrive();
-    }
-    await inflight?.catch(() => {});
-    await Promise.all([...leaving.values()].map((mark) => mark.done));
-    startOver();
-    return sync();
   }
   const guestSnapshot = () =>
     Object.fromEntries(
@@ -954,7 +528,6 @@
       const next = safeUser(reply.user);
       if (!next) throw Error('invalid_session');
       verifiedId = next.id;
-      startOver();
       checkingSession = false;
       // Store the optional import durably before reading remote progress. A lost connection cannot discard it.
       if (attach && hasGameData(guest)) write(prefix(next.id, 'awaitingImport'), guest);
@@ -966,26 +539,39 @@
     } finally {
       authBusy = false;
     }
-    // The account is active, and the queued import and writes are retried on
-    // reconnection. The panel waits until the games are open, and on a weak
-    // line lets her go on before that.
-    await Promise.race([arrive().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 8000))]);
+    try {
+      await finishArrival();
+    } catch {
+      /* Account is active; the queued import and writes are retried on reconnection. */
+    }
     return status();
   }
-  // Resolves to whether there was progress to attach. Rejects when it could
-  // not be merged now. It then waits on this device for another try.
+  async function finishArrival() {
+    const id = scope(), epoch = scopeEpoch;
+    if (leavingPage || id === 'guest' || id !== verifiedId || authBusy) return;
+    await sync();
+    if (!currentScope(id, epoch) || state === 'reauth') return;
+    const guest = read(prefix(id, 'awaitingImport'), null);
+    if (guest) {
+      await importGuest(id, guest);
+      if (!currentScope(id, epoch)) return;
+      remove(prefix(id, 'awaitingImport'));
+      await sync();
+    }
+    if (currentScope(id, epoch) && restoring === id && state !== 'reauth') {
+      restoring = null;
+      remove(prefix(id, 'restoring'));
+      accessChanged();
+      window.dispatchEvent(new CustomEvent('academy-account-changed', { detail: status() }));
+    }
+  }
   async function attachLocal() {
-    if (!user) throw Error('scope_changed');
-    if (authBusy) throw Error('busy');
-    const id = user.id,
-      data = stagedGuest();
-    if (!hasGameData(data)) return false;
-    write(prefix(id, 'awaitingImport'), data);
-    await syncNow();
-    if (scope() !== id) throw Error('scope_changed');
-    if (importWaits(id)) throw Error('import_waiting');
+    if (!user || authBusy) return;
+    const data = stagedGuest();
+    if (!hasGameData(data)) return;
+    write(prefix(user.id, 'awaitingImport'), data);
+    await finishArrival();
     clearArrival();
-    return true;
   }
   async function canImport() {
     if (!user || !hasGameData(stagedGuest())) return false;
@@ -999,23 +585,12 @@
       throw Error('expired_copy');
     }
     if (!erase) {
-      await syncNow();
-      const notTaken = () => scope() === id && unsent(id).some((k) => failed.has(k));
-      if (notTaken()) {
-        // The service may have been busy for a moment. Everything gets one
-        // more try before she leaves.
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-        if (notTaken()) failed.clear();
-      }
-      // Flush any checkpoint written after that pass had read its game. She is
-      // leaving, so a document that just went out does not rest first.
-      paced.clear();
-      if (scope() === id && unsent(id).length) await sync();
+      await finishArrival();
+      // The first sync may have joined a request already past this game's
+      // upload. Flush any checkpoint written after that request began.
+      if (scope() === id && state === 'pending') await finishArrival();
       if (scope() !== id) throw Error('scope_changed');
-      // A document that the account does not take, or that cannot be merged
-      // here, stays on this device like a refused one. Only a save that has
-      // not had its turn yet asks her to wait a moment.
-      if (unsent(id).some((k) => !failed.has(k))) throw Error('pending');
+      if (hasPending(id)) throw Error('pending');
     }
     authBusy = true;
     try {
@@ -1024,12 +599,6 @@
         body: erase ? { password } : {},
         expected: id,
       });
-      // What has not reached the account exists only here. It stays on the
-      // device and goes out at her next sign-in.
-      const kept = erase ? [] : keys.filter((k) => envelope(id, k).dirty || unreadable.has(prefix(id, k)));
-      if (!erase && importWaits(id)) kept.push('awaitingImport');
-      if (kept.length) write(prefix(id, 'kept'), kept);
-      else remove(prefix(id, 'kept'));
       clearProfile(id);
     } finally {
       authBusy = false;
@@ -1079,22 +648,19 @@
     document.body.append(form);
     form.submit();
   }
-  // Sends what still may leave while the page closes. Nobody will read the
-  // answers, so a save that is already on its way is not sent again.
   function lastChance() {
-    if (!ableToSend()) return;
+    if (!onCloud || !user || user.id !== verifiedId || authBusy || !navigator.onLine || state === 'reauth') return;
     const id = user.id;
-    for (const k of unsent(id)) {
-      const doc = envelope(id, k),
-        earlier = leaving.get(k),
-        onDevice = opened.get(prefix(id, k)).text;
-      if (earlier?.doc === doc || tooLarge.get(k) === onDevice) continue;
+    let left = 55000;
+    for (const d of domains) {
+      const k = keyFor(d),
+        doc = envelope(id, k);
+      if (!doc.dirty) continue;
       const body = JSON.stringify({ base: doc.rev, value: doc.local }),
         size = new Blob([body]).size;
-      if (size > 55000) tooLarge.set(k, onDevice);
-      if (size > room()) continue;
-      leaving.set(k, { doc, size: size + (earlier?.size || 0) });
-      fetch(endpoint + 'progress/' + k.split('.')[1], {
+      if (size > left) continue;
+      left -= size;
+      fetch(endpoint + 'progress/' + d, {
         method: 'PUT',
         keepalive: true,
         credentials: 'same-origin',
@@ -1115,12 +681,12 @@
     canPlay,
     readyToPlay,
     // Expose a verified account snapshot only for supported progress keys.
-    confirmedProgress: key => canPlay() && allowed.has(key) ? copy(json(envelope(user.id, key).base)) : null,
+    confirmedProgress: key => canPlay() && allowed.has(key) ? json(envelope(user.id, key).base) : null,
     load,
     save,
-    available: durable,
+    available: () => durable,
     open,
-    sync: syncNow,
+    sync: finishArrival,
     authenticate,
     leave,
     expiredCopy,
@@ -1161,8 +727,12 @@
       } else if (allowed.has(k)) {
         // A server acknowledgement changes only envelope metadata. Interrupting
         // a live game here could discard input or pause another tab's exercise.
-        envelope(user.id, k);
-        if (outside.has(k)) changed([k]);
+        let previous, next;
+        try {
+          previous = JSON.parse(e.oldValue)?.local;
+          next = JSON.parse(e.newValue)?.local;
+        } catch {}
+        if (!same(previous, next)) changed([k]);
       }
     }
   });
@@ -1183,39 +753,21 @@
         checkingSession = false;
         if (next) {
           verifiedId = next.id;
-          startOver();
           restoring = next.id;
+          write(prefix(next.id, 'restoring'), true);
           remove(prefix(next.id, 'expired'));
           identity(next);
           announce('checking');
-          await arrive();
+          await finishArrival();
         } else {
           verifiedId = null;
-          // Another tab has just cleared this device, after a sign-out or a
-          // deletion. This one follows it, and says nothing of a session.
-          if (user && !safeUser(read(identityKey))) clearProfile(user.id);
-          else announce(user ? 'reauth' : 'guest');
+          announce(user ? 'reauth' : 'guest');
         }
       } catch (err) {
         if (scopeEpoch !== epoch || authBusy) return;
-        if (user && err.http === 401 && err.code === 'account_deleted') {
-          // The service has just finished deleting this account. This device
-          // is cleared as after a deletion from here, and the entrance asks
-          // for a sign-in without saying that a session ended.
-          checkingSession = false;
-          remove(prefix(user.id, 'kept'));
-          clearProfile(user.id);
-          return;
-        }
-        const ended = err.http === 401 || (user && read(prefix(user.id, 'expired'), false));
-        if (user && !verifiedId && !ended) {
-          // Nothing says that the session ended. The entrance waits for the
-          // line instead of asking her to sign in.
-          lineTrouble();
-          return;
-        }
         checkingSession = false;
-        if (!verifiedId && user) announce('reauth');
+        if (!verifiedId && user)
+          announce(err.http === 401 || read(prefix(user.id, 'expired'), false) ? 'reauth' : 'offline');
         accessChanged();
       }
     })();
@@ -1225,12 +777,8 @@
   }
   function retry() {
     if (!onCloud || authBusy) return;
-    quietUntil = 0;
     if (!verifiedId) verifySession().catch(() => {});
-    else {
-      stale = true;
-      sync().catch(() => {});
-    }
+    else if (state !== 'reauth') finishArrival().catch(() => {});
   }
   window.addEventListener('academy-panel-closed', accessChanged);
   window.addEventListener('beforeunload', () => {
@@ -1252,8 +800,6 @@
     if (!e.persisted || !onCloud) return;
     pageHidden = false;
     leavingPage = false;
-    // Nothing was heard of the requests that left with the former page.
-    leaving.clear();
     verifiedId = null;
     checkingSession = true;
     accessChanged();
@@ -1274,26 +820,11 @@
     lastChance();
   });
   window.addEventListener('offline', () => {
-    // What was under way will not be answered. A new pass starts with the line.
-    progressRequest?.abort();
     if (user && state !== 'reauth') announce('offline');
   });
-  let unheard = false;
-  function visibility() {
-    unheard = false;
-    if (document.visibilityState === 'visible') retry();
-    else if (!pageHidden) carry(true);
-  }
-  // The games save their own state when the page is hidden, in listeners on
-  // the document. The window hears the event after all of them, so what they
-  // save leaves with everything else.
-  window.addEventListener('visibilitychange', visibility);
-  // An event that does not travel on to the window is handled a moment later.
   document.addEventListener('visibilitychange', () => {
-    unheard = true;
-    setTimeout(() => {
-      if (unheard) visibility();
-    }, 0);
+    if (document.visibilityState === 'visible') retry();
+    else if (!pageHidden && user && hasPending()) lastChance();
   });
   if (onCloud) {
     setInterval(() => {
@@ -1316,10 +847,11 @@
     }
     const boot = async () => {
       await verifySession();
-      await ready;
       if (arrival && (!gated || (canPlay() && hasGameData(transferredGuest() || {})))) await open();
     };
-    boot();
+    if (document.readyState === 'loading')
+      document.addEventListener('DOMContentLoaded', boot, { once: true });
+    else boot();
   } else if (onPages && gated && read(accountHostPreference, false) === true &&
       performance.getEntriesByType('navigation')[0]?.type !== 'back_forward' && !hasGameData(guestSnapshot())) {
     // Only the host choice is remembered. Existing local work always gets its own transfer decision.
