@@ -2,6 +2,9 @@
 // already saved. Planning is pure. The map reads the documents and stores the plan.
 import { directory, parentOf } from './game-directory.js';
 import { timesSummary } from './times-engine.js';
+import { library } from './dialogue-catalog.js';
+import { bodyCount, resumeHref as bodyResume } from './body-progress.js';
+import { circuitCount } from './body-oxygen.js';
 import { tracks } from './catalog.js';
 
 export const stationKey = 'astromatika.station.v1';
@@ -14,7 +17,8 @@ export const stopReasons = Object.freeze({
 });
 
 const values = map => Object.values(map || {});
-const size = items => new Set(Array.isArray(items) ? items : []).size;
+const list = items => Array.isArray(items) ? items : [];
+const size = items => new Set(list(items)).size;
 const n = value => Number.isSafeInteger(value) && value > 0 ? value : 0;
 const sum = (items, value) => items.reduce((total, item) => total + n(value(item)), 0);
 // A saved document can come from an older or a newer version of its game, or from another
@@ -38,7 +42,8 @@ export function startOfDay(day) {
 // and a stop starts from the count at the moment it was planned (`work`). A game that
 // replaces its records when she plays again is measured by the time written on them: the
 // stop starts at the latest time the game had saved (`start`), and counts what was finished
-// after it (`since`).
+// after it (`since`). Where only new work is saved, the goal says so, `left` tells how much of
+// it remains, and `href` leads to it when the game's own way back leads somewhere else.
 const practiced = doc => sum(values(doc.slots), slot => n(slot?.seed) - 1 + Number(slot?.solved === true));
 // In the market and with the rover, "next" jumps over the puzzle that gave the only star proof
 // of a stage, so the seed can grow by two when she solved one. The lists say after how many
@@ -55,13 +60,39 @@ const solvedIn = game => doc => sum(Object.entries(doc.slots || {}), ([stage, sl
   n(slot?.seed) - 1 + Number(slot?.solved === true) - jumped(slot, rotations[game][stage - 1]));
 // One discovery is a card she opened or solved, a journey in the time machine or a case.
 // Reading a card and answering its question is one. The feelings room is hers alone.
-const list = items => Array.isArray(items) ? items : [];
 const discoveries = doc => new Set([...list(doc.explored), ...list(doc.solved),
   ...Object.keys(doc.proofs || {}).filter(id => list(doc.proofs[id]).some(kind => kind === 'timeline' || kind === 'case')),
 ].filter(id => typeof id === 'string' && !id.startsWith('feel-'))).size;
 const helped = doc => values(doc.slots).filter(slot => slot?.assisted && slot.seed > 1 && !slot.proofs?.length).length;
 const observations = doc => sum(values(doc.scenes), scene => n(scene?.discoveries) + Number(scene?.guidedDone === true));
 const pagesRead = language => doc => sum(Object.entries(doc.books || {}), ([id, book]) => id.startsWith(language + '-') ? size(book?.seen) : 0);
+// The reader saves a page once. The stop leads to the story she opened last that still has pages
+// she has not seen: at her bookmark when the next page is new, otherwise at the first new page.
+function storyHref(language, doc) {
+  const [open] = library.map(book => ({...doc.books?.[language + '-' + book.id], id:book.id, pages:book.pages}))
+    .filter(book => size(book.seen) && size(book.seen) < book.pages).sort((a, b) => n(b.at) - n(a.at));
+  if (!open) return pagesRead(language)(doc) ? '#dialogue/' + language : '';
+  let fresh = 1;
+  while (open.seen.includes(fresh)) fresh++;
+  return '#dialogue/' + language + '/' + open.id + '/' + (open.page === fresh - 1 ? open.page : fresh);
+}
+const story = (language, levels) => ({id:language, levels, need:5, work:pagesRead(language),
+  left:doc => library.reduce((total, book) => total + book.pages, 0) - pagesRead(language)(doc),
+  goal:doc => pagesRead(language)(doc) ? 'חמישה עמודים חדשים בסיפור שתבחרי' : 'חמישה עמודים בסיפור שתבחרי',
+  href:doc => storyHref(language, doc)});
+// A station of the typing course is saved once, when she first practises it or passes it.
+const stations = doc => new Set([...list(doc.practiced), ...list(doc.passed)]).size;
+// The market saves orders only in a stage that has no star yet, and a star takes two orders.
+const stages = Array.from({length:24}, (_, index) => index + 1);
+const proofs = (doc, stage) => Math.min(2, size(doc.slots?.[stage]?.proofs));
+function marketHref(doc) {
+  const open = stages.filter(stage => proofs(doc, stage) < 2);
+  const [last] = open.filter(stage => doc.slots?.[stage]).sort((a, b) => n(doc.slots[b].at) - n(doc.slots[a].at));
+  return values(doc.slots).length && open.length ? '#market/' + (last || open[0]) : '';
+}
+// A tour of the body is saved once, and so is each delivery of the oxygen game.
+const bodyWork = doc => values(doc.tours).filter(step => step === 4).length + n(doc.oxygen?.cleared);
+const delivering = doc => bodyResume(doc) === '#body/oxygen' || values(doc.tours).filter(step => step === 4).length >= bodyCount;
 const round = (id, levels, extra = () => 0) => ({id, levels, need:1, goal:() => 'סיבוב אחד של חמש שאלות',
   work:doc => n(doc.stats?.[id]?.rounds) + extra(doc),
   shaky:doc => Object.keys(doc.due || {}).some(skill => skill.startsWith(id + '/'))});
@@ -103,16 +134,19 @@ const tasks = [
   round('analogies', [2,3]),
   round('context', [2,3]),
   round('logic', [2,3]),
-  {id:'market', levels:[1,2], need:2, goal:() => 'שתי הזמנות', work:solvedIn('market'), shaky:doc => helped(doc) > 1},
+  {id:'market', levels:[1,2], need:2, goal:doc => values(doc.slots).length ? 'שתי הזמנות בדרך לכוכב' : 'שתי הזמנות',
+    work:solvedIn('market'), left:doc => sum(stages, stage => 2 - proofs(doc, stage)), href:marketHref, shaky:doc => helped(doc) > 1},
   round('class-clock', [1,2]),
   round('class-measure', [1,2], doc => sum(values(doc.units?.topics), topic => values(topic?.proofs).filter(Boolean).length)),
   {id:'rover', levels:[1,2,3], need:2, goal:() => 'שתי משימות חילוץ', work:solvedIn('rover'), shaky:doc => helped(doc) > 1},
-  {id:'typing', levels:[1,2,3], need:1, room:16, goal:() => 'תרגול בתחנה אחת', work:doc => size(doc.practiced) + size(doc.passed)},
-  {id:'morse', levels:[2,3], need:1, room:25, goal:doc => doc.foundation?.completed ? 'הודעה אחת לרוני' : 'השיעור הראשון עם רוני',
+  {id:'typing', levels:[1,2,3], need:1, left:doc => tracks.typing.total - stations(doc),
+    goal:doc => stations(doc) ? 'תרגול בתחנה חדשה' : 'תרגול בתחנה אחת', work:doc => size(doc.practiced) + size(doc.passed)},
+  {id:'morse', levels:[2,3], need:1, goal:doc => doc.foundation?.completed ? 'הודעה אחת לרוני' : 'השיעור הראשון עם רוני',
     work:doc => Number(doc.foundation?.completed === true) + size(doc.completed) + size(doc.deliveries),
+    left:doc => 25 - Number(doc.foundation?.completed === true) - size(doc.completed) - size(doc.deliveries),
     played:doc => !!doc.foundation?.history || size(doc.completed) > 0},
-  {id:'en', levels:[1,2,3], need:5, room:168, goal:() => 'חמישה עמודים בסיפור שתבחרי', work:pagesRead('en')},
-  {id:'it', levels:[2,3], need:5, room:168, goal:() => 'חמישה עמודים בסיפור שתבחרי', work:pagesRead('it')},
+  story('en', [1,2,3]),
+  story('it', [2,3]),
   {id:'english-vocabulary', levels:[1,2,3], need:1, goal:() => 'סיבוב מילים אחד', work:doc => n(doc.stats?.rounds),
     shaky:(doc, now) => values(doc.words).filter(word => word?.seen && word.due <= now).length > 2},
   round('english-words', [1,2]),
@@ -121,8 +155,9 @@ const tasks = [
     shaky:doc => values(doc.scenes).some(scene => scene?.attempts > 1 && !scene.mastered)},
   {id:'astronomy', levels:[1,2,3], need:1, goal:() => 'תצפית אחת', work:observations,
     shaky:doc => values(doc.scenes).some(scene => scene?.attempts > 1 && !scene.mastered)},
-  {id:'body', levels:[1,2,3], need:1, goal:() => 'סיור אחד בגוף',
-    work:doc => values(doc.tours).filter(step => step === 4).length + n(doc.oxygen?.cleared)},
+  {id:'body', levels:[1,2,3], need:1, work:bodyWork, left:doc => bodyCount + circuitCount - bodyWork(doc),
+    goal:doc => delivering(doc) ? 'משלוח אחד בשליחות החמצן' : bodyWork(doc) ? 'סיור חדש אחד בגוף' : 'סיור אחד בגוף',
+    href:doc => delivering(doc) ? '#body/oxygen' : ''},
   {id:'knowledge', levels:[1,2,3], need:2, goal:() => 'שתי תגליות', work:discoveries},
 ];
 const byId = new Map(tasks.map(task => [task.id, task]));
@@ -174,7 +209,7 @@ function survey({now, read, level}) {
     const work = task.since ? 0 : from;
     return {id:task.id, topic:game.topic, from, open:safely(() => interrupted(game, load), false),
       played:work > 0 || !!game.resumeHref || safely(() => !!task.played?.(doc), false), shaky:safely(() => !!task.shaky?.(doc, now), false),
-      room:!task.room || task.room - work >= task.need, suits:fits(task, level)};
+      room:!task.left || safely(() => task.left(doc) >= task.need, true), suits:fits(task, level)};
   });
 }
 
@@ -245,6 +280,7 @@ export function trailProgress(trail, read, now = Date.now()) {
     const task = byId.get(stop.id), doc = read(storageOf(stop.id)) || {};
     // A stop she finished today carries a mark, and stays finished whatever its game saves next.
     const gained = stop.done === true ? task.need : Math.max(0, safely(() => gain(task, doc, stop, trail.day, now), 0));
-    return {...stop, need:task.need, gained:Math.min(gained, task.need), done:gained >= task.need, goal:safely(() => task.goal(doc), task.goal({}))};
+    return {...stop, need:task.need, gained:Math.min(gained, task.need), done:gained >= task.need, goal:safely(() => task.goal(doc), task.goal({})),
+      href:safely(() => task.href?.(doc) || '', '')};
   });
 }

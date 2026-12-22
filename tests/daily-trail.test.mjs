@@ -294,21 +294,29 @@ test('a discovery she read and then solved is one discovery, not two', () => {
   assert.deepEqual(planned.stops[0], {id:'knowledge', kind:'continue', from:1});
 });
 
-test('a puzzle the room jumps over is not counted as a solved one', () => {
-  // "Next" passes over the puzzle that already gave the only star proof of a stage.
-  const proofOf = {
-    rover:(stage, seed) => missionAt(stage, seed).variant,
-    market:(stage, seed) => (stage > 12 ? pizzaOrder : orderFor)(stage, seed).proof,
-  };
-  for (const game of ['rover', 'market']) for (let stage = 1; stage <= 24; stage++) {
-    const docs = {};
-    const api = {workshop:game, load:() => docs[key(game)] || {}, save:doc => { docs[key(game)] = doc; }};
+// A stage of the market or of the rover, played by the rules of its room.
+const proofOf = {
+  rover:(stage, seed) => missionAt(stage, seed).variant,
+  market:(stage, seed) => (stage > 12 ? pizzaOrder : orderFor)(stage, seed).proof,
+};
+function workshop(game, docs = {}) {
+  const api = {workshop:game, load:() => docs[key(game)] || {}, save:doc => { docs[key(game)] = doc; }};
+  const at = stage => {
     const seed = () => stageState(api.load(), stage).seed;
     const solve = alone => {
       if (!alone) updateStage(api, stage, 'wrong');
       updateStage(api, stage, 'correct', undefined, proofOf[game](stage, seed()));
     };
     const next = () => updateStage(api, stage, 'next', undefined, proofOf[game](stage, seed() + 1));
+    return {seed, solve, next, state:() => stageState(api.load(), stage)};
+  };
+  return {api, docs, at};
+}
+
+test('a puzzle the room jumps over is not counted as a solved one', () => {
+  // "Next" passes over the puzzle that already gave the only star proof of a stage.
+  for (const game of ['rover', 'market']) for (let stage = 1; stage <= 24; stage++) {
+    const {api, docs, at} = workshop(game), {seed, solve, next} = at(stage);
     updateStage(api, stage, 'enter');
     solve(false); next();   // the first puzzle of a stage is the example
     solve(true); next();    // one on her own: the only star proof
@@ -328,4 +336,94 @@ test('a puzzle the room jumps over is not counted as a solved one', () => {
       assert.equal(stageState(api.load(), stage).hits, 1);
     }
   }
+});
+
+// Every game the trail can lead to with these saved documents: by "something else", and by the plans of four weeks.
+function offered(docs, level) {
+  const read = reader(docs), seen = new Set();
+  let trail = {day, at:now, stops:[{id:'quant', kind:'again', from:0}, {id:'physics', kind:'again', from:0}, {id:'english-radio', kind:'again', from:0}]};
+  for (let press = 0; press < 40; press++) {
+    trail = swapStop({trail, id:trail.stops[0].id, now:now + press, read, level});
+    seen.add(trail.stops[0].id);
+  }
+  for (let date = 1; date <= 28; date++)
+    for (const stop of planTrail({day:'2026-12-' + String(date).padStart(2, '0'), now, read, level}).stops) seen.add(stop.id);
+  return seen;
+}
+const stopOf = (id, docs, from = 0) => trailProgress({day, at:now, stops:[{id, kind:'again', from}, ...others]}, reader(docs), now)[0];
+
+test('the typing stop asks for a station she has not practised, and is not offered when none is left', () => {
+  // What typing.js saves after a practice in the first station.
+  const saved = practiced => ({version:1, completed:0, level:1, passed:[], practiced, selected:practiced.at(-1) ?? 0, best:0, weak:{}, checks:[], hints:true, run:null});
+  assert.equal(stopOf('typing', {}).goal, 'תרגול בתחנה אחת');
+  const docs = {[key('typing')]:saved([0])};
+  assert.equal(stopOf('typing', docs, 1).goal, 'תרגול בתחנה חדשה', 'a second practice in the same station saves nothing new');
+  assert.equal(stopOf('typing', docs, 1).done, false);
+  assert.equal(stopOf('typing', {[key('typing')]:saved([0, 1])}, 1).done, true);
+  assert.ok(offered({[key('typing')]:saved([0, 1, 2, 3, 4, 5, 6])}).has('typing'));
+  assert.ok(!offered({[key('typing')]:saved([0, 1, 2, 3, 4, 5, 6, 7])}).has('typing'), 'every station was practised: nothing she types there can finish a stop');
+});
+
+test('the market stop leads to a stage where orders are saved, and is not offered when two cannot be', () => {
+  const {api, docs, at} = workshop('market');
+  const star = stage => {
+    const {solve, next, state} = at(stage);
+    updateStage(api, stage, 'enter');
+    solve(false); next(); solve(true); next(); solve(true);
+    assert.equal(state().done, true, 'stage ' + stage);
+  };
+  assert.deepEqual([stopOf('market', {}).goal, stopOf('market', {}).href], ['שתי הזמנות', '']);
+  star(1);
+  // After a star the market offers only practice that is not saved. The stop leads on to the next stage.
+  assert.deepEqual([stopOf('market', docs, 9).goal, stopOf('market', docs, 9).href], ['שתי הזמנות בדרך לכוכב', '#market/2']);
+  updateStage(api, 5, 'enter');
+  assert.equal(stopOf('market', docs, 9).href, '#market/5', 'the stage she opened last and has no star in');
+  for (let stage = 2; stage <= 23; stage++) star(stage);
+  assert.equal(stopOf('market', docs, 9).href, '#market/24');
+  assert.ok(offered(docs, 1).has('market'));
+  // One order on her own in the last stage: one more would earn the star and nothing after it is saved.
+  const last = at(24);
+  updateStage(api, 24, 'enter');
+  last.solve(false); last.next(); last.solve(true);
+  assert.equal(last.state().hits, 1);
+  assert.ok(!offered(docs, 1).has('market'), 'two more orders cannot be saved');
+  last.next(); last.solve(true);
+  assert.ok(!offered(docs, 1).has('market'));
+});
+
+test('the body stop asks for a tour she has not finished or for a delivery, and is not offered when all are done', async () => {
+  const { bodyIds } = await import('../body-progress.js');
+  assert.equal(stopOf('body', {}).goal, 'סיור אחד בגוף');
+  // One tour finished. Walking through it again saves nothing.
+  const one = {[key('body')]:{tours:{itch:4}, last:{id:'itch', at:now}}};
+  assert.deepEqual([stopOf('body', one, 1).goal, stopOf('body', one, 1).done], ['סיור חדש אחד בגוף', false]);
+  assert.equal(stopOf('body', {[key('body')]:{tours:{itch:4, sweat:4}, last:{id:'sweat', at:now + 1}}}, 1).done, true);
+  // The delivery game is what she left open: the stop names it and leads to it.
+  const route = {[key('body')]:{tours:{itch:4}, last:{id:'itch', at:now}, oxygen:{cleared:2, variant:0, trail:[], help:false, at:now + 5}}};
+  assert.deepEqual([stopOf('body', route, 3).goal, stopOf('body', route, 3).href], ['משלוח אחד בשליחות החמצן', '#body/oxygen']);
+  const tours = Object.fromEntries(bodyIds.map(id => [id, 4]));
+  const noTours = {[key('body')]:{tours, last:{id:'itch', at:now}}};
+  assert.deepEqual([stopOf('body', noTours, 42).goal, stopOf('body', noTours, 42).href], ['משלוח אחד בשליחות החמצן', '#body/oxygen']);
+  assert.ok(offered(noTours).has('body'));
+  const all = {[key('body')]:{tours, last:{id:'itch', at:now}, oxygen:{cleared:10, variant:0, trail:[], help:false, at:now + 5}}};
+  assert.ok(!offered(all).has('body'), 'nothing in the body journey is left to finish');
+});
+
+test('a story stop asks for pages she has not seen and leads to them', () => {
+  const pages = (from, to) => Array.from({length:to - from + 1}, (_, i) => from + i);
+  const book = (page, at, seen) => ({page, at, seen, marks:{}});
+  assert.deepEqual([stopOf('en', {}).goal, stopOf('en', {}).href], ['חמישה עמודים בסיפור שתבחרי', '']);
+  // She reads a finished story again, and another one waits at page 7.
+  let docs = {[key('dialogue')]:{books:{'en-frame':book(5, 900, pages(1, 18)), 'en-runway':book(7, 500, pages(1, 7)), 'it-frame':book(3, 950, pages(1, 3))}}};
+  assert.deepEqual([stopOf('en', docs, 25).goal, stopOf('en', docs, 25).href], ['חמישה עמודים חדשים בסיפור שתבחרי', '#dialogue/en/runway/7']);
+  assert.equal(stopOf('it', docs, 3).href, '#dialogue/it/frame/3');
+  // Her bookmark is on a later page: the stop opens the first page she has not seen.
+  docs = {[key('dialogue')]:{books:{'en-runway':book(12, 500, [...pages(1, 7), ...pages(10, 12)])}}};
+  assert.equal(stopOf('en', docs, 10).href, '#dialogue/en/runway/8');
+  // Every story she opened is read to the end: the shelf, where she chooses another one.
+  docs = {[key('dialogue')]:{books:{'en-frame':book(18, 900, pages(1, 18))}}};
+  assert.equal(stopOf('en', docs, 18).href, '#dialogue/en');
+  // Reading five new pages finishes the stop. Pages she has seen do not.
+  docs = {[key('dialogue')]:{books:{'en-frame':book(3, 990, pages(1, 18)), 'en-runway':book(12, 995, pages(1, 12))}}};
+  assert.deepEqual([stopOf('en', docs, 25).gained, stopOf('en', docs, 25).done], [5, true]);
 });
