@@ -1,11 +1,23 @@
 // Run with node scripts/body-model-check.mjs. The WebGL and CPU paths
 // consume the same triangle data. Check actual fallback pixels in Node.
 import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { inflateRawSync } from 'node:zlib';
+import { unpackAtlas } from '../body-atlas.js';
 import { makeMeshes } from '../body-model-mesh.js';
 import { software } from '../body-model-render.js';
 
-const mesh=makeMeshes();
+// Check the simple figure that opens the room and the detailed one after it.
+const file=name=>unpackAtlas(inflateRawSync(readFileSync(new URL('../assets/body-model-'+name+'.bin',import.meta.url))));
+const figures=[['simple',makeMeshes()],['detailed',makeMeshes(Object.fromEntries([...file('organs'),...file('bones')]))]];
+let mesh,renderer;
+const check=(title,run)=>{for(const [kind,built] of figures) test(kind+': '+title,()=>{
+  mesh=built;
+  renderer=software(canvas);
+  run();
+  renderer.dispose();
+});};
 const systems=['body','organs','nerves','vessels','bones'];
 const width=226,height=392,scale=2;
 const canvas={
@@ -17,7 +29,6 @@ const canvas={
     };
   },
 };
-const renderer=software(canvas);
 const view=(name,angle)=>{
   const parts=['body','shorts'].includes(name)?[]:[{...mesh('shell'),shell:true}];
   if(name!=='shorts') parts.push(mesh(name));
@@ -32,7 +43,7 @@ const view=(name,angle)=>{
   };
 };
 
-test('all body systems contain valid indexed triangles and normalized normals',()=>{
+check('all body systems contain valid indexed triangles and normalized normals',()=>{
   for(const id of [...systems,'shorts','shell']) {
     const {data,index}=mesh(id);
     const count=data.length/9;
@@ -45,7 +56,7 @@ test('all body systems contain valid indexed triangles and normalized normals',(
   }
 });
 
-test('camera changes preserve full coverage and framing on every layer',()=>{
+check('camera changes preserve full coverage and framing on every layer',()=>{
   for(const id of [...systems,'shorts']) {
     for(let step=0;step<12;step++) {
       const pixel=view(id,step*Math.PI/6);
@@ -69,5 +80,4 @@ test('camera changes preserve full coverage and framing on every layer',()=>{
       assert.ok(pixel(0,126)[3]>0,id+' chest');
     }
   }
-  renderer.dispose();
 });

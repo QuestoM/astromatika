@@ -322,10 +322,12 @@ function balance(t,step) {
       'none','#287fa0',16)+line('M138 178C208 151 215 246 170 236C133 225 155 195 173 206Q188 214 170 217',cyan,9),
     `rotate(${fmt(angle)} 143 163)`);
   const drift=fmt(turn*32);
-  const cup=`M333 209Q332 130 ${338-drift} 75Q${383-drift} 44 ${423-drift} 64Q${432-drift} 142 451 205Z`;
+  // The canal turns with the head, clockwise, so its floor moves left here
+  // and the fluid that stays behind pushes the soft cap to the right.
+  const cup=`M333 209Q332 130 ${338+drift} 75Q${383+drift} 44 ${423+drift} 64Q${432+drift} 142 451 205Z`;
   const inset=dot(391,146,109,ink,peach,4)+clip('window',dot(391,146,102,ink),
     dot(391,146,102,'#216083')+
-    times(18,i=>dot(296+((i*97+213-turn*29)%192),66+((i*31)%111),2+(i%3),cyan))+
+    times(18,i=>dot(296+((i*97+213+turn*29)%192),66+((i*31)%111),2+(i%3),cyan))+
     fade(.58,path(cup,'#54c6c3',mint,3))+
     path('M289 211Q393 143 491 211L456 261H320Z',paint('skin'))+
     times(5,i=>{
@@ -333,12 +335,12 @@ function balance(t,step) {
       return oval(x,y,9,22,paint('honey'),gold,2)+
         times(4,j=>{
           const bx=x-6+4*j, end=y-50-j*6;
-          const tip=fmt(bx-drift*(1+j*.13));
+          const tip=fmt(bx+drift*(1+j*.13));
           return line(`M${bx} ${y-18}Q${bx} ${y-34} ${tip} ${end}`,chalk,2.6)+dot(tip,end,2.6,chalk);
         })+line(`M${x} ${y+22}Q${x+5} ${y+30} 391 254`,gold,3)+
         fade(turn,spark(x,y+9,6));
     })+
-    fade(turn,at(390,82,line('M44 0H-30',ink,11)+line('M44 0H-30',mint,6)+arrow(-41,0,180,mint,.95)))
+    fade(turn,at(390,82,line('M-44 0H30',ink,11)+line('M-44 0H30',mint,6)+arrow(41,0,0,mint,.95)))
   );
   return scene('balance',t,step,'איך האוזן מרגישה סיבוב?',[
     'שלוש תעלות באוזן הפנימית מלאות בנוזל. בהגדלה רואים את השערות הזעירות זקופות.',

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boardFor, circuits, guide, legFor, near, nextPracticeVariant, oxygenTurn, practiceCount, validTrail } from '../body-oxygen.js';
+import { boardFor, circuits, guide, legFor, near, nextPracticeVariant, obstruction, oxygenTurn, practiceCount, stretch, validTrail } from '../body-oxygen.js';
 import { bodyKey, mergeBody, resumeHref, storeOxygen } from '../body-progress.js';
 import { validateDoc } from '../api/src/protocol.js';
 import { mergeProgressKey } from '../progress-merge.js';
@@ -68,6 +68,37 @@ test('missed stations, collisions and dead ends have distinct recoverable outcom
   assert.equal(validTrail(b,[0,4]),false);
 });
 
+test('one tap runs a straight line of free dots and never passes a station unasked',()=>{
+  const first=boardFor(0);
+  assert.deepEqual(first.tiles.slice(0,5),[0,-1,-1,-1,1]);
+  assert.deepEqual(stretch(first,[0],4),[1,2,3,4]);
+  assert.deepEqual(stretch(first,[0],1),[1]);
+  assert.deepEqual(stretch(first,[0,1,2],0),[],'cannot pass over the line itself');
+  for(const target of [0,6,19])assert.deepEqual(stretch(first,[0],target),[],String(target));
+  let runs=0;
+  for(const {index} of circuits)for(let variant=0;variant<practiceCount;variant++){
+    const board=boardFor(index,variant);
+    let trail=[board.stops[0]];
+    // Every place along a whole solved circuit, with every target from there.
+    for(const next of [...guide(board,trail)]){
+      for(let target=0;target<board.tiles.length;target++){
+        const way=stretch(board,trail,target);
+        if(!way.length)continue;
+        runs++;
+        assert.equal(way.at(-1),target);
+        way.forEach((n,i)=>{
+          assert.ok(near(n,i?way[i-1]:trail.at(-1)));
+          if(n===target)return;
+          assert.equal(board.tiles[n],-1);
+          assert.equal(obstruction(board,[...trail,...way.slice(0,i)],n),'');
+        });
+      }
+      trail=oxygenTurn(board,trail,next).trail;
+    }
+  }
+  assert.ok(runs>1000);
+});
+
 const draft = {cleared:2,variant:0,trail:[12,11,10],help:true,at:22};
 test('account merge keeps mastery, draft and help flag while preserving old tours',()=>{
   const old = {tours:{itch:2},last:{id:'itch',at:20}};
@@ -115,5 +146,7 @@ test('each of 42 tours offers three distinct, labelled film frames',()=>{
     assert.equal(new Set(frames.map(x=>x.label)).size,3,tour.id);
     assert.equal(new Set(frames.map(x=>x.url)).size,3,tour.id);
     assert.ok(frames.every(x=>x.alt&&x.label&&x.url.startsWith('data:image/svg+xml,')),tour.id);
+    // A girl who hears the descriptions must be able to order the pictures too.
+    assert.equal(new Set(frames.map(x=>x.alt)).size,3,tour.id);
   }
 });

@@ -1,4 +1,4 @@
-import { boardFor, circuits, circuitCount, destinations, guide, legFor, near, nextPracticeVariant, oxygenTurn, side } from './body-oxygen.js';
+import { boardFor, circuits, circuitCount, destinations, guide, legFor, near, nextPracticeVariant, obstruction, oxygenTurn, side, stretch } from './body-oxygen.js';
 import { oxygenBriefs, oxygenEvents, soloEvents } from './body-oxygen-lines.js';
 import { mergeBody, storeOxygen } from './body-progress.js';
 import { courier, organIcon, wholeHeart } from './body-oxygen-art.js';
@@ -52,6 +52,10 @@ function stations(board){
     return `<button type="button" class="bo-site" data-site="${n}" dir="rtl">${organIcon(station,board.organ)}<span>${nameFor(board,n)}</span></button>`;
   }).join('');
 }
+
+const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rich='#ff867b',spent='#d195f5';
+const richCell='#bf1f3f',spentCell='#6f35ab';
 
 // A lesson has one continuous spatial control. Taps, dragging and arrow
 // keys all call move(). The training playback has its own board and clock.
@@ -130,13 +134,13 @@ export function launchOxygen(el,{api,speak,chartButton,goTour}){
       ${net(board)}${stations(board)}${key}<div class="bo-rider">${courier}<i></i><i></i><i></i></div></div>
     </div>
     <div class="bo-note">
-      <div class="bo-tag"><b>${mode==='demo'?'הדגמה':routeNo(board)}</b><span data-type></span></div>
+      <div class="bo-tag"><b>${mode==='demo'?'הדגמה':routeNo(board)}</b><span data-type></span><span class="bo-fill"></span></div>
       <h2 tabindex="-1"></h2>
-      <div class="bo-state"><span class="bo-fill"></span><span class="bo-steps"></span></div>
+      <ol class="bo-stops" aria-label="התחנות בסיבוב"></ol>
       <p role="status"></p>
       <div class="bo-actions"></div>
     </div>`;
-    controls();trace();$('.bo-field').focus({preventScroll:true});
+    controls();trace(0);$('.bo-field').focus({preventScroll:true});
   }
   function controls(){
     $('.bo-actions').innerHTML=mode==='demo'?
@@ -152,7 +156,31 @@ export function launchOxygen(el,{api,speak,chartButton,goTour}){
     $('p').textContent=oxygenEvents[code]||(/^solo/.test(code)?soloEvents[Number(code.at(-1))]:oxygenBriefs[board.index]);
     speak(oxygenCue(code));
   }
-  function trace(){
+  // The round as a row of stops. On her own routes a stop shows up only once
+  // she has found it, so the row never tells her where to go next.
+  function stopsRow(leg){
+    return board.stops.map((n,i)=>{
+      const station=board.tiles[n],known=i<=leg||mode==='demo'||!solo(board);
+      const flow=i&&i<=leg?board.tiles[board.stops[i-1]]<2?'is-rich':'is-spent':'';
+      return `<li class="${flow} ${i<=leg?'is-in':''}" ${i===leg?'aria-current="step"':''}>${known?organIcon(station,board.organ):'<b aria-hidden="true">?</b>'}
+        <small ${known?'':'class="bo-unseen"'}>${known?board.names[station]:'עוד לא גילית'}</small></li>`;
+    }).join('');
+  }
+  // The finished round comes alive. Cells keep circling along the route she
+  // drew, and change colour where the oxygen is delivered and collected.
+  function circulate(){
+    if(calm())return;
+    const total=trail.length-1,seconds=total*.34,changes=[[0,board.start<2?richCell:spentCell]];
+    trail.forEach((n,i)=>{if(i&&i<total&&board.tiles[n]%2===0)changes.push([i/total,board.tiles[n]?spentCell:richCell]);});
+    const loop='M'+trail.map(xy).join('L');
+    $('.bo-lines').insertAdjacentHTML('beforeend',Array.from({length:8},(_,i)=>{
+      const clock=`dur="${seconds}s" begin="${-seconds*i/8}s" repeatCount="indefinite"`;
+      return `<g class="bo-cell" fill="${changes[0][1]}"><circle r="11"/><circle r="4.5" fill="#fff" opacity=".4"/>
+        <animateMotion path="${loop}" ${clock}/>
+        <animate attributeName="fill" calcMode="discrete" keyTimes="${changes.map(c=>c[0].toFixed(3)).join(';')}" values="${changes.map(c=>c[1]).join(';')}" ${clock}/></g>`;
+    }).join(''));
+  }
+  function trace(steps=1){
     const now=trail.at(-1),leg=legFor(board,trail),stage=along(board,trail);
     const [col,row]=pos(now);
     const field=$('.bo-field');
@@ -160,16 +188,20 @@ export function launchOxygen(el,{api,speak,chartButton,goTour}){
     const rider=$('.bo-rider');
     rider.style.setProperty('--x',col);
     rider.style.setProperty('--y',row);
+    rider.style.setProperty('--steps',steps);
     rider.classList.toggle('bo-docked',board.tiles[now]>=0);
     rider.classList.toggle('bo-low',stage>1);
     const pieces=[];
     let stop=board.start;
     for(let i=1;i<trail.length;i++){
-      pieces.push(`<path d="M${xy(trail[i-1])}L${xy(trail[i])}" stroke="${stop<2?'#ff867b':'#d195f5'}"/>`);
+      const fresh=i-trail.length+steps;
+      pieces.push(`<path d="M${xy(trail[i-1])}L${xy(trail[i])}" stroke="${stop<2?rich:spent}"${fresh<0?'':` class="bo-new" style="--n:${fresh}"`}/>`);
       if(board.tiles[trail[i]]>=0)stop=board.tiles[trail[i]];
     }
     $('[data-trace]').innerHTML=pieces.join('');
-    const next=mode==='play'&&(!solo(board)||showClue)?guide(board,trail)?.[0]:undefined;
+    const way=mode==='play'&&(!solo(board)||showClue)&&guide(board,trail)||[],next=way[0];
+    // On the first routes the whole way to the next stop glows softly.
+    const ahead=solo(board)?[]:way.slice(1,1+way.findIndex(n=>board.tiles[n]>=0));
     for(const b of field.querySelectorAll('[data-site]')){
       const n=Number(b.dataset.site);
       const location=board.tiles[n]===-1?'נקודה':({1:'צד שמאל של הלב',3:'צד ימין של הלב'})[board.tiles[n]]||nameFor(board,n);
@@ -180,16 +212,18 @@ export function launchOxygen(el,{api,speak,chartButton,goTour}){
       b.classList.toggle('bo-visit',trail.includes(n));
       b.classList.toggle('bo-near',near(now,n)&&(!trail.includes(n)||leg===3&&n===trail[0]));
       b.classList.toggle('bo-lit',next===n);
+      b.classList.toggle('bo-ahead',ahead.includes(n));
+      b.classList.remove('bo-no');
       b.tabIndex=mode==='play'&&near(now,n)?0:-1;
     }
     const repeating=board.index<snapshot.cleared&&mode==='play';
     $('[data-type]').textContent=mode==='demo'?'':assisted?'אימון עם רמז':repeating?'תרגול נוסף':!solo(board)?'ביחד':'בעצמך';
     $('.bo-fill').textContent=stage<2?'הרבה חמצן':'פחות חמצן';
     $('.bo-fill').classList.toggle('bo-low',stage>1);
-    $('.bo-steps').textContent='תחנות בדרך · '+leg+' מתוך 4';
+    $('.bo-stops').innerHTML=stopsRow(leg);
     for(const control of el.querySelectorAll('[data-bo="undo"],[data-bo="reset"]'))control.disabled=trail.length===1;
   }
-  function end(){
+  function end(steps=1){
     cancel();
     mode='win';
     // Hints on a replay cannot revoke a previously earned unlock.
@@ -204,32 +238,51 @@ export function launchOxygen(el,{api,speak,chartButton,goTour}){
     $('.bo-actions').innerHTML=`<button class="bo-cta" data-bo="continue">${retry?'לנסות במפה חדשה':last?'למפת המשלוחים':'למשלוח הבא ←'}</button>
       ${retry?'':'<button data-bo="practice">עוד תרגול במפה חדשה</button>'}
       <button data-visit="${tour}">${label}</button>`;
-    trace();
+    trace(steps);circulate();
     announce(reward);
     $('h2').focus({preventScroll:true});
   }
   function reset(path){
     trail=path;showClue=false;
-    save();trace();announce(cueFor(board,trail));
+    save();trace(0);
+    // Going back over plain dots stays quiet.
+    const cue=cueFor(board,trail);
+    if(cue!==event)announce(cue);
+  }
+  function refuse(n,reason){
+    const spot=$('[data-site="'+n+'"]');
+    if(spot){
+      spot.classList.remove('bo-no');
+      void spot.offsetWidth;
+      spot.classList.add('bo-no');
+    }
+    if(event!==reason||!drag)announce(reason);
   }
   function move(n){
     if(mode!=='play'||n===trail.at(-1))return;
-    const result=oxygenTurn(board,trail,n);
-    if(result.event==='undo')return reset(result.trail);
-    if(trail===result.trail){
-      if(event!==result.event||!drag)announce(result.event);
-      return;
+    let way=[n],steps=0,result;
+    if(!near(trail.at(-1),n)){
+      way=stretch(board,trail,n);
+      const reason=way.length?obstruction(board,[...trail,...way.slice(0,-1)],n):'gap';
+      if(reason)return refuse(n,reason);
     }
-    trail=result.trail;
-    showClue=false;
-    if(result.event==='finish')return end();
-    save();trace();
+    for(const site of way){
+      result=oxygenTurn(board,trail,site);
+      if(result.event==='undo')return reset(result.trail);
+      if(trail===result.trail)return refuse(n,result.event);
+      trail=result.trail;steps++;
+      if(result.event==='trapped')break;
+    }
+    if(result.event==='finish')return end(steps);
+    // A hint leads as far as the next stop.
+    if(result.event)showClue=false;
+    save();trace(steps);
     if(result.event)announce(solo(board)?result.event.replace('stop','solo'):result.event);
-    else if(bad.includes(event)||event==='help')announce(cueFor(board,trail));
+    else if(bad.includes(event))announce(showClue?'help':cueFor(board,trail));
   }
   function clue(){
     trail=backup(board,trail);
-    assisted=true;showClue=true;save();trace();announce('help');
+    assisted=true;showClue=true;save();trace(0);announce('help');
   }
   function demo(){
     cancel();
@@ -237,7 +290,7 @@ export function launchOxygen(el,{api,speak,chartButton,goTour}){
     mode='demo';board=boardFor(0);trail=firstStep(board);
     sequence=guide(board,trail);
     frame();announce('example');
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)timer=setTimeout(()=>advanceDemo(true),1200);
+    if(!calm())timer=setTimeout(()=>advanceDemo(true),1200);
   }
   function advanceDemo(auto=false){
     if(signal.aborted||mode!=='demo')return;
@@ -247,7 +300,6 @@ export function launchOxygen(el,{api,speak,chartButton,goTour}){
     trace();
     $('[data-bo=step]').textContent=sequence.length?'צעד נוסף':'הדגמה חוזרת';
     if(auto&&sequence.length)timer=setTimeout(()=>advanceDemo(true),board.tiles[trail.at(-1)]>=0?1150:450);
-
   }
   function action(e){
     const b=e.target.closest('button');
@@ -275,7 +327,9 @@ export function launchOxygen(el,{api,speak,chartButton,goTour}){
     const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-side,ArrowDown:side}[e.key];
     if(!delta)return;
     e.preventDefault();
-    if(!e.repeat)move(trail.at(-1)+delta);
+    // At the edge the next number is a spot on the other side of the board.
+    const now=trail.at(-1),next=now+delta;
+    if(!e.repeat&&near(now,next)&&board.tiles[next]>=-1)move(next);
   },{signal});
   let suppressClick=false;
   el.addEventListener('pointerdown',e=>{

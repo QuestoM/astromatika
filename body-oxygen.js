@@ -49,6 +49,18 @@ export function obstruction(board,trail,target){
   if(trail.includes(target)&&target!==trail[0])return 'crossed';
   return board.tiles[target]>=0?'wrong':'';
 }
+// The way to a site further along the same row or column. Only free dots may
+// lie between, so a station is never passed without choosing it.
+export function stretch(board,trail,target){
+  const from=trail.at(-1),row=Math.floor(from/side)===Math.floor(target/side);
+  if(from===target||!(board.tiles[target]>=-1)||!row&&from%side!==target%side)return [];
+  const step=Math.sign(target-from)*(row?1:side),way=[];
+  for(let n=from+step;n!==target;n+=step){
+    if(board.tiles[n]!==-1||trail.includes(n))return [];
+    way.push(n);
+  }
+  return [...way,target];
+}
 export function validTrail(board,trail){
   return Array.isArray(trail)&&trail.length<=20&&trail[0]===board.stops[0]&&
     trail.every((n,i)=>i===0||!obstruction(board,trail.slice(0,i),n))&&legFor(board,trail)<4;

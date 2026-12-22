@@ -1,10 +1,8 @@
-"""Pack selected BodyParts3D 3.0 organs into self-contained little-endian mesh data.
+"""Pack selected BodyParts3D 3.0 organs into the two mesh files that body-atlas.js reads.
 
 Run python scripts/body-model-atlas.py /path/to/BodyParts3D_3.0_obj_99.zip.
 See BODY_MODEL_SOURCES.md for credit, limitations, and build requirements.
 """
-from base64 import b64encode
-import json
 from pathlib import Path
 import re
 import sys
@@ -14,8 +12,15 @@ import fast_simplification
 import numpy as np
 from scipy.spatial import cKDTree
 
+from body_model_pack import pack
+
 SOURCE = ZipFile(sys.argv[1])
-DEST = Path(__file__).resolve().parents[1] / 'assets' / 'body-model-atlas.js'
+ASSETS = Path(__file__).resolve().parents[1] / 'assets'
+# The skeleton has a file of its own, because most visits never open that layer.
+FILES = {
+    'organs': 'brain lungs trachea heart belly armMuscles legMuscles pulmonary',
+    'bones': 'skull ribcage spine cartilage arm leg',
+}
 groups = {}
 
 # Positive X = person's left. Convert Z-up millimetres to the diagram's
@@ -83,15 +88,15 @@ def component(part, region, budget):
     return coords,normals,faces
 
 def add(name, region, *palettes):
-    positions,normals,triangles,rgb = [],[],[],[]
+    positions,normals,triangles,tints = [],[],[],[]
     total = 0
-    for tint,budget,ids in palettes:
+    for tint,(_,budget,ids) in enumerate(palettes):
         for n in ids.split():
             v,normal,t = component(n,region,budget)
             positions.append(v)
             normals.append(normal)
             triangles.append(t+total)
-            rgb.extend([[int(tint[i:i+2],16) for i in (0,2,4)]]*len(v))
+            tints.extend([tint]*len(v))
             total += len(v)
     points,norms = np.vstack(positions), np.vstack(normals)
     # Creases and neighbouring tissue block light. Bake this once so that
@@ -101,15 +106,10 @@ def add(name, region, *palettes):
     delta = points[idx]-points[:,None,:]
     shadow = np.maximum(0,np.einsum('ijk,ik->ij',delta,norms)/(.025+d))
     ao = 1-np.minimum(.49, (shadow/(1+d*.37)).mean(axis=1)*1.77)
-    colors = np.clip(np.rint(np.asarray(rgb)*ao[:,None]),0,255).astype('u1')
-    verts = np.empty((len(points),12),dtype='u1')
-    verts[:,:6] = np.ascontiguousarray(np.rint(points*160), dtype='<i2').view('u1')
-    verts[:,6:9] = np.rint(127*norms).astype('i1').view('u1')
-    verts[:,9:] = colors
-    assert len(verts)<65536 and np.abs(points).max()<204
-    indices = np.vstack(triangles).astype('<u2')
-    print(name,total,len(indices),flush=True)
-    groups[name] = [total, b64encode(verts.tobytes()+indices.tobytes()).decode()]
+    assert len(points)<65536 and np.abs(points).max()<204
+    print(name,total,sum(map(len,triangles)),flush=True)
+    groups[name] = (name, np.rint(points*160).astype('i2'), norms, np.rint(255*ao).astype('u1'),
+                    np.array(tints,'u1'), [tint for tint,_,_ in palettes], np.vstack(triangles))
 
 add('brain','head',
     ('f28d8a',860,'72655 72654 72656 72653 72701 72702 72661 72662'),
@@ -138,6 +138,6 @@ add('leg','leg',('fff0c5',1140,'24474 24477 24480 24486'))
 add('armMuscles','arm',('df5350',770,'34680 34682 34684 37695 37697 37699'),('f87964',980,'37684 37686 38486'))
 add('legMuscles','leg',('d24847',790,'38932 38930 22558 45888 22358'),('ee765b',930,'38928 45960 45957 22544 22354'),('ffceae',390,'258847'))
 
-credit = '// BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International\n'
-credit += '// Educational adaptation: selected parts, rescaled, simplified, mirrored limbs, coloured. See BODY_MODEL_SOURCES.md.\n'
-DEST.write_text(credit+'export default '+json.dumps(groups,separators=(',\n',':'))+';\n')
+# The credit is in BODY_MODEL_SOURCES.md and in the model's own window in the room.
+for file,names in FILES.items():
+    (ASSETS / f'body-model-{file}.bin').write_bytes(pack([groups[name] for name in names.split()]))
