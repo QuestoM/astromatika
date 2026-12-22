@@ -230,3 +230,74 @@ test('the mark is written when the game saves, also when she never returns to th
   assert.equal(stationSaves(), 0);
   assert.equal(docs[stationKey].trail.day, yesterday);
 });
+
+// The algebra road, driven through the modules of the game itself.
+const five = await import('../five-progress.js');
+const { startPractice, practiceAction } = await import('../practice-memory.js');
+window.AstroAccounts.canPlay = () => true;
+// She presses "something else" until the stop she wants is on the trail.
+function bring(id, at) {
+  for (let press = 0; press < 90; press++) {
+    const trail = todaysTrail(undefined, at + press);
+    const index = trail.stops.findIndex(stop => stop.id === id);
+    if (index >= 0) return index;
+    swapTodaysStop(trail.stops[press % 3].id, at + press);
+  }
+  throw new Error(id + ' never came up');
+}
+const round = async (level = 0) => {
+  const attempt = five.newFiveAttempt();
+  await five.fiveDraftWriter('balance', level, 'practice', attempt)({index:1});
+  await five.finishFive('balance', level, 'practice', attempt, true);
+};
+const cards = async (run, count) => {
+  for (let card = 0; card < count; card++) {
+    run = await practiceAction(run, 'answer', {answer:5, correct:true});
+    run = await practiceAction(run, 'next');
+  }
+  return run;
+};
+const skills = ['n-fractions','n-percent','s-area','d-mean','a-solve'];
+
+test('one whole round in the training ground finishes the algebra stop', async () => {
+  start();
+  const at = Date.now();
+  chooseLevel(3, undefined, at);
+  const place = bring('five', at);
+  const stop = () => todaysTrail(undefined, Date.now()).stops[place];
+  assert.deepEqual([stop().done, stop().gained], [false, 0]);
+  let run = await startPractice(skills);
+  assert.equal(run.items.length, 4);
+  run = await cards(run, 3);
+  assert.equal(stop().done, false, 'three cards are not yet a round');
+  await cards(run, 1);
+  assert.equal(stop().done, true, 'the first whole round, on one topic, is one training');
+});
+
+test('a round she left in the training ground is finished by the cards that remain', async () => {
+  start();
+  const at = Date.now();
+  let run = await startPractice(skills, 'n-percent');
+  run = await cards(run, 2);
+  chooseLevel(3, undefined, at + 5000);
+  const place = bring('five', at + 5000);
+  const stop = () => todaysTrail(undefined, Date.now() + 9000).stops[place];
+  assert.equal(stop().done, false, 'what she did before the stop was offered is where it starts');
+  await cards(run, 2);
+  assert.equal(stop().done, true);
+});
+
+test('repeating a level she already finished today counts as a training', async () => {
+  start();
+  const at = Date.now();
+  await round();
+  chooseLevel(3, undefined, at + 5000);
+  const place = bring('five', at + 5000);
+  const stop = () => todaysTrail(undefined, Date.now() + 9000).stops[place];
+  assert.equal(stop().done, false, 'the round of this morning is where the stop starts');
+  const attempt = five.newFiveAttempt();
+  await five.fiveDraftWriter('balance', 0, 'practice', attempt)({index:1});
+  assert.equal(stop().done, false, 'an opened round is not yet a finished one');
+  await five.finishFive('balance', 0, 'practice', attempt, true);
+  assert.equal(stop().done, true, 'the same level again, three tasks, is new work');
+});

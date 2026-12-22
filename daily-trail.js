@@ -34,8 +34,11 @@ export function startOfDay(day) {
   return +new Date(year, month - 1, date);
 }
 
-// Each game reports work in its own unit. The number only grows during a day,
-// so a stop is finished by playing the game itself and nothing else has to be saved.
+// Each game reports work in its own unit. In most games that is a count which only grows,
+// and a stop starts from the count at the moment it was planned (`work`). A game that
+// replaces its records when she plays again is measured by the time written on them: the
+// stop starts at the latest time the game had saved (`start`), and counts what was finished
+// after it (`since`).
 const practiced = doc => sum(values(doc.slots), slot => n(slot?.seed) - 1 + Number(slot?.solved === true));
 const helped = doc => values(doc.slots).filter(slot => slot?.assisted && slot.seed > 1 && !slot.proofs?.length).length;
 const observations = doc => sum(values(doc.scenes), scene => n(scene?.discoveries) + Number(scene?.guidedDone === true));
@@ -44,15 +47,30 @@ const round = (id, levels, extra = () => 0) => ({id, levels, need:1, goal:() => 
   work:doc => n(doc.stats?.[id]?.rounds) + extra(doc),
   shaky:doc => Object.keys(doc.due || {}).some(skill => skill.startsWith(id + '/'))});
 
+// The training ground of the algebra road. Every card gets a time when it is shown and when
+// it is answered. A round has four cards. It counts when the round on the table was finished
+// after the stop was planned, or when four cards were answered since then.
+const cardTimes = doc => values(doc.practice?.skills).flatMap(skill => [n(skill?.last?.at), ...values(skill?.seen).map(n)]);
+function trainingRounds(doc, from) {
+  const run = doc.practice?.run, recent = cardTimes(doc).filter(at => at > from).length;
+  if (!recent) return 0;
+  const whole = run?.closed === true || (Array.isArray(run?.results) && run.results.length === run.items?.length);
+  const shown = values(doc.practice?.skills).reduce((count, skill) => count + values(skill?.seen).filter(at => at > from).length, 0);
+  const waiting = Number(!!run && !whole && run.results?.length === run.index);
+  return Number(whole || shown - waiting >= 4);
+}
+
 const tasks = [
   {id:'times', levels:[1,2,3], need:1, goal:() => 'אימון קצר אחד בלוח הכפל',
     work:(doc, since) => values(doc.sessions).filter(run => run?.closed && run.at >= since).length,
     shaky:(doc, now) => values(timesSummary(doc, now).cells).filter(cell => cell.due && (cell.reinforce || cell.stage > 1)).length > 4,
     played:doc => values(doc.facts).length > 0},
   {id:'math', levels:[1,2,3], need:1, goal:() => 'משימה אחת בכוכב שתבחרי', work:doc => n(doc.missions)},
+  // One training is a level of three tasks, a story from life, or a round of four cards in
+  // the training ground. The road keeps one record per level, and playing again replaces it.
   {id:'five', levels:[3], need:1, goal:() => 'אימון אחד במעבדה',
-    work:(doc, since) => values(doc.slots).filter(slot => slot?.closed && slot.at >= since).length +
-      Number(values(doc.practice?.skills).filter(skill => skill?.last?.at >= since).length > 1),
+    start:doc => Math.max(0, ...values(doc.slots).map(slot => n(slot?.at)), ...cardTimes(doc)),
+    since:(doc, from) => values(doc.slots).filter(slot => slot?.closed === true && slot.at > from).length + trainingRounds(doc, from),
     shaky:(doc, now) => values(doc.practice?.skills).filter(skill => skill?.last && skill.last.next * 86400000 <= now).length > 1,
     played:doc => values(doc.slots).length + values(doc.practice?.skills).length > 0},
   round('quant', [2,3]),
@@ -94,6 +112,10 @@ export function interrupted(game, read) {
 }
 const storageOf = id => id === 'en' || id === 'it' ? 'astromatika.dialogue.v1' : tracks[id].storage;
 export const trailGames = Object.freeze(tasks.map(task => task.id));
+// What a stop starts from, and how much was done since. Nothing from before today counts.
+const origin = (task, doc, day, now) => task.since ? task.start(doc, now) : task.work(doc, startOfDay(day));
+const gain = (task, doc, stop, day, now) => task.since ? task.since(doc, Math.max(stop.from, startOfDay(day)), now) :
+  task.work(doc, startOfDay(day)) - stop.from;
 
 // A first trail should show how different the rooms are from one another.
 const firstVisits = {
@@ -120,12 +142,13 @@ export function readTrail(doc, day) {
 }
 
 function survey({day, now, read, level}) {
-  const since = startOfDay(day), cache = new Map();
+  const cache = new Map();
   const load = key => { if (!cache.has(key)) cache.set(key, read(key) || {}); return cache.get(key); };
   const games = new Map(directory(load).flatMap(subject => subject.games.map(game => [game.id, {...game, topic:subject.id}])));
   return tasks.map(task => {
-    const doc = load(storageOf(task.id)), game = games.get(task.id), work = safely(() => task.work(doc, since), 0);
-    return {id:task.id, topic:game.topic, work, open:safely(() => interrupted(game, load), false),
+    const doc = load(storageOf(task.id)), game = games.get(task.id), from = safely(() => origin(task, doc, day, now), 0);
+    const work = task.since ? 0 : from;
+    return {id:task.id, topic:game.topic, from, open:safely(() => interrupted(game, load), false),
       played:work > 0 || !!game.resumeHref || safely(() => !!task.played?.(doc), false), shaky:safely(() => !!task.shaky?.(doc, now), false),
       room:!task.room || task.room - work >= task.need, suits:fits(task, level)};
   });
@@ -161,12 +184,12 @@ export function planTrail({day, now = Date.now(), read, level, recent, keep = []
       if (!item) continue;
       taken.add(item.id);
       topics.add(item.topic);
-      return {id:item.id, kind, from:item.work};
+      return {id:item.id, kind, from:item.from};
     }
     // Everything has been finished: a familiar room is always a fair stop.
     const item = facts.find(entry => !taken.has(entry.id));
     taken.add(item.id);
-    return {id:item.id, kind:'again', from:item.work};
+    return {id:item.id, kind:'again', from:item.from};
   };
   const wishes = [
     ['continue','strengthen','discover','again'],
@@ -189,16 +212,15 @@ export function swapStop({trail, id, now = Date.now(), read, level}) {
     .sort((a, b) => hash(trail.day + 'ring' + a.id) - hash(trail.day + 'ring' + b.id));
   const next = ring[(ring.findIndex(item => item.id === id) + 1) % ring.length];
   const kind = next.open ? 'continue' : next.shaky ? 'strengthen' : next.played ? 'again' : 'discover';
-  const stops = trail.stops.map((stop, i) => i === index ? {id:next.id, kind, from:next.work} : stop);
+  const stops = trail.stops.map((stop, i) => i === index ? {id:next.id, kind, from:next.from} : stop);
   return {day:trail.day, at:Math.max(now, trail.at + 1), stops};
 }
 
-export function trailProgress(trail, read) {
-  const since = startOfDay(trail.day);
+export function trailProgress(trail, read, now = Date.now()) {
   return trail.stops.map(stop => {
     const task = byId.get(stop.id), doc = read(storageOf(stop.id)) || {};
     // A stop she finished today carries a mark, and stays finished whatever its game saves next.
-    const gained = stop.done === true ? task.need : Math.max(0, safely(() => task.work(doc, since), 0) - stop.from);
+    const gained = stop.done === true ? task.need : Math.max(0, safely(() => gain(task, doc, stop, trail.day, now), 0));
     return {...stop, need:task.need, gained:Math.min(gained, task.need), done:gained >= task.need, goal:safely(() => task.goal(doc), task.goal({}))};
   });
 }
