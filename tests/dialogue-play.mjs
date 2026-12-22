@@ -65,6 +65,15 @@ export async function checkEndingFits(page) {
         return box.top<card.top || box.bottom>card.bottom || box.left<card.left || box.right>card.right;
       }).map(el=>el.textContent.trim());
       if (final.scrollHeight>final.clientHeight) cut.push(final.scrollHeight-final.clientHeight+' too tall');
+      // What the card measured, so that a failure seen in one engine only explains itself.
+      if (cut.length) {
+        const box = el => { const {width,height} = el.getBoundingClientRect(); return Math.round(width)+'x'+Math.round(height); };
+        const post = final.closest('.dx-post'), style = getComputedStyle(post);
+        cut.push('window '+innerWidth+'x'+innerHeight+', room '+box(host)+', card '+box(final)+', stamp '+box(host.querySelector('.dx-stamp svg'))+
+          ', --stamp '+style.getPropertyValue('--stamp')+', --tap '+style.getPropertyValue('--tap')+', laid as a '+getComputedStyle(final).flexDirection+
+          ', parts '+[...host.querySelectorAll('.dx-stamp,.dx-done>*')].map(box).join(' ')+', header '+box(post.querySelector('header'))+
+          ', letters '+getComputedStyle(final).fontSize+' '+document.fonts.status);
+      }
       leave();
       window.AstroAccounts.save(key,saved);
       return cut;
