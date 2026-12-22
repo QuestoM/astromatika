@@ -1,3 +1,4 @@
+import { assetUrl } from './asset-url.js';
 import { algebraHint } from './five-story-hints.js';
 import { storyInstrument, substituteSides } from './five-story-models.js';
 import { paintStory } from './five-story-art.js';
@@ -73,7 +74,7 @@ const action = (name, label, primary=false) => '<button type="button" data-ft="'
 export function mountFiveTransfer(root, api, {gameId,level,onExit}) {
   if (!document.querySelector('link[data-ft-style]')) {
     const css = document.createElement('link');
-    css.rel='stylesheet'; css.href=new URL('./five-transfer.css?v=4',import.meta.url); css.dataset.ftStyle='';
+    css.rel='stylesheet'; css.href=assetUrl('five-transfer.css'); css.dataset.ftStyle='';
     document.head.append(css);
   }
   const cards = transferProblems.filter(p => p.game === gameId && p.level === level);

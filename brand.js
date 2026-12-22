@@ -205,7 +205,7 @@ const templates = chapters
   .join('\n');
 const html =
   '<!doctype html>\n<!-- Generated from BRAND_BOOK.md using node brand.js. -->\n' +
-  '<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#16233e"><title>ספר המותג · משחוק</title><link rel="icon" href="./assets/orbit.svg?v=2"><link rel="stylesheet" href="./station.css?v=15"><link rel="stylesheet" href="./brand.css?v=3"><link rel="stylesheet" href="./academy-header.css?v=11"><script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><script src="./accounts.js?v=24"></script><script src="./voice-lines.js?v=36"></script><script src="./hebrew-speech.js?v=1"></script><script src="./academy-voice.js?v=16"></script><script src="./academy-header.js?v=20"></script></head><body class="book-shell">' +
+  '<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#16233e"><title>ספר המותג · משחוק</title><link rel="icon" href="./assets/orbit.svg?v=2"><link rel="stylesheet" href="./station.css"><link rel="stylesheet" href="./brand.css"><link rel="stylesheet" href="./academy-header.css"><script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><script src="./accounts.js"></script><script src="./voice-lines.js"></script><script src="./hebrew-speech.js"></script><script src="./academy-voice.js"></script><script src="./academy-header.js"></script></head><body class="book-shell">' +
   '<academy-header context="book"></academy-header>' +
   '<main class="station-wrap book-main"><aside class="book-cover" aria-hidden="true"><span>ספר המותג</span></aside><section class="book-reader" aria-label="קורא ספר המותג"><div class="book-nav"><label for="book-index">בחירת פרק</label><select id="book-index">' +
   options +
@@ -216,5 +216,5 @@ const html =
   '<footer class="station-wrap station-footer"><a href="./BRAND_BOOK.md">מסמך המקור</a><a href="./LEARNING_DESIGN.md">אפיון הלמידה</a></footer>' +
   '<noscript><a href="./BRAND_BOOK.md">לקריאת ספר המותג המלא</a></noscript>' +
   templates +
-  '<script type="module" src="./book-reader.js?v=8"></script></body></html>\n';
+  '<script type="module" src="./book-reader.js"></script></body></html>\n';
 writeFileSync(new URL('./brand.html', import.meta.url), html);

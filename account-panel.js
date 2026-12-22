@@ -1,3 +1,4 @@
+import { assetUrl } from './asset-url.js';
 const api = window.AstroAccounts;
 const e = (s) =>
   String(s ?? '').replace(
@@ -89,7 +90,7 @@ function style() {
   stylesheet = new Promise((resolve, reject) => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('./accounts.css?v=4', import.meta.url);
+    link.href = assetUrl('accounts.css');
     link.dataset.accountCss = '';
     link.onload = resolve;
     link.onerror = () => {

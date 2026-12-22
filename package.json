@@ -10,6 +10,7 @@
     "test:account-mobile": "node tests/account-mobile.mjs && node tests/entry-gate.mjs && node tests/account-navigation.mjs && node tests/arcade-play.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "playwright": "1.65.1"
   }
 }

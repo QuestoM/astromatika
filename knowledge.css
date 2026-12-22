@@ -1,7 +1,7 @@
-@import url("./knowledge-mail.css?v=1");
-@import url("./knowledge-tag-art.css?v=1");
-@import url("./knowledge-evidence-art.css?v=1");
-@import url("./knowledge-trail-art.css?v=1");
+@import url("./knowledge-mail.css");
+@import url("./knowledge-tag-art.css");
+@import url("./knowledge-evidence-art.css");
+@import url("./knowledge-trail-art.css");
 #content.kn-main {grid-template-rows:minmax(0,1fr);padding-block:clamp(3px,1.5vh,18px)}
 .kn-room {--kn-ink:#172e35;--kn-green:#165b50;--kn-muted:#445963;--kn-paper:#fffaf0; height:100%;min-height:0;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(5px,1.2vh,14px);color:var(--kn-ink);font-family:inherit}
 .kn-room *, .kn-room *::before, .kn-room *::after {box-sizing:border-box}

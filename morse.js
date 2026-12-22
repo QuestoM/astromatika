@@ -600,7 +600,7 @@ export function mountMorse(root, api) {
       else goto(previous === 'intro' ? 'intro' : 'lobby');
     }
     try {
-      const { mountMorseIntro } = await import('./morse-intro.js?v=7');
+      const { mountMorseIntro } = await import('./morse-intro.js');
       if (gone || serial !== introSerial) return;
       introCleanup = mountMorseIntro(root, {
         load: () => state.foundation,

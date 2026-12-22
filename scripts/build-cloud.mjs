@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { copyAcademyAssets, routeCloudGuides } from './cloud-library-guides.mjs';
+import { bundleRelease, plainFiles } from './release-bundle.mjs';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -8,6 +9,9 @@ const root = fileURLToPath(new URL('../', import.meta.url)),
   out = resolve(process.argv[2] || 'dist-cloud');
 const pages = process.argv.includes('--pages');
 await mkdir(out, { recursive: true });
+// Hashed files from an earlier build must not ship with this one.
+if (out !== resolve(root)) for (const name of await readdir(out))
+  if (/\.(?:html|css|js|json)$/.test(name)) await rm(join(out, name));
 for (const f of await readdir(root, { withFileTypes: true })) {
   if (f.isFile() && /\.(?:html|css|js)$/.test(f.name) && f.name !== 'brand.js')
     await cp(join(root, f.name), join(out, f.name));
@@ -42,21 +46,28 @@ if (!pages) {
           { route: '/api/academy/recovery-inbox', allowedRoles: ['authenticated'], headers: { 'Cache-Control': 'no-store, private' } },
           { route: '/api/academy/recovery-close', allowedRoles: ['authenticated'], headers: { 'Cache-Control': 'no-store, private' } },
           { route: '/api/*', headers: { 'Cache-Control': 'no-store' } },
+          { route: '/', headers: { 'Cache-Control': 'no-cache' } },
           { route: '/*.html', headers: { 'Cache-Control': 'no-cache' } },
-          { route: '/voice-lines.js', headers: { 'Cache-Control': 'no-cache' } },
-          { route: '/accounts*.js', headers: { 'Cache-Control': 'no-cache' } },
+          ...plainFiles.map(file => ({ route: '/' + file, headers: { 'Cache-Control': 'no-cache' } })),
+          // Every other script and stylesheet carries its content hash in its name.
+          { route: '/*.{js,css,json}', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } },
+          { route: '/assets/guides/*', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } },
+          { route: '/assets/*', headers: { 'Cache-Control': 'public, max-age=86400, stale-while-revalidate=2592000' } },
         ],
       },
       null,
       2,
     ),
   );
-  const { fitCloudAudio } = await import('./cloud-guide-audio.mjs');
+  const { fitCloudAudio, checkSize } = await import('./cloud-guide-audio.mjs');
   await fitCloudAudio(out, revision);
+  await bundleRelease(out);
+  await checkSize(out);
 } else {
   await rm(join(out, 'staticwebapp.config.json'), { force: true });
   const registryPath = join(out,'voice-lines.js');
   await writeFile(registryPath,routeCloudGuides(await readFile(registryPath,'utf8'), revision, true));
+  await bundleRelease(out);
   const { fitPagesArtwork } = await import('./pages-artwork.mjs');
   await fitPagesArtwork(out);
 }

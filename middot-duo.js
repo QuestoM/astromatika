@@ -1,3 +1,4 @@
+import { assetUrl } from './asset-url.js';
 import { duoActivities, duoPrompt, duoNarration, openings, twists, oddShapes, duoResultCue, radioLine } from './middot-duo-content.js';
 
 const base = '#knowledge/middot/together';
@@ -27,7 +28,7 @@ function shape(i) { return '<i aria-hidden="true" class="duo-shape '+oddShapes[i
 export function renderMiddotDuo(root, parts=[], api={}) {
   if (!document.querySelector('link[data-middot-duo-css]')) {
     const css = document.createElement('link');
-    css.rel='stylesheet'; css.dataset.middotDuoCss=''; css.href=new URL('./middot-duo.css?v=2',import.meta.url).href;
+    css.rel='stylesheet'; css.dataset.middotDuoCss=''; css.href=assetUrl('middot-duo.css');
     document.head.append(css);
   }
   const activity=duoActivities.find(a=>a.id===parts[0]);

@@ -44,7 +44,10 @@
     const ticket = epoch;
     timer = setTimeout(() => {
       timer = undefined;
-      if (ticket === epoch && shouldFollow()) play(false, undefined, true);
+      const begin = () => { if (ticket === epoch && shouldFollow()) play(false, undefined, true); };
+      // On a first visit the screen can be ready before the list of recordings.
+      if (window.AstroVoiceReady && !known(current)) window.AstroVoiceReady.then(begin);
+      else begin();
     }, transitionDelay);
   }
   const audio = new Audio();
@@ -53,6 +56,7 @@
   // autoplay restrictions and missing device voices have separate fallbacks.
   const noMP3 = audio.canPlayType?.('audio/mpeg') === '';
   const playbackHelp = 'הדפדפן לא תומך בהקלטות. אפשר לעדכן אותו או לפתוח את משחוק בגרסה עדכנית של Chrome.';
+  const known = context => context.perform || line(context.recordingId) || line(context.id);
   const line = (id) => Object.hasOwn(window.AstroVoiceLines || {}, id) ? window.AstroVoiceLines[id] : null;
   function changed() {
     if (!active) delete document.documentElement.dataset.comicSpeech;

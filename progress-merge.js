@@ -3,7 +3,7 @@ import { mergeWorkshop, workshops } from './workshop-progress.js';
 // snapshot, never just the last local read. This module has no storage or network side effects.
 import { progressObject as obj, progressKeys as keys, copyProgress as copy, progressSignature as signature } from './progress-snapshot.js';
 import { reviewDue, wordCounts } from './vocabulary-engine.js';
-import { mergeComicProgress } from './comic-progress.js?v=2';
+import { mergeComicProgress } from './comic-progress.js';
 import { mergeDialogueProgress } from './dialogue-progress.js';
 import { mergeMind } from './mind-progress.js';
 import { mergeBody } from './body-progress.js';
@@ -13,7 +13,7 @@ import { mergeKnowledge } from './knowledge-progress.js';
 import { foundIds } from './secret-progress.js';
 import { bestCorrect } from './research-score.js';
 import { foundationPhases } from './morse-intro.js';
-import { lessonPhases } from './science-engine.js?v=7';
+import { lessonPhases } from './science-engine.js';
 
 const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times', 'comics', 'dialogue', 'mind', 'body', 'market', 'rover'];
 export const PROGRESS_KEYS = Object.freeze(domainNames.map((name) => 'astromatika.' + name + '.v1'));

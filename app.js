@@ -1,5 +1,8 @@
 import { watchPostcards, resultPostcard, openPostcard } from './passport-cue.js';
 import './viewport.js';
+import { assetUrl } from './asset-url.js';
+import { loadingScreen } from './loading-screen.js';
+import { recoverModule } from './module-recovery.js';
 import { mapSelection, rememberReading } from './game-map.js';
 import './middot-context.js';
 import { areas, tracks, catalogRoute } from './catalog.js';
@@ -12,6 +15,11 @@ import { secretKey } from './secret-progress.js';
 import { home, areaView, library, journalEntries, logbook, passportView, gamePath, lastKey, fitDeck } from './views.js';
 
 let welcomedScope;
+const arcadeCards = {
+  sky:{title:'מרוץ העננים', art:'arcade-sky.webp'},
+  cat:{title:'חתולה על הגגות', art:'arcade-cat.webp'},
+  reef:{title:'סודות השונית', art:'arcade-reef.webp'},
+};
 const main = document.querySelector('#content');
 const styles = new Map();
 let current = '',
@@ -59,8 +67,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    const version = {arcade:11, market:10, rover:11, body:13, dialogue:15, comic:11, research:12, mind:10, science:25, times:9, vocabulary:12, knowledge:15, 'five-road':17, typing:9, morse:9}[id] || 8;
-    link.href = './' + id + '.css?v=' + version;
+    link.href = assetUrl(id + '.css');
     styles.set(id, ready);
     document.head.append(link);
   }
@@ -154,11 +161,13 @@ async function render() {
     main.innerHTML = gamePath(id);
     const panel = document.createElement('div');
     panel.className = 'station-module';
+    panel.innerHTML = loadingScreen(track);
     main.append(panel);
     main.setAttribute('aria-busy', 'true');
     try {
-      const [mount] = await Promise.all([track.loader(), styleFor(track.style || id)]);
+      const [mount] = await Promise.all([track.loader(), styleFor(track.style || id), window.AstroVoiceReady]);
       if (serial !== generation) return;
+      panel.replaceChildren();
       const owner = window.AstroAccounts?.scope();
       const region = track.area || 'skills';
       const saveActivity = watchPostcards(region, track.storage);
@@ -198,7 +207,7 @@ async function render() {
         },
       });
     } catch (e) {
-      if (serial !== generation) return;
+      if (serial !== generation || recoverModule()) return;
       console.error('Station module failed to load', e);
       panel.innerHTML =
         '<div class="st-loading"><h2>המשחק לא נטען</h2><p>בדקי את החיבור ונסי שוב.</p><button type="button" data-retry>טעינה מחדש</button></div>';
@@ -206,30 +215,34 @@ async function render() {
     main.removeAttribute('aria-busy');
   } else if (arcade) {
     main.setAttribute('aria-busy','true');
-    main.replaceChildren();
+    main.innerHTML = loadingScreen(arcadeCards[game]);
     try {
-      const [room] = await Promise.all([import('./arcade-room.js'),styleFor('arcade')]);
+      const [room] = await Promise.all([import('./arcade-room.js'),styleFor('arcade'),window.AstroVoiceReady]);
       if (serial !== generation) return;
       const {createGame} = await room.games[game].load();
       if (serial !== generation) return;
       document.title = 'משחוק · ' + room.games[game].title;
       dispose = room.mountArcade(main,game,createGame);
     } catch (error) {
-      if (serial !== generation) return;
+      if (serial !== generation || recoverModule()) return;
       console.error('Arcade failed to load',error);
       main.innerHTML = '<div class="st-loading"><h1>המשחק לא נטען</h1><button type="button" data-retry>ניסיון נוסף</button><a href="#home/arcade">למפת המשחקים</a></div>';
     }
     main.removeAttribute('aria-busy');
   } else if (reading) {
     main.setAttribute('aria-busy','true');
+    main.innerHTML = loadingScreen(id === 'comics' ? {title:'ספריית הקומיקס', art:'comic/kepler-1.webp'}
+      : hash.split('/')[1] === 'it' ? {title:'הקומיקס באיטלקית', art:'dialogue/runway/03.webp'}
+      : {title:'הקומיקס באנגלית', art:'dialogue/frame/03.webp'});
     try {
       const [{ mountComics }] = await Promise.all(id === 'dialogue'
-        ? [import('./dialogue-room.js'),styleFor('dialogue')]
-        : [import('./comic-room.js'),styleFor('comic'),styleFor('comic-lab')]);
+        ? [import('./dialogue-room.js'),styleFor('dialogue'),window.AstroVoiceReady]
+        : [import('./comic-room.js'),styleFor('comic'),styleFor('comic-lab'),window.AstroVoiceReady]);
       if (serial !== generation) return;
+      main.replaceChildren();
       dispose = mountComics(main, hash.split('/').slice(1));
     } catch (error) {
-      if (serial !== generation) return;
+      if (serial !== generation || recoverModule()) return;
       console.error('Could not load comics', error);
       main.innerHTML = '<div class="st-loading"><h1>הספרייה לא נטענה</h1><button data-retry>לנסות שוב</button><a href="#home">למפה</a></div>';
     }

@@ -1,3 +1,4 @@
+import { assetUrl } from './asset-url.js';
 import { middotCards, middotLibrary, middotShelves, middotVoiceLines } from './middot-cards.js';
 import { consumeMiddotReturn, mountMiddotPreference } from './middot-context.js';
 import { createKnowledgeLayout } from './knowledge-layout.js';
@@ -22,7 +23,7 @@ function style() {
   // matching stylesheet arrives. Keep the loading view's exit usable meanwhile.
   node.media = 'print';
   node.dataset.middotCss = '';
-  node.href = new URL('./middot.css', import.meta.url);
+  node.href = assetUrl('middot.css');
   sheetReady = new Promise(resolve => {
     node.onload = () => {
       node.media = 'all';

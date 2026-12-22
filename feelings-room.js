@@ -1,3 +1,4 @@
+import { assetUrl } from './asset-url.js';
 import { feelingCases } from './feelings-cases.js';
 import {
   feelings, feelingsGroups, feelingsGuideLines, observations,
@@ -19,7 +20,7 @@ function stylesheet() {
   const style = document.createElement('link');
   style.rel = 'stylesheet';
   style.dataset.feelingStyle = '';
-  style.href = new URL('./feelings.css?v=2', import.meta.url).href;
+  style.href = assetUrl('feelings.css');
   document.head.append(style);
 }
 

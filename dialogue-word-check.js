@@ -1,5 +1,6 @@
 // One local recognizer per open practice sheet. Only a completed take is
 // transferred, and only after the recognizer has finished loading.
+import { assetUrl } from './asset-url.js';
 import { speechReady, speechBytes } from './dialogue-local-cache.js';
 import { compareWords } from './dialogue-match.js';
 
@@ -43,7 +44,7 @@ export function wordCheck(lang, target, update, signal) {
     state.total = speechBytes;
     update();
     try {
-      const current = worker = new Worker(new URL('./dialogue-local-worker.js?v=2',import.meta.url));
+      const current = worker = new Worker(assetUrl('dialogue-local-worker.js'));
       watchdog(45000);
       current.onerror = () => { if (current === worker) fail(); };
       current.onmessage = ({data}) => {

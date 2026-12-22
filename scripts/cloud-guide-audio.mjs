@@ -18,9 +18,12 @@ export async function fitCloudAudio(out, revision, limit = byteLimit) {
   const registryPath = join(out, 'voice-lines.js');
   const registry = routeCloudGuides(await readFile(registryPath, 'utf8'), revision);
   await writeFile(registryPath, registry);
-  const files = await filesIn(out);
-  const bytes = files.reduce((total, file) => total + file.bytes, 0);
+  return { bytes: await checkSize(out, limit), registry };
+}
+
+export async function checkSize(out, limit = byteLimit) {
+  const bytes = (await filesIn(out)).reduce((total, file) => total + file.bytes, 0);
   if (bytes >= limit) throw new Error('Azure build is ' + bytes + ' bytes, over the budget of less than ' + limit + '.');
   console.log('Azure site: ' + bytes + ' bytes (original recordings).');
-  return { bytes, registry };
+  return bytes;
 }
