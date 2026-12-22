@@ -152,11 +152,15 @@ export async function checkMarket(browser,base) {
       await next();
       await p.setViewportSize({width:320,height:480});
       await serve();
-      await p.locator('.pz-answer[data-error=true]').waitFor();
+      // Sending a bare pizza costs nothing and explains nothing: advice on
+      // reading the fraction would be a free hint on an order that still
+      // counts as her own. A real mistake turns the order into practice, and
+      // still leaves the next slice for her to find.
+      await p.locator('.pz-answer[data-error=false]').filter({hasText:'הפיצה עדיין ריקה'}).waitFor();
+      assert.doesNotMatch(await p.locator('.pz-answer').innerText(),/חלקי|קבוצות|המספר התחתון|צריך|חסר|יותר מדי|\d/);
       await fits();
-      // Sending a bare pizza costs nothing. A real mistake turns the order
-      // into practice, and still leaves the next slice for her to find.
       assert.equal((await state(n)).assisted,false);
+      assert.equal(await p.locator('[data-lit]').count(),0);
       await slice(0);
       await serve();
       if(await p.locator('.pz-answer[data-error=true]').count()){
