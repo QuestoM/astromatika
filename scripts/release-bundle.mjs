@@ -5,10 +5,10 @@
 // script and stylesheet is published under a name that contains its content
 // hash, and the narration registry no longer blocks the first paint.
 //
-// On the account host the plain files stay beside the hashed ones. A tab that
-// was open during a release can still ask for the module names it already knows.
-// The Pages copy has no room for both: it holds the recordings and is close to
-// the size limit of a published site, so there only this release is kept.
+// Only the release is published. The sources it was built from are removed, so
+// a tab that was open during a release cannot mix old modules with new ones: its
+// request for a name it knew fails, and the screen it shows offers to reload.
+// The hosts also have no room for two copies of the code.
 import { createHash } from 'node:crypto';
 import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
@@ -44,7 +44,7 @@ export function splitVoiceLines(source, cues = []) {
   return { core, registry: JSON.stringify({ backup: base, lines: compact }) };
 }
 
-export async function bundleRelease(out, { keepSources = true } = {}) {
+export async function bundleRelease(out) {
   out = resolve(out);
   const read = name => readFile(join(out, name), 'utf8');
   const hashed = {};
@@ -157,13 +157,13 @@ export async function bundleRelease(out, { keepSources = true } = {}) {
   }
   await assertHashed(out, html, [...Object.keys(outputs), ...[...classic].map(name => hashed[name])], hashed);
 
-  // 6. Where room is short, drop every source that was built into a hashed file.
-  // The files that load by address keep their names, and so does anything that was not built.
-  const built = keepSources ? [] : [...new Set([...Object.keys(scripts.metafile.inputs),
-    ...Object.keys(styles.metafile.inputs), ...classicText.keys()])]
-    .filter(name => /^[\w.-]+\.(?:js|css)$/.test(name) && !plainFiles.includes(name));
-  await Promise.all(built.map(name => rm(join(out, name))));
-  return { hashed, outputs, registry: registryFile, removed: built };
+  // 6. Remove the sources. What stays in the root folder is the pages, the files of this release
+  // and the few files that load by their address. A source that no page reached goes too:
+  // nothing in the release can ask for it, and it would be cached like a hashed file.
+  const release = new Set([...Object.keys(outputs), ...Object.keys(styles.metafile.outputs), ...Object.values(hashed), ...plainFiles]);
+  const removed = (await readdir(out)).filter(name => /\.(?:js|css)$/.test(name) && !release.has(name));
+  await Promise.all(removed.map(name => rm(join(out, name))));
+  return { hashed, outputs, registry: registryFile, removed };
 }
 
 async function directoryCues(read) {

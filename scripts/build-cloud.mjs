@@ -51,10 +51,14 @@ if (!pages) {
           { route: '/*.html', headers: { 'Cache-Control': 'no-cache' } },
           { route: '/app.webmanifest', headers: { 'Cache-Control': 'no-cache' } },
           ...plainFiles.map(file => ({ route: '/' + file, headers: { 'Cache-Control': 'no-cache' } })),
-          // Every other script and stylesheet carries its content hash in its name.
-          { route: '/*.{js,css,json}', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } },
+          // The first rule that matches decides, so the folders come before the rule for file types.
+          // A recording in the guide library carries its content hash in its name.
           { route: '/assets/guides/*', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } },
+          // Data and code inside assets keep their names when they change: always ask whether they did.
+          { route: '/assets/*.{json,js}', headers: { 'Cache-Control': 'no-cache' } },
           { route: '/assets/*', headers: { 'Cache-Control': 'public, max-age=86400, stale-while-revalidate=2592000' } },
+          // What is left in the root folder is the release itself, and every file of it carries its content hash in its name.
+          { route: '/*.{js,css,json}', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } },
         ],
       },
       null,
@@ -69,7 +73,7 @@ if (!pages) {
   await rm(join(out, 'staticwebapp.config.json'), { force: true });
   const registryPath = join(out,'voice-lines.js');
   await writeFile(registryPath,routeCloudGuides(await readFile(registryPath,'utf8'), revision, true));
-  await bundleRelease(out, { keepSources: false });
+  await bundleRelease(out);
   const { fitPagesArtwork } = await import('./pages-artwork.mjs');
   await fitPagesArtwork(out);
 }

@@ -97,10 +97,20 @@ try {
   const total = new Set(routes).size, failures = await open(base, routes);
   assert.deepEqual(failures, [], failures.join('\n'));
 
-  // Nothing but the documented files may be requested by its plain name.
+  // Nothing but the documented files may be requested by its plain name, and no source is
+  // published beside the release: it would be cached for a year like a hashed file.
   const plain = new Set((await readdir(root)).filter(name => /\.(?:js|css)$/.test(name)));
   const stale = [...served].filter(name => plain.has(name) && !/^dialogue-(?:local|mic)-/.test(name));
   assert.deepEqual(stale, [], 'The release requested unversioned files');
+  const sources = async folder => (await readdir(folder)).filter(name => plain.has(name) && !plainFiles.includes(name));
+  assert.ok(plain.has('app.js') && plain.has('station.css'), 'The source folder was not read');
+  assert.deepEqual(await sources(out), [], 'Sources were published beside the release');
+  // The first rule that matches a request decides how long it is kept. Assets keep their names
+  // when they change, so their rules must come before the rule for hashed files.
+  const rules = config.routes.map(rule => rule.route);
+  const typed = rules.indexOf('/*.{js,css,json}');
+  assert.ok(typed > 0 && rules.slice(typed + 1).every(route => !route.startsWith('/assets/')), 'A rule for assets comes after the rule for hashed files');
+  assert.equal(config.routes.find(rule => rule.route === '/assets/*.{json,js}')?.headers['Cache-Control'], 'no-cache');
   console.log(`The release opened ${total} screens; ${blocking.length} files (${weight} compressed bytes) before the first paint.`);
   console.log(cloudLog.trim());
 
@@ -116,9 +126,8 @@ try {
     registerSignedInSite(pagesBase);
     const lobby = await open(pagesBase, ['', '#games', '#log', '#passport', '#home/arcade', 'brand.html']);
     assert.deepEqual(lobby, [], 'The Pages copy: ' + lobby.join('\n'));
+    assert.deepEqual(await sources(doorway), [], 'Sources were published beside the Pages copy');
     const kept = await readdir(doorway);
-    for (const name of ['app.js', 'accounts.js', 'views.js', 'academy-header.css'])
-      assert.ok(plain.has(name) && !kept.includes(name), name + ' is in the release and should not be published beside it');
     for (const name of plainFiles) assert.ok(kept.includes(name), name + ' is loaded by its address');
     console.log(pagesLog.trim());
   } else console.log('The Pages copy was not built here: FFmpeg is missing.');
