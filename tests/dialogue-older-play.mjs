@@ -19,7 +19,9 @@ async function forgetContainers(page) {
 
 const boxes = () => [...document.querySelectorAll('#content *')].filter(el => !el.closest('svg')).map(el => {
   const {x, y, width, height} = el.getBoundingClientRect(), {fontSize, display} = getComputedStyle(el);
-  return {name:el.tagName + ' ' + el.className, display, at:[x, y, width, height, parseFloat(fontSize)]};
+  // A box that is not drawn has no letters to measure. Inside a hidden branch WebKit
+  // answers a container query from the window, so the size it reports there means nothing.
+  return {name:el.tagName + ' ' + el.className, display, at:[x, y, width, height, width || height ? parseFloat(fontSize) : 0]};
 });
 
 // The same screens, box by box, in a browser of today and in the older one.
