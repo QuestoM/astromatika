@@ -1,7 +1,7 @@
 import { pizzaAisles, pizzaEnd, pizzaFirst, pizzaLines, recipes } from './pizza-orders.js';
 import { mountPizzeria, dishIcon } from './pizza-room.js';
 import {stageState, updateStage, report} from './workshop-progress.js';
-import {orderFor, checkBasket, receipt, nextMove, marketStages, capacity, practiceOrder} from './market-model.js';
+import {orderFor, checkBasket, orderSlip, receipt, nextMove, marketStages, capacity, practiceOrder} from './market-model.js';
 import {marketArt, illustration} from './market-art.js';
 import {marketVoiceLines} from './market-prompts.js';
 import {icon} from './icons.js';
@@ -83,6 +83,18 @@ function trayHTML(order,draft,readOnly) {
   return items || `<span>${order.change?'לחצי על מטבע למעלה':'לחצי על פריט למעלה'}</span>`;
 }
 
+// What was asked next to what is in the basket. The basket column stays open
+// until the girl asks for a check, because adding it up is the exercise.
+function slipHTML(order,draft,counted,judged) {
+  const cell = (row) => row.have===undefined ? '' : counted ? money(row.have) : '?';
+  const rows = orderSlip(order,draft).map(row=>{
+    const verdict = judged && row.ok!==undefined;
+    return `<tr${verdict?` data-ok="${row.ok}"`:''}><th scope="row">${row.name}</th><td>${money(row.want)}</td><td>${cell(row)}${
+      verdict?`<i aria-hidden="true">${row.ok?'✓':'↻'}</i><span class="mk-sr">${row.ok?', מתאים':', עוד לא מתאים'}</span>`:''}</td></tr>`;
+  }).join('');
+  return `<thead><tr><td></td><th scope="col">בהזמנה</th><th scope="col">${order.change?'במגש':'בסל'}</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
 export function mountMarket(panel, api) {
   const ctrl = new AbortController(), {signal}=ctrl;
   const $ = s=>panel.querySelector(s);
@@ -95,7 +107,10 @@ export function mountMarket(panel, api) {
   if(Number.isInteger(n)&&n>=pizzaFirst&&n<=pizzaEnd) return mountPizzeria(frame,api,n,back);
   let state= isMap ? null : stageState(api.load(),n);
   let demo=!isMap && !api.load()?.slots?.[n];
-  let order, draft, message='', updating=false;
+  let order, draft, message='', checked=false, updating=false;
+  // Lighting the next move is a choice. After a mistake she first gets the
+  // reason and room to repair the basket alone; the hint button stays there.
+  let helping=!isMap && state.assisted;
   const nextStage=n===12?'#market/pizza':go(n+1);
   const nextLabel=n===12?'לפיצרייה':'לשלב הבא';
   function update(action,value) {
@@ -116,6 +131,7 @@ export function mountMarket(panel, api) {
   function showRound(keyboard=false) {
     order=orderFor(n,demo ? 0 : state.seed);
     message='';
+    checked=false;
     frame.innerHTML=`<header>${back('#market','לשלבים')}<h1>${n} · ${marketStages[n-1]}</h1>
       <strong class="mk-stars" aria-label="הזמנות עצמאיות"></strong></header>
       <div class="mk-game">
@@ -127,7 +143,7 @@ export function mountMarket(panel, api) {
           <div class="mk-basket"><div class="mk-totals" role="status"></div>
           <div class="mk-items" role="group" aria-label="${order.change?'מגש העודף':'הסל שלי'}"></div></div>
         </div>
-        <aside><div class="mk-note" role="status"></div><div class="mk-actions"></div></aside>
+        <aside><div class="mk-note" role="status"></div><table class="mk-slip" aria-label="ההזמנה לעומת ${order.change?'המגש':'הסל'}"></table><div class="mk-actions"></div></aside>
       </div>`;
     paint(true);
     if(keyboard) (demo || state.solved ? $('.mk-go') : $('[data-add]'))?.focus({preventScroll:true});
@@ -138,11 +154,12 @@ export function mountMarket(panel, api) {
     const shown=demo || state.solved;
     const info=receipt(order,draft);
     const result=checkBasket(order,draft);
-    const guided=!shown && state.assisted;
+    const assisted=!shown && state.assisted;
+    const guided=assisted && helping && !message;
     const help=guided && nextMove(order,draft);
-    const phase = demo ? 'דוגמה פתורה' : state.practice ?
+    const phase = demo ? 'דוגמה פתורה' : checked ? 'כמעט! מה צריך לשנות?' : message ? (order.change?'המגש מלא':'הסל מלא') : state.practice ?
       (state.solved?'התרגול הצליח!':guided?'תרגול עם עזרה':'תרגול נוסף · '+state.practice) : state.solved ? (state.awarded?'כוכב חדש!':state.assisted?'הצלחת בתרגול!':'פתרת בעצמך!') :
-      message?'ננסה שוב יחד':guided?'מנסות יחד':state.done?'עוד הזמנה':'הזמנה עצמאית';
+      guided?'מנסות יחד':assisted?'תורך לנסות':state.done?'עוד הזמנה':'הזמנה עצמאית';
     const status=demo ? 'demo':state.solved?'win':message?'retry':guided?'guided':'play';
     const mark=$('.mk-stars');
     mark.innerHTML=state.done?'★':'☆ <bdi dir="ltr">'+state.hits+' / 2</bdi>';
@@ -158,7 +175,7 @@ export function mountMarket(panel, api) {
     const hint=help.check ? '[data-mk=check]' : Number.isInteger(help.add) ? '[data-add="'+help.add+'"]' :
       Number.isInteger(help.remove) ? '[data-take="'+draft[help.remove]+'"]' : '';
     for(const b of panel.querySelectorAll('[data-lit]')) b.removeAttribute('data-lit');
-    const showTotals=shown || guided;
+    const showTotals=shown || assisted;
     const display=order.change?'במגש':'בסל';
     const amount=order.change?'':info.pieces===1?'פרי אחד':info.pieces+' פירות';
     const total=showTotals ? price(info.cost) : '';
@@ -167,6 +184,7 @@ export function mountMarket(panel, api) {
       (guided ? help.text : order.change ? 'הניחי מטבעות במגש ובדקי את העודף.' : 'בחרי מהדוכן. אפשר להוסיף אותו פריט שוב.');
     const note=$('.mk-note');
     note.innerHTML = `<p>${money(text)}</p>${shown && result.equation?'<bdi dir="ltr">'+result.equation+' ₪</bdi>':''}`;
+    $('.mk-slip').innerHTML=slipHTML(order,draft,showTotals,shown || checked);
     let controls;
     if (demo) controls=button('start',state.draft.length || state.seed>1?'חזרה להזמנה':'ננסה יחד '+icon('left'),'mk-go');
     else if (state.solved) {
@@ -203,6 +221,7 @@ export function mountMarket(panel, api) {
     else return;
     api.stopNarration();
     update('edit',value);
+    checked=false;
     message=value.length===capacity && !checkBasket(order,value).ok?'אין עוד מקום. הוציאי פריט או בדקי את ההזמנה.':'';
     const target=adding || !value.includes(id)?'[data-add="'+id+'"]':'[data-take="'+id+'"]';
     paint(false,keyboard && (value.length===capacity ? '[data-mk=check]' : target));
@@ -224,6 +243,8 @@ export function mountMarket(panel, api) {
     if(mk==='check') {
       const result=checkBasket(order,draft);
       message=result.ok?'':result.text;
+      checked=!result.ok;
+      helping=state.seed===1;
       update(result.ok?'correct':'wrong',order.proof);
       paint(true,keyboard && (result.ok?'.mk-go':'[data-add]:enabled, [data-take]:enabled'));
       return;
@@ -231,6 +252,8 @@ export function mountMarket(panel, api) {
     if(mk==='hint') {
       update('hint');
       message='';
+      checked=false;
+      helping=true;
       paint(true,keyboard && '[data-lit]');
       return;
     }
@@ -243,6 +266,7 @@ export function mountMarket(panel, api) {
     } else if(mk==='practice') update('practice');
     else if(mk==='next') update('next',orderFor(n,state.seed+1).proof);
     else return;
+    helping=state.seed===1;
     showRound(keyboard);
   }
   if(isMap) showMap();
@@ -252,7 +276,7 @@ export function mountMarket(panel, api) {
     panel.addEventListener('click',act,{signal});
     window.addEventListener('keydown',e=>{
       if(!/^[1-3]$/.test(e.key) || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
-        document.querySelector('dialog[open]') || !panel.contains(document.activeElement) && document.activeElement!==document.body)return;
+        document.querySelector('dialog[open]') || !panel.contains(e.target) && !e.target.contains(panel))return;
       $('[data-add="'+(+e.key-1)+'"]')?.click();
     },{signal});
   }
@@ -265,6 +289,7 @@ export function mountMarket(panel, api) {
     if(Object.keys(latest).some(k=>JSON.stringify(latest[k])!==JSON.stringify(state[k]))) {
       state=latest;
       demo=false;
+      helping=state.assisted;
       showRound();
     }
   };

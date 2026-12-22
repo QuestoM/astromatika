@@ -56,19 +56,26 @@ export function pizzaCheck(o,draft) {
 export function pizzaHelp(o,entry){
   const {food,part:{a,b},special,count}=entry;
   const who=flavours[food], group=o.slices/b;
-  if(special==='double')return 'פי שניים זה פעמיים אותו מספר. '+(count/2)+' ועוד '+(count/2)+' פרוסות עם '+who+'.';
-  if(special==='without')return 'משאירים '+(o.slices-count)+' פרוסות בלי תוספת. על שאר הפרוסות שמים '+who+'.';
+  if(special==='double')return 'פי שניים זה פעמיים אותו מספר. '+(count===2?'פרוסה אחת ועוד פרוסה אחת':(count/2)+' ועוד '+(count/2)+' פרוסות')+' עם '+who+'.';
+  if(special==='without')return 'משאירים '+(o.slices-count===1?'פרוסה אחת':(o.slices-count)+' פרוסות')+' בלי תוספת. על שאר הפרוסות שמים '+who+'.';
   if(special==='rest')return 'הוסיפי '+who+' לכל פרוסה שנשארה בלי תוספת.';
   if(group===1)return 'יש '+o.slices+' חלקים שווים. שימי '+who+' על '+(a===1?'פרוסה אחת.':a+' מהם.');
   return 'בכל קבוצה '+group+' פרוסות. '+(a===1?'קבוצה אחת עם ':'צריך '+a+' קבוצות עם ')+who+'.';
 }
+const sliced=n=>n===1?'פרוסה אחת':n+' פרוסות';
+const outOf=(n,all)=>n===1?'פרוסה אחת מתוך '+all:n+' מתוך '+all+' פרוסות';
+// Name what is on the pizza now, then one thing to count. The number of
+// slices the order needs stays hers to find, unless she asks for a hint.
 export function pizzaFeedback(o,t) {
-  const f=flavours[t.food];
-  const text=t.now+' מתוך '+o.slices+' עם '+f+'. ';
-  if(t.special==='double')return text+'נסי לסדר זוג מול כל פרוסה עם '+flavours[o.toppings[0].food]+'.';
-  if(t.special==='without')return text+'ספרי דווקא את הפרוסות בלי '+f+'.';
-  if(t.special==='rest')return text+'חפשי פרוסות בלי תוספת.';
-  return text+(t.now<t.count?'חסר עוד. ':'זה יותר מדי. ')+(t.part.b===o.slices?'ספרי שוב.':'חלקי ל־'+t.part.b+' קבוצות שוות.');
+  const f=flavours[t.food], first=o.toppings[0], base=flavours[first.food];
+  if(t.special==='double')return 'יש '+sliced(first.count)+' עם '+base+(t.now?' ו'+(t.now===1?'אחת':'־'+t.now):', ועדיין אין')+' עם '+f+'. לכל פרוסה עם '+base+' צריך שתיים עם '+f+'.';
+  if(t.special==='without'){
+    const plain=o.slices-t.now;
+    return (plain?'בלי '+f+(plain===1?' נשארה ':' נשארו ')+outOf(plain,o.slices)+'. '+(t.now<t.count?'זה יותר מדי. ':'זה לא מספיק. '):'לא נשארה אף פרוסה בלי '+f+'. ')+'ההזמנה אומרת איזה חלק להשאיר ריק.';
+  }
+  if(t.special==='rest')return t.count-t.now===1?'נשארה פרוסה אחת בלי תוספת. גם היא צריכה '+f+'.':'נשארו פרוסות בלי תוספת. גם הן צריכות '+f+'.';
+  return (t.now?f+' על '+outOf(t.now,o.slices)+'. '+(t.now<t.count?'חסר עוד. ':'זה יותר מדי. '):'אין עדיין '+f+' על הפיצה. ')+
+    (t.part.b===o.slices?'המספר התחתון בשבר הוא מספר הפרוסות, והעליון אומר כמה מהן צריך.':'חלקי את '+o.slices+' הפרוסות ל־'+t.part.b+' קבוצות שוות.');
 }
 // A coach points to one editable slice. Preserve every correct topping and
 // don't remove a different topping until there are no empty slices.

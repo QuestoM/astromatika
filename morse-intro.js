@@ -45,7 +45,18 @@ const messages = {
   sl: { wire: '.-', label: 'קצר ואז ארוך' },
   ls: { wire: '-.', label: 'ארוך ואז קצר' },
   alef: { wire: '.-', label: 'א' },
-  'vav-tav': { wire: '. -', label: 'ו ואז ת' },
+  'vav-tav': { wire: '. -', label: 'ו\u00a0ואז\u00a0ת' },
+};
+// Shown at the stop after each phase: what she can already do.
+const learned = {
+  short: 'את יודעת לשלוח נקודה.',
+  long: 'את יודעת לשלוח נקודה וגם קו.',
+  durations: 'את מבחינה בין אור קצר לאור ארוך.',
+  'mixed-key': 'את שולחת קצר או ארוך, לפי הצורך.',
+  'letters-key': 'שתי אותיות כבר אצלך: ו קצרה, ת ארוכה.',
+  echo: 'החזרת שתי לחיצות באותו סדר.',
+  'alef-key': 'עוד אות אצלך: א היא קצר ואז ארוך.',
+  spacing: 'לפי הרווח את יודעת אם הגיעה אות אחת או שתיים.',
 };
 const unitOptions = [180, 215, 245];
 const threshold = 375;
@@ -215,7 +226,7 @@ export function mountMorseIntro(root, api) {
   }
   let helpOpen = false,
     learnerTrace = '',
-    earned = false;
+    earned = '';
 
   function heading(text) {
     return '<h1 class="mi-title" tabindex="-1">' + text + '</h1>';
@@ -226,29 +237,62 @@ export function mountMorseIntro(root, api) {
   function actionRow(buttons) {
     return '<div class="mi-actions">' + buttons + '</div>';
   }
-  function marksView(wire) {
+  const presses = (wire) => wire.replace(/ /g, '').length;
+  // Signals run left to right inside a Hebrew page. Numbers say which one came first.
+  function marksView(wire, total = presses(wire), before = 0) {
+    let n = before;
     return [...wire]
-      .map((c) =>
-        c === ' '
-          ? '<i class="mi-letter-gap"></i>'
-          : '<i class="mi-stroke ' + (c === '.' ? 'mi-dot' : 'mi-dash') + '"></i>',
+      .map(
+        (c) =>
+          '<span class="mi-sign">' +
+          (c === ' '
+            ? '<i class="mi-letter-gap"></i><small>רווח</small>'
+            : '<i class="mi-stroke ' + (c === '.' ? 'mi-dot' : 'mi-dash') + '"></i><small dir="rtl">' +
+              (total > 1 ? ++n + ' ' : '') + glyph(c) + '</small>') +
+          '</span>',
       )
       .join('');
+  }
+  function letterCards(...ids) {
+    return (
+      '<ul class="mi-letters">' +
+      ids
+        .map((id) => {
+          const { label, wire } = messages[id];
+          return (
+            '<li><b>' + label + '</b><span class="mi-letter-code" dir="ltr" aria-hidden="true">' +
+            [...wire].map((c) => '<i class="mi-stroke ' + (c === '.' ? 'mi-dot' : 'mi-dash') + '"></i>').join('') +
+            '</span><small>' + [...wire].map(glyph).join(' ואז ') + '</small></li>'
+          );
+        })
+        .join('') +
+      '</ul>'
+    );
+  }
+  function route() {
+    const step = 'צעד ' + (state.step + 1) + ' מתוך ' + foundationPhases.length;
+    return (
+      '<div class="mi-route"><span aria-hidden="true">' +
+      foundationPhases
+        .map((_, i) => '<i class="' + (i < state.step ? 'mi-lit' : i === state.step ? 'mi-next' : '') + '"></i>')
+        .join('') +
+      '</span><b>' + step + '</b></div>'
+    );
   }
   function picture() {
     const onTrial = screen === 'task' && !helpOpen;
     const sample = onTrial && state.coach && heard && mode === 'answer' ? target().wire : '';
+    // A finished answer stays on the receiver. While she sends letters it would
+    // sit under the name of the next letter, so there the words carry it alone.
+    const settled = earned && (phase().kind === 'receive' || ['short', 'long'].includes(phase().id));
     const trace =
       sample ||
-      (onTrial &&
-      mode !== 'playing' &&
-      (mode === 'error' || marks.length || (earned && ['short', 'long'].includes(phase().id)))
-        ? learnerTrace
-        : '');
+      (onTrial && mode !== 'playing' && (mode === 'error' || marks.length || settled) ? learnerTrace : '');
+    const result = !onTrial ? '' : mode === 'error' ? 'retry' : earned && mode !== 'playing' ? 'received' : '';
     const scene = onTrial
-      ? '<div class="mi-receiver"><div class="mi-lamp" data-on="false"><i></i></div>' +
+      ? '<div class="mi-receiver" data-result="' + result + '"><div class="mi-lamp" data-on="false"><i></i></div>' +
         '<div class="mi-trace" dir="ltr" aria-hidden="true">' +
-        marksView(trace) +
+        marksView(trace, settled ? undefined : presses(target().wire)) +
         '</div></div>'
       : '<div class="mi-guide-card"><img class="mi-roni" data-voice-speaker="roni" src="./assets/crew-roni.webp" alt="רוני, מהנדסת הקשר"><span>רוני</span></div>';
     return (
@@ -272,9 +316,19 @@ export function mountMorseIntro(root, api) {
       Array.from({ length: total }, (_, i) => '<i class="' + (i < n ? 'mi-lit' : '') + '"></i>').join(
         '',
       ) +
-      '<span class="mi-progress-response" aria-hidden="true">' +
-      (earned ? '✓' : '') +
-      '</span></div>'
+      '</div>'
+    );
+  }
+  // Rehearsals with Roni do not light a bar, so this line always says whose turn it is.
+  function turnNote() {
+    const text =
+      mode === 'error' ? 'ננסה שוב ביחד' : earned || (state.coach ? 'ביחד עם רוני' : 'עכשיו לבד');
+    return (
+      '<p class="mi-turn" id="mi-context"' +
+      (mode === 'error' ? ' data-result="retry"' : earned ? ' data-result="received"' : '') +
+      '>' +
+      text +
+      '</p>'
     );
   }
   function taskHeading() {
@@ -291,27 +345,68 @@ export function mountMorseIntro(root, api) {
   }
   function shortCue() {
     const p = phase(),
-      m = target();
+      m = target(),
+      byKey = state.method === 'key';
     if (mode === 'error') return message;
-    if (marks.length) return '';
-    if (!state.coach) return '';
-    if (p.id === 'short') return 'לחיצה קצרה נקראת נקודה.';
-    if (p.id === 'long') return 'לחיצה ארוכה נקראת קו.';
+    if (marks.length) return 'עכשיו הלחיצה השנייה.';
+    if (!state.coach) {
+      if (mode !== 'waiting') return '';
+      if (p.kind === 'receive') return 'הביטי בנורה, ואז בחרי מה הגיע.';
+      return p.kind === 'echo' ? 'הביטי בשני ההבזקים, ואז החזירי אותם.' : '';
+    }
+    if (p.id === 'short')
+      return mode !== 'answer' ? 'אור קצר נקרא נקודה.' : byKey ? 'לחצי ושחררי מיד.' : 'בחרי קצר.';
+    if (p.id === 'long')
+      return mode !== 'answer'
+        ? 'אור ארוך נקרא קו.'
+        : byKey
+          ? 'החזיקי עד שהנקודה הופכת לקו, ואז שחררי.'
+          : 'בחרי ארוך.';
     if (p.id === 'letters-key') return m.label + ' היא לחיצה ' + (m.wire === '.' ? 'קצרה.' : 'ארוכה.');
     if (p.id === 'alef-key') return 'קצר, ואז ארוך.';
-    if (p.id === 'echo') return mode === 'answer' ? m.label + '.' : 'שתי לחיצות, באותו סדר.';
+    if (p.id === 'echo') return mode === 'answer' ? m.label + '.' : 'שני הבזקים. זכרי את הסדר.';
     if (p.id === 'spacing')
       return state.target === 'alef'
         ? 'רווח קצר מחבר את הלחיצות לאות א.'
         : 'רווח ארוך מפריד בין ו לבין ת.';
-    if (mode === 'answer' && p.kind === 'receive') return 'הפעם הגיע ' + m.label + '.';
+    if (mode === 'answer')
+      return p.id === 'durations' ? 'הפעם הגיע אור ' + m.label + '.' : 'הפעם הגיעה האות ' + m.label + '.';
     return '';
+  }
+  // What Roni received from a correct answer, in words, before the next one begins.
+  function confirmation(p, id) {
+    const { wire, label } = messages[id];
+    if (p.id === 'short' || p.id === 'long') return 'קלטתי ' + (wire === '.' ? 'נקודה.' : 'קו.');
+    if (p.id === 'mixed-key') return 'קלטתי איתות ' + label + '.';
+    if (p.id === 'echo') return 'קלטתי את ההד.';
+    if (p.kind === 'send') return 'קלטתי את האות ' + label + '.';
+    if (p.id === 'durations') return 'נכון, הגיע אור ' + label + '.';
+    if (p.id === 'spacing') return id === 'alef' ? 'נכון, אות אחת: א.' : 'נכון, שתי אותיות: ו\u00a0ואז\u00a0ת.';
+    return 'נכון, זאת האות ' + label + '.';
+  }
+  // Say what came out before what to change; for a letter, also recall its signal.
+  function correction(c, idx, channel) {
+    const p = phase(),
+      { wire, label } = target(),
+      needShort = wire[idx] === '.';
+    const press = 'הלחיצה ' + (idx === 0 ? 'הראשונה' : 'השנייה');
+    const came =
+      channel === 'symbols'
+        ? (wire.length > 1 ? 'ב' + press.slice(1) + ' בחרת ' : 'בחרת ') + glyph(c) + '. '
+        : wire.length > 1
+          ? press + ' יצאה ' + (c === '.' ? 'קצרה. ' : 'ארוכה. ')
+          : 'יצא ' + glyph(c) + '. ';
+    if (p.id === 'letters-key') return came + 'האות ' + label + ' היא לחיצה ' + (needShort ? 'קצרה.' : 'ארוכה.');
+    if (p.id === 'alef-key') return came + 'האות א היא קצר ואז ארוך.';
+    if (p.id === 'echo') return came + 'ההד היה ' + label + '.';
+    if (channel === 'symbols') return came + 'כאן צריך ' + glyph(wire[idx]) + '.';
+    return came + (needShort ? 'שחררי מהר יותר.' : 'החזיקי עוד רגע.');
   }
   function primaryAction() {
     const p = phase(),
       rx = p.kind === 'receive';
     if (mode === 'error') return symbolButton('coach', 'נסי עם רוני', 'mi-primary');
-    if (mode === 'playing') return '<span class="mi-playing"><i></i> רוני משדרת</span>';
+    if (mode === 'playing') return '<span class="mi-playing"><i></i>רוני משדרת. הביטי בנורה.</span>';
     if (!heard && (rx || p.kind === 'echo' || state.coach))
       return symbolButton('listen', state.coach ? 'ראי דוגמה' : 'קבלי שידור', 'mi-primary');
     if (rx) {
@@ -325,7 +420,7 @@ export function mountMorseIntro(root, api) {
         '<div class="mi-answers">' +
         options
           .map((k) => {
-            const text = p.id === 'spacing' ? (k === 'alef' ? 'א' : 'ו ואז ת') : messages[k].label;
+            const text = p.id === 'spacing' ? (k === 'alef' ? 'א' : 'ו\u00a0ואז\u00a0ת') : messages[k].label;
             return symbolButton('answer', text, 'mi-choice', 'data-value="' + k + '"');
           })
           .join('') +
@@ -355,24 +450,33 @@ export function mountMorseIntro(root, api) {
       '<div class="mi-copy-slots" dir="ltr" role="img" aria-label="' +
       marks.length +
       ' מתוך שתי לחיצות נקלטו">' +
-      [0, 1].map((i) => '<i class="' + (i < marks.length ? 'mi-slot-done' : '') + '"></i>').join('') +
+      [0, 1]
+        .map((i) => '<i class="' + (i < marks.length ? 'mi-slot-done' : '') + '">' + (i < marks.length ? '✓' : i + 1) + '</i>')
+        .join('') +
+      '</div>'
+    );
+  }
+  // On her own she can always see or hear the signal again; a hint turns the try into practice.
+  function asides() {
+    const own = mode === 'answer' && !state.coach && !marks.length;
+    return (
+      '<div class="mi-asides">' +
+      (own && phase().kind !== 'send' ? symbolButton('listen', 'שידור חוזר', 'mi-quiet') : '') +
+      (own ? symbolButton('reveal', 'רמז מרוני', 'mi-quiet') : '') +
       '</div>'
     );
   }
   function taskBody() {
-    const context = state.coach ? 'ניסיון מודרך עם רוני' : 'ניסיון עצמאי';
-    const slots = pulseSlots();
     return (
       progress() +
+      turnNote() +
       heading(taskHeading()) +
-      instruction(shortCue()) +
-      slots +
-      '<span id="mi-context" class="mi-sr">' +
-      context +
-      '</span>' +
+      (instruction(shortCue()) || '<p class="mi-instruction" aria-hidden="true"></p>') +
+      pulseSlots() +
       actionRow(primaryAction()) +
+      asides() +
       '<div class="mi-sr" role="status">' +
-      (mode === 'error' ? message : earned ? 'השידור נקלט.' : '') +
+      (mode === 'error' ? message : earned) +
       '</div>'
     );
   }
@@ -423,7 +527,7 @@ export function mountMorseIntro(root, api) {
         ? 'אפשר להקשיב שוב או לעקוב אחרי האור.'
         : state.method === 'symbols'
           ? 'בחרי כפתור לכל לחיצה.'
-          : 'החזיקי ושחררי בכפתור הכתום או במקש הרווח.';
+          : 'לחצי ושחררי את כפתור השידור, או את מקש הרווח.';
     return (
       heading('עזרה בתרגיל') +
       instruction(copy) +
@@ -443,15 +547,19 @@ export function mountMorseIntro(root, api) {
       body =
         heading('הודעה מרוני') +
         instruction('אני על הירח! במורס נשלח אותיות באור ובצליל.') +
+        letterCards('alef') +
         actionRow(symbolButton('start', 'ראי איך רוני מהבהבת', 'mi-primary'));
     else if (screen === 'checkpoint') {
       body =
         heading('קלטתי!') +
+        instruction(learned[foundationPhases[state.step - 1]?.id] || '') +
+        route() +
         actionRow(symbolButton('phase-start', 'הלאה · ' + phase().name, 'mi-primary'));
     } else if (screen === 'finished')
       body =
         heading('יש בינינו קשר!') +
         instruction('זיהית את ו, ת ו־א. עוד אותיות מחכות בתחנה.') +
+        letterCards('vav', 'tav', 'alef') +
         actionRow(symbolButton('done', 'לתחנת הקשר', 'mi-primary'));
     else body = taskBody();
     const fallback =
@@ -503,7 +611,7 @@ export function mountMorseIntro(root, api) {
     heard = false;
     marks = [];
     learnerTrace = '';
-    earned = false;
+    earned = '';
     mode = 'playing';
     audioAvailable = false;
     if (reveal) state.coach = true;
@@ -522,8 +630,8 @@ export function mountMorseIntro(root, api) {
             if (strip) {
               if (i > 0 && wire.includes(' ') && i === 1)
                 strip.insertAdjacentHTML('beforeend', marksView(' '));
-              strip.insertAdjacentHTML('beforeend', marksView(mark.c));
-              const stroke = strip.lastElementChild;
+              strip.insertAdjacentHTML('beforeend', marksView(mark.c, out.length, i));
+              const stroke = strip.lastElementChild.firstElementChild;
               stroke.classList.add('mi-drawing');
               stroke.style.setProperty('--mi-pulse-ms', mark.duration + 'ms');
             }
@@ -570,7 +678,7 @@ export function mountMorseIntro(root, api) {
     cancel();
     marks = [];
     heard = false;
-    earned = false;
+    earned = '';
     mode = 'error';
     message = why;
     state.coach = true;
@@ -592,7 +700,6 @@ export function mountMorseIntro(root, api) {
     } else {
       r.evidence[channel]++;
     }
-    earned = true;
     const complete = hasMastered(p.patterns, r.counts, p.goal);
     if (complete && state.step === foundationPhases.length - 1) {
       cancel();
@@ -605,7 +712,7 @@ export function mountMorseIntro(root, api) {
       return;
     }
     if (complete) {
-      earned = false;
+      earned = '';
       learnerTrace = '';
       state.step++;
       state.coach = modelFirst(phase().id);
@@ -624,6 +731,8 @@ export function mountMorseIntro(root, api) {
       state.repeats = state.target === last ? state.repeats + 1 : 1;
       state.coach = modelFirst(p.id) && !r.modelled.includes(state.target);
     }
+    if (p.kind === 'receive') learnerTrace = messages[last].wire;
+    earned = confirmation(p, last) + (coached && !state.coach ? ' עכשיו לבד.' : '');
     state.variant++;
     save();
     beginTrial(false);
@@ -631,13 +740,16 @@ export function mountMorseIntro(root, api) {
   function answer(value) {
     if (mode !== 'answer' || !heard || phase().kind !== 'receive') return;
     if (value !== state.target) {
-      const m = target();
+      const { wire, label } = target();
+      learnerTrace = wire;
       retry(
         phase().id === 'spacing'
-          ? 'הקשיבי לרווח שבין הלחיצות.'
+          ? state.target === 'alef'
+            ? 'הרווח היה קצר, לכן זאת אות אחת: א.'
+            : 'הרווח היה ארוך, לכן אלה שתי אותיות: ו\u00a0ואז\u00a0ת.'
           : phase().id === 'durations'
-            ? 'משך האור היה ' + m.label + '. ננסה שוב.'
-            : 'זאת האות ' + m.label + '. נשמע אותה שוב.',
+            ? 'הפעם הגיע אור ' + label + '.'
+            : 'הגיעה האות ' + label + ': ' + [...wire].map(glyph).join(' ואז ') + '.',
       );
     } else accept(heardChannel);
   }
@@ -648,12 +760,7 @@ export function mountMorseIntro(root, api) {
     const idx = marks.length;
     learnerTrace = marks.join('') + c;
     if (c !== wire[idx]) {
-      const prefix = wire.length > 1 ? 'בלחיצה ' + (idx === 0 ? 'הראשונה' : 'השנייה') + ' ' : '';
-      retry(
-        channel === 'symbols'
-          ? 'בחרת בכפתור ' + glyph(c) + '. נסי ' + glyph(wire[idx]) + '.'
-          : prefix + (wire[idx] === '.' ? 'שחררי מהר יותר.' : 'החזיקי רגע נוסף.'),
-      );
+      retry(correction(c, idx, channel));
       return;
     }
     marks.push(c);
@@ -666,7 +773,7 @@ export function mountMorseIntro(root, api) {
   function down(token) {
     if (held !== null || mode !== 'answer' || state.method !== 'key') return;
     if (phase().kind === 'echo' && lastRelease !== null && performance.now() - lastRelease > 1600) {
-      retry('קרבי את שתי הלחיצות, כמו בהדגמה.');
+      retry('עבר זמן רב בין הלחיצות. קרבי אותן, כמו בהדגמה.');
       return;
     }
     api.stopNarration?.();
@@ -675,12 +782,15 @@ export function mountMorseIntro(root, api) {
     held = token;
     heldSince = performance.now();
     q('.mi-key')?.setAttribute('data-held', 'true');
+    q('.mi-receiver')?.setAttribute('data-result', '');
     light(true);
     const strip = q('.mi-trace');
-    if (strip)
-      strip.innerHTML = marksView(marks.join('')) + '<i class="mi-stroke mi-dot mi-measuring"></i>';
+    const measure = (c) => {
+      if (strip) strip.innerHTML = marksView(marks.join('') + c, target().wire.length);
+    };
+    measure('.');
     pulseTimer = setTimeout(() => {
-      if (held !== null) q('.mi-measuring')?.classList.add('mi-dash');
+      if (held !== null) measure('-');
     }, threshold);
   }
   function up(token) {
@@ -814,6 +924,29 @@ export function mountMorseIntro(root, api) {
       e.preventDefault();
       e.stopPropagation();
       if (!e.repeat) down('space');
+    },
+    opt,
+  );
+  // Clicking the page beside the key takes the focus off it. Space keeps sending.
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      const key = q('.mi-key'),
+        loose = e.target.contains(root) || (root.contains(e.target) && !e.target.closest('button,a,input'));
+      if (e.code !== 'Space' || !key || !loose || e.metaKey || e.altKey || e.ctrlKey) return;
+      if (document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      key.focus({ preventScroll: true });
+      down('space');
+    },
+    opt,
+  );
+  // A long press must send a dash, never open the browser's own menu.
+  root.addEventListener(
+    'contextmenu',
+    (e) => {
+      if (e.target.closest('.mi-key')) e.preventDefault();
     },
     opt,
   );

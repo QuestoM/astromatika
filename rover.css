@@ -20,14 +20,16 @@
 .rv :is(button,a):active{transform:translateY(2px)}
 .rv :disabled{cursor:default}
 .rv-base,.rv-levels {
-  color:#fff9ed;display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;
+  color:#fff9ed;display:grid;grid-template:auto minmax(0,1fr) / minmax(0,1fr);height:100%;
   background:linear-gradient(125deg,#1e3656,#17213f 62%,#2e264c);
   border-radius:22px;overflow:hidden;
 }
 .rv header{display:flex;align-items:center;gap:clamp(8px,1.5cqw,24px);padding:clamp(6px,1.5cqh,14px) clamp(9px,2cqw,26px);border-bottom:1px solid #fdf0ff24}
 .rv header :is(h1,h2){font-size:clamp(19px,min(3cqw,5cqh),36px);margin-left:auto;letter-spacing:-.03em}
-.rv header :is(a,button){min-height:clamp(34px,6cqh,46px);font-size:clamp(15px,1.6cqw,22px)}
+.rv header :is(a,button){min-height:clamp(40px,6cqh,46px);min-width:44px;font-size:clamp(15px,1.6cqw,22px)}
 .rv header strong{color:var(--gold);font-size:clamp(16px,1.6cqw,24px)}
+.rv header :is(h1,h2,a,button,strong){white-space:nowrap}
+.rv header :is(a,button,strong){flex:none}
 .rv-area{display:grid;grid-template-columns:minmax(0,1fr) clamp(344px,38%,530px)}
 .rv-sky {
   isolation:isolate;position:relative;overflow:hidden;display:grid;
@@ -76,9 +78,18 @@
 .rv-status{font-size:clamp(15px,1.4cqw,21px);color:var(--ice);font-weight:650;margin-bottom:.62em}
 .rv-flex,.rv-strip,.rv-actions,.rv-pad{display:flex;gap:clamp(6px,1cqw,12px)}
 .rv-strip{flex:1;gap:clamp(4px,.5cqw,7px)}
-.rv-strip>*{flex:1;min-width:0;min-height:clamp(43px,8cqh,65px);font-size:clamp(16px,1.55cqw,22px)}
+.rv-strip>*{flex:1;position:relative;min-width:0;min-height:clamp(43px,8cqh,65px);font-size:clamp(16px,1.55cqw,22px)}
 .rv .rv-strip button{padding:0}
-.rv-strip span{border-radius:12px;display:grid;place-items:center;background:#09162f94;border:1px dashed #cdbbce6e;color:#b0b4cb}
+.rv-strip span,.rv .rv-strip [data-rv=end]{border-radius:12px;display:grid;place-items:center;background:#09162f94;border:1px dashed #cdbbce6e;color:#b0b4cb}
+/* The place the next command will take: the first free cell, or a gap that
+   stays open between two commands after one of them is removed. */
+.rv-strip .rv-next{border:2px solid var(--ice);color:#fff}
+.rv .rv-strip [data-rv=end]{color:#fff;border-color:#fff}
+.rv .rv-strip .rv-caret{margin-inline-start:12px}
+.rv-caret::before{
+  content:'';position:absolute;right:calc(-8px - clamp(2px,.25cqw,3.5px));inset-block:-5px;width:4px;
+  border-radius:2px;background:var(--gold);box-shadow:0 0 9px var(--gold);
+}
 .rv svg:not(.s-icon){pointer-events:none}
 .rv [data-op] svg{width:clamp(21px,2.5cqw,36px);height:auto;max-width:90%}
 .rv [data-rv=loop]{flex-direction:column;line-height:1;padding:0 .5em;font-size:clamp(14px,1.35cqw,20px);gap:3px;background:#453266}
@@ -89,8 +100,9 @@
 .rv .rv-pad button{flex-direction:column;padding:4px;gap:4px}
 .rv .rv-pad button:only-child{flex-direction:row;gap:.4em}
 .rv .rv-actions>*{font-size:clamp(17px,min(1.75cqw,4cqh),25px);min-height:clamp(42px,8cqh,64px)}
-.rv .rv-go{background:linear-gradient(155deg,#ffe599,#ffbf59);box-shadow:0 4px #c77635;color:var(--ink);flex:1}
-.rv .rv-go:disabled{opacity:.68}
+.rv .rv-go{background:var(--action,#efbf70);color:var(--action-ink,#142234);border-color:transparent;box-shadow:0 3px 0 #b07b35;flex:1}
+.rv .rv-go:active{box-shadow:0 1px 0 #b07b35}
+.rv .rv-go:disabled{background:#ffffff12;color:#c9d1e8;border-color:#ffffff38;box-shadow:none;transform:none}
 .rv .rv-practice {background:#1a435b;border-color:#96e9e2;color:#e1fff9}
 .rv .rv-exit {border-color:#ffd780;color:#ffe699}
 .rv .rv-point{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 20px #ffc24688}
@@ -139,6 +151,7 @@
 
 @media (hover:hover) {
   .rv :is(a,button:enabled):hover{filter:brightness(1.12);border-color:#fff}
+  .rv .rv-go:enabled:hover,.rv a.rv-go:hover{filter:none;background:#f6cd87;border-color:transparent}
 }
 @media (prefers-reduced-motion:no-preference) {
   .rv-base[data-state=running] .rv-field :is(.rv-car,.rv-heading){transition:transform .34s ease-in-out}
@@ -154,7 +167,7 @@
   .rv-copy p{font-size:clamp(16px,3.8cqw,23px);line-height:1.26}
   .rv .rv-pad button{flex-direction:row;min-height:clamp(44px,6cqh,66px)}
   .rv .rv-actions>*{min-height:clamp(40px,5.8cqh,61px)}
-  .rv-strip>*{min-height:clamp(36px,5.5cqh,55px)}
+  .rv-strip>*{min-height:clamp(40px,5.5cqh,55px)}
   .rv-status{margin-bottom:5px;font-size:clamp(14px,3.4cqw,20px)}
   .rv-broadcast{flex-direction:column;gap:6cqh}
   .rv-broadcast .rv-friend{width:min(49cqw,30cqh)}
@@ -170,8 +183,9 @@
   .rv-copy p{font-size:15px}
 }
 @container rover (max-height: 460px) {
-  .rv header{padding:4px 8px;gap:6px}
-  .rv header :is(a,button){min-height:32px;font-size:14px}
+  .rv header{padding:3px 8px;gap:6px}
+  .rv header :is(a,button){position:relative;min-height:36px;font-size:14px}
+  .rv header :is(a,button)::after{content:'';position:absolute;inset:-4px -3px}
   .rv header strong{font-size:14px}
   .rv header :is(h1,h2){font-size:17px}
   .rv-base,.rv-levels{border-radius:14px}
@@ -180,25 +194,26 @@
   .rv-copy small{display:none}
   .rv-copy p{font-size:15px;line-height:1.15}
   .rv-status{font-size:14px;margin-bottom:4px}
-  .rv-strip>*{min-height:34px}
+  .rv-strip>*{min-height:min(12.5cqh,44px)}
   .rv .rv-strip button{border-radius:8px}
   .rv [data-rv=loop]{font-size:13px;padding:0 .24em}
   .rv [data-op] svg{width:19px}
-  .rv .rv-pad button{flex-direction:row;min-height:36px;font-size:15px;padding:1px;gap:2px}
-  .rv .rv-actions>*{min-height:34px;font-size:16px}
+  .rv .rv-pad button{flex-direction:row;min-height:min(13cqh,46px);font-size:15px;padding:1px;gap:2px}
+  .rv .rv-actions>*{min-height:min(12.5cqh,44px);font-size:16px}
   .rv-actions,.rv-pad,.rv-flex{gap:7px}
 }
-@container rover (max-height: 330px) {
+@container rover (max-height: 290px) {
   .rv-copy h2{display:none}
   .rv-base[data-state=won] .rv-copy h2{display:block}
+}
+@container rover (max-height: 330px) {
   .rv-controls{gap:7px;padding:5px 8px 8px}
   .rv-copy p{font-size:14px;line-height:1.14}
   .rv-status{font-size:13px;line-height:1.1}
-  .rv .rv-pad button{font-size:14px;min-height:32px}
-  .rv-strip>*{min-height:31px}
+  .rv .rv-pad button{font-size:14px}
   .rv [data-op] svg{width:17px}
   .rv [data-rv=loop]{font-size:12px}
-  .rv .rv-actions>*{font-size:15px;min-height:32px}
+  .rv .rv-actions>*{font-size:15px}
 }
 @container rover (max-width:890px) {
   .rv-chart {grid-template-columns:19% minmax(0,1fr);padding:2cqmin;--space:clamp(5px,1.7cqmin,12px)}
@@ -224,6 +239,10 @@
   .rv [data-op] svg {width:20px}
 }
 @container rover (max-width:383px) {
+  .rv-base header {gap:6px;padding-inline:7px}
+  .rv-base header h1 {font-size:16px}
+  .rv-base header :is(button,strong) {font-size:14px;padding-inline:.4em}
+  .rv-base header strong {padding:0}
   .rv-levels:has(.rv-chart) header h2 {display:none}
   .rv-levels header strong {margin-right:auto}
   .rv-level-list span {font-size:12px}
@@ -249,6 +268,12 @@
   .rv-field {padding:0 1% 1%}
   .rv-levels .rv-station .rv-lights {display:none}
   .rv .rv-level-list>*{gap:3px}
+}
+/* A wide, short map has room beside each robot but not under it. */
+@container rover (max-height:470px) and (min-width:640px) {
+  .rv .rv-station {flex-direction:row;justify-content:flex-start;gap:8px;padding-inline:8px;text-align:right}
+  .rv .rv-station div {justify-items:start}
+  .rv-station .rv-friend {width:min(6cqw,13cqh)}
 }
 @container rover (max-height:330px) {
   .rv-station {flex-direction:row;gap:2px}
@@ -302,9 +327,10 @@
 
 /* The blue planning rover is a separate layer from a scored run. */
 .rv [data-rv=preview] {
-  flex:none;min-height:40px;padding:0 .65em;color:#fff;
+  flex:none;position:relative;min-height:40px;padding:0 .65em;color:#fff;
   font-size:clamp(15px,1.45cqw,20px);background:#172445f2;white-space:nowrap;
 }
+.rv [data-rv=preview]::after {content:"";position:absolute;inset:-7px -4px}
 .rv [data-rv=preview][aria-pressed=true] {background:#103b5e;border-color:#76efff}
 .rv [data-rv=preview] span {
   width:1.55em;height:.93em;border-radius:1em;background:#455073;
@@ -340,5 +366,6 @@
   .rv-status {font-size:13px}
 }
 @container rover (max-width:510px) and (aspect-ratio>1/1) {
+  .rv-crew .rv-lights {display:none}
   .rv-link:has(.rv-meter):has([data-rv=preview]:not([hidden])) .rv-crew {display:none}
 }

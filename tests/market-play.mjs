@@ -57,8 +57,22 @@ export async function checkMarket(browser,base) {
     await add(0);
     await action('check');
     await round('retry');
+    // A wrong basket is explained with its own numbers. Nothing points at the
+    // next move until she asks, and the hint stays within reach.
+    const wrong=orderFor(1,3);
+    assert.match(await p.locator('.mk-note').innerText(),new RegExp('פרי אחד וצריך '+wrong.n));
+    assert.equal(await p.locator('[data-lit]').count(),0);
+    assert.equal(await p.locator('[data-mk=hint]').count(),1);
+    assert.deepEqual(await p.locator('.mk-slip tr[data-ok]').evaluateAll(rows=>rows.map(row=>row.dataset.ok)),['false','false']);
     await p.setViewportSize({width:480,height:320});
     await fits();
+    await add(0);
+    await round('play');
+    assert.equal(await p.locator('[data-lit]').count(),0);
+    await action('hint');
+    await round('guided');
+    assert.equal(await p.locator('[data-lit]').count(),1);
+    await hit('[data-take="0"]');
     await hit('[data-take="0"]');
     await solve(1,3);
     assert.equal((await state(1)).hits,0);
@@ -140,6 +154,17 @@ export async function checkMarket(browser,base) {
       await serve();
       await p.locator('.pz-answer[data-error=true]').waitFor();
       await fits();
+      // Sending a bare pizza costs nothing. A real mistake turns the order
+      // into practice, and still leaves the next slice for her to find.
+      assert.equal((await state(n)).assisted,false);
+      await slice(0);
+      await serve();
+      if(await p.locator('.pz-answer[data-error=true]').count()){
+        assert.equal((await state(n)).assisted,true);
+        await slice(1);
+        assert.equal(await p.locator('[data-lit]').count(),0);
+        await slice(1);
+      }else await next();
       await hit('[data-pz=hint]');
       for(let i=0;i<10 && await p.locator('[data-lit]').count();i++)
         await slice(Number(await p.locator('[data-lit]').getAttribute('data-wedge')));

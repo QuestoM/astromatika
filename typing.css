@@ -9,24 +9,26 @@
 .ty-lab {
   height: 100%;
   color: #22263e;
-  --ty-line: #dedce8;
-  --ty-muted: #625f75;
-  --ty-purple: #68478d;
-  --ty-mint: #bfe8d6;
-  --ty-gap: clamp(10px, 2cqh, 20px);
-  padding: var(--ty-gap) 0;
+  --ty-muted: #57536b;
+  --ty-purple: #5f3f85;
+  /* One colour says "now": the letter to type, its key and the finger that reaches it. */
+  --ty-now: #ffd27a;
+  --ty-now-edge: #8a5a10;
+  --ty-slip: #b04b42;
+  --ty-key: clamp(24px, 6.8cqh, 58px);
+  --ty-pad: clamp(16px, 3cqw, 44px);
+  padding: clamp(8px, 1.8cqh, 18px) 0;
 }
 .ty-lab,
 .ty-lab * {
   box-sizing: border-box;
 }
-.ty-lab :is(h1, h2, h3, p) {
+.ty-lab :is(h1, h2, p, ul, dl, dd) {
   margin: 0;
+  padding: 0;
 }
-.ty-lab h1,
-.ty-lab h2,
-.ty-lab h3 {
-  letter-spacing: -0.045em;
+.ty-lab :is(h1, h2) {
+  letter-spacing: -0.035em;
   line-height: 1.15;
 }
 .ty-lab button,
@@ -36,67 +38,59 @@
 .ty-lab button {
   cursor: pointer;
 }
-.ty-lab :is(button, input):focus-visible {
-  outline: 3px solid #855dae;
-  outline-offset: 2px;
+.ty-lab button:focus-visible {
+  outline: 3px solid #13818a;
+  outline-offset: 3px;
 }
 .ty-lab button:disabled {
-  opacity: 0.45;
+  opacity: 0.5;
   cursor: default;
 }
 .ty-lab svg {
-  width: 19px;
-  height: 19px;
-  display: inline-block;
-  vertical-align: middle;
   flex: none;
 }
+.ty-sr {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
 .ty-frame {
+  position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
   border: 1px solid #d5d0e0;
   border-radius: 20px;
   overflow: clip;
-  background: white;
+  background: #fffefd;
   box-shadow: 0 4px 20px #3428490b;
 }
+
+/* The bar on top: the title at rest, the station and the way through it in flight. */
 .ty-head {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: clamp(10px, 3cqw, 44px);
+  min-height: clamp(52px, 8.6cqh, 72px);
+  padding: 6px clamp(13px, 2.2cqw, 30px);
   color: #fff;
-  gap: 10px;
-  padding: clamp(8px, 2.1cqh, 18px) clamp(13px, 2.2cqw, 30px);
   background: linear-gradient(104deg, #252d4c, #17233d);
 }
-.ty-heading,
-.ty-tools,
-.ty-controls,
-.ty-session-head,
-.ty-board-head,
-.ty-capture,
-.ty-pager,
-.ty-scores,
-.ty-live-meta {
+.ty-heading {
   display: flex;
   align-items: center;
-  gap: 9px;
-}
-.ty-heading {
   gap: 13px;
+  min-width: 0;
 }
 .ty-heading h1 {
-  font-size: clamp(23px, 3.2cqw, 43px);
-}
-.ty-heading p {
-  color: #e4dff1;
-  font-size: 14px;
-  margin-top: 3px;
+  font-size: clamp(22px, 2.5cqw, 34px);
 }
 .ty-emblem,
-.ty-result-icon,
 .ty-symbol {
   display: inline-grid;
   place-items: center;
@@ -105,61 +99,141 @@
   border-radius: 13px;
   background: #514769;
   color: #f2dafc;
-  flex-shrink: 0;
+  flex: none;
 }
 .ty-emblem svg,
-.ty-result-icon svg,
 .ty-symbol svg {
   width: 25px;
   height: 25px;
 }
+.ty-symbol {
+  background: #f0e9f9;
+  color: #765396;
+}
+.ty-flight-bar h2 {
+  font-size: clamp(19px, 2cqw, 27px);
+  white-space: nowrap;
+}
+.ty-flight-bar .ty-sectionlabel {
+  color: #d9d3ea;
+}
+.ty-steps {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  gap: clamp(8px, 1.4cqw, 20px);
+  min-width: 0;
+}
+.ty-step {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  max-width: 210px;
+  color: #c6c1da;
+  font-size: 15px;
+}
+.ty-step b {
+  overflow: hidden;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ty-step i {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #ffffff2e;
+}
+.ty-step i::before {
+  content: '';
+  display: block;
+  width: var(--done, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ty-now);
+}
+.ty-step-done {
+  color: #bfe8d6;
+}
+.ty-step-done b::before {
+  content: '✓ ';
+}
+.ty-step-done i::before {
+  background: #7fcfae;
+}
+.ty-step-now {
+  color: #fff;
+}
+.ty-step-now b {
+  font-weight: 700;
+}
+
+/* Buttons: one amber main action, quiet everything else. */
 .ty-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  white-space: nowrap;
-  font-size: 14px !important;
+  gap: 8px;
+  min-height: 46px;
+  padding: 9px 17px;
+  color: #4d3967;
+  background: #fff;
+  border: 1px solid #cfc6d9;
+  border-radius: 11px;
+  font-size: 16px !important;
   font-weight: 600 !important;
   line-height: 1.2;
-  color: #523f6c;
-  background: white;
-  border: 1px solid #cfc6d9;
-  border-radius: 9px;
-  padding: 9px 13px;
-  min-height: 38px;
+  white-space: nowrap;
 }
 .ty-btn svg {
-  width: 16px;
-  height: 16px;
+  width: 19px;
+  height: 19px;
 }
-.ty-btn:not(:disabled):hover {
+.ty-btn:enabled:hover {
   background: #f5effa;
 }
 .ty-btn.ty-primary {
-  background: #ffb585;
-  color: #32283c;
-  border-color: #e89b68;
-  box-shadow: 0 2px #bf825a;
+  color: var(--action-ink, #142234);
+  background: var(--action, #efbf70);
+  border-color: transparent;
+  box-shadow: 0 3px 0 #b07b35;
 }
-.ty-btn.ty-primary:hover {
-  background: #ffc296;
+.ty-btn.ty-primary:enabled:hover {
+  background: #f6cd87;
 }
-.ty-tools .ty-btn {
-  background: #ffffff0e;
+.ty-btn.ty-primary:enabled:active {
+  box-shadow: 0 1px 0 #b07b35;
+  transform: translateY(2px);
+}
+.ty-head .ty-btn {
+  min-height: 44px;
   color: #f5f1ff;
-  border-color: #ffffff40;
+  background: #ffffff0e;
+  border-color: #ffffff4d;
 }
-.ty-tools .ty-btn:hover {
-  background: #ffffff21;
+.ty-head .ty-btn:hover {
+  background: #ffffff24;
 }
-.ty-tools .ty-btn:focus-visible {
-  outline-color: #ffc192;
+.ty-head .ty-btn:focus-visible {
+  outline-color: #ffe08f;
 }
+.ty-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ty-controls .ty-primary {
+  padding-inline: 24px;
+  font-size: 18px !important;
+}
+
+/* The page: words on one side, the cockpit on the other. */
 .ty-room {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
   flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
   min-height: 0;
 }
 .ty-console,
@@ -168,17 +242,45 @@
   min-height: 0;
 }
 .ty-console {
-  padding: clamp(15px, 3.6cqw, 52px);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: clamp(8px, 2.4cqh, 22px);
-  background: #fffefd;
+  align-items: flex-start;
+  gap: clamp(8px, 2.2cqh, 20px);
+  padding: clamp(10px, 2.6cqh, 32px) var(--ty-pad);
+}
+.ty-console > * {
+  max-width: 100%;
+}
+.ty-lab h2 {
+  font-size: clamp(24px, 3cqw, 42px);
+}
+.ty-flight-bar h2 {
+  font-size: clamp(19px, 2cqw, 27px);
+}
+.ty-page-title:focus {
+  outline: none;
+}
+.ty-sectionlabel {
+  display: block;
+  color: var(--ty-purple);
+  font-size: clamp(14px, 1.25cqw, 16px);
+  font-weight: 650;
+}
+.ty-tip,
+.ty-pause-card p {
+  max-width: 34em;
+  text-wrap: pretty;
+  color: var(--ty-muted);
+  font-size: clamp(16px, 1.5cqw, 20px);
+  line-height: 1.55;
 }
 .ty-art {
   position: relative;
   isolation: isolate;
-  background: #242f4f url('./assets/keyboard.webp') center center / cover no-repeat;
+  min-width: 0;
+  min-height: 0;
+  background: #242f4f url('./assets/keyboard.webp') center / cover no-repeat;
 }
 .ty-art::after {
   content: '';
@@ -187,809 +289,517 @@
   inset: 0;
   background: linear-gradient(0deg, #17243dee 0%, #17243d20 32%, transparent 58%, #17243d21);
 }
-.ty-art-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: clamp(12px, 2cqw, 28px);
-  padding: 6px 10px;
-  color: white;
-  background: #15223bbf;
-  border: 1px solid #fff4;
-  border-radius: 99px;
-  font-size: 12px;
-}
-.ty-art-status i {
-  background: #91e3b4;
-  border-radius: 50%;
-  width: 7px;
-  height: 7px;
-  box-shadow: 0 0 8px #91e3b477;
-}
-.ty-art-bottom {
-  color: white;
-  position: absolute;
-  inset-inline: clamp(14px, 2.3cqw, 35px);
-  bottom: clamp(15px, 4.5cqh, 40px);
-  display: grid;
-  gap: 7px;
-}
-.ty-art-bottom span {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  color: #ddd7ec;
-  font-size: 13px;
-}
-.ty-art-bottom b {
-  font-size: clamp(16px, 1.9cqw, 25px);
-}
-.ty-trajectory {
-  display: flex;
-  gap: 4px;
-  margin-top: 3px;
-  max-width: 260px;
-}
-.ty-trajectory i {
-  height: 5px;
-  border-radius: 5px;
-  flex: 1;
-  background: #dadce166;
-}
-.ty-trajectory i.ty-selected {
-  background: #ffb886;
-}
-.ty-trajectory i.ty-passed {
-  background: #a0e0c3;
-}
-.ty-session-head,
-.ty-board-head,
-.ty-live-meta,
-.ty-pager {
-  justify-content: space-between;
-}
-.ty-lab h2 {
-  font-size: clamp(24px, 3.2cqw, 48px);
-}
-.ty-sectionlabel {
-  color: var(--ty-purple);
-  font-size: 13px;
-  font-weight: 650;
-  display: block;
-  margin-bottom: 5px;
-}
-.ty-tip,
-.ty-result p,
-.ty-pause-card p {
-  line-height: 1.6;
-  color: var(--ty-muted);
-  font-size: clamp(15px, 1.4cqw, 19px);
-}
-.ty-tip {
-  max-width: 43em;
-}
-.ty-symbol,
-.ty-result-icon {
-  background: #f0e9f9;
-  color: #765396;
-}
+
+/* Ready: the keys of this station and the fingers that reach them. */
 .ty-ready-letters {
-  display: flex;
+  display: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 .ty-ready-letters b {
-  min-width: 31px;
-  height: 34px;
+  min-width: 34px;
+  height: 36px;
   display: grid;
   place-items: center;
   padding-inline: 7px;
-  background: #efe8f8;
-  color: #664384;
-  border: 1px solid #d4c7e2;
+  color: #3b2a12;
+  background: #ffe3ab;
+  border: 1px solid #d9a95a;
   border-bottom-width: 3px;
-  border-radius: 7px;
+  border-radius: 8px;
+  font-size: 19px;
 }
 .ty-ready-letters span {
-  font-size: 14px;
   color: #674f82;
+  font-size: 16px;
 }
-.ty-controls {
-  flex-wrap: wrap;
+.ty-ready-preview {
+  display: flex;
+  flex: 0 1 auto;
+  width: 100%;
+  min-height: 0;
+  --ty-key: clamp(22px, 5.4cqh, 46px);
 }
-.ty-result,
-.ty-pause-card {
-  display: grid;
-  gap: clamp(8px, 2cqh, 18px);
+.ty-ready-preview .ty-map {
+  margin-inline: 0;
 }
-.ty-scores {
-  gap: clamp(12px, 2.5cqw, 33px);
-}
-.ty-scores div {
-  display: grid;
-  gap: 3px;
-}
-.ty-scores b {
-  font-size: clamp(22px, 2.8cqw, 38px);
-  color: var(--ty-purple);
-}
-.ty-scores span,
-.ty-live-meta {
-  font-size: 12px;
-  color: var(--ty-muted);
-}
-.ty-active .ty-console {
-  gap: clamp(7px, 1.45cqh, 15px);
-}
-.ty-meter {
-  height: 5px;
-  border-radius: 99px;
-  background: #e7e0ec;
-  flex-shrink: 0;
-}
-.ty-meter span {
-  display: block;
-  height: 100%;
-  background: #8b67a5;
-  border-radius: inherit;
-}
-.ty-reader {
-  cursor: text;
-  user-select: none;
-  min-height: 2.1em;
-  padding: 0.25em 0.52em;
-  background: #f4eff8;
-  border: 1px solid #e0d5e9;
-  border-radius: 11px;
-  color: #514960;
-  font-size: clamp(23px, 2.65cqw, 39px);
-  line-height: 1.6;
-  font-weight: 600;
-}
-.ty-word {
-  white-space: nowrap;
-}
-.ty-gap {
-  display: inline-block;
-  text-align: center;
-  min-width: 0.38em;
-}
-.ty-char.ty-current {
-  background: #ffd6b3;
-  color: #3c2b3b;
-  border-radius: 3px;
-  box-shadow: inset 0 -3px #ad714d;
-}
-.ty-char.ty-correct {
-  color: #376e58;
-}
-.ty-reader.ty-miss {
-  border-color: #c06e5e;
-  background: #fff1eb;
-}
-.ty-capture label {
-  font-size: 13px;
-  color: var(--ty-muted);
-}
-.ty-input {
-  font-size: 16px !important;
-  width: 11rem;
-  min-width: 0;
-  padding: 7px 10px;
-  border-radius: 7px;
-  border: 1px solid #b7a4c5;
-  background: white;
-  color: #2b2940;
-}
-.ty-feedback {
-  min-height: 1.25em;
-  color: #77521f;
-  font-size: 13px;
-}
-.ty-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-  overflow: hidden;
-  white-space: nowrap;
-}
-.ty-board {
-  padding: clamp(13px, 2.25cqw, 34px);
+
+/* The keyboard as it lies on the table, always left to right.
+   Where height is short the hands below it are cut at the wrist, never the keys. */
+.ty-map {
+  --ty-rim: clamp(5px, 1cqh, 12px);
+  direction: ltr;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: clamp(10px, 2cqh, 24px);
-  background: linear-gradient(155deg, #eeebf6, #e3ddee);
-  border-inline-start: 1px solid #dcd3e4;
-}
-.ty-board h3 {
-  font-size: clamp(17px, 1.55cqw, 24px);
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: #473854;
-}
-.ty-board h3 svg {
-  color: #74538f;
-}
-.ty-board-head .ty-btn {
-  padding: 5px 8px;
-  min-height: 30px;
-  font-size: 12px !important;
-}
-.ty-board-rest {
-  flex: 0 1 26%;
-  min-height: 40px;
-  border-radius: 12px;
-  background: #242f4f url('./assets/keyboard.webp') center center/cover;
+  width: min(100%, calc(var(--ty-key) * 14.6));
+  min-height: 0;
+  margin-inline: auto;
 }
 .ty-kb {
-  direction: ltr;
-  padding: clamp(5px, 1.2cqw, 13px);
+  flex: none;
+  padding: var(--ty-rim);
   border: 1px solid #c5bbd2;
-  border-bottom: 4px solid #bcb3c8;
-  border-radius: 13px;
-  background: linear-gradient(145deg, #f2f0f7, #ded8e6);
-  width: 100%;
+  border-bottom: 4px solid #b9afc7;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #f4f2f9, #ddd7e6);
 }
 .ty-row {
   display: flex;
   justify-content: center;
-  gap: clamp(2px, 0.29cqw, 5px);
-  margin-top: clamp(2px, 0.29cqw, 5px);
+  gap: 0.5%;
+  margin-top: max(2px, calc(var(--ty-key) * 0.09));
 }
 .ty-row:first-child {
-  margin: 0;
+  margin-top: 0;
 }
 .ty-r0 {
   transform: translateX(-6.3%);
 }
 .ty-key {
-  width: 8%;
+  --ty-zone: #c9c1d2;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  position: relative;
-  height: clamp(25px, 5.5cqh, 49px);
+  flex: none;
+  width: 8%;
+  height: var(--ty-key);
+  color: #2f2940;
   background: #fff;
-  border: 1px solid #d4cddd;
-  border-bottom: 3px solid #c9c1d2;
-  border-radius: 5px;
-  color: #3d354b;
+  border: 1px solid #d0c8da;
+  border-bottom: max(3px, calc(var(--ty-key) * 0.1)) solid var(--ty-zone);
+  border-radius: 7px;
+  font-size: max(13px, calc(var(--ty-key) * 0.48));
   line-height: 1;
-  font-size: clamp(14px, 1.45cqw, 21px);
   user-select: none;
 }
-.ty-key small {
-  position: absolute;
-  inset: 2px auto auto 2px;
-  font:
-    500 clamp(7px, 0.55cqw, 9px) / 1 ui-monospace,
-    monospace;
-  color: #69627a;
-}
 .ty-key b {
-  margin-top: 3px;
-  font-weight: 580;
+  font-weight: 550;
 }
+/* A finger and its keys share a colour on both sides of the board. */
+.ty-key:is([data-finger='0'], [data-finger='7']) {
+  --ty-zone: #d58cae;
+}
+.ty-key:is([data-finger='1'], [data-finger='6']) {
+  --ty-zone: #6fb0d6;
+}
+.ty-key:is([data-finger='2'], [data-finger='5']) {
+  --ty-zone: #6dbb98;
+}
+.ty-key:is([data-finger='3'], [data-finger='4']) {
+  --ty-zone: #9f83d3;
+}
+/* The bumps she can feel on the anchor keys. */
 .ty-key i {
   position: absolute;
-  bottom: 2px;
-  width: 24%;
-  height: 2px;
-  background: #9781ac;
+  bottom: 9%;
+  width: 34%;
+  height: max(2px, 6%);
+  background: #4b4060;
   border-radius: 3px;
 }
 .ty-key.ty-homekey {
-  background: #eee7f6;
-  border-color: #c6b8d3;
-}
-.ty-key.ty-target {
-  background: #bdebd3;
-  color: #224d38;
-  border-color: #579375;
-  outline: 2px solid #559372;
-  outline-offset: -1px;
+  background: #efe9f7;
 }
 .ty-key.ty-space {
-  width: 45%;
-  height: clamp(20px, 3.6cqh, 32px);
-  font-size: 12px;
-  color: #655b70;
+  width: 51%;
+  height: calc(var(--ty-key) * 0.66);
+  color: #5a5068;
+  font-size: clamp(12px, calc(var(--ty-key) * 0.36), 17px);
+}
+.ty-key.ty-rest {
+  box-shadow: inset 0 0 0 2px #d99b35;
+}
+.ty-key.ty-target {
+  z-index: 1;
+  color: #2b1c05;
+  background: var(--ty-now);
+  border-color: var(--ty-now-edge);
+  box-shadow: 0 0 0 2px var(--ty-now-edge);
+}
+.ty-key.ty-target b {
+  font-weight: 750;
+}
+.ty-key.ty-slip {
+  z-index: 1;
+  color: #8c2f27;
+  background: #ffe9e4;
+  border-color: var(--ty-slip);
+  box-shadow: 0 0 0 2px var(--ty-slip);
+}
+.ty-lab .ty-hands {
+  display: block;
+  flex: 0 1 auto;
+  width: calc(100% - 2 * var(--ty-rim));
+  aspect-ratio: 1000 / 310;
+  min-height: 0;
+  margin: calc(var(--ty-key) * 0.14) var(--ty-rim) 0;
+}
+.ty-hands path {
+  fill: none;
+  stroke: #fbf9ff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ty-hand-edge path {
+  stroke: #9c8db3;
+}
+.ty-hand .ty-palm {
+  fill: #fbf9ff;
+}
+.ty-hand .ty-lit {
+  stroke: var(--ty-now);
+}
+.ty-hand-edge .ty-lit {
+  stroke: var(--ty-now-edge);
+}
+
+/* In flight: her line above, the map below it, nothing beside them. */
+.ty-room.ty-active {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+.ty-active .ty-console {
+  align-items: stretch;
+  justify-self: center;
+  gap: clamp(6px, 1.4cqh, 14px);
+  width: min(100%, 1120px);
+  padding-block: clamp(10px, 2.4cqh, 24px) clamp(8px, 1.8cqh, 18px);
+}
+.ty-ask {
+  color: var(--ty-muted);
+  font-size: clamp(15px, 1.4cqw, 19px);
+  line-height: 1.3;
+}
+.ty-line {
+  position: relative;
+  border: 2px solid #cfc3dc;
+  border-radius: 16px;
+  background: #f7f3fb;
+}
+.ty-line:focus-within {
+  border-color: #13818a;
+  background: #fff;
+  box-shadow: 0 0 0 3px #13818a33;
+}
+.ty-reader {
+  display: grid;
+  gap: 0.1em;
+  padding: 0.24em 0.5em 0.32em;
+  color: #3b3550;
+  font-size: clamp(28px, min(3.6cqw, 6.6cqh), 52px);
+  font-weight: 600;
+  line-height: 1.4;
+  user-select: none;
+}
+.ty-textrow {
+  min-height: 1.4em;
+  white-space: nowrap;
+}
+.ty-textrow:not([data-now]) {
+  opacity: 0.62;
+}
+.ty-gap {
+  display: inline-block;
+  min-width: 0.6em;
+  text-align: center;
+}
+.ty-char.ty-current {
+  color: #2b1c05;
+  background: var(--ty-now);
+  border-radius: 5px;
+  box-shadow: 0 0 0 2px var(--ty-now), 0 5px 0 0 var(--ty-now-edge);
+}
+.ty-char.ty-correct {
+  color: #28634e;
+}
+.ty-line.ty-slipped {
+  border-color: var(--ty-slip);
+  box-shadow: 0 0 0 3px #b04b4229;
+}
+.ty-slipped .ty-char.ty-current {
+  background: #ffd9d1;
+  box-shadow: 0 0 0 2px #ffd9d1, 0 5px 0 0 var(--ty-slip);
+}
+.ty-line.ty-miss {
+  background: #fff0ec;
+  border-color: var(--ty-slip);
+}
+/* The field lies over the line, so tapping the words opens the keyboard. */
+.ty-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0 14px;
+  color: transparent;
+  caret-color: transparent;
+  background: transparent;
+  border: 0;
+  border-radius: 14px;
+  cursor: text;
+  font-size: 16px !important;
+}
+.ty-line .ty-input:focus-visible {
+  outline: none;
+}
+.ty-wake {
+  position: absolute;
+  inset: auto 0 8px;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 4px 14px;
+  color: #fff;
+  background: #17233de6;
+  border-radius: 99px;
+  font-size: 15px;
+  pointer-events: none;
+}
+.ty-line:focus-within .ty-wake {
+  display: none;
+}
+.ty-feedback {
+  align-self: flex-start;
+  min-height: 2em;
+  padding: 0.2em 0.7em;
+  border-inline-start: 4px solid transparent;
+  border-radius: 4px 10px 10px 4px;
+  color: #4d4462;
+  font-size: clamp(16px, 1.5cqw, 20px);
+  line-height: 1.6;
+}
+.ty-feedback[data-tone='slip'] {
+  color: #6d2620;
+  background: #fff0ec;
+  border-color: var(--ty-slip);
+}
+.ty-feedback[data-tone='good'] {
+  color: #1d5240;
+  background: #e2f5ec;
+  border-color: #3d9676;
+}
+.ty-feedback b {
+  font-size: 1.12em;
+}
+.ty-goal {
+  color: var(--ty-muted);
+  font-size: clamp(15px, 1.4cqw, 18px);
+}
+.ty-independent .ty-console {
+  grid-row: 1 / -1;
+  justify-content: center;
+}
+.ty-independent .ty-reader {
+  font-size: clamp(28px, min(4cqw, 8cqh), 58px);
+}
+.ty-board {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  gap: 10px clamp(12px, 2cqw, 32px);
+  padding: clamp(8px, 1.8cqh, 20px) var(--ty-pad);
+  background: linear-gradient(155deg, #f1edf7, #e4dded);
+  border-top: 1px solid #dcd3e4;
+}
+.ty-active .ty-map {
+  grid-area: 1 / 2;
+  align-self: stretch;
+  justify-content: center;
+  width: calc(var(--ty-key) * 14.6);
+  max-width: 100%;
+}
+.ty-board-foot {
+  display: contents;
 }
 .ty-hint {
-  font-size: 14px;
-  color: #52415e;
-  min-height: 1.15em;
+  grid-area: 1 / 1;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: #40354f;
+  font-size: clamp(15px, 1.5cqw, 20px);
+  line-height: 1.25;
+  text-align: center;
 }
+.ty-hint b {
+  display: grid;
+  place-items: center;
+  min-width: 2em;
+  min-height: 1.7em;
+  padding-inline: 0.4em;
+  color: #2b1c05;
+  background: var(--ty-now);
+  border: 1px solid var(--ty-now-edge);
+  border-bottom-width: 5px;
+  border-radius: 12px;
+  font-size: clamp(24px, 2.7cqw, 38px);
+  line-height: 1.2;
+}
+.ty-board [data-ty='hints'] {
+  grid-area: 1 / 3;
+}
+.ty-board [data-ty='map'] {
+  display: none;
+}
+.ty-unmapped {
+  grid-template-columns: 1fr;
+  align-content: start;
+  gap: 14px;
+  background: none;
+  border: 0;
+}
+.ty-unmapped :is(.ty-hint, [data-ty='hints']) {
+  grid-area: auto;
+}
+
+/* A break keeps her place. */
+.ty-pause-card {
+  display: grid;
+  justify-items: start;
+  gap: clamp(8px, 2cqh, 18px);
+}
+
+/* Tools, stations, guide and numbers. */
+.ty-palette,
 .ty-stations {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: clamp(8px, 1.4cqh, 14px);
+  width: 100%;
 }
+.ty-tool,
 .ty-station {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 12px;
   min-width: 0;
-  color: #383045;
+  min-height: clamp(48px, 10cqh, 84px);
+  padding: 8px 14px;
+  color: #322c42;
   background: #fbf9fd;
-  border: 1px solid #ddd5e5;
-  border-radius: 11px;
-  padding: 10px 8px;
+  border: 1px solid #d8cfe2;
+  border-radius: 14px;
   text-align: start;
 }
-.ty-station:hover,
-.ty-station[aria-current] {
-  background: #f1e9f9;
+.ty-tool:hover,
+.ty-station:hover {
+  background: #f3ecfa;
   border-color: #b59bc8;
+}
+.ty-tool > svg {
+  width: 27px;
+  height: 27px;
+  color: #765396;
+}
+.ty-tool > span,
+.ty-station > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+:is(.ty-tool, .ty-station) strong {
+  font-size: clamp(16px, 1.4cqw, 19px);
+  line-height: 1.2;
+}
+:is(.ty-tool, .ty-station) small {
+  color: var(--ty-muted);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.ty-station[aria-current] {
+  background: #fff3d9;
+  border-color: #c9923c;
 }
 .ty-station-index {
   flex: none;
   display: grid;
   place-items: center;
-  min-width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  background: #e6ddf0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
   color: var(--ty-purple);
-  font-size: 13px;
+  background: #e6ddf0;
+  font-size: 18px;
 }
-.ty-station strong,
-.ty-station small {
-  display: block;
+.ty-station-index[data-passed] {
+  color: #1d5240;
+  background: #bfe8d6;
 }
-.ty-station strong {
-  font-size: 14px;
-  line-height: 1.25;
-}
-.ty-station small {
-  font-size: 11px;
-  color: #696075;
-  margin-top: 2px;
-}
-.ty-station > svg {
-  width: 13px;
-  margin-inline-start: auto;
+.ty-station-index svg {
+  width: 22px;
+  height: 22px;
 }
 .ty-pager {
-  font-size: 13px;
-  color: var(--ty-muted);
-  max-width: 430px;
-  gap: 8px;
-}
-@container cockpit (max-width: 720px) and (min-height: 375px) {
-  .ty-room {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) minmax(80px, 0.57fr);
-  }
-  .ty-room.ty-guided {
-    grid-template-rows: minmax(0, 1fr) minmax(155px, 0.77fr);
-  }
-  .ty-frame {
-    border-radius: 15px;
-  }
-  .ty-console {
-    padding: clamp(10px, 3.8cqw, 22px);
-    gap: clamp(7px, 1.7cqh, 14px);
-  }
-  .ty-art {
-    background-position: center 51%;
-  }
-  .ty-art-status {
-    margin: 9px;
-    font-size: 11px;
-    padding: 4px 8px;
-  }
-  .ty-art-bottom {
-    inset-inline: 10px;
-    bottom: 8px;
-    gap: 1px;
-  }
-  .ty-art-bottom span {
-    display: none;
-  }
-  .ty-art-bottom b {
-    font-size: 13px;
-  }
-  .ty-trajectory {
-    max-width: 100px;
-    height: 3px;
-  }
-  .ty-board {
-    padding: 8px 10px;
-    gap: 5px;
-    border-inline: 0;
-    border-top: 1px solid #dcd3e4;
-  }
-  .ty-key {
-    height: clamp(21px, 4.1cqh, 36px);
-  }
-  .ty-key small {
-    display: none;
-  }
-  .ty-key.ty-space {
-    height: 18px;
-  }
-  .ty-head {
-    padding: 8px 11px;
-  }
-  .ty-heading {
-    gap: 7px;
-  }
-  .ty-emblem {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
-  }
-  .ty-emblem svg {
-    width: 21px;
-    height: 21px;
-  }
-  .ty-tools {
-    gap: 4px;
-  }
-  .ty-tools .ty-btn {
-    min-height: 34px;
-    padding: 6px 9px;
-    font-size: 12px !important;
-  }
-  .ty-tools .ty-btn svg {
-    display: none;
-  }
-  .ty-heading p {
-    font-size: 12px;
-  }
-  .ty-reader {
-    font-size: 24px;
-  }
-}
-@container cockpit (max-height: 405px) {
-  .ty-lab {
-    padding: 4px 0;
-  }
-  .ty-console,
-  .ty-board {
-    padding: 10px 13px;
-    gap: 7px;
-  }
-  .ty-head {
-    padding: 5px 12px;
-  }
-  .ty-heading {
-    gap: 7px;
-  }
-  .ty-heading h1 {
-    font-size: 21px;
-  }
-  .ty-heading p {
-    font-size: 11px;
-    margin: 0;
-  }
-  .ty-emblem,
-  .ty-result-icon,
-  .ty-symbol {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-  }
-  .ty-emblem svg,
-  .ty-result-icon svg,
-  .ty-symbol svg {
-    width: 19px;
-    height: 19px;
-  }
-  .ty-tools .ty-btn,
-  .ty-btn {
-    min-height: 32px;
-    padding: 5px 9px;
-    font-size: 12px !important;
-  }
-  .ty-lab h2 {
-    font-size: 23px;
-  }
-  .ty-tip,
-  .ty-result p,
-  .ty-pause-card p {
-    font-size: 14px;
-    line-height: 1.4;
-  }
-  .ty-sectionlabel {
-    font-size: 11px;
-    margin-bottom: 2px;
-  }
-  .ty-ready-letters b {
-    min-width: 22px;
-    height: 23px;
-    font-size: 13px;
-    padding-inline: 4px;
-  }
-  .ty-work {
-    gap: 5px;
-  }
-  .ty-active .ty-console,
-  .ty-result,
-  .ty-pause-card {
-    gap: 6px;
-  }
-  .ty-reader {
-    font-size: 22px;
-    line-height: 1.4;
-    min-height: 1.65em;
-    padding: 4px 8px;
-  }
-  .ty-input {
-    padding: 4px 8px;
-  }
-  .ty-key {
-    height: clamp(21px, 7cqh, 30px);
-  }
-  .ty-key small {
-    display: none;
-  }
-  .ty-key.ty-space {
-    height: 17px;
-  }
-  .ty-kb {
-    padding: 5px;
-  }
-  .ty-board h3 {
-    font-size: 15px;
-  }
-  .ty-board-head .ty-btn svg {
-    display: none;
-  }
-  .ty-hint,
-  .ty-feedback,
-  .ty-live-meta {
-    font-size: 12px;
-  }
-  .ty-station {
-    padding: 5px;
-    gap: 4px;
-  }
-  .ty-station small {
-    display: none;
-  }
-  .ty-station-index {
-    min-width: 22px;
-    height: 22px;
-  }
-  .ty-station > svg {
-    display: none;
-  }
-  .ty-result-icon {
-    display: none;
-  }
-}
-@container cockpit (max-height: 285px) {
-  .ty-frame {
-    border-radius: 12px;
-  }
-  .ty-console,
-  .ty-board {
-    padding: 6px 10px;
-    gap: 4px;
-  }
-  .ty-head {
-    padding: 4px 9px;
-  }
-  .ty-heading p {
-    display: none;
-  }
-  .ty-heading h1 {
-    font-size: 18px;
-  }
-  .ty-tools .ty-btn {
-    min-height: 26px;
-    padding-block: 3px;
-  }
-  .ty-ready-letters,
-  .ty-symbol,
-  .ty-art-status,
-  .ty-session-head .ty-sectionlabel,
-  .ty-station > svg {
-    display: none;
-  }
-  .ty-controls {
-    gap: 5px;
-  }
-  .ty-tip,
-  .ty-result p,
-  .ty-pause-card p {
-    font-size: 13px;
-    line-height: 1.32;
-  }
-  .ty-lab h2 {
-    font-size: 20px;
-  }
-  .ty-reader {
-    font-size: 20px;
-  }
-  .ty-active .ty-console,
-  .ty-result,
-  .ty-pause-card {
-    gap: 3px;
-  }
-  .ty-capture label {
-    font-size: 11px;
-  }
-  .ty-feedback {
-    min-height: 1.1em;
-  }
-  .ty-scores b {
-    font-size: 19px;
-  }
-  .ty-board .ty-key {
-    height: 19px;
-    font-size: 13px;
-  }
-  .ty-sectionlabel {
-    margin: 0;
-  }
-  .ty-stations {
-    gap: 4px;
-  }
-}
-@container cockpit (max-width:530px) and (max-height:374px) {
-  .ty-room {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ty-room:not(.ty-guided) .ty-art {
-    display: none;
-  }
-  .ty-room.ty-guided {
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
-  .ty-guided .ty-board {
-    position: relative;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 5px;
-    padding: 4px 9px;
-  }
-  .ty-guided .ty-board .ty-kb,
-  .ty-guided .ty-board-rest {
-    display: none;
-  }
-  .ty-guided .ty-board-head {
-    gap: 6px;
-  }
-  .ty-guided .ty-hint {
-    align-self: center;
-  }
-  .ty-guided .ty-board-head h3 {
-    font-size: 13px;
-  }
-  .ty-tools .ty-btn {
-    padding: 4px 6px;
-  }
-  .ty-tools .ty-btn svg {
-    display: none;
-  }
-}
-.ty-map-open {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  color: #54406a;
-  background: transparent;
-  border: 0;
-  font-weight: 650 !important;
-  padding: 4px 0;
-  font-size: inherit;
+  justify-content: space-between;
+  gap: 8px;
+  width: min(100%, 430px);
+  color: var(--ty-muted);
+  font-size: 16px;
 }
-.ty-map-open:hover {
-  text-decoration: underline;
+.ty-stations-page .ty-pager {
+  display: none;
+}
+.ty-page > .ty-board {
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 0;
+  border-inline-start: 1px solid #dcd3e4;
+}
+.ty-page .ty-map {
+  --ty-key: clamp(22px, min(6.3cqh, 3cqw), 46px);
+}
+.ty-scores {
+  display: grid;
+  gap: clamp(8px, 2cqh, 18px);
+}
+.ty-scores > div {
+  display: grid;
+  grid-template-columns: minmax(6.5em, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 20px;
+}
+.ty-scores dt {
+  color: var(--ty-muted);
+  font-size: clamp(15px, 1.4cqw, 19px);
+}
+.ty-scores dd {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--ty-purple);
+  font-size: clamp(26px, 3.2cqw, 44px);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.ty-scores small {
+  color: var(--ty-muted);
+  font-size: clamp(14px, 1.2cqw, 17px);
+  font-weight: 400;
 }
 .ty-map-page {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: 0;
   justify-content: center;
   align-items: center;
   gap: clamp(6px, 2cqh, 18px);
+  min-height: 0;
   padding: 8px 4%;
   background: linear-gradient(145deg, #f4eff9, #e5dded);
 }
-.ty-map-page .ty-kb {
-  max-width: 730px;
+.ty-map-page .ty-map {
+  flex: 0 1 auto;
+  margin-inline: 0;
 }
 .ty-map-page p {
-  color: var(--ty-purple);
-  font-size: 14px;
+  color: #40354f;
+  font-size: clamp(16px, 1.6cqw, 21px);
 }
-@container cockpit (max-height:240px) {
-  .ty-map-page {
-    display: grid;
-    grid-template-columns: minmax(95px, 0.4fr) minmax(0, 1.5fr);
-    grid-template-rows: auto auto;
-    align-content: center;
-    gap: 4px 12px;
-  }
-  .ty-map-page .ty-kb {
-    grid-column: 2;
-    grid-row: 1/3;
-  }
-}
-.ty-ready-preview {
-  display: none;
-}
-@container cockpit (min-width:800px) and (min-height:545px) {
-  .ty-ready-preview {
-    display: block;
-  }
-  .ty-ready-letters {
-    display: none;
-  }
-  .ty-ready-preview .ty-key {
-    height: clamp(24px, 4.7cqh, 39px);
-  }
-  .ty-ready-preview .ty-space {
-    height: 22px;
-  }
-}
-@container cockpit (max-width:370px) and (min-height:375px) and (max-height:550px) {
-  .ty-room {
-    grid-template-rows: minmax(0, 1fr) 72px;
-  }
-  .ty-art-status {
-    display: none;
-  }
-  .ty-room.ty-guided {
-    grid-template-rows: minmax(0, 1fr) 148px;
-  }
-  .ty-console {
-    padding: 10px 12px;
-    gap: 7px;
-  }
-  .ty-symbol {
-    display: none;
-  }
-  .ty-controls .ty-btn {
-    padding-inline: 7px;
-    gap: 4px;
-    font-size: 13px !important;
-  }
-  .ty-controls .ty-btn svg {
-    width: 13px;
-  }
-  .ty-station {
-    padding: 6px;
-    gap: 4px;
-  }
-  .ty-station-index {
-    min-width: 22px;
-    height: 22px;
-  }
-  .ty-station > svg {
-    display: none;
-  }
-  .ty-board {
-    padding: 4px 8px;
-    gap: 3px;
-  }
-  .ty-board .ty-key {
-    height: 20px;
-  }
-  .ty-board .ty-space {
-    height: 15px;
-  }
-}
-.ty-palette {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  align-self: start;
-  max-width: 100%;
-}
-.ty-palette .ty-btn {
-  justify-content: center;
-  min-width: 0;
-}
+
+/* Roni at the desk. */
 .ty-static-crew,
 [data-ty-crew] {
   position: absolute;
@@ -1002,15 +812,15 @@
   align-items: center;
   gap: 9px;
   width: fit-content;
+  padding: 6px 12px 6px 9px;
   color: #fff;
   background: #15233dde;
   border: 1px solid #b1b7ca5e;
-  padding: 5px 9px;
   border-radius: 13px;
 }
 .ty-static-crew img {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   object-fit: cover;
   object-position: center 34%;
   border-radius: 9px;
@@ -1020,234 +830,17 @@
   gap: 1px;
 }
 .ty-static-crew small {
-  font-size: 11px;
-}
-.ty-independent {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) !important;
-  grid-template-rows: minmax(0, 1fr) !important;
-}
-.ty-independent .ty-console {
-  width: 100%;
-  max-width: 920px;
-  justify-self: center;
-}
-.ty-board-head .ty-btn {
-  background: transparent;
-  border: 0;
-  padding: 3px;
-  min-height: 30px;
-  color: var(--ty-purple);
-}
-.ty-reader .ty-current {
-  box-shadow: inset 0 -3px 0 currentColor;
-}
-.ty-current-cue {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 0;
-  color: #504263;
-  line-height: 1.15;
-}
-.ty-cue-letter {
-  font-size: clamp(18px, 3.5cqw, 36px);
-  color: #593d72;
-  font-weight: 700;
-}
-.ty-fingers {
-  display: inline-flex;
-  direction: ltr;
-  align-items: flex-end;
-  gap: 2px;
-  margin-inline: 4px;
-}
-.ty-fingers i {
-  width: 5px;
-  height: 12px;
-  border-radius: 4px 4px 2px 2px;
-  background: #dbcfe6;
-}
-.ty-fingers i:nth-child(2),
-.ty-fingers i:nth-child(7) {
-  height: 16px;
-}
-.ty-fingers i:nth-child(3),
-.ty-fingers i:nth-child(6) {
-  height: 19px;
-}
-.ty-fingers i:nth-child(4),
-.ty-fingers i:nth-child(5) {
-  height: 17px;
-}
-.ty-fingers i:nth-child(5) {
-  margin-left: 6px;
-}
-.ty-fingers .ty-lit {
-  background: #664386;
-  box-shadow: 0 0 0 1px #533266;
-}
-.ty-ready-preview .ty-key small,
-.ty-board .ty-kb .ty-key small {
-  visibility: hidden;
-}
-.ty-ready-preview .ty-key[data-key='KeyF'] small,
-.ty-ready-preview .ty-key[data-key='KeyJ'] small,
-.ty-board .ty-key.ty-target small {
-  visibility: visible;
-}
-@container cockpit (max-width:680px) and (min-height:360px) {
-  [data-ty-crew] {
-    inset: 3px 5px;
-    display: grid;
-    align-content: center;
-  }
-  .ty-static-crew {
-    bottom: 4px;
-  }
-  .ty-static-crew img {
-    width: 27px;
-    height: 27px;
-  }
-}
-@container cockpit (max-height:330px) {
-  [data-ty-crew] {
-    inset: 2px 5px;
-    display: grid;
-    align-content: center;
-  }
-  .ty-static-crew small {
-    display: none;
-  }
-  .ty-static-crew img {
-    width: 26px;
-    height: 26px;
-  }
-  .ty-fingers {
-    display: none;
-  }
-  .ty-palette {
-    gap: 4px;
-  }
+  font-size: 13px;
 }
 .ty-meeting .crew-appearance {
-  --crew-size: clamp(48px, 8cqw, 84px);
-  background: #14243deb;
-  color: #fff4e2;
-  border: 1px solid #d6c9d350;
-  padding: 4px 10px;
-  border-radius: 13px;
+  --crew-size: clamp(48px, 7cqw, 84px);
   width: fit-content;
   max-width: 100%;
-}
-@container cockpit (max-width:680px) and (min-height:360px) {
-  .ty-meeting .crew-appearance {
-    --crew-size: clamp(32px, 9cqh, 60px);
-    padding: 2px 7px;
-  }
-}
-@container cockpit (max-height:330px) {
-  .ty-meeting .crew-appearance {
-    --crew-size: 32px;
-    padding: 2px 5px;
-  }
-  .ty-meeting .crew-copy span {
-    font-size: 12px;
-  }
-}
-
-/* A landscape software keyboard may leave only two usable rows in the cockpit. */
-@container cockpit (max-height: 180px) {
-  .ty-lab:has(.ty-active) {
-    padding: 0;
-  }
-  .ty-frame:has(.ty-active) .ty-head {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-  }
-  .ty-frame:has(.ty-active) .ty-head .ty-tools,
-  .ty-active .ty-board,
-  .ty-active .ty-meter,
-  .ty-active .ty-live-meta {
-    display: none;
-  }
-  .ty-room.ty-active {
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  }
-  .ty-active .ty-console {
-    display: grid;
-    grid-template: 'reader pause' auto 'capture feedback' auto / minmax(0, 1fr) minmax(76px, 0.38fr);
-    align-content: center;
-    align-items: center;
-    gap: 5px 9px;
-    min-height: 0;
-    padding: 4px 8px;
-  }
-  .ty-active .ty-session-head {
-    grid-area: pause;
-    justify-self: end;
-  }
-  .ty-active .ty-session-head > div {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .ty-active .ty-reader {
-    grid-area: reader;
-    font-size: 20px;
-    line-height: 1.28;
-    min-height: 0;
-    padding: 3px 6px;
-  }
-  .ty-active .ty-capture {
-    grid-area: capture;
-  }
-  .ty-active .ty-input {
-    width: 100%;
-    max-width: 240px;
-  }
-  .ty-active .ty-feedback {
-    grid-area: feedback;
-    line-height: 1.2;
-    font-size: 12px;
-    min-height: 0;
-  }
-}
-
-/* On some Android keyboards the layout viewport itself contracts to one row. */
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 120px) {
-  .academy-shell:has(.ty-active:focus-within) {
-    grid-template-rows: minmax(0, 1fr);
-  }
-  .academy-shell:has(.ty-active:focus-within) > :is(academy-header, .station-footer),
-  .academy-shell:has(.ty-active:focus-within) .st-crumbs { display: none; }
-  .academy-shell:has(.ty-active:focus-within) #content {
-    grid-template-rows: minmax(0, 1fr);
-    width: 100%;
-    gap: 0;
-    padding: 0;
-  }
-}
-@container cockpit (min-width: 440px) and (max-height: 75px) {
-  .ty-active .ty-console {
-    grid-template: 'reader capture feedback pause' minmax(0, 1fr) /
-      minmax(85px, 1.25fr) minmax(100px, 1fr) auto auto;
-    gap: 4px;
-    padding: 1px 5px;
-  }
-  .ty-active .ty-reader {
-    padding: 2px 4px;
-    line-height: 1.15;
-    font-size: 18px;
-  }
-  .ty-active .ty-feedback { max-width: 110px; }
+  padding: 4px 10px;
+  color: #fff4e2;
+  background: #14243deb;
+  border: 1px solid #d6c9d350;
+  border-radius: 13px;
 }
 
 /* The flight report separates a completed practice round from station mastery. */
@@ -1255,71 +848,109 @@
   display: grid;
   justify-items: start;
   align-content: center;
-  gap: clamp(10px, 2.1cqh, 20px);
+  gap: clamp(8px, 2cqh, 20px);
+  width: 100%;
 }
-.ty-report .ty-sectionlabel {
-  margin: 0;
-  color: #4c5967;
-  font-size: clamp(14px, 1.4cqw, 18px);
+.ty-report .ty-result-title:focus {
+  outline: none;
 }
-.ty-report .ty-result-title:focus { outline: none; }
 .ty-report .ty-tally {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
+  gap: 2px 16px;
   width: 100%;
-  gap: 2px 14px;
   padding-block: clamp(5px, 1.4cqh, 14px);
-  border-block: 1px solid #cbd9d5;
   color: #445a60;
-  font-size: clamp(14px, 1.4cqw, 18px);
+  border-block: 1px solid #cbd9d5;
+  font-size: clamp(15px, 1.4cqw, 19px);
 }
 .ty-tally strong {
   color: #185d55;
-  font-size: clamp(21px, 2.5cqw, 36px);
+  font-size: clamp(22px, 2.7cqw, 38px);
   line-height: 1.2;
 }
-.ty-refine { display: flex; gap: 10px; align-items: center; color: #393555; }
+.ty-refine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 26px;
+  color: #393555;
+  font-size: clamp(15px, 1.4cqw, 19px);
+}
+.ty-refine ul {
+  display: flex;
+  gap: 12px;
+  list-style: none;
+}
+.ty-refine li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  direction: rtl;
+}
 .ty-refine kbd {
-  min-width: 2em;
-  text-align: center;
-  border: 1px solid #c9b6df;
+  min-width: 1.9em;
+  padding: 0.1em 0.4em;
+  color: #7c2c25;
+  background: #fff0ec;
+  border: 1px solid #dfa79f;
   border-bottom-width: 4px;
   border-radius: 8px;
-  background: #efe7fb;
-  color: #523577;
-  padding: .06em .45em;
   font-family: inherit;
-  font-size: clamp(18px, 2cqw, 27px);
-  font-weight: 750;
+  font-size: clamp(18px, 1.9cqw, 26px);
+  font-weight: 700;
+  text-align: center;
 }
-.ty-report > p { max-width: 30em; color: #37465a; line-height: 1.4; }
-.ty-room.ty-result { gap: 0; }
+.ty-report > p {
+  max-width: 31em;
+  color: #37465a;
+  font-size: clamp(16px, 1.45cqw, 19px);
+  line-height: 1.45;
+}
 .ty-room.ty-result .ty-console {
   background: linear-gradient(130deg, #fffaf0, #fffefa 60%);
-  padding: clamp(16px, 3.5cqw, 48px);
 }
-.ty-report .ty-primary {
-  color: #30260f;
-  background: #ffdc8c;
-  border-color: #e4b260;
-  box-shadow: 0 2px #af8742;
+.ty-report .mdi-trigger {
+  padding-inline: 0;
+  background: none;
+  border: 0;
+  font-size: 15px;
 }
-.ty-report .ty-btn { min-height: 44px; font-size: clamp(14px,1.5cqw,18px) !important; }
-.ty-report .mdi-trigger { font-size: 14px; border: 0; background: none; padding-inline: 0; }
+
+/* The path through the eight stations. */
 .ty-route-art {
   background: linear-gradient(165deg, #132f3ac2, #10293294 68%, #112935df),
     url('./assets/keyboard.webp') center / cover;
 }
-.ty-trail { position: absolute; inset: 6% 6% 30%; display: flex; flex-direction: column; }
-.ty-trail-head { display: flex; align-items: center; justify-content: space-between; color: #fff9e1; gap: 6px; }
+.ty-trail {
+  position: absolute;
+  inset: 5% 6% 28%;
+  display: flex;
+  flex-direction: column;
+}
+.ty-trail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: #fff9e1;
+  font-size: 16px;
+}
 .ty-trail-head .ty-btn {
   color: #fff8dc;
   background: #11283c;
   border-color: #ffdb91;
 }
-.ty-trail-head .ty-btn:hover { color: #1b2f38; background: #ffe49f; }
-.ty-trail-route { position: relative; flex: 1; margin: 0 2%; }
+.ty-trail-head .ty-btn:enabled:hover {
+  color: #1b2f38;
+  background: #ffe49f;
+}
+.ty-trail-route {
+  position: relative;
+  flex: 1;
+  margin: 0 2%;
+}
 .ty-trail-route > svg {
   position: absolute;
   inset: 0;
@@ -1329,89 +960,908 @@
   fill: none;
   filter: drop-shadow(0 3px 1px #0009);
 }
-.ty-trail-route > svg path { stroke-width: 3; stroke-linecap: round; stroke-dasharray: 4 7; vector-effect: non-scaling-stroke; }
+.ty-trail-route > svg path {
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 4 7;
+  vector-effect: non-scaling-stroke;
+}
 .ty-trail-route button {
+  position: absolute;
   display: grid;
   place-items: center;
-  position: absolute;
-  transform: translate(-50%, -50%);
-  inline-size: clamp(40px, 5.5cqw, 65px);
+  inline-size: clamp(44px, 5.2cqw, 65px);
   aspect-ratio: 1;
   padding: 0;
-  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  color: #fff9e2;
   background: linear-gradient(140deg, #30556b, #14273e);
   border: 2px solid #fbf2ce;
+  border-radius: 50%;
   box-shadow: 0 4px 0 #0e2535, 0 6px 10px #07142185, inset 0 0 0 3px #fff2;
-  color: #fff9e2;
+  font-size: clamp(17px, 2cqw, 26px);
   font-weight: 800;
-  font-size: clamp(16px, 2cqw, 26px);
 }
-.ty-trail .ty-stop[data-effort="trained"] { background: #765995; }
-.ty-trail .ty-stop[data-effort="passed"] { background: #a0e4c9; color: #173d3d; }
-.ty-trail .ty-stop[aria-current], .ty-trail .ty-stop:hover {
+.ty-trail .ty-stop[data-effort='trained'] {
+  background: #765995;
+}
+.ty-trail .ty-stop[data-effort='passed'] {
+  color: #173d3d;
+  background: #a0e4c9;
+}
+.ty-trail .ty-stop[aria-current],
+.ty-trail .ty-stop:hover {
   color: #332211;
   background: #ffda82;
   outline: 2px solid #ffda82;
   outline-offset: 3px;
 }
-.ty-trail .ty-stop:focus-visible { outline: 4px solid white; outline-offset: 5px; }
+.ty-trail .ty-stop:focus-visible {
+  outline: 4px solid white;
+  outline-offset: 5px;
+}
 .ty-stop svg {
   position: absolute;
   right: -3px;
   bottom: -2px;
-  border-radius: 50%;
-  padding: 2px;
-  background: #0d654e;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
   color: white;
+  background: #0d654e;
+  border-radius: 50%;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ty-trail-route .ty-stop[aria-current] { animation: ty-land .5s ease-out; }
+  .ty-trail-route .ty-stop[aria-current] {
+    animation: ty-land 0.5s ease-out;
+  }
+  .ty-step i::before {
+    transition: width 0.15s ease-out;
+  }
+  .ty-hand path,
+  .ty-key {
+    transition: background-color 0.1s, stroke 0.1s;
+  }
   @keyframes ty-land {
-    from { transform: translate(-50%, -75%) scale(1.18); }
-    65% { transform: translate(-50%, -46%) scale(.97); }
+    from {
+      transform: translate(-50%, -75%) scale(1.18);
+    }
+    65% {
+      transform: translate(-50%, -46%) scale(0.97);
+    }
   }
 }
+
+/* Upright: the words above, the cockpit or the map below them. */
 @container cockpit (max-width: 720px) {
-  .ty-room.ty-result { grid-template-rows: auto minmax(0, 1fr); grid-template-columns: 1fr; }
-  .ty-room.ty-result .ty-console { padding: 12px 14px; }
-  .ty-report { gap: 8px; }
-  .ty-report .ty-controls { gap: 6px; }
-  .ty-report .ty-btn { min-height: 40px; padding-inline: 9px; }
-  .ty-report .ty-btn svg { display: none; }
-  .ty-report > p { font-size: 15px; }
-  .ty-report .ty-tally { column-gap: 8px; }
-  .ty-trail { inset: 10px 14px 80px; }
-  .ty-route-art [data-ty-crew] { inset: auto 12px 8px; }
+  .ty-lab {
+    --ty-key: clamp(24px, min(5.4cqh, 10.4cqw), 58px);
+    --ty-pad: clamp(12px, 4cqw, 28px);
+  }
+  .ty-frame {
+    border-radius: 15px;
+  }
+  .ty-head {
+    gap: 10px;
+    min-height: 52px;
+    padding: 4px 12px;
+  }
+  .ty-heading {
+    gap: 8px;
+  }
+  .ty-emblem {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+  .ty-head .ty-btn {
+    padding-inline: 12px;
+    font-size: 15px !important;
+  }
+  .ty-head .ty-btn svg {
+    display: none;
+  }
+  .ty-room {
+    grid-template: minmax(0, 1fr) minmax(80px, 0.55fr) / minmax(0, 1fr);
+  }
+  .ty-room.ty-ready,
+  .ty-room.ty-result {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .ty-room.ty-ready .ty-console,
+  .ty-room.ty-result .ty-console {
+    padding-block: 14px 16px;
+  }
+  .ty-ready-letters {
+    display: flex;
+  }
+  .ty-ready-preview {
+    display: none;
+  }
+  .ty-flight-bar h2 {
+    font-size: 18px;
+  }
+  .ty-flight-bar .ty-sectionlabel {
+    font-size: 13px;
+  }
+  .ty-flight-bar .ty-sectionlabel span,
+  .ty-controls .ty-btn:not(.ty-primary) svg {
+    display: none;
+  }
+  .ty-controls .ty-primary {
+    padding-inline: 17px;
+  }
+  /* The step she is in keeps its name. The others are marks on the way. */
+  .ty-steps {
+    justify-content: flex-end;
+    align-items: flex-end;
+    gap: 5px;
+  }
+  .ty-step {
+    flex: 0 1 20px;
+    font-size: 14px;
+  }
+  .ty-step b {
+    display: none;
+  }
+  .ty-step-now {
+    flex: 0 1 auto;
+    min-width: 62px;
+  }
+  .ty-step-now b {
+    display: block;
+  }
+  .ty-active .ty-console {
+    padding-block: 14px 8px;
+  }
+  .ty-reader {
+    font-size: clamp(24px, 7cqw, 44px);
+  }
+  .ty-independent .ty-reader {
+    font-size: clamp(24px, 7.4cqw, 48px);
+  }
+  .ty-board {
+    grid-template: auto auto / minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 8px 10px;
+    padding-block: 10px;
+  }
+  .ty-active .ty-map {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .ty-board .ty-hint {
+    grid-area: 2 / 1;
+    display: flex;
+    align-items: center;
+    justify-self: start;
+    text-align: start;
+  }
+  .ty-hint b {
+    min-width: 1.6em;
+    min-height: 0;
+    border-bottom-width: 3px;
+    border-radius: 9px;
+    font-size: 22px;
+  }
+  .ty-board [data-ty='hints'] {
+    grid-area: 2 / 2;
+  }
+  .ty-board .ty-btn {
+    padding-inline: 11px;
+    font-size: 14px !important;
+  }
+  .ty-unmapped {
+    align-content: start;
+  }
+  .ty-room.ty-page:has(> .ty-board) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .ty-page > .ty-board {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    border-inline-start: 0;
+    border-top: 1px solid #dcd3e4;
+  }
+  .ty-page .ty-map {
+    --ty-key: clamp(20px, min(4.6cqh, 8cqw), 46px);
+    align-self: stretch;
+    justify-content: center;
+  }
+  .ty-tool,
+  .ty-station {
+    gap: 9px;
+    padding: 7px 10px;
+  }
+  .ty-station-index {
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+  .ty-trail {
+    inset: 10px 14px 86px;
+  }
+  .ty-trail-head .ty-btn {
+    min-height: 44px;
+  }
+  .ty-route-art [data-ty-crew] {
+    inset: auto 12px 8px;
+  }
+  .ty-meeting .crew-appearance {
+    --crew-size: clamp(40px, 8.4cqh, 60px);
+    padding: 2px 8px;
+  }
+  .ty-report .ty-btn svg {
+    display: none;
+  }
 }
-@container cockpit (max-width: 720px) and (min-height: 631px) {
-  .ty-room.ty-ready { grid-template-rows: auto minmax(0, 1fr); }
+/* Where the path of eight stations has no room, Roni keeps the picture. */
+@container cockpit ((max-width: 720px) and (max-height: 630px)) or (max-height: 440px) {
+  .ty-trail {
+    inset: 6px 12px auto;
+  }
+  .ty-trail-route,
+  .ty-ready .ty-trail,
+  .ty-result .ty-route-art [data-ty-crew] {
+    display: none;
+  }
+  .ty-ready .ty-route-art [data-ty-crew] {
+    inset: 3px 10px;
+    display: grid;
+    align-content: center;
+  }
 }
-@container cockpit ((max-width: 720px) and (max-height: 630px)) or (max-height: 490px) {
-  .ty-trail { inset: 6px 12px auto; }
-  .ty-trail-route, .ty-ready .ty-trail, .ty-result .ty-route-art [data-ty-crew] { display: none; }
-  .ty-ready .ty-route-art [data-ty-crew] { inset: 3px 5px; display: grid; align-content: center; }
-  .ty-trail-head .ty-btn { height: 36px; min-height: 36px; }
-  .ty-room.ty-result { grid-template-rows: minmax(0, 1fr) 48px; grid-template-columns: 1fr; }
-  .ty-room.ty-result .ty-console { padding: 8px 14px; }
-  .ty-report { gap: 5px; }
-  .ty-report .ty-sectionlabel { font-size: 13px; }
-  .ty-report .ty-tally { padding-block: 4px; }
-  .ty-report .mdi-trigger { min-height: 32px; }
-  .ty-refine { font-size: 14px; }
-  .ty-report .ty-btn { min-height: 36px; }
+@container cockpit ((max-width: 440px) and (max-height: 630px)) or ((max-width: 720px) and (min-height: 441px) and (max-height: 630px)) {
+  .ty-room.ty-ready,
+  .ty-room.ty-page:not(:has(> .ty-board)),
+  .ty-room.ty-paused {
+    grid-template-rows: minmax(0, 1fr) 74px;
+  }
+  .ty-room.ty-result {
+    grid-template-rows: minmax(0, 1fr) 56px;
+  }
+  .ty-room.ty-result .ty-console,
+  .ty-room.ty-ready .ty-console {
+    padding-block: 8px;
+  }
+  .ty-static-crew {
+    bottom: 8px;
+    padding: 4px 9px;
+  }
+  .ty-static-crew img {
+    width: 40px;
+    height: 40px;
+  }
+  .ty-report {
+    gap: 7px;
+  }
+  .ty-active .ty-console {
+    padding-block: 8px 4px;
+    gap: 5px;
+  }
+  .ty-board {
+    gap: 5px 8px;
+    padding-block: 6px;
+  }
+  .ty-console {
+    gap: 8px;
+  }
+  .ty-lab {
+    --ty-key: clamp(20px, min(5cqh, 9cqw), 44px);
+  }
+  .ty-tool,
+  .ty-station {
+    min-height: 46px;
+  }
+  .ty-tool > svg {
+    display: none;
+  }
+  /* Eight stations need the whole page. */
+  .ty-room.ty-stations-page {
+    grid-template-rows: minmax(0, 1fr) !important;
+  }
+  .ty-stations-page .ty-art {
+    display: none;
+  }
 }
-@container cockpit (max-height: 355px) {
-  .ty-room.ty-result { grid-template-rows: 1fr; }
-  .ty-result .ty-route-art { display: none; }
-  .ty-report { width: 100%; grid-template-columns: .9fr 1.1fr; column-gap: 12px; }
-  .ty-report .ty-sectionlabel, .ty-report .ty-tally, .ty-report .ty-result-title { grid-column: 1; }
-  .ty-report > p, .ty-report .ty-controls { grid-column: 2; }
-  .ty-report > p { grid-row: 1 / span 2; align-self: center; font-size: 14px; }
-  .ty-report .ty-controls { grid-row: 3; align-self: center; }
-  .ty-report .ty-btn { font-size: 13px !important; padding-inline: 6px; }
-  .ty-report .ty-tally { font-size: 13px; }
-  .ty-report .ty-tally strong { font-size: 18px; }
-  .ty-report .ty-result-title { font-size: 20px; }
-  .ty-report .ty-refine { grid-column: 1 / -1; }
-  .ty-report > middot-invitation { grid-column: 2; }
+/* A phone whose browser bars are showing. */
+@container cockpit (max-width: 440px) and (min-height: 331px) and (max-height: 410px) {
+  .ty-room.ty-result {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .ty-result .ty-art,
+  .ty-ask,
+  .ty-station small {
+    display: none;
+  }
+  .ty-tip {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .ty-report {
+    gap: 5px;
+  }
+}
+@container cockpit (max-width: 350px) {
+  .ty-heading h1 {
+    font-size: 20px;
+  }
+  .ty-flight-bar h2 {
+    font-size: 16px;
+  }
+  .ty-step {
+    flex: 0 1 16px;
+  }
+  .ty-step-now {
+    flex: 0 1 26px;
+    min-width: 0;
+  }
+  .ty-step-now b {
+    display: none;
+  }
+  .ty-btn {
+    padding-inline: 11px;
+    font-size: 15px !important;
+  }
+  .ty-controls {
+    gap: 7px;
+  }
+  .ty-controls .ty-primary {
+    padding-inline: 14px;
+    font-size: 16px !important;
+  }
+  .ty-controls .ty-btn svg {
+    display: none;
+  }
+  :is(.ty-tool, .ty-station) strong {
+    font-size: 15px;
+  }
+  :is(.ty-tool, .ty-station) small {
+    font-size: 13px;
+  }
+}
+
+/* A keyboard over an upright phone leaves the line, the news about it and the next letter. */
+@container cockpit (max-width: 440px) and (max-height: 330px) {
+  .ty-lab {
+    padding: 4px 0;
+  }
+  .ty-head {
+    min-height: 48px;
+    padding-block: 2px;
+  }
+  .ty-active .ty-console {
+    gap: 4px;
+    padding-block: 6px 4px;
+  }
+  .ty-ask,
+  .ty-goal,
+  .ty-active .ty-board :is(.ty-map, .ty-btn) {
+    display: none;
+  }
+  .ty-reader {
+    font-size: clamp(22px, min(12.5cqh, 9.4cqw), 34px);
+    padding-block: 0.16em 0.24em;
+  }
+  .ty-feedback {
+    min-height: 1.7em;
+    padding-block: 0.05em;
+    font-size: 15px;
+  }
+  .ty-active .ty-board {
+    grid-template: auto / minmax(0, 1fr);
+    padding-block: 3px;
+  }
+  .ty-active .ty-hint {
+    grid-area: auto;
+    font-size: 15px;
+  }
+  .ty-hint b {
+    font-size: 19px;
+  }
+}
+@container cockpit (max-width: 440px) and (max-height: 225px) {
+  .ty-active .ty-board,
+  .ty-textrow:not([data-now]) {
+    display: none;
+  }
+}
+
+/* On its side: low and wide. The line and the map share the width. */
+@container cockpit (max-height: 440px) and (min-width: 441px) {
+  .ty-lab {
+    --ty-key: clamp(20px, 8.4cqh, 36px);
+    --ty-pad: 14px;
+    padding: 4px 0;
+  }
+  .ty-frame {
+    border-radius: 14px;
+  }
+  .ty-head {
+    min-height: 48px;
+    padding: 2px 12px;
+  }
+  .ty-heading {
+    gap: 9px;
+  }
+  .ty-heading h1 {
+    font-size: 21px;
+  }
+  .ty-emblem {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+  .ty-flight-bar h2 {
+    font-size: 18px;
+  }
+  .ty-flight-bar .ty-sectionlabel {
+    font-size: 13px;
+  }
+  .ty-step {
+    gap: 4px;
+    font-size: 14px;
+  }
+  .ty-lab h2 {
+    font-size: 24px;
+  }
+  .ty-lab .ty-flight-bar h2 {
+    font-size: 18px;
+  }
+  .ty-console {
+    gap: 8px;
+    padding-block: 8px;
+  }
+  .ty-tip,
+  .ty-pause-card p {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .ty-room,
+  .ty-room.ty-ready,
+  .ty-room.ty-page:has(> .ty-board) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1.22fr) minmax(0, 1fr);
+  }
+  .ty-room.ty-ready .ty-console {
+    padding-block: 8px;
+  }
+  .ty-page > .ty-board {
+    border-top: 0;
+    border-inline-start: 1px solid #dcd3e4;
+  }
+  .ty-ready-letters {
+    display: flex;
+  }
+  .ty-ready-preview,
+  .ty-symbol {
+    display: none;
+  }
+  .ty-ready-letters b {
+    min-width: 30px;
+    height: 32px;
+  }
+  .ty-btn {
+    min-height: 44px;
+    padding: 6px 14px;
+  }
+  .ty-controls .ty-primary {
+    padding-inline: 18px;
+    font-size: 17px !important;
+  }
+  .ty-room.ty-active {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .ty-room.ty-independent {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ty-active .ty-console {
+    justify-content: center;
+    gap: 6px;
+    padding-block: 6px;
+  }
+  .ty-reader,
+  .ty-independent .ty-reader {
+    font-size: clamp(22px, 8cqh, 30px);
+    padding-block: 0.16em 0.26em;
+  }
+  .ty-feedback {
+    min-height: 1.8em;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .ty-board {
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    padding-block: 6px;
+    border-top: 0;
+    border-inline-start: 1px solid #dcd3e4;
+  }
+  .ty-active .ty-map {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .ty-board .ty-hint {
+    grid-area: 2 / 1;
+    display: flex;
+    align-items: center;
+    justify-self: start;
+    font-size: 15px;
+    text-align: start;
+  }
+  .ty-hint b {
+    min-width: 1.6em;
+    min-height: 0;
+    border-bottom-width: 3px;
+    border-radius: 9px;
+    font-size: 21px;
+  }
+  .ty-board [data-ty='hints'] {
+    grid-area: 2 / 2;
+    padding: 4px 11px;
+    font-size: 14px !important;
+  }
+  .ty-page > .ty-board {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .ty-page .ty-map {
+    --ty-key: clamp(20px, 8.4cqh, 34px);
+    align-self: stretch;
+    justify-content: center;
+  }
+  .ty-map-page {
+    display: grid;
+    grid-template: auto auto / minmax(120px, 0.5fr) minmax(0, 1.5fr);
+    align-content: stretch;
+    justify-items: center;
+    gap: 6px 14px;
+  }
+  .ty-map-page .ty-page-title {
+    align-self: end;
+  }
+  .ty-map-page p {
+    align-self: start;
+    text-align: center;
+  }
+  .ty-map-page .ty-map {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: stretch;
+    justify-content: center;
+    --ty-key: clamp(24px, 12cqh, 40px);
+  }
+  /* Choices take the full width and leave the picture out. */
+  .ty-room.ty-page:has(.ty-palette, .ty-stations) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .ty-room.ty-page:has(.ty-palette, .ty-stations) .ty-art,
+  .ty-result .ty-art {
+    display: none;
+  }
+  .ty-palette {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ty-stations {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ty-tool,
+  .ty-station {
+    gap: 8px;
+    min-height: 58px;
+    padding: 6px 10px;
+  }
+  :is(.ty-tool, .ty-station) strong {
+    font-size: 15px;
+  }
+  :is(.ty-tool, .ty-station) small {
+    font-size: 13px;
+  }
+  .ty-station-index {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+  }
+  .ty-scores {
+    gap: 7px;
+  }
+  .ty-scores dd {
+    font-size: 25px;
+  }
+  .ty-scores small {
+    font-size: 13px;
+  }
+  .ty-room.ty-result {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .ty-room.ty-result .ty-console {
+    align-items: stretch;
+    padding-block: 6px;
+  }
+  /* What she did on one side, what comes next on the other. */
+  .ty-report {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    gap: 6px 22px;
+  }
+  .ty-report > :is(.ty-sectionlabel, .ty-result-title, .ty-tally, .ty-refine) {
+    grid-column: 1;
+  }
+  .ty-report > p {
+    grid-area: 1 / 2 / 4 / 3;
+    align-self: end;
+    font-size: 16px;
+  }
+  .ty-report > .ty-controls {
+    grid-area: 4 / 2;
+    align-self: start;
+  }
+  .ty-report > middot-invitation {
+    grid-column: 2;
+  }
+  .ty-report[data-passed] > .ty-controls {
+    grid-row: 4;
+  }
+  .ty-report .ty-tally {
+    padding-block: 5px;
+    font-size: 15px;
+  }
+  .ty-tally strong {
+    font-size: 23px;
+  }
+  .ty-refine {
+    gap: 3px 14px;
+    font-size: 15px;
+  }
+  .ty-refine kbd {
+    font-size: 17px;
+  }
+  .ty-static-crew {
+    bottom: 10px;
+  }
+  .ty-static-crew img {
+    width: 38px;
+    height: 38px;
+  }
+}
+@container cockpit (max-height: 285px) and (min-width: 441px) {
+  .ty-lab {
+    --ty-key: clamp(18px, 8.4cqh, 24px);
+    padding: 3px 0;
+  }
+  .ty-ask,
+  .ty-goal,
+  .ty-console .ty-sectionlabel,
+  .ty-tool small,
+  .ty-station small {
+    display: none;
+  }
+  .ty-tool,
+  .ty-station {
+    min-height: 48px;
+  }
+  .ty-console {
+    row-gap: 5px;
+  }
+  .ty-lab h2 {
+    font-size: 21px;
+  }
+  .ty-tip,
+  .ty-report > p {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .ty-feedback {
+    font-size: 14px;
+  }
+  .ty-pager {
+    font-size: 14px;
+  }
+  .ty-report {
+    row-gap: 3px;
+  }
+  .ty-report .ty-tally {
+    padding-block: 2px;
+  }
+  .ty-room.ty-result .ty-console {
+    padding-block: 4px;
+  }
+  /* Both buttons share one row under the two columns. */
+  .ty-report > .ty-controls,
+  .ty-report[data-passed] > .ty-controls {
+    grid-area: 5 / 1 / 6 / -1;
+    align-self: auto;
+  }
+  .ty-report > p {
+    grid-row: 1 / 5;
+    align-self: center;
+  }
+}
+/* The smallest phones on their side, or one whose address bar is showing: words and keys come before the picture. */
+@container cockpit ((max-height: 285px) and (min-width: 441px) and (max-width: 560px)) or ((max-height: 230px) and (min-width: 441px)) {
+  .ty-room.ty-ready,
+  .ty-room:has(> .ty-art) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .ty-room > .ty-art {
+    display: none;
+  }
+}
+@container cockpit (max-height: 285px) and (min-width: 441px) and (max-width: 560px) {
+  .ty-active .ty-hint > span {
+    display: none;
+  }
+}
+@container cockpit (max-height: 230px) and (min-width: 441px) {
+  .ty-report {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  }
+  .ty-report .ty-tally {
+    gap: 0 9px;
+    font-size: 14px;
+  }
+  .ty-tally strong {
+    font-size: 20px;
+  }
+  .ty-refine > span {
+    display: none;
+  }
+}
+@container cockpit (max-height: 200px) and (min-width: 441px) {
+  .ty-ready-letters,
+  .ty-report .ty-refine {
+    display: none;
+  }
+  .ty-room.ty-page .ty-console {
+    display: grid;
+    grid-template: auto auto / minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: center;
+  }
+  .ty-room.ty-page .ty-console > :is(.ty-tip, .ty-stations, .ty-palette, .ty-scores) {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .ty-room.ty-page .ty-pager {
+    display: flex;
+    grid-area: 1 / 2;
+    width: auto;
+  }
+  .ty-room.ty-page > .ty-board,
+  .ty-stations[data-show='0'] > [data-half='1'],
+  .ty-stations[data-show='1'] > [data-half='0'] {
+    display: none;
+  }
+  .ty-room.ty-page:has(> .ty-board) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .ty-room.ty-page:has(.ty-palette, .ty-scores) .ty-page-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ty-head {
+    min-height: 44px;
+    padding-block: 0;
+  }
+  .ty-console {
+    padding-block: 3px;
+  }
+  .ty-palette,
+  .ty-scores {
+    gap: 4px;
+  }
+  .ty-tool,
+  .ty-station {
+    min-height: 44px;
+    padding: 2px 8px;
+  }
+  .ty-station strong {
+    font-size: 14px;
+  }
+  .ty-station-index {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+/* A landscape software keyboard leaves two rows: the line with the break beside it, and the news. */
+@container cockpit (max-height: 180px) and (min-width: 441px) {
+  .ty-lab {
+    padding: 0 0 2px;
+  }
+  .ty-frame:has(.ty-active) {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+  }
+  .ty-frame:has(.ty-active) > .ty-flight-bar {
+    grid-area: 1 / 2;
+    min-height: 0;
+    padding: 3px 8px;
+  }
+  .ty-flight-bar :is(.ty-heading, .ty-steps),
+  .ty-active .ty-board,
+  .ty-textrow:not([data-now]) {
+    display: none;
+  }
+  .ty-room.ty-active {
+    grid-area: 1 / 1;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .ty-active .ty-console {
+    gap: 4px;
+    padding: 3px 8px;
+  }
+  .ty-reader,
+  .ty-independent .ty-reader {
+    font-size: 24px;
+    padding-block: 0.08em 0.2em;
+  }
+  .ty-feedback {
+    min-height: 1.6em;
+    padding-block: 0;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+}
+/* Some keyboards leave a single row. */
+@container cockpit (max-height: 75px) and (min-width: 441px) {
+  .ty-active .ty-console {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) fit-content(46%);
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 0 5px;
+  }
+  .ty-reader,
+  .ty-independent .ty-reader {
+    padding: 0 6px 4px;
+    font-size: 20px;
+    line-height: 1.3;
+  }
+  .ty-textrow {
+    min-height: 0;
+  }
+  .ty-feedback:empty {
+    display: none;
+  }
+  .ty-feedback {
+    align-self: center;
+    min-height: 0;
+    padding: 2px 6px;
+    font-size: 13px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  .ty-wake {
+    display: none;
+  }
+  .ty-frame:has(.ty-active) > .ty-flight-bar {
+    padding: 1px 5px;
+  }
+  .ty-flight-bar .ty-btn {
+    min-height: 32px;
+    padding-block: 2px;
+  }
+}
+/* On some Android keyboards the layout viewport itself contracts to one row. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 120px) {
+  .academy-shell:has(.ty-active:focus-within) {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .academy-shell:has(.ty-active:focus-within) > :is(academy-header, .station-footer),
+  .academy-shell:has(.ty-active:focus-within) .st-crumbs {
+    display: none;
+  }
+  .academy-shell:has(.ty-active:focus-within) #content {
+    grid-template-rows: minmax(0, 1fr);
+    width: 100%;
+    gap: 0;
+    padding: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ty-lab *,
+  .ty-lab *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ty-btn.ty-primary:enabled:active {
+    transform: none;
+  }
 }

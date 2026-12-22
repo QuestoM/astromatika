@@ -164,26 +164,48 @@ export function orderFor(stage, seed) {
   return {...order, ask, rule};
 }
 
+// Hebrew puts one after the noun and keeps it singular: "אגס אחד", "3 אגסים".
+function fruits(order,amount) {
+  const [one,many]=order.stage<3 ? ['פרי','פירות'] : [order.offers[0].label,order.offers[0].many];
+  return amount===1 ? one+' אחד' : amount+' '+many;
+}
+
 export function checkBasket(order,draft) {
   const {pieces,cost,gross,discount}=receipt(order,draft);
-  const {stage,n,change,due,paid,cost:bill,fewest,extra,cash,exact,maximise,budget,answers}=order;
+  const {stage,n,change,due,paid,cost:bill,split,fewest,extra,cash,exact,maximise,budget,reserve,answers}=order;
   const best=receipt(order,answers[0]);
   const miss = text => ({ok:false, text});
   if (!draft.length) return miss(change ? 'לחצי על מטבע כדי לתת עודף.' : 'לחצי על פריט כדי להכניס אותו לסל.');
   if (change) {
-    if (cost!==due) return miss('עם העודף שנתת מתקבלים '+(cost+bill)+' ₪. הלקוחה נתנה '+paid+' ₪. '+(cost>due?'החזירי פחות.':'הוסיפי עודף.'));
-    if (fewest && draft.length>answers[0].length) return miss('הסכום נכון. אפשר להחליף כמה מטבעות קטנים במטבע גדול.');
-    const subtotal=order.split ? order.split+' + '+(bill-order.split) : bill;
+    if (cost!==due) return miss('קנייה של '+(split ? split+' ₪ ועוד '+(bill-split) : bill)+' ₪ ועוד עודף של '+cost+' ₪ הם יחד '+(cost+bill)+
+      ' ₪. הלקוחה נתנה '+paid+' ₪. '+(cost>due?'החזירי פחות.':'הוסיפי עודף.'));
+    if (fewest && draft.length>answers[0].length) return miss('הסכום נכון, ויש במגש '+draft.length+' מטבעות. אפשר להחליף כמה מטבעות קטנים במטבע גדול.');
+    const subtotal=split ? split+' + '+(bill-split) : bill;
     return {ok:true, text:fewest?'זה העודף הנכון במספר הקטן ביותר של מטבעות.':'מחיר הקנייה ועוד העודף שווים לתשלום שקיבלת.', equation:subtotal+' + '+cost+' = '+paid};
   }
-  if (stage===2 && new Set(draft).size<3) return miss('בדקי את שלושת הצבעים. עדיין חסר סוג אחד לפחות.');
+  if (stage===2) {
+    const missing=order.offers.filter((_,id)=>!draft.includes(id)).map(offer=>offer.label);
+    if (missing.length) return miss('בסל עדיין '+(missing.length===1?'חסר ':'חסרים ')+missing.join(' ו')+'. צריך לפחות אחד מכל סוג.');
+  }
   if (maximise) {
-    if (cost>budget) return miss('הסל עולה '+cost+' ₪. לקנייה יש לך רק '+budget+' ₪. נסי חבילה קטנה יותר.');
-    if (pieces<best.pieces) return miss('התקציב מספיק לעוד פירות. נסי להחליף בין גודלי החבילות.');
+    if (cost>budget) {
+      const left=cash-cost;
+      return miss('הסל עולה '+cost+' ₪'+(left<0 ? ' ויש לך רק '+cash+' ₪.' :
+        ' ו'+(left===0?'לא יישאר כסף':left===1?'יישאר רק 1 ₪':'יישארו רק '+left+' ₪')+'. לנסיעה צריך '+reserve+' ₪.')+' הוציאי פריט או בחרי חבילה זולה יותר.');
+    }
+    if (pieces<best.pieces) {
+      const left=budget-cost;
+      const room=draft.length<capacity ? order.offers.filter((_,id)=>receipt(order,[...draft,id]).cost<=budget) : [];
+      const spare=left===1 ? 'נשאר לקנייה עוד 1 ₪.' : left ? 'נשארו לקנייה עוד '+left+' ₪.' : 'הכסף לקנייה נגמר.';
+      return miss(spare+(room.some(offer=>offer.price<=left) ? ' זה מספיק לעוד פריט מהדוכן.' :
+        room.length ? ' עם ההנחה על זוג חבילות אפשר להוסיף עוד אחת.' :
+        ' אפשר לקבל יותר '+order.offers[0].many+' אם מחליפים בין גודלי החבילות.'));
+    }
   } else {
-    if (pieces<n) return miss('יש בסל '+pieces+'. חסרים פירות. שימי לב כמה יש בכל אריזה.');
-    if (!extra && pieces>n) return miss('יש בסל '+pieces+' במקום '+n+'. לחצי על פריט בסל כדי להוציא אותו.');
-    if (exact && cost!==cash) return miss('הכמות נכונה! הסל עולה '+cost+' ₪. נסי החלפה '+(cost>cash?'שתוזיל':'שתייקר')+' אותו.');
+    if (pieces<n) return miss('יש בסל '+fruits(order,pieces)+' וצריך '+(extra?'לפחות ':'')+n+'.'+(n-pieces===1?' חסר עוד אחד.':' חסרים עוד '+(n-pieces)+'.'));
+    if (!extra && pieces>n) return miss('יש בסל '+fruits(order,pieces)+' במקום '+n+'. לחצי על פריט בסל כדי להוציא אותו.');
+    if (exact && cost!==cash) return miss('הכמות נכונה! הסל עולה '+cost+' ₪ וצריך '+cash+' ₪. נסי החלפה '+(cost>cash?'שתוזיל':'שתייקר')+' אותו ב־'+Math.abs(cost-cash)+' ₪.');
+    if (extra && draft.some(id=>pieces-order.offers[id].count>=n)) return miss('זה מספיק! נסי להוציא פריט מהסל ולבדוק אם עדיין יש לפחות '+n+'.');
     if (!exact && cost>best.cost) return miss(extra?'זה מספיק! בדקי אם חבילה קצת יותר גדולה יכולה לעלות פחות.':
       'הכמות מתאימה! נסי חבילות אחרות לאותה כמות במחיר נמוך יותר.');
   }
@@ -198,6 +220,39 @@ export function checkBasket(order,draft) {
     return amount ? [amount===1 ? offer.price : amount+'×'+offer.price] : [];
   });
   return {ok:true, text, equation:prices.join(' + ') + (discount?' − '+discount:'')+' = '+cost};
+}
+
+// The same order as short lines: what was asked and what the basket holds.
+// A line has no verdict while it depends on another line that doesn't fit yet.
+export function orderSlip(order,draft) {
+  const {pieces,cost,discount}=receipt(order,draft);
+  const {n,change,due,paid,cost:bill,split,fewest,extra,cash,exact,maximise,budget,reserve,answers,offers}=order;
+  const best=receipt(order,answers[0]);
+  if (change) {
+    const rows=[{name:'הלקוחה נתנה',want:paid+' ₪'},
+      {name:'הקנייה',want:split ? split+' ₪ + '+(bill-split)+' ₪' : bill+' ₪'},
+      {name:'העודף',want:'',have:cost+' ₪',ok:cost===due}];
+    if (fewest) rows.push({name:'מטבעות',want:'הכי מעט',have:String(draft.length),ok:cost===due ? draft.length===answers[0].length : undefined});
+    return rows;
+  }
+  const rows=[], name=order.stage<3 ? 'פירות' : offers[0].many;
+  if (maximise) {
+    const fits=cost<=budget;
+    rows.push(reserve ? {name:'נשאר לנסיעה',want:reserve+' ₪',have:cost>cash?'אין מספיק':cash-cost+' ₪',ok:fits} :
+      {name:'מחיר',want:'עד '+budget+' ₪',have:cost+' ₪',ok:fits});
+    rows.push({name,want:'הכי הרבה',have:String(pieces),ok:fits ? pieces===best.pieces : undefined});
+  } else {
+    const enough=extra ? pieces>=n : pieces===n;
+    rows.push({name,want:(extra?'לפחות ':'')+n,have:String(pieces),ok:enough});
+    if (order.stage===2) {
+      const kindsIn=new Set(draft).size;
+      rows.push({name:'סוגים',want:String(offers.length),have:String(kindsIn),ok:kindsIn===offers.length});
+    }
+    rows.push(exact ? {name:'מחיר',want:cash+' ₪',have:cost+' ₪',ok:cost===cash} :
+      {name:'מחיר',want:'הכי נמוך',have:cost+' ₪',ok:enough ? cost===best.cost : undefined});
+  }
+  if (discount) rows.push({name:'הנחה',want:'',have:discount+' ₪'});
+  return rows;
 }
 
 // Give just the next move toward the closest valid solution. A correct

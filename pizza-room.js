@@ -78,6 +78,9 @@ function worked(o){
 export function mountPizzeria(frame,api,n,back){
   const ctrl=new AbortController(),opts={signal:ctrl.signal};
   let state=stageState(api.load(),n),demo=!api.load()?.slots?.[n],chosen,updating=false,error;
+  // As at the fruit stall, a mistake explains itself first. The next slice
+  // is only pointed out in the shared first order or after asking for a hint.
+  let helping=state.assisted;
   const nextStage=n===pizzaEnd?'#market/pizza':'#market/'+(n+1);
   const nextLabel=n===pizzaEnd?'לכל השולחנות':'לשולחן הבא';
   const update=(op,value)=>{
@@ -96,12 +99,13 @@ export function mountPizzeria(frame,api,n,back){
     draft=demo?example(o):Array.from({length:o.slices},(_,i)=>o.toppings.some(t=>t.food===state.draft[i])?state.draft[i]:0);
     chosen ||= o.toppings[0].food;
     const {ok,entries}=pizzaCheck(o,draft);
-    const guide=state.assisted&&!frozen&&!error?pizzaCoach(o,draft):null;
+    const coached=state.assisted&&helping&&!frozen&&!error;
+    const guide=coached?pizzaCoach(o,draft):null;
     if(guide)chosen=guide.entry.food;
     const customer=(n+state.seed)%crew.length;
     const complete=state.solved && state.done;
     const all=complete&&report(api.load(),'market').done===pizzaEnd;
-    const ready=ok&&state.assisted;
+    const ready=ok&&coached;
     const won=complete?(state.awarded?(all?'finish':'star'):'replay'):state.assisted?'practice':'first';
     const intro=o.kind==='שארית'?'left':o.toppings[1]?.special==='double'?'twice':o.toppings.length===3?'three':o.toppings.length===2?'both':'part';
     const cue=demo?'demo':state.solved?won:error?error.now<error.count?'more':'less':ready?'check':guide?(state.seed===1?'guide':'hint'):intro;
@@ -151,11 +155,13 @@ export function mountPizzeria(frame,api,n,back){
       if(pz==='practice'){update('practice');chosen=undefined}
       if(pz==='next'){update('next',pizzaOrder(n,state.seed+1).proof);chosen=undefined}
       if(pz==='reset')update('edit',[]);
+      if(pz!=='reset')helping=pz==='hint'||state.seed===1;
       if(pz==='hint')update('hint');
       if(pz==='serve'){
         const {ok,gap}=pizzaCheck(o,draft);
         if(!ok)error=gap;
-        update(ok?'correct':'wrong',o.proof);
+        // Sending a bare pizza is a slip of the finger, not an answer.
+        if(draft.some(Boolean))update(ok?'correct':'wrong',o.proof);
       }
       focus=state.solved?'.pz-act .mk-go':'[data-wedge]';
     }else if(!state.solved&&!demo){
@@ -186,7 +192,7 @@ export function mountPizzeria(frame,api,n,back){
     if(updating||ctrl.signal.aborted||state.practice)return;
     const current=stageState(api.load(),n);
     if(current.seed===state.seed&&current.hits===state.hits&&current.assisted===state.assisted&&current.solved===state.solved&&current.draft.join()===state.draft.join())return;
-    state=current;demo=false;error=chosen=undefined;draw();
+    state=current;demo=false;helping=state.assisted;error=chosen=undefined;draw();
   };
   draw(true);
   return dispose;
