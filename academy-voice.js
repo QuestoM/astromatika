@@ -573,9 +573,11 @@
         face.src = './assets/crew-' + current.speaker + '.webp';
       }
       this.play.disabled = !!current.silent;
-      const playLabel = current.silent ? (current.id === 'arcade-live' ? 'ההקראה מושהית בזמן המשחק' : 'ההקראה מושהית בזמן פענוח האות') :
-        active ? 'עצירת ההקראה' : (muted ? 'הפעלת קול והקראה' : 'להאזנה') + ' · ' + crew[current.speaker];
-      this.play.querySelector('.av-label').textContent = active ? 'לעצירה' : waitingForGesture ? 'להשמעה' : 'להאזנה';
+      // The name starts with the word on the button, so it can be asked for by voice.
+      const word = active ? 'לעצירה' : waitingForGesture ? 'להשמעה' : 'להאזנה';
+      const playLabel = word + (current.silent ? ' · ' + (current.id === 'arcade-live' ? 'ההקראה מושהית בזמן המשחק' : 'ההקראה מושהית בזמן פענוח האות') :
+        active ? ' · עצירת ההקראה' : (muted ? ' · הפעלת הקול' : '') + ' · ' + crew[current.speaker]);
+      this.play.querySelector('.av-label').textContent = word;
       this.play.title = playLabel;
       this.play.setAttribute('aria-label', playLabel);
       this.play.setAttribute('aria-pressed', String(active));

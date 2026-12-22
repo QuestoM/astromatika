@@ -122,6 +122,12 @@ export async function checkDailyTrail(browser, base, options = {viewport:{width:
     assert.equal(await hero.locator('.st-jump').getAttribute('href'), '#games');
     assert.equal((await hero.innerText()).match(/ברצף|נקודות|פרס/), null, 'a calm ending without a streak or a prize');
     await fits('finished trail');
+
+    // The tab was left open overnight. Coming back to it brings the new day.
+    await page.clock.setFixedTime(Date.now() + 26 * 3600000);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForFunction(() => document.querySelectorAll('.gm-games [data-game]').length >= 3 && !document.querySelector('.gm-games [data-done]'));
+    assert.notEqual((await station()).trail.day, new Date().toLocaleDateString('en-CA'));
   } finally { await page.close(); }
 }
 

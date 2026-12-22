@@ -108,7 +108,7 @@ function shelf(topic,game) {
   if (topic.games.length===1) return '';
   return topic.games.map((g,i)=>`<button type="button" data-game="${g.id}" aria-controls="gm-hero" aria-pressed="${game===g}"
     aria-label="${g.stop?'תחנה '+(i+1)+', ':''}${g.title}${g.stop?.done?', הושלמה':g.stop?'':g.resumeHref?', מחכה להמשך':''}"${g.stop?.done?' data-done':''}>
-    <img src="${art(g)}" alt=""><span>${g.title}</span>${g.stop?'<b aria-hidden="true">'+(g.stop.done?'✓':i+1)+'</b>':
+    <img src="${art(g)}" alt=""><span>${g.title}</span>${g.stop?'<b aria-hidden="true" data-mark="'+(g.stop.done?'✓':i+1)+'"></b>':
       g.resumeHref?'<i title="מחכה להמשך" aria-hidden="true"></i>':''}</button>`).join('');
 }
 const trailSeal=topic=>'<span class="gm-seal gm-trail-seal" aria-hidden="true">'+

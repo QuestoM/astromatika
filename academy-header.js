@@ -27,15 +27,15 @@
         '<span class="ac-logo"><img src="./assets/brand.svg?v=2" width="30" height="30" alt=""></span><span>משחוק</span></a>' +
         '<nav class="ac-nav" aria-label="ניווט באקדמיה"><a href="' +
         local +
-        '#home" data-nav="home" aria-label="מפת האקדמיה">' +
+        '#home" data-nav="home">' +
         icon('map') +
         '<span class="ac-wide">מפת האקדמיה</span><span class="ac-short">מפה</span></a>' +
         '<a href="' +
         local +
-        '#games" data-nav="games" aria-label="חיפוש משחק">' +
+        '#games" data-nav="games">' +
         icon('search') + '<span class="ac-wide">חיפוש משחק</span><span class="ac-short">חיפוש</span></a>' +
         '<a href="' + local +
-        '#log" data-nav="log" aria-label="יומן הטיסה">' +
+        '#log" data-nav="log">' +
         icon('log') +
         '<span class="ac-wide">יומן הטיסה</span><span class="ac-short">יומן</span></a></nav>' +
         '<academy-voice></academy-voice><button type="button" class="ac-account" aria-label="החשבון במשחוק"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3.7"/><path d="M4 21c0-5 3.5-8 8-8s8 3 8 8"/></svg><span>חשבון</span></button>' +

@@ -14,9 +14,11 @@ import { fiveKey } from './five-progress.js';
 import { timesKey } from './times-progress.js';
 import { secretKey } from './secret-progress.js';
 import { rememberTrack } from './trail-store.js';
+import { localDay } from './daily-trail.js';
 import { home, areaView, library, journalEntries, logbook, passportView, gamePath, lastKey, fitDeck } from './views.js';
 
 let welcomedScope;
+let mapDay = '';
 const arcadeCards = {
   sky:{title:'מרוץ העננים', art:'arcade-sky.webp'},
   cat:{title:'חתולה על הגגות', art:'arcade-cat.webp'},
@@ -140,6 +142,7 @@ async function render() {
   const preview = map && (hash.includes('/') || (scope && welcomedScope === scope));
   const entranceVoice = preview ? map.game.cue : map?.game.resumeHref ? 'home-resume' : 'home';
   if (map) {
+    mapDay = localDay();
     welcomedScope = scope;
     map.refresh = focus => { render(); main.querySelector(focus)?.focus({ preventScroll: true }); };
   }
@@ -326,6 +329,10 @@ main.addEventListener('change', (event) => {
 });
 window.addEventListener('academy-access-changed', render);
 window.addEventListener('hashchange', render);
+// A tab can stay open overnight. The map she returns to belongs to the new day.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && /^(?:home|map|content)(?:\/|$)/.test(current) && mapDay !== localDay()) render();
+});
 window.addEventListener('stationstorageerror', updateNote);
 function refreshOverview() {
   if (current.startsWith('arcade/')) return;

@@ -84,6 +84,7 @@
 .gm-trail-seal i:nth-child(2) {translate:0 -45%}
 .gm-trail-seal i.is-done {background:#2b4450}
 .gm-games button b {position:absolute;inset-inline-start:7px;top:7px;min-width:27px;height:27px;padding:0 4px;box-sizing:border-box;border-radius:20px;display:grid;place-items:center;font-size:16px;line-height:1;background:#fff3cf;color:#15323d;box-shadow:0 1px 4px #0007}
+.gm-games button b::before {content:attr(data-mark)}
 .gm-games button[data-done] b {background:#9be7cd}
 .gm-games button[data-done] img {filter:saturate(.45) brightness(.86)}
 [data-feature=today] .gm-games:not([hidden]) {position:relative}
