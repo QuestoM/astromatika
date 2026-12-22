@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(git push --force*)",
+      "Bash(git push * --force*)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push * +*)",
+      "Bash(git push --mirror*)",
+      "Bash(git push --delete *)",
+      "Bash(git push * --delete *)",
+      "Bash(gh repo delete *)",
+      "Bash(npm publish*)",
+      "Bash(pnpm publish*)",
+      "Bash(stripe *)",
+      "Bash(vercel buy *)",
+      "Bash(vercel remove *)",
+      "Bash(vercel rm *)",
+      "mcp__*__send_*",
+      "mcp__*__forward*",
+      "mcp__*__delete_*",
+      "mcp__*__trash_*",
+      "mcp__*__buy_*"
+    ]
+  },
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ \"$CLAUDE_CODE_REMOTE\" != true ] || python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/cloud_permissions.py",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}
