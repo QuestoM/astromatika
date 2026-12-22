@@ -48,7 +48,7 @@ test('a stop is finished only by new work inside its own game', () => {
   const docs = {[key('mind')]:{slots:{'fold/1':puzzle(3, false)}}};
   const trail = {day, at:now, stops:[
     {id:'mind', kind:'continue', from:2}, {id:'physics', kind:'discover', from:0}, {id:'times', kind:'discover', from:0}]};
-  const done = () => trailProgress(trail, reader(docs)).map(stop => stop.done);
+  const done = () => trailProgress(trail, reader(docs), now).map(stop => stop.done);
   assert.deepEqual(done(), [false, false, false]);
   docs[key('mind')] = {slots:{'fold/1':puzzle(3, true)}};
   assert.equal(trailProgress(trail, reader(docs))[0].gained, 1);
@@ -58,6 +58,9 @@ test('a stop is finished only by new work inside its own game', () => {
   // A closed round from yesterday can't tick off today's stop.
   const run = at => ({['9'.repeat(16)]:{at, closed:true}});
   docs[key('times')] = {sessions:run(startOfDay(day) - 1)};
+  assert.deepEqual(done(), [true, true, false]);
+  // Nor can a round that a wrong clock dated later than this moment.
+  docs[key('times')] = {sessions:run(now + 180000)};
   assert.deepEqual(done(), [true, true, false]);
   docs[key('times')] = {sessions:run(startOfDay(day) + 1)};
   assert.deepEqual(done(), [true, true, true]);
@@ -257,5 +260,72 @@ test('the home map opens whatever shape a saved document has', () => {
     assert.equal(validStationDocument({track:'mind', trail}), true, JSON.stringify(value));
     assert.equal(trailProgress(trail, read).length, trailSize);
     assert.equal(swapStop({trail, id:trail.stops[1].id, now:now + 5, read}).stops.length, trailSize);
+  }
+});
+
+// What the games themselves write, so that a stop counts what she really did.
+const { advanceKnowledge } = await import('../knowledge-progress.js');
+const { stageState, updateStage } = await import('../workshop-progress.js');
+const { missionAt } = await import('../rover-model.js');
+const { orderFor } = await import('../market-model.js');
+const { pizzaOrder } = await import('../pizza-orders.js');
+const others = [{id:'class-clock', kind:'discover', from:0}, {id:'english-radio', kind:'discover', from:0}];
+
+test('a discovery she read and then solved is one discovery, not two', () => {
+  const bookmark = (id, stage) => ({resume:{mode:id.startsWith('time-') ? 'time' : id.startsWith('case-') ? 'case' : 'cards', filter:'all', seed:7, id, stage, picks:[], misses:0}});
+  let doc = {};
+  const trail = {day, at:now, stops:[{id:'knowledge', kind:'discover', from:0}, ...others]};
+  const stop = () => trailProgress(trail, reader({[key('knowledge')]:doc}), now)[0];
+  doc = advanceKnowledge(doc, 'nat-gecko-feet', {explored:true, ...bookmark('nat-gecko-feet', 'read')}, now);
+  assert.deepEqual([stop().gained, stop().done], [1, false]);
+  doc = advanceKnowledge(doc, 'nat-gecko-feet', {solved:true, ...bookmark('nat-gecko-feet', 'correct')}, now + 1);
+  assert.deepEqual([stop().gained, stop().done], [1, false], 'reading it and answering its question is still one discovery');
+  // What she keeps for herself in the feelings room is not counted.
+  doc = advanceKnowledge(doc, 'feel-first-day', {proof:'reflection'}, now + 2);
+  assert.deepEqual([stop().gained, stop().done], [1, false]);
+  // A journey in the time machine or a solved case is a discovery of its own.
+  const second = advanceKnowledge(doc, 'time-moon-journeys', {proof:'timeline', ...bookmark('time-moon-journeys', 'finish')}, now + 3);
+  const third = advanceKnowledge(doc, 'case-shade', {proof:'case', ...bookmark('case-shade', 'finish')}, now + 3);
+  const fourth = advanceKnowledge(doc, 'inv-moon-tracks', {explored:true, ...bookmark('inv-moon-tracks', 'read')}, now + 3);
+  for (doc of [second, third, fourth]) assert.deepEqual([stop().gained, stop().done], [2, true]);
+  // A stop that is planned after one discovery starts from one.
+  doc = advanceKnowledge(advanceKnowledge({}, 'nat-gecko-feet', {explored:true}, now), 'nat-gecko-feet', {solved:true}, now);
+  const planned = planTrail({day, now, read:reader({[key('knowledge')]:{...doc, checkpoint:{value:bookmark('nat-gecko-feet', 'quiz').resume, at:now}}}), recent:'knowledge'});
+  assert.deepEqual(planned.stops[0], {id:'knowledge', kind:'continue', from:1});
+});
+
+test('a puzzle the room jumps over is not counted as a solved one', () => {
+  // "Next" passes over the puzzle that already gave the only star proof of a stage.
+  const proofOf = {
+    rover:(stage, seed) => missionAt(stage, seed).variant,
+    market:(stage, seed) => (stage > 12 ? pizzaOrder : orderFor)(stage, seed).proof,
+  };
+  for (const game of ['rover', 'market']) for (let stage = 1; stage <= 24; stage++) {
+    const docs = {};
+    const api = {workshop:game, load:() => docs[key(game)] || {}, save:doc => { docs[key(game)] = doc; }};
+    const seed = () => stageState(api.load(), stage).seed;
+    const solve = alone => {
+      if (!alone) updateStage(api, stage, 'wrong');
+      updateStage(api, stage, 'correct', undefined, proofOf[game](stage, seed()));
+    };
+    const next = () => updateStage(api, stage, 'next', undefined, proofOf[game](stage, seed() + 1));
+    updateStage(api, stage, 'enter');
+    solve(false); next();   // the first puzzle of a stage is the example
+    solve(true); next();    // one on her own: the only star proof
+    let jumps = 0;
+    // She solves one puzzle after a mistake, again and again, and looks at the trail each time.
+    for (let turn = 0; turn < 12 || jumps < 2; turn++) {
+      assert.ok(turn < 400, game + ' ' + stage + ' never came back to the first puzzle');
+      const trail = planTrail({day, now, read:reader(docs), recent:game});
+      assert.deepEqual([trail.stops[0].id, trail.stops[0].kind], [game, 'continue']);
+      const gained = () => trailProgress(trail, reader(docs), now)[0].gained;
+      solve(false);
+      assert.equal(gained(), 1, game + ' ' + stage + ' after one solved puzzle');
+      const before = seed();
+      next();
+      jumps += seed() - before - 1;
+      assert.equal(gained(), 1, game + ' ' + stage + ' after moving on from seed ' + before + ' to ' + seed());
+      assert.equal(stageState(api.load(), stage).hits, 1);
+    }
   }
 });

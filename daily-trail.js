@@ -34,9 +34,31 @@ export function startOfDay(day) {
   return +new Date(year, month - 1, date);
 }
 
-// Each game reports work in its own unit. The number only grows during a day,
-// so a stop is finished by playing the game itself and nothing else has to be saved.
+// Each game reports work in its own unit. In most games that is a count which only grows,
+// and a stop starts from the count at the moment it was planned (`work`). A game that
+// replaces its records when she plays again is measured by the time written on them: the
+// stop starts at the latest time the game had saved (`start`), and counts what was finished
+// after it (`since`).
 const practiced = doc => sum(values(doc.slots), slot => n(slot?.seed) - 1 + Number(slot?.solved === true));
+// In the market and with the rover, "next" jumps over the puzzle that gave the only star proof
+// of a stage, so the seed can grow by two when she solved one. The lists say after how many
+// puzzles a stage returns to the same one (rover-model.js, market-model.js, pizza-orders.js).
+const rotations = {
+  rover:[3,6,6,4,4,6,4,3,4,4,4,6,5,7,6,6,5,5,6,6,6,6,5,6],
+  market:[119,167,83,71,17,61,16,16,16,71,71,77,4,4,6,5,5,7,4,6,5,5,5,6],
+};
+function jumped(slot, length) {
+  const first = slot?.proofs?.[0]?.[0], second = slot.proofs?.[1]?.[0];
+  return first && length ? Math.max(0, Math.floor((Math.min(slot.seed, second ?? slot.seed) - 1 - first) / length)) : 0;
+}
+const solvedIn = game => doc => sum(Object.entries(doc.slots || {}), ([stage, slot]) =>
+  n(slot?.seed) - 1 + Number(slot?.solved === true) - jumped(slot, rotations[game][stage - 1]));
+// One discovery is a card she opened or solved, a journey in the time machine or a case.
+// Reading a card and answering its question is one. The feelings room is hers alone.
+const list = items => Array.isArray(items) ? items : [];
+const discoveries = doc => new Set([...list(doc.explored), ...list(doc.solved),
+  ...Object.keys(doc.proofs || {}).filter(id => list(doc.proofs[id]).some(kind => kind === 'timeline' || kind === 'case')),
+].filter(id => typeof id === 'string' && !id.startsWith('feel-'))).size;
 const helped = doc => values(doc.slots).filter(slot => slot?.assisted && slot.seed > 1 && !slot.proofs?.length).length;
 const observations = doc => sum(values(doc.scenes), scene => n(scene?.discoveries) + Number(scene?.guidedDone === true));
 const pagesRead = language => doc => sum(Object.entries(doc.books || {}), ([id, book]) => id.startsWith(language + '-') ? size(book?.seen) : 0);
@@ -44,15 +66,36 @@ const round = (id, levels, extra = () => 0) => ({id, levels, need:1, goal:() => 
   work:doc => n(doc.stats?.[id]?.rounds) + extra(doc),
   shaky:doc => Object.keys(doc.due || {}).some(skill => skill.startsWith(id + '/'))});
 
+// The training ground of the algebra road. Every card gets a time when it is shown and when
+// it is answered. A round has four cards. It counts when the round on the table was finished
+// after the stop was planned, or when four cards were answered since then.
+const cardTimes = doc => values(doc.practice?.skills).flatMap(skill => [n(skill?.last?.at), ...values(skill?.seen).map(n)]);
+function trainingRounds(doc, from) {
+  const run = doc.practice?.run, recent = cardTimes(doc).filter(at => at > from).length;
+  if (!recent) return 0;
+  const whole = run?.closed === true || (Array.isArray(run?.results) && run.results.length === run.items?.length);
+  const shown = values(doc.practice?.skills).reduce((count, skill) => count + values(skill?.seen).filter(at => at > from).length, 0);
+  const waiting = Number(!!run && !whole && run.results?.length === run.index);
+  return Number(whole || shown - waiting >= 4);
+}
+
+// Two devices of one girl rarely agree on the minute.
+const ahead = 120000;
+
 const tasks = [
+  // The lab keeps only its twelve newest rounds, so their number stops growing. A time that a
+  // wrong clock set far ahead is neither where a stop starts nor work of today.
   {id:'times', levels:[1,2,3], need:1, goal:() => 'אימון קצר אחד בלוח הכפל',
-    work:(doc, since) => values(doc.sessions).filter(run => run?.closed && run.at >= since).length,
+    start:(doc, now) => Math.max(0, ...values(doc.sessions).map(run => n(run?.at)).filter(at => at <= now + ahead)),
+    since:(doc, from, now) => values(doc.sessions).filter(run => run?.closed === true && run.at > from && run.at <= now + ahead).length,
     shaky:(doc, now) => values(timesSummary(doc, now).cells).filter(cell => cell.due && (cell.reinforce || cell.stage > 1)).length > 4,
     played:doc => values(doc.facts).length > 0},
   {id:'math', levels:[1,2,3], need:1, goal:() => 'משימה אחת בכוכב שתבחרי', work:doc => n(doc.missions)},
+  // One training is a level of three tasks, a story from life, or a round of four cards in
+  // the training ground. The road keeps one record per level, and playing again replaces it.
   {id:'five', levels:[3], need:1, goal:() => 'אימון אחד במעבדה',
-    work:(doc, since) => values(doc.slots).filter(slot => slot?.closed && slot.at >= since).length +
-      Number(values(doc.practice?.skills).filter(skill => skill?.last?.at >= since).length > 1),
+    start:doc => Math.max(0, ...values(doc.slots).map(slot => n(slot?.at)), ...cardTimes(doc)),
+    since:(doc, from) => values(doc.slots).filter(slot => slot?.closed === true && slot.at > from).length + trainingRounds(doc, from),
     shaky:(doc, now) => values(doc.practice?.skills).filter(skill => skill?.last && skill.last.next * 86400000 <= now).length > 1,
     played:doc => values(doc.slots).length + values(doc.practice?.skills).length > 0},
   round('quant', [2,3]),
@@ -60,10 +103,10 @@ const tasks = [
   round('analogies', [2,3]),
   round('context', [2,3]),
   round('logic', [2,3]),
-  {id:'market', levels:[1,2], need:2, goal:() => 'שתי הזמנות', work:practiced, shaky:doc => helped(doc) > 1},
+  {id:'market', levels:[1,2], need:2, goal:() => 'שתי הזמנות', work:solvedIn('market'), shaky:doc => helped(doc) > 1},
   round('class-clock', [1,2]),
   round('class-measure', [1,2], doc => sum(values(doc.units?.topics), topic => values(topic?.proofs).filter(Boolean).length)),
-  {id:'rover', levels:[1,2,3], need:2, goal:() => 'שתי משימות חילוץ', work:practiced, shaky:doc => helped(doc) > 1},
+  {id:'rover', levels:[1,2,3], need:2, goal:() => 'שתי משימות חילוץ', work:solvedIn('rover'), shaky:doc => helped(doc) > 1},
   {id:'typing', levels:[1,2,3], need:1, room:16, goal:() => 'תרגול בתחנה אחת', work:doc => size(doc.practiced) + size(doc.passed)},
   {id:'morse', levels:[2,3], need:1, room:25, goal:doc => doc.foundation?.completed ? 'הודעה אחת לרוני' : 'השיעור הראשון עם רוני',
     work:doc => Number(doc.foundation?.completed === true) + size(doc.completed) + size(doc.deliveries),
@@ -80,7 +123,7 @@ const tasks = [
     shaky:doc => values(doc.scenes).some(scene => scene?.attempts > 1 && !scene.mastered)},
   {id:'body', levels:[1,2,3], need:1, goal:() => 'סיור אחד בגוף',
     work:doc => values(doc.tours).filter(step => step === 4).length + n(doc.oxygen?.cleared)},
-  {id:'knowledge', levels:[1,2,3], need:2, goal:() => 'שתי תגליות', work:doc => size(doc.explored) + size(doc.solved)},
+  {id:'knowledge', levels:[1,2,3], need:2, goal:() => 'שתי תגליות', work:discoveries},
 ];
 const byId = new Map(tasks.map(task => [task.id, task]));
 // In the puzzle rooms every unfinished level can be resumed. Only a puzzle she
@@ -94,6 +137,9 @@ export function interrupted(game, read) {
 }
 const storageOf = id => id === 'en' || id === 'it' ? 'astromatika.dialogue.v1' : tracks[id].storage;
 export const trailGames = Object.freeze(tasks.map(task => task.id));
+// What a stop starts from, and how much was done since. Nothing from before today counts.
+const origin = (task, doc, now) => task.since ? task.start(doc, now) : task.work(doc);
+const gain = (task, doc, stop, day, now) => task.since ? task.since(doc, Math.max(stop.from, startOfDay(day)), now) : task.work(doc) - stop.from;
 
 // A first trail should show how different the rooms are from one another.
 const firstVisits = {
@@ -119,13 +165,14 @@ export function readTrail(doc, day) {
   return trail;
 }
 
-function survey({day, now, read, level}) {
-  const since = startOfDay(day), cache = new Map();
+function survey({now, read, level}) {
+  const cache = new Map();
   const load = key => { if (!cache.has(key)) cache.set(key, read(key) || {}); return cache.get(key); };
   const games = new Map(directory(load).flatMap(subject => subject.games.map(game => [game.id, {...game, topic:subject.id}])));
   return tasks.map(task => {
-    const doc = load(storageOf(task.id)), game = games.get(task.id), work = safely(() => task.work(doc, since), 0);
-    return {id:task.id, topic:game.topic, work, open:safely(() => interrupted(game, load), false),
+    const doc = load(storageOf(task.id)), game = games.get(task.id), from = safely(() => origin(task, doc, now), 0);
+    const work = task.since ? 0 : from;
+    return {id:task.id, topic:game.topic, from, open:safely(() => interrupted(game, load), false),
       played:work > 0 || !!game.resumeHref || safely(() => !!task.played?.(doc), false), shaky:safely(() => !!task.shaky?.(doc, now), false),
       room:!task.room || task.room - work >= task.need, suits:fits(task, level)};
   });
@@ -161,12 +208,12 @@ export function planTrail({day, now = Date.now(), read, level, recent, keep = []
       if (!item) continue;
       taken.add(item.id);
       topics.add(item.topic);
-      return {id:item.id, kind, from:item.work};
+      return {id:item.id, kind, from:item.from};
     }
     // Everything has been finished: a familiar room is always a fair stop.
     const item = facts.find(entry => !taken.has(entry.id));
     taken.add(item.id);
-    return {id:item.id, kind:'again', from:item.work};
+    return {id:item.id, kind:'again', from:item.from};
   };
   const wishes = [
     ['continue','strengthen','discover','again'],
@@ -189,16 +236,15 @@ export function swapStop({trail, id, now = Date.now(), read, level}) {
     .sort((a, b) => hash(trail.day + 'ring' + a.id) - hash(trail.day + 'ring' + b.id));
   const next = ring[(ring.findIndex(item => item.id === id) + 1) % ring.length];
   const kind = next.open ? 'continue' : next.shaky ? 'strengthen' : next.played ? 'again' : 'discover';
-  const stops = trail.stops.map((stop, i) => i === index ? {id:next.id, kind, from:next.work} : stop);
+  const stops = trail.stops.map((stop, i) => i === index ? {id:next.id, kind, from:next.from} : stop);
   return {day:trail.day, at:Math.max(now, trail.at + 1), stops};
 }
 
-export function trailProgress(trail, read) {
-  const since = startOfDay(trail.day);
+export function trailProgress(trail, read, now = Date.now()) {
   return trail.stops.map(stop => {
     const task = byId.get(stop.id), doc = read(storageOf(stop.id)) || {};
     // A stop she finished today carries a mark, and stays finished whatever its game saves next.
-    const gained = stop.done === true ? task.need : Math.max(0, safely(() => task.work(doc, since), 0) - stop.from);
+    const gained = stop.done === true ? task.need : Math.max(0, safely(() => gain(task, doc, stop, trail.day, now), 0));
     return {...stop, need:task.need, gained:Math.min(gained, task.need), done:gained >= task.need, goal:safely(() => task.goal(doc), task.goal({}))};
   });
 }
