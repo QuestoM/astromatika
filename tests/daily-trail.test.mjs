@@ -527,3 +527,162 @@ test('the body journey, the stories, typing and the clock wait only with work sh
   assert.equal(stopOf('class-clock', dial).href, '#class-clock');
   assert.equal(waits('class-clock', clock({runs:{'class-clock':{id:'r1', mode:'class-clock', size:5, index:1, order:[], focus:[], results:[{}], current:null}}})), true);
 });
+
+// The stop as the planner records it now: "something else" pressed until this game came up.
+function planned(id, docs, level = 2) {
+  let trail = {day, at:now, stops:[{id:'quant', kind:'again', from:0}, ...others]};
+  for (let press = 0; press < 30 && trail.stops[0].id !== id; press++) trail = swapStop({trail, id:trail.stops[0].id, now:now + press, read:reader(docs), level});
+  assert.equal(trail.stops[0].id, id);
+  return () => trailProgress(trail, reader(docs), now)[0];
+}
+// The first lesson as morse-intro.js saves it after every answer.
+function morseLesson(phases) {
+  const empty = () => Object.fromEntries(phases.map(phase => [phase.id, {counts:Object.fromEntries(phase.patterns.map(pattern => [pattern, 0])),
+    evidence:{timed:0, symbols:0, soundAndLight:0, light:0, coached:0, errors:0, replays:0}, modelled:[]}]));
+  let state = {version:1, started:true, step:0, completed:false, finished:false, history:empty()};
+  return {
+    saved:() => state,
+    // Learning the basics again keeps the completion, archives the history and starts a new one.
+    again() { state = {...state, step:0, finished:false, lastCompleted:state.history, history:empty()}; return state; },
+    miss() { state.history[phases[state.step].id].evidence.errors++; },
+    // One accepted answer: together with Roni, or alone on the key or by reading the lamp.
+    succeed(coached = false) {
+      const phase = phases[state.step], record = state.history[phase.id];
+      if (coached) return void record.evidence.coached++;
+      record.counts[phase.patterns.find(pattern => record.counts[pattern] < phase.goal)]++;
+      record.evidence[phase.kind === 'receive' ? 'light' : 'timed']++;
+      if (!phase.patterns.every(pattern => record.counts[pattern] >= phase.goal)) return;
+      if (state.step === phases.length - 1) Object.assign(state, {finished:true, completed:true, lastCompleted:state.history});
+      else state.step++;
+    },
+  };
+}
+// A round of a station as morse.js saves it: begin() keeps the plan, advanceModel() and next() take a step off it.
+function morseRound(doc, queue, course, shortExchange = false) {
+  doc.run = {planVersion:2, shortExchange, course, queue, total:queue.length, done:0, mistakes:0, rx:0, tx:0, channel:'both', speed:8};
+}
+function morseStep(doc, earned = true) {
+  const run = doc.run, step = run.queue.shift();
+  const letter = step.target.length === 1 ? (doc.evidence[step.target] ||= {models:0, copies:0, mixed:0, choices:0, errors:0, receive:{attempts:0, clean:0}, send:{attempts:0, clean:0}}) : null;
+  if (step.kind === 'model') { if (letter) letter.models++; if (!step.remedial) run.done++; }
+  else if (run.course === 6) { if (earned) run[step.kind]++; else run.mistakes++; run.done++; }
+  else {
+    if (letter && !step.remedial) {
+      if (!earned) letter.errors++;
+      if (step.kind === 'rx' || step.kind === 'tx') { const way = letter[step.kind === 'rx' ? 'receive' : 'send']; way.attempts++; if (earned) way.clean++; }
+      else if (earned) letter[{mix:'mixed', echo:'copies', choice:'choices'}[step.kind]]++;
+    }
+    if (earned) {
+      if (!step.remedial) run.done++;
+      if (step.kind === 'tx' && Number.isInteger(step.scene) && !doc.deliveries.includes(run.course + '-' + step.scene)) doc.deliveries.push(run.course + '-' + step.scene);
+      if (step.kind === 'rx' || step.kind === 'tx') run[step.kind]++;
+    } else {
+      run.mistakes++;
+      if (step.remedial || step.kind === 'echo') run.queue.unshift(step);
+      else run.queue.unshift({kind:'model', target:step.target, remedial:true}, {kind:'echo', target:step.target, method:'symbols', remedial:true}, {kind:'mix', target:step.peer, method:'symbols', remedial:true}, step);
+    }
+  }
+  if (run.queue.length) return;
+  if (run.course === 6) doc.certified ||= run.rx === 2 && run.tx === 2;
+  else if (!doc.completed.includes(run.course)) doc.completed.push(run.course);
+  doc.run = null;
+}
+
+test('the morse stop asks for eight short exercises, and each one she completes counts once', async () => {
+  const { makeStationQueue } = await import('../morse.js');
+  const { foundationPhases } = await import('../morse-intro.js');
+  const lesson = morseLesson(foundationPhases);
+  const doc = {completed:[], deliveries:[], evidence:{}, certified:false, run:null, foundation:lesson.saved()}, docs = {[key('morse')]:doc};
+  assert.deepEqual([stopOf('morse', {}).goal, stopOf('morse', {}).need], ['שמונה תרגילים קצרים עם רוני', 8]);
+
+  // The first lesson: an answer that Roni accepts is one exercise, with her or alone. A miss is none.
+  let stop = planned('morse', docs);
+  lesson.succeed(true);
+  assert.equal(stop().gained, 1);
+  lesson.miss();
+  assert.equal(stop().gained, 1);
+  for (let done = 2; done <= 8; done++) {
+    assert.equal(stop().done, false);
+    lesson.succeed();
+    assert.equal(stop().gained, done);
+  }
+  assert.equal(stop().done, true);
+  // To the end of the lesson every answer is one more. The last one finishes the lesson and the stop.
+  while (!doc.foundation.completed) {
+    const one = planned('morse', docs);
+    lesson.succeed();
+    assert.deepEqual([one().gained, one().done], doc.foundation.completed ? [8, true] : [1, false]);
+  }
+  // Learning the basics again is practice too.
+  stop = planned('morse', docs);
+  doc.foundation = lesson.again();
+  assert.equal(stop().gained, 0);
+  for (let done = 1; done <= 8; done++) {
+    lesson.succeed();
+    assert.equal(stop().gained, done);
+  }
+
+  // A first round of every station, one step at a time: each step is one exercise, the last one too.
+  for (let course = 0; course < 6; course++) {
+    morseRound(doc, makeStationQueue(course, doc.evidence, doc.deliveries), course);
+    const whole = planned('morse', docs);
+    for (let step = 1; doc.run; step++) {
+      const one = planned('morse', docs), kind = doc.run.queue[0].kind;
+      if (course === 0 && (step === 2 || step === 9)) {
+        // A wrong answer is not an exercise she completed, and the practice the station adds after it does not replace one.
+        morseStep(doc, false);
+        assert.deepEqual([kind, one().gained], [step === 2 ? 'echo' : 'mix', 0]);
+        while (doc.run.queue[0].remedial) morseStep(doc);
+      }
+      const before = one().gained;
+      morseStep(doc);
+      assert.equal(one().gained - before, 1, 'station ' + (course + 1) + ', step ' + step + ' (' + kind + ')');
+      assert.equal(whole().gained, Math.min(step, 8));
+    }
+    assert.deepEqual([doc.completed.includes(course), doc.deliveries.length, whole().done], [true, course + 1, true]);
+  }
+
+  // Rounds she plays again. Every stop that was planned on the way keeps what it has gained.
+  const again = (queue, course, short) => {
+    morseRound(doc, queue, course, short);
+    const watched = [];
+    let counted = 0;
+    while (doc.run) {
+      const one = planned('morse', docs);
+      morseStep(doc);
+      counted += one().gained;
+      watched.push({stop:one, gained:0});
+      for (const item of watched) {
+        assert.ok(item.stop().gained >= item.gained, 'a stop lost what it had gained');
+        item.gained = item.stop().gained;
+      }
+    }
+    return counted;
+  };
+  for (const messages of [2, 3, 3]) {
+    // The letters count again, and so do the two steps of a message that has not arrived before.
+    const queue = makeStationQueue(0, doc.evidence, doc.deliveries), letters = queue.filter(step => step.target.length === 1).length;
+    const arrived = doc.deliveries.filter(id => id.startsWith('0-')).length;
+    assert.equal(again(queue, 0), letters + (arrived < 3 ? 2 : 0));
+    assert.equal(doc.deliveries.filter(id => id.startsWith('0-')).length, messages);
+  }
+  // A short telegram from a station she finished: two steps.
+  assert.equal(again(makeStationQueue(1, doc.evidence, doc.deliveries).slice(-2), 1, true), 2);
+  assert.equal(doc.deliveries.filter(id => id.startsWith('1-')).length, 2);
+
+  // The exam is four telegrams. Passing it finishes the stop.
+  stop = planned('morse', docs);
+  morseRound(doc, [{kind:'rx', target:'אור קטן'}, {kind:'tx', target:'קול צלול'}, {kind:'rx', target:'גשם כבד'}, {kind:'tx', target:'יש קשר'}], 6);
+  while (doc.run) morseStep(doc);
+  assert.deepEqual([doc.certified, stop().done], [true, true]);
+
+  // With every station, message and the certificate behind her, a round of practice still counts, so the stop is still offered.
+  doc.deliveries = [0, 1, 2, 3, 4, 5].flatMap(course => [0, 1, 2].map(scene => course + '-' + scene));
+  assert.ok(offered(docs, 2).has('morse'));
+  stop = planned('morse', docs);
+  morseRound(doc, makeStationQueue(3, doc.evidence, doc.deliveries), 3);
+  for (let done = 1; done <= 8; done++) {
+    morseStep(doc);
+    assert.equal(stop().gained, done);
+  }
+});

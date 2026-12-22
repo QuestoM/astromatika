@@ -116,6 +116,26 @@ function exploring(doc) {
   return !!place && !['intro', 'correct', 'learn', 'finish'].includes(place.stage) &&
     (place.stage === 'interpret' || size(place.picks) > 0 || place.misses > 0 || list(doc.explored).includes(place.id));
 }
+// Morse is made of short exercises, and the stop counts them one by one. An accepted answer in
+// the first lesson is one. Learning the basics again starts a new history: it counts while it
+// is open, on top of the finished lesson.
+const basics = 1000;
+const answers = lesson => sum(values(lesson?.history), phase => sum(['coached','timed','symbols','soundAndLight','light'], kind => n(phase?.evidence?.[kind])));
+const lessonSteps = lesson => lesson?.completed === true ? basics + (lesson.finished === false ? answers(lesson) : 0) : Math.min(basics - 1, answers(lesson));
+// In a station every step with one letter is kept for good. A round ends with seven steps of
+// words: five are kept as the finished station and two as the message that arrived. While the
+// round is open they are read from its plan, and only those that will be kept.
+function wordSteps(doc) {
+  const run = doc.run;
+  if (run?.planVersion !== 2 || !Array.isArray(run.queue) || ![0, 1, 2, 3, 4, 5].includes(run.course)) return 0;
+  const waiting = run.queue.filter(step => !step?.remedial && step?.target?.length > 1);
+  const message = waiting.filter(step => Number.isInteger(step.scene));
+  const first = !run.shortExchange && !list(doc.completed).includes(run.course);
+  const fresh = message.length > 0 && !list(doc.deliveries).includes(run.course + '-' + message.at(-1).scene);
+  return (first ? Math.max(0, 5 - (waiting.length - message.length)) : 0) + (fresh ? 2 - message.length : 0);
+}
+const morseSteps = doc => lessonSteps(doc.foundation) + wordSteps(doc) + 5 * size(doc.completed) + 2 * size(doc.deliveries) + 8 * Number(doc.certified === true) +
+  sum(values(doc.evidence), letter => n(letter?.models) + n(letter?.copies) + n(letter?.mixed) + n(letter?.choices) + n(letter?.receive?.clean) + n(letter?.send?.clean));
 // A draft of free play never closes, so it is not a round she can finish.
 const fiveRound = doc => { const last = fiveSummary(doc).last; return !!last && !last.endsWith('/free'); };
 const round = (id, levels, extra = () => 0) => ({id, levels, need:1, goal:() => 'סיבוב אחד של חמש שאלות',
@@ -169,9 +189,7 @@ const tasks = [
   {id:'typing', levels:[1,2,3], need:1, left:doc => tracks.typing.total - stations(doc),
     goal:doc => stations(doc) ? 'תרגול בתחנה חדשה' : 'תרגול בתחנה אחת', work:doc => size(doc.practiced) + size(doc.passed),
     open:doc => Number.isInteger(doc.run?.stage) && ![...list(doc.practiced), ...list(doc.passed)].includes(doc.run.stage)},
-  {id:'morse', levels:[2,3], need:1, goal:doc => doc.foundation?.completed ? 'הודעה אחת לרוני' : 'השיעור הראשון עם רוני',
-    work:doc => Number(doc.foundation?.completed === true) + size(doc.completed) + size(doc.deliveries),
-    left:doc => 25 - Number(doc.foundation?.completed === true) - size(doc.completed) - size(doc.deliveries),
+  {id:'morse', levels:[2,3], need:8, goal:() => 'שמונה תרגילים קצרים עם רוני', work:morseSteps,
     played:doc => !!doc.foundation?.history || size(doc.completed) > 0},
   story('en', [1,2,3]),
   story('it', [2,3]),
