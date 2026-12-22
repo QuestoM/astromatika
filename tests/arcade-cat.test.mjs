@@ -158,3 +158,32 @@ test('preview taps clear varied roofs through top speed in all difficulties, eve
     }
   }
 });
+
+test('a fall leads to advice about the way she took that gap', () => {
+  const fall = (play, difficulty = 'hard') => {
+    const { game } = runner({ difficulty });
+    assert.equal(game.lesson, '');
+    for (let i = 0; game.lives === 3; i++) game.update(1 / 60, play(i, game));
+    return game.lesson;
+  };
+  // Running off the edge: the recorded advice about the bright edge fits.
+  assert.equal(fall(() => ({})), '');
+  assert.match(fall(() => ({ up: true })), /לחיצה חדשה/);
+  assert.match(fall((i, game) => game.demoInput().up ? { up: true } : { down: true }), /חץ הנחיתה/);
+  assert.match(fall(i => ({ up: i % 40 < 6 })), /התחילה מוקדם מדי/);
+  assert.match(fall(i => ({ up: i % 8 < 4 })), /הלחיצה השנייה באה מוקדם/);
+  // One jump across a gap that is marked with a double arrow.
+  let presses = 0;
+  assert.match(fall((i, game) => {
+    const press = game.demoInput().up && game.note !== 'קפצי שוב!';
+    presses += press;
+    return { up: press };
+  }), /הפער הזה היה רחב/);
+  assert.ok(presses);
+});
+
+test('a touch anywhere on the stage is a jump', () => {
+  const { game, sounds, step } = runner();
+  step(1, game.follow(.2, .8));
+  assert.deepEqual(sounds, ['jump']);
+});

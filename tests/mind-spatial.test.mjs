@@ -157,3 +157,26 @@ test('in each of 32 net orientations exactly one face closes the cube opposite t
   assert.equal(layouts.size,32);
   assert.deepEqual([...distances].sort(),[2,3,4,5]);
 });
+
+test('feedback about a stamp says only what the drawing shows',()=>{
+  const {make}=spatial.find(g=>g.id==='turn');
+  const places=['למעלה','מימין','למטה','משמאל'];
+  for(let level=1;level<=12;level++) for(const seed of seq(48)) {
+    const {input,arrows,choices,offset}=turnModel(level,seed);
+    const {options,why}=make(level,seed);
+    const [first,second]=input, [right,late,mirror]=choices;
+    const [,wrongPlace,mirrored]=options.map(o=>o.retry);
+    // The mirrored stamp sometimes keeps the first symbol in its place.
+    const kept=mirror.indexOf(first)===right.indexOf(first);
+    assert.equal(mirrored.includes('ה'+first+' במקום הנכון'),kept,level+'/'+seed);
+    assert.ok(mirrored.includes('חפשי את ה'+second+' מיד אחרי ה'+first+' בכיוון השעון'));
+    assert.equal(right[(right.indexOf(first)+1)%4],second);
+    assert.notEqual(mirror[(mirror.indexOf(first)+1)%4],second);
+    assert.ok(wrongPlace.includes('שבה ה'+first+' '+places[late.indexOf(first)]));
+    // Four turns the same way complete a circle. Only a true sum of zero cancels.
+    const net=arrows.reduce((sum,d)=>sum+d,0);
+    assert.equal(why.startsWith('החצים מבטלים'),net===0,level+'/'+seed);
+    assert.equal(why.startsWith('מתקבל סיבוב שלם'),net!==0&&offset===0,level+'/'+seed);
+    assert.equal(((net%4)+4)%4,offset);
+  }
+});

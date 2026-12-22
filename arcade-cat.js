@@ -56,6 +56,8 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
   let lives = 3, score = 0, level = 1, streak = 0, crossings = 0;
   let landing = 0, recovery = 0, flash = 0;
   let speed = pace(0), viewPace = speed, damageReason = '';
+  let lesson = '', early = false, hasty = false, dove = false, stuck = false;
+  const scenery = new Map();
   const ahead = () => roofs[roofs.indexOf(roof) + 1];
   const untilEdge = () => (roof.end - x) / speed;
   const boostCue = () => jumps === 1 && vy >= -142 && vy <= 180 && ahead().long;
@@ -101,7 +103,19 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
     }
   }
 
+  // What would have carried the cat over this very gap. Empty when Roni's
+  // general advice, to jump at the bright edge, is the right one.
+  function advise(gap) {
+    if (dove) return 'חץ הנחיתה מוריד את החתולה מהר. מעל פער כדאי לשחרר אותו.';
+    if (stuck && !jumps) return 'כל קפיצה מתחילה בלחיצה חדשה. שחררי, ולחצי שוב בקצה המואר.';
+    if (gap.long && jumps === 1) return 'הפער הזה היה רחב. כשמופיע חץ כפול, לוחצים שוב באוויר.';
+    if (gap.long && jumps === 2 && hasty) return 'הלחיצה השנייה באה מוקדם מדי. חכי לחץ שמופיע מעל החתולה.';
+    return jumps && early ? 'הקפיצה התחילה מוקדם מדי. חכי לפס המואר בקצה הגג.' : '';
+  }
+
   function jump(second) {
+    if (second) hasty = vy < -142;
+    else early = grounded && untilEdge() > .19;
     vy = second ? -secondTakeoff : -takeoff;
     grounded = false;
     jumps = second ? 2 : 1;
@@ -115,6 +129,7 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
     y = roof.y;
     vy = jumps = grace = 0;
     grounded = true;
+    early = hasty = dove = stuck = false;
     landing = .15;
     if (!fell && !rescued) {
       crossings++;
@@ -170,6 +185,7 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
     if (grounded && x > roof.end + 8) {
       grounded = false;
       grace = .14;
+      stuck = held;
     }
     if (buffer > 0 && (grounded || grace > 0 || jumps === 1)) {
       jump(!grounded && grace <= 0);
@@ -177,7 +193,10 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
     buffer -= dt;
     grace -= dt;
     if (!grounded) {
-      if (!rescued && input.down && !input.up) vy = Math.max(490, vy);
+      if (!rescued && input.down && !input.up) {
+        vy = Math.max(490, vy);
+        dove = true;
+      }
       const lastY = y;
       vy += gravity * dt;
       y += vy * dt;
@@ -185,6 +204,7 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
         grounded = true;
         y = roof.y;
         vy = jumps = 0;
+        early = hasty = dove = stuck = false;
         landing = .15;
       } else if (jumps > 0 && vy >= 0 && x >= next.x - 13 && lastY <= next.y + 17 && y >= next.y) {
         reach(next, false);
@@ -199,6 +219,7 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
       } else if (y > Math.max(roof.y, next.y) + 82) {
         streak = buffer = 0;
         damageReason = 'החתולה נפלה בין הגגות.';
+        lesson = advise(next);
         sound('crash');
         lives--;
         recovery = .72;
@@ -244,11 +265,14 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
     const bottom = height * .27;
     const t = reduced ? 0 : clock;
     ctx.scale(scale, scale);
-    skyline(ctx, width, height, reduced ? 0 : x - offset, t, level, reduced);
+    skyline(ctx, scenery, width, height, reduced ? 0 : x - offset, t, level, reduced);
     ctx.translate(-left, height - bottom);
     const visible = roofs.filter(r => r.end >= left - 16 && r.x < left + width + 16);
     for (const r of visible) {
-      facade(ctx, r, bottom);
+      ctx.save();
+      ctx.translate(r.x, r.y);
+      stamp(ctx, scenery, 'roof' + r.n, -14, -4, r.end - r.x + 28, bottom - r.y + 8, (c, deep) => facade(c, r, deep));
+      ctx.restore();
       const next = roofs[roofs.indexOf(r) + 1];
       if (next && r.end > left) {
         launchPad(ctx, r, next, pace(r.n), r === roof && edgeCue(), t);
@@ -310,6 +334,9 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
 
   return {
     update, draw,
+    // A touch anywhere on the stage is a jump.
+    follow: () => ({ up: true }),
+    get lesson() { return lesson; },
     // Only the silent preview calls this. Use real taps with enough hold
     // time for the corresponding control to light up in the demonstration.
     demoInput() {
@@ -446,6 +473,37 @@ function gleam(c, x, y, r, color) {
   c.restore();
 }
 
+function picture(c, width, height, ratio, paint) {
+  const image = c.canvas.ownerDocument?.createElement('canvas') ?? new OffscreenCanvas(width, height);
+  image.width = width;
+  image.height = height;
+  const brush = image.getContext('2d');
+  brush.lineJoin = brush.lineCap = 'round';
+  brush.scale(ratio, ratio);
+  paint(brush);
+  return image;
+}
+
+// A roof or a house takes dozens of shapes that never change. Paint each one
+// once and move the picture. The camera pulls back a little as the run speeds
+// up, so a picture is reused while its scale is close enough. The oldest ones
+// are dropped to keep a long run at a steady amount of memory.
+function stamp(c, store, key, x, y, w, h, paint) {
+  const ratio = c.getTransform().a;
+  let tile = store.get(key);
+  if (!tile || tile.h < h || Math.abs(tile.ratio / ratio - 1) > .15) {
+    const deep = h * 1.1;
+    tile = { ratio, h: deep, image: picture(c, Math.ceil(w * ratio), Math.ceil(deep * ratio), ratio, brush => {
+      brush.translate(-x, -y);
+      paint(brush, deep);
+    }) };
+  }
+  store.delete(key);
+  store.set(key, tile);
+  if (store.size > 72) store.delete(store.keys().next().value);
+  c.drawImage(tile.image, x, y, tile.image.width / tile.ratio, tile.image.height / tile.ratio);
+}
+
 function cat(c, t, distance, grounded, vy, landing, flash, magnet) {
   const ink = '#52243c', orange = '#ff9334', cream = '#fff8d5', stripe = '#dc5228';
   const step = distance * .09;
@@ -576,29 +634,12 @@ const skies = [
   ['#0d1937', '#184f9a', '#387ece', '#83bdfd', '#e2e9ff']
 ];
 
-function skyline(c, w, h, travel, t, level, reduced) {
-  c.fillStyle = wash(c, 0, h * .71, ...skies[(level - 1) % skies.length]);
+// Still stars and the moon. The twinkling ones are drawn on top.
+function heavens(c, w, h, theme) {
+  c.fillStyle = wash(c, 0, h * .71, ...skies[theme]);
   c.fillRect(0, 0, w, h);
-  if (!reduced && level > 1) {
-    const phase = (t % 5) / 5;
-    if (phase < .3) {
-      c.save();
-      c.translate(w * (.87 - phase * 2.7), h * (.04 + phase));
-      c.globalAlpha = Math.sin(Math.PI * phase / .3);
-      c.rotate(-.32);
-      const trail = c.createLinearGradient(0, 0, 145, 0);
-      trail.addColorStop(0, '#fff7d7');
-      trail.addColorStop(1, '#fff7d700');
-      shape(c, 'M0 -2L145 0L0 2Z', trail);
-      gleam(c, 0, 0, 8, '#fffde3');
-      c.restore();
-    }
-  }
   for (let i = 0; i < w * h / 4200; i++) {
-    const x = noise(i) * w;
-    const y = noise(i + 313) * h * .53;
-    if (i % 6 === 0) gleam(c, x, y, 2.6 + 4.3 * noise(i + 472) + Math.sin(t * 2 + i), '#ffefce');
-    else oval(c, x, y, 1.35, 1.35, i % 2 ? '#ffffff99' : '#c2ddff');
+    if (i % 6) oval(c, noise(i) * w, noise(i + 313) * h * .53, 1.35, 1.35, i % 2 ? '#ffffff99' : '#c2ddff');
   }
   const mx = w * .714;
   const my = h * .213;
@@ -614,6 +655,35 @@ function skyline(c, w, h, travel, t, level, reduced) {
   }
   gleam(c, -.22, -.16, .16, '#fff9cf');
   c.restore();
+}
+
+function skyline(c, store, w, h, travel, t, level, reduced) {
+  const theme = (level - 1) % skies.length;
+  // The heavens are laid out on the screen, so the zoom never repaints them.
+  let sky = store.sky;
+  if (sky?.width !== c.canvas.width || sky.height !== c.canvas.height || store.theme !== theme) {
+    sky = store.sky = picture(c, c.canvas.width, c.canvas.height, c.getTransform().a, brush => heavens(brush, w, h, theme));
+    store.theme = theme;
+  }
+  c.drawImage(sky, 0, 0, w, h);
+  if (!reduced && level > 1) {
+    const phase = (t % 5) / 5;
+    if (phase < .3) {
+      c.save();
+      c.translate(w * (.87 - phase * 2.7), h * (.04 + phase));
+      c.globalAlpha = Math.sin(Math.PI * phase / .3);
+      c.rotate(-.32);
+      const trail = c.createLinearGradient(0, 0, 145, 0);
+      trail.addColorStop(0, '#fff7d7');
+      trail.addColorStop(1, '#fff7d700');
+      shape(c, 'M0 -2L145 0L0 2Z', trail);
+      gleam(c, 0, 0, 8, '#fffde3');
+      c.restore();
+    }
+  }
+  for (let i = 0; i < w * h / 4200; i += 6) {
+    gleam(c, noise(i) * w, noise(i + 313) * h * .53, 2.6 + 4.3 * noise(i + 472) + Math.sin(t * 2 + i), '#ffefce');
+  }
   // Slowly crossing streaks of cloud, with a cool upper rim.
   const unit = Math.min(h / 440, 1.43);
   c.save();
@@ -635,93 +705,103 @@ function skyline(c, w, h, travel, t, level, reduced) {
   for (let layer = 0; layer < 3; layer++) {
     const span = [42, 75, 106][layer];
     const shift = offset * [.1,.22,.43][layer];
-    const front = layer === 2;
-    const body = ['#72579a', '#494187', '#272966'][layer];
-    const edge = ['#675194', '#373775', '#1c2155'][layer];
-    const lit = ['#f4b59c', '#f1b186', '#efa478'][layer];
+    // A nearer row of houses covers everything below this line.
+    const ground = height * [.77, .88, 1][layer] + 4;
     for (let i = -1; i <= width / span + 1; i++) {
       const n = i + Math.floor(shift / span);
       const v = noise(n + 76 * layer);
       const y = height * (.51 + layer * .105 + v * .138);
-      const dome = n % 4 === 0;
-      const tower = !dome && (n + layer * 3) % 7 === 2;
       c.save();
       c.translate(i * span - shift % span, y);
-      if (tower) {
-        const top = -span * 1.12;
-        c.fillStyle = body;
-        c.fillRect(5, top, span * .4, -top);
-        c.fillStyle = edge;
-        c.fillRect(2, top + 8, span * .4 + 6, 6);
-        c.fillRect(span * .28, top, span * .2, -top);
-        c.save();
-        c.translate(5 + span * .2, top);
-        c.scale(span / 100, span / 100);
-        shape(c, 'M0 -62 V-36', null, lit, 1.5);
-        shape(c, 'M-25 0 L0 -47 L25 0Z', body);
-        shape(c, 'M0 -47 L25 0 H3Z', edge);
-        shape(c, 'M-26 0 L0 -47 L25 0 M-26 0 H26 M-24 10 H24', null, '#ffcd9a9e', 2);
-        oval(c, 0, -54, 2.5, 2.5, lit);
-        for (const wx of [-10, 0, 10]) {
-          c.fillStyle = lit;
-          c.fillRect(wx - 2, 24, 4, 14);
-          oval(c, wx, 24, 2, 2.8, lit);
-        }
-        c.restore();
-      }
-      if (dome) {
-        const rad = span * (.29 + .135 * v);
-        c.save();
-        c.translate(span / 2, -span * .24);
-        c.scale(rad / 36, rad / 36);
-        shape(c, 'M0 -66 V-38', null, '#ffdc9c', 1.8);
-        oval(c, 0, -57, 3.7, 3.7, '#ffdc9c');
-        shape(c, 'M-36 1 Q-37 -27 -14 -38 L0 -48 L14 -38 Q37 -27 36 1Z', layer ? wash(c,-46,0,'#7dcddd', '#397ba7','#343475') : body);
-        if (layer) {
-          shape(c, 'M0 -46 Q-25 -19 -19 0 M0 -46 Q25 -19 19 0 M0 -46 V0', null,'#acdddf66',2);
-          shape(c, 'M0 -46 Q-33 -29 -34 -7', null,'#ffddac9c',3);
-        }
-        c.fillStyle = edge;
-        c.fillRect(-40,-2,80,60);
-        c.fillStyle = '#f4b792';
-        c.fillRect(-41,-2,82,2);
-        for(let a=-30; a<=30; a+=12) {
-          c.fillRect(a-2,6,4,10);
-          oval(c,a,6,2,2,'#f4b792');
-        }
-        c.restore();
-      }
-      // Irregular flat roofs, chimneys, shutter lights and cypress trees.
-      if (front && n % 3 !== 0) {
-        shape(c, 'M0 12 Q-25 -16 -11 -64 L-4 -97 Q15 -44 8 -10Z', '#192457');
-        shape(c, 'M-6 -80 Q8 -33 1 -7 L-3 -22 L-7 -13', '#243e6e');
-      }
-      c.fillStyle = body;
-      c.fillRect(0, 0, span + 1, height - y + 4);
-      c.fillRect(span * .74, -11, span * .13, 12);
-      c.fillStyle = edge;
-      c.fillRect(span * .64, 0, span * .36 + 1, height - y + 4);
-      c.fillRect(-2, 0, span + 4, 5);
-      c.fillStyle = '#efb89685';
-      c.fillRect(0, -1, span, 2);
-      for (let j = 0; j < 3; j++) {
-        for (let k = 0; k < 4; k++) {
-          c.fillStyle = noise(n + 13 * j + 53 * k) > .53 ? lit : edge;
-          c.fillRect(span * (.12 + .232 * k), 13 + j * span * .33, span * .062, span * .107);
-        }
-      }
+      const plain = n % 4 && (n + layer * 3) % 7 !== 2;
+      const cypress = layer === 2 && n % 3 !== 0;
+      // Domes, towers and trees rise above the roof line. Leave out the empty sky over the rest.
+      const above = !plain ? span * 1.85 : cypress ? 100 : 14;
+      const aside = cypress ? 28 : 8;
+      stamp(c, store, layer + '/' + n, -aside, -above, span + aside + 10, above + ground - y,
+        (brush, deep) => house(brush, layer, n, v, span, deep));
       c.restore();
     }
   }
   c.restore();
 }
 
-function facade(c, roof, bottom) {
+function house(c, layer, n, v, span, depth) {
+  const front = layer === 2;
+  const body = ['#72579a', '#494187', '#272966'][layer];
+  const edge = ['#675194', '#373775', '#1c2155'][layer];
+  const lit = ['#f4b59c', '#f1b186', '#efa478'][layer];
+  const dome = n % 4 === 0;
+  const tower = !dome && (n + layer * 3) % 7 === 2;
+  if (tower) {
+    const top = -span * 1.12;
+    c.fillStyle = body;
+    c.fillRect(5, top, span * .4, -top);
+    c.fillStyle = edge;
+    c.fillRect(2, top + 8, span * .4 + 6, 6);
+    c.fillRect(span * .28, top, span * .2, -top);
+    c.save();
+    c.translate(5 + span * .2, top);
+    c.scale(span / 100, span / 100);
+    shape(c, 'M0 -62 V-36', null, lit, 1.5);
+    shape(c, 'M-25 0 L0 -47 L25 0Z', body);
+    shape(c, 'M0 -47 L25 0 H3Z', edge);
+    shape(c, 'M-26 0 L0 -47 L25 0 M-26 0 H26 M-24 10 H24', null, '#ffcd9a9e', 2);
+    oval(c, 0, -54, 2.5, 2.5, lit);
+    for (const wx of [-10, 0, 10]) {
+      c.fillStyle = lit;
+      c.fillRect(wx - 2, 24, 4, 14);
+      oval(c, wx, 24, 2, 2.8, lit);
+    }
+    c.restore();
+  }
+  if (dome) {
+    const rad = span * (.29 + .135 * v);
+    c.save();
+    c.translate(span / 2, -span * .24);
+    c.scale(rad / 36, rad / 36);
+    shape(c, 'M0 -66 V-38', null, '#ffdc9c', 1.8);
+    oval(c, 0, -57, 3.7, 3.7, '#ffdc9c');
+    shape(c, 'M-36 1 Q-37 -27 -14 -38 L0 -48 L14 -38 Q37 -27 36 1Z', layer ? wash(c,-46,0,'#7dcddd', '#397ba7','#343475') : body);
+    if (layer) {
+      shape(c, 'M0 -46 Q-25 -19 -19 0 M0 -46 Q25 -19 19 0 M0 -46 V0', null,'#acdddf66',2);
+      shape(c, 'M0 -46 Q-33 -29 -34 -7', null,'#ffddac9c',3);
+    }
+    c.fillStyle = edge;
+    c.fillRect(-40,-2,80,60);
+    c.fillStyle = '#f4b792';
+    c.fillRect(-41,-2,82,2);
+    for(let a=-30; a<=30; a+=12) {
+      c.fillRect(a-2,6,4,10);
+      oval(c,a,6,2,2,'#f4b792');
+    }
+    c.restore();
+  }
+  // Irregular flat roofs, chimneys, shutter lights and cypress trees.
+  if (front && n % 3 !== 0) {
+    shape(c, 'M0 12 Q-25 -16 -11 -64 L-4 -97 Q15 -44 8 -10Z', '#192457');
+    shape(c, 'M-6 -80 Q8 -33 1 -7 L-3 -22 L-7 -13', '#243e6e');
+  }
+  c.fillStyle = body;
+  c.fillRect(0, 0, span + 1, depth);
+  c.fillRect(span * .74, -11, span * .13, 12);
+  c.fillStyle = edge;
+  c.fillRect(span * .64, 0, span * .36 + 1, depth);
+  c.fillRect(-2, 0, span + 4, 5);
+  c.fillStyle = '#efb89685';
+  c.fillRect(0, -1, span, 2);
+  for (let j = 0; j < 3; j++) {
+    for (let k = 0; k < 4; k++) {
+      c.fillStyle = noise(n + 13 * j + 53 * k) > .53 ? lit : edge;
+      c.fillRect(span * (.12 + .232 * k), 13 + j * span * .33, span * .062, span * .107);
+    }
+  }
+}
+
+function facade(c, roof, h) {
   const w = roof.end - roof.x;
-  const h = bottom - roof.y + 6;
   const palette = roof.n % 3;
   c.save();
-  c.translate(roof.x, roof.y);
   c.fillStyle = wash(c, 26, h, ['#753b59','#6e3a66','#393471'][palette], '#30204f','#171731');
   c.fillRect(5, 24, w - 10, h);
   c.fillStyle = '#401f47';

@@ -36,3 +36,14 @@ test('advanced primers isolate the new operation', () => {
   assert.equal(solve('cogs',6),'2'); // four turns of the smaller gear
   assert.equal(solve('turn',5),'מימין'); // opposite turns cancel
 });
+
+test('the safe example speaks correctly about every symbol', () => {
+  const seen=new Set();
+  for (let level=1;level<=mindLevels;level++) for (let round=0;round<12;round++) {
+    const {why}=primer('safe',level,round);
+    const [,symbol]=/^רק הסמל (לב|טבעת|כוכב) נשאר באותו טור\./.exec(why) || [];
+    if (symbol) seen.add(symbol);
+    else assert.match(why,/^בכל טור מופיעים סמלים שונים/);
+  }
+  assert.deepEqual([...seen].sort(),['טבעת','כוכב','לב']);
+});

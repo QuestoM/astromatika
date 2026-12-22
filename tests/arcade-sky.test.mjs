@@ -222,3 +222,50 @@ test("hard is navigable at full overdrive with a reaction delay and short taps",
   }
   assert.equal(results[0], results[1]);
 });
+
+test("a finger on the stage brings the ship to its lane and leaves it there", () => {
+  const guided = beginner();
+  fly(guided, 60);
+  for (let i = 0; i < 156; i++) guided.update(dt, guided.follow(.9));
+  assert.equal(guided.streak, 3, "the rings of the right lane");
+  assert.deepEqual(guided.follow(.9), {left: false, right: false});
+  assert.deepEqual(guided.follow(.5), {left: true, right: false});
+  for (let i = 0; i < 60; i++) guided.update(dt, guided.follow(.1));
+  assert.deepEqual(guided.follow(.1), {left: false, right: false});
+  assert.deepEqual(guided.follow(.5), {left: false, right: true});
+  // The middle lane takes the middle of a stage of any shape.
+  for (const [w, h] of [[368, 591], [571, 301], [1280, 671]]) {
+    const game = beginner();
+    game.draw(silent(), w, h);
+    assert.deepEqual(game.follow(.5), {left: false, right: false});
+    assert.equal(game.follow(.02).left, true);
+    assert.equal(game.follow(.98).right, true);
+  }
+});
+
+test("a crash leads to advice about that very barrier", () => {
+  const crash = (difficulty, steer) => {
+    const game = createGame({random: () => .4, difficulty});
+    assert.equal(game.lesson, "");
+    for (let i = 0; game.lives === 3; i++) game.update(dt, steer(i));
+    return {frame: game, lesson: game.lesson};
+  };
+  assert.match(crash("easy", () => ({})).lesson, /הלוח שלמעלה/);
+  assert.match(crash("easy", () => ({up: true})).lesson, /הטורבו פעל/);
+  // The first single barrier on this course is crossed in frame 934.
+  assert.match(crash("easy", i => i > 930 ? {left: true} : {}).lesson, /רק קצת מאוחר/);
+  // Braking before a dense row is the general advice, unless she just did.
+  assert.equal(crash("hard", () => ({})).lesson, "");
+  assert.match(crash("hard", () => ({down: true})).lesson, /הלוח שלמעלה/);
+});
+
+// Accepts every drawing call and draws nothing.
+function silent() {
+  const gradient = {addColorStop() {}};
+  const canvas = {ownerDocument: {createElement: () => ({getContext: silent})}};
+  return new Proxy({canvas}, {
+    get: (target, name) => target[name] ?? (/^create.*Gradient$/.test(name) ? () => gradient
+      : name === "getTransform" ? () => ({a: 1}) : () => {}),
+    set: (target, name, value) => (target[name] = value, true),
+  });
+}

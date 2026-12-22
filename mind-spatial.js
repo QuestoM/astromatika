@@ -49,6 +49,10 @@ const digit = (x,y,text,size,fill=ink) =>
 const drawing = (width,height,body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" dir="ltr" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
 const board = body => drawing(500,220,body);
 const tile = (body,label,retry) => ({label,art:drawing(140,80,body),...(retry?{retry}:{})});
+// Where things are on the board, as [x, y, width, height]. A narrow screen can
+// put the parts of a drawing one above the other, and every screen can leave
+// out the empty margins. Parts come in reading order.
+const area = (cx,cy,w,h,pad=4) => [cx-w/2-pad,cy-h/2-pad,w+2*pad,h+2*pad].map(n=>Math.round(n*10)/10);
 // Every frame below is already in its solved position. The motion layer
 // only replays the working, and neither changes nor hides any choices.
 const motion = (kind,delay,body,vars='')=>
@@ -146,9 +150,12 @@ function fold(level,seed) {
   }
   const options = m.choices.map(points=>tile(group(w>h?65:70,39,1,paper(m,{x:0,y:0,width:w,height:h},points,124,69)),
     describe(points),retry(points)));
+  const cell = Math.min(width/w,192/h), small = Math.min(124/w,69/h);
   const across = steps[0].vertical ? 'שורה' : 'עמודה';
   return {
     ask:'קיפלנו וניקבנו. איך ייראה הדף כשנפתח אותו?',alt,art:storyboard(false),options,answer:0,
+    parts:frames.map((_,i)=>area(x[i],109,w*cell,h*cell+2)),steps:true,
+    frame:area(w>h?65:70,40,w*small,h*small+2,3),
     solutionArt:storyboard(true),solutionAlt:alt+' אחרי שפתחנו את הדף. '+options[0].label,
     hint:multi ? `פתחי קודם את הקיפול האחרון. היכן יופיע כל חור כשנפרוש ${foldDirection[{L:'R',R:'L',D:'U',U:'D'}[steps[1].dir]]}?`
       : `בחרי חור. חפשי לו בן זוג באותה ${across}, בדיוק באותו מרחק מהקו המקווקו.`,
@@ -170,8 +177,14 @@ const readRow = row=>row.map(i=>heights[i]).join(', ');
 const iceColours = [
   ['#a1dfe4','#519abe','#f3ffff'],['#75cabb','#367b99','#cbffeb'],
 ];
+const photoUnit = (heights,limit) => Math.min(120/heights.length,65/limit);
+// A photograph with the star at its left edge, centred on (cx, cy).
+function photoArea(heights,limit,cx,cy,scale,pad) {
+  const unit = photoUnit(heights,limit);
+  return area(cx-9*scale,cy+scale,(heights.length*unit+29)*scale,(limit*unit+11)*scale,pad);
+}
 function skyline(heights,limit,marked=false) {
-  const unit = Math.min(120/heights.length,65/limit);
+  const unit = photoUnit(heights,limit);
   const w = heights.length*unit;
   const frame = rect(-4,-limit*unit-3,w+8,limit*unit+8,4,'#d8edf0',1.6,ink);
   const stacks = heights.map((h,i)=>draw(h,j=>{
@@ -185,10 +198,17 @@ function iceStrip(i,w,h,side) {
   const x=i%w, y=Math.floor(i/w);
   return {bottom:x,left:y,top:w-1-x,right:h-1-y}[side];
 }
-function city({w,h,blocks,side}) {
+function cityScale({w,h,blocks}) {
+  return Math.min(223/(26*(w+h)),176/(12*(w+h)+28*Math.max(...blocks)));
+}
+function cityArea(m) {
+  const {w,h,blocks} = m, scale = cityScale(m);
+  return area(123,106+4.5*scale,26*(w+h)*scale,(12*(w+h)+28*Math.max(...blocks)+9)*scale);
+}
+function city(m) {
   // Back to front painter order, with one complete cube per numbered unit.
+  const {w,h,blocks,side} = m, scale = cityScale(m);
   const height = Math.max(...blocks);
-  const scale = Math.min(223/(26*(w+h)),176/(12*(w+h)+28*height));
   const floor = path(`M0 0 l${w*26} ${w*12} v9 l${-h*26} ${h*12} l${-w*26} ${-w*12}v-9Z`,'#487494',2.5);
   let cubes = '';
   blocks.forEach((count,i)=>{
@@ -204,9 +224,19 @@ function city({w,h,blocks,side}) {
   });
   return group(123-(w-h)*13*scale,106+scale*(height*28-12*(w+h))/2,scale,floor+cubes);
 }
-function plan({w,h,blocks,side,choices},marked=false) {
-  const sideLength=Math.min(184/w,163/h);
-  const gw=sideLength*w, gh=sideLength*h;
+function planPlace({w,h,side}) {
+  const sideLength = Math.min(184/w,163/h);
+  return {sideLength,gw:sideLength*w,gh:sideLength*h,
+    cx:366+(side==='left'?22:side==='right'?-22:0),cy:110+(side==='top'?22:side==='bottom'?-22:0)};
+}
+function planArea(m) {
+  // The camera stands 46 units out on its own side.
+  const {gw,gh,cx,cy} = planPlace(m);
+  const [dx,dy] = {bottom:[0,1],left:[-1,0],top:[0,-1],right:[1,0]}[m.side];
+  return area(cx+dx*23,cy+dy*23,gw+46*Math.abs(dx),gh+46*Math.abs(dy));
+}
+function plan(m,marked=false) {
+  const {w,h,blocks,side,choices} = m, {sideLength,gw,gh,cx,cy} = planPlace(m);
   const [x,y,angle]={
     bottom:[gw/2,gh+24,0], left:[-24,gh/2,90], top:[gw/2,-24,180], right:[gw+24,gh/2,-90],
   }[side];
@@ -225,8 +255,6 @@ function plan({w,h,blocks,side,choices},marked=false) {
     return group((i%w)*sideLength,Math.floor(i/w)*sideLength,1,
       fill===gold ? motion('mark',100+360*lane,square) : square);
   }).join('');
-  const cx = 366+(side==='left'?22:side==='right'?-22:0);
-  const cy = 110+(side==='top'?22:side==='bottom'?-22:0);
   return group(cx-gw/2,cy-gh/2,1,cells+camera);
 }
 
@@ -252,6 +280,9 @@ function tower(level,seed) {
   return {
     ask:'מה תצלם המצלמה? הכוכב מסמן את צד שמאל בתצלום.',
     art:board(city(m)+plan(m)), alt, options, answer:0,
+    parts:[planArea(m),cityArea(m)],
+    solutionParts:[planArea(m),photoArea(choices[0],m.limit,126+7*scale,110,scale)],
+    frame:photoArea(choices[0],m.limit,70,39,1,2),
     solutionArt:board(group(126-scale*63,110-scale*39,scale,skyline(choices[0],m.limit,true))+plan(m,true)),
     solutionAlt:alt+' התצלום מראה '+options[0].label,
     hint:h===1 ? 'התחילי בכוכב. ספרי כמה קוביות יש במגדל הראשון, ועברי למגדל שלידו.'
@@ -292,7 +323,8 @@ function turn(level,seed) {
   }).join('');
   const describe = order=>order.map((name,i)=>slot[i]+' '+name).join(', ');
   const alt = `בחוֹתמת ${describe(input)}. רבעי סיבוב ${arrows.map(d=>d>0?'ימינה':'שמאלה').join(', ')}.`;
-  const moved = ['החצים מבטלים זה את זה','מתקבל רבע סיבוב ימינה','מתקבל חצי סיבוב','מתקבל רבע סיבוב שמאלה'][offset];
+  const net = arrows.reduce((sum,d)=>sum+d,0);
+  const moved = [net ? 'מתקבל סיבוב שלם' : 'החצים מבטלים זה את זה','מתקבל רבע סיבוב ימינה','מתקבל חצי סיבוב','מתקבל רבע סיבוב שמאלה'][offset];
   // Compose the inverse quarter-turns around the final arrangement. As each
   // transform relaxes to identity, exactly one indicated turn takes place.
   const wait = i => 250+i*430;
@@ -301,7 +333,7 @@ function turn(level,seed) {
   const retry = [
     null,
     `בחרת בחותמת שבה ה${input[0]} ${slot[choices[1].indexOf(input[0])]}. נסי שוב מהסמל העליון, צעד אחד לכל חץ.`,
-    `ה${input[0]} במקום הנכון, אבל זה שיקוף. חפשי את ה${input[1]} מיד אחריו בכיוון השעון.`,
+    `${offset%2 ? 'זה שיקוף, הסדר התהפך' : `ה${input[0]} במקום הנכון, אבל זה שיקוף`}. חפשי את ה${input[1]} מיד אחרי ה${input[0]} בכיוון השעון.`,
   ];
   const worked = group(394,82,0.77,badge(input,0))
     +group(106,82,0.77,replay)
@@ -311,6 +343,9 @@ function turn(level,seed) {
     ask:count===1 ? 'סובבי את החותמת רבע סיבוב לפי החץ. מה יתקבל?' :
       'כל חץ הוא רבע סיבוב. איזו חותמת תתקבל בסוף?',
     alt,art:board(group(116,108,1,badge(input))+instructions),answer:0,
+    parts:[area(116,109.5,200,203,2),
+      area(365,110,((rowLength-1)*80+70)*scale,(count>3?100:0)+70*scale)],
+    solutionParts:[area(250,108,442,207,3)],frame:area(70,39.7,75,76,1),
     solutionArt:board(worked),solutionAlt:alt+' אחרי הסיבוב. '+describe(choices[0]),
     options:choices.map((order,i)=>tile(group(70,39,0.372,badge(order)),describe(order),retry[i])),
     hint:count<=3 ? 'עקבי אחרי הסמל העליון. הזיזי אותו מקום אחד עם כל חץ ובדקי גם את הסמל שלידו.'
@@ -336,9 +371,20 @@ function spin(cw,size) {
     +path('M-5 -37 L-5 -17 14 -27Z',ink)
   }</g>`;
 }
+const gearScale = sizes => Math.min(4,436/(sizes.reduce((sum,n)=>sum+2*n,0)+2));
+// The wheels, their turning marks above them, and the star next to the last mark.
+function gearArea({sizes,sourceRight}) {
+  const scale = gearScale(sizes), badge = Math.min(1,8*scale/30);
+  const half = sizes.reduce((sum,n)=>sum+n,0)*scale;
+  const reach = (n,mark) => Math.max((n+1.5)*scale,mark*badge)-n*scale;
+  const first = reach(sizes[0],30), last = reach(sizes.at(-1),40);
+  const [left,right] = sourceRight ? [last,first] : [first,last];
+  const top = 32-30*badge, bottom = 142+(Math.max(...sizes)+1.5)*scale;
+  return area(250+(right-left)/2,(top+bottom)/2,2*half+left+right,bottom-top,2);
+}
 function gears({sizes,sourceRight,clockwise,start:count,choices},worked=false) {
   const total=sizes.reduce((sum,n)=>sum+2*n,0);
-  const scale=Math.min(4,436/(total+2));
+  const scale=gearScale(sizes);
   // Equal time and equal tooth travel through every mesh. A dot on each
   // rim follows the physical gear while the printed tooth count stays put.
   const travel=count*sizes[0];
@@ -388,7 +434,7 @@ function cogs(level,seed) {
   }
   return {
     ask:`החץ משלים ${revolutions(start)}. כמה ישלים הכוכב ובאיזה כיוון?`,
-    art:board(gears(m)),alt,answer:0,
+    art:board(gears(m)),alt,answer:0,parts:[gearArea(m)],frame:area(70,37,68,74,2),
     solutionArt:board(gears(m,true)),solutionAlt:`${alt} הכוכב משלים ${revolutions(choices[0].turns)} ${direction(choices[0].cw)}.`,
     options:choices.map((choice)=>tile(group(70,40,1,
       spin(choice.cw,1.05)+digit(0,11,choice.turns,32)),revolutions(choice.turns)+' '+direction(choice.cw),retry(choice))),
@@ -413,8 +459,9 @@ function cube(bottom,delay) {
     +`<g transform="scale(1 .68)">${path('M0 -28 L8 -8 28 -8 12 5 17 26 0 14 -17 26 -12 5 -28 -8 -8 -8Z',ink,2)}</g>`
   );
 }
+const netScale = ({w,h}) => Math.min(193/h,305/w);
 function paperNet({w,h,cells,faces,top,path:folds},worked=false) {
-  const scale=Math.min(193/h,305/w);
+  const scale=netScale({w,h});
   const fill = i=>i===top ? gold : !worked ? cream : i===folds.at(-1) ? mint : '#b9d8e6';
   return group(166-w*scale/2,106-h*scale/2,scale/68,cells.map(([x,y],i)=>{
     const face = rect(0,4,68,68,4,'#aa8665',3)+rect(0,0,68,68,4,fill(i),2.8)
@@ -449,6 +496,7 @@ function nets(level,seed) {
     ask:'הכוכב יהיה למעלה. מה יהיה בתחתית הקובייה?',
     alt:'שורות מלמעלה למטה. בכל שורה משמאל לימין. '+rows.join('. ')+'.',
     art:board(paperNet(model)+cube()),answer:0,
+    parts:[area(166,108,w*netScale(model),h*netScale(model)+4),area(413,115,142,202)],frame:area(70,40,67,67,2),
     solutionArt:board(paperNet(model,true)+cube(response,260+300*folds.length)),solutionAlt:`למעלה כוכב ולמטה ${response}. ארבע הפאות האחרות הן קירות.`,
     options:choices.map(name=>tile(rect(38,8,64,64,5,cream,2.5)+icon(name,70,40,1.17),name,retry(name))),
     hint:bent ? `הריבוע ${edge} מתקפל לקיר. גם יתר ${strip} שלו הופכת לקירות. מה סוגר אותם מלמטה?`

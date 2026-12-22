@@ -23,6 +23,7 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
   let x = 0, bank = 0, fuel = 1, turbo = false, cooling = false, braking = false;
   let held = 0, repeat = 0, targetLane = 0;
   let points = 0, streak = 0, shield = 0, glow = 0;
+  let lesson = "", laneWidth = .23;
   const gates = [], sparks = [];
   const scenery = new Map();
   const opening = hard ? [0, 1, 0, -1, 0, 0, 1, 0, -1, -1] : [0, 1, 1, 0, -1, -1, 0, 1, 0, -1];
@@ -91,6 +92,7 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
       streak = 0;
       if (!shield && gate.blocks.some(b => Math.abs(crossingX - b) <= LANE / 2)) {
         lives--;
+        lesson = advise(gate, crossingX);
         shield = 1.65;
         glow = 0;
         speed *= .5;
@@ -98,6 +100,16 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
         burst(true);
       }
     }
+  }
+
+  // What would have helped at this very barrier. Empty when the general advice
+  // that Roni reads at the end of a round is the right one.
+  function advise(gate, crossingX) {
+    const goal = targetLane * LANE;
+    if (Math.abs(goal - crossingX) > LANE * .2 && !gate.blocks.some(b => Math.abs(b - goal) < LANE / 2))
+      return "פנית לצד הנכון, רק קצת מאוחר. עברי נתיב מוקדם יותר.";
+    if (turbo) return "הטורבו פעל כשפגעת במחסום. שמרי אותו לדרך פנויה.";
+    return gate.blocks.length > 1 && !braking ? "" : "הלוח שלמעלה מראה איפה הטבעת הבאה. בנתיב הזה הדרך תמיד פנויה.";
   }
 
   function step(dt, input) {
@@ -159,9 +171,16 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
     return { left: turn < -.01, right: turn > .01, up: time >= 1.4 && time < 3.8 };
   }
 
+  // Turn a finger on the stage into the arrows that bring the ship under it.
+  function follow(px) {
+    const lane = clamp(Math.round((px - .5) / laneWidth), -1, 1);
+    return { left: lane < targetLane, right: lane > targetLane };
+  }
+
   function draw(c, w, h) {
     c.save();
     const unit = Math.min(w * .57, h * .89);
+    laneWidth = unit * LANE * .64 / w;
     const clock = reduced ? 0 : time;
     const bend = reduced ? 0 : .47;
     const scroll = reduced ? 0 : distance;
@@ -228,7 +247,8 @@ export function createGame({ random = Math.random, sound = () => {}, reduced = f
   }
 
   return {
-    update, draw, demoInput,
+    update, draw, demoInput, follow,
+    get lesson() { return lesson; },
     get speedLabel() { return "×" + speed.toFixed(1); },
     get damageReason() { return lives < 3 ? "פגעת במחסום אדום." : ""; },
     get score() { return points + Math.floor(distance * 2); },
@@ -486,7 +506,8 @@ function track(c, w, h, distance, project, charge) {
     band("#0d2261",1.02,1.125);
     band("#b6f9ff",1.095,1.114);
   }
-  for (let i = samples.length - 2; i >= 0; i--) {
+  // Farther tiles are thinner than a pixel and lie under the haze.
+  for (let i = 40; i >= 0; i--) {
     const p = samples[i], q = samples[i+1], n = first + i;
     if (n % 2 === 0) {
       panel(p,q,-.975,.975,"#93bdff0f");
