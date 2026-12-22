@@ -67,7 +67,7 @@ function trailStage(topic,game) {
   const note=!stop?'':stop.done?'✓ סיימת את התחנה הזאת':stopReasons[stop.kind]+' · '+stop.goal+
     (stop.gained?' · <bdi dir="ltr">'+stop.gained+' / '+stop.need+'</bdi>':'');
   const action=!stop?'לכל המשחקים':stop.done?'לשחק עוד':game.resumeHref&&stop.kind==='continue'?'להמשיך':'לשחק';
-  const href=stop?.done?game.href:game.resumeHref||game.href;
+  const href=stop?.done?game.href:stop?.href||game.resumeHref||game.href;
   return {label,note,action,href,
     second:!stop?'<a class="gm-base" href="#log/stars">ליומן הכוכבים</a>':
       stop.done||stop.gained?'':'<button type="button" class="gm-base" data-trail-swap="'+stop.id+'">משהו אחר</button>'};
