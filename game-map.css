@@ -112,8 +112,9 @@
 .gm-dialog .gm-seal {height:min(8dvh,11vw,46px)}
 .gm-dialog button.home-world .s-icon {display:none}
 @media (min-width:550px) {
-  .gm-dialog .home-worlds {grid-template-columns:repeat(5,minmax(0,1fr));height:min(62dvh,260px)}
-  .gm-dialog button.home-world {flex-direction:column;justify-content:center;text-align:center;font-size:16px}
+  /* Eleven subjects in two rows of six and five: three rows left no room for a name of two lines on a short screen. */
+  .gm-dialog .home-worlds {grid-template-columns:repeat(6,minmax(0,1fr));height:min(62dvh,260px)}
+  .gm-dialog button.home-world {flex-direction:column;justify-content:center;text-align:center;font-size:clamp(14px,2.6vw,16px)}
   .gm-dialog .gm-seal {height:min(10dvh,54px)}
 }
 .gm-compact {display:none}
