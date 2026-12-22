@@ -72,15 +72,15 @@ const keep = trail => {
 
 // Her first work in a stop makes the trail hers: no later suggestion replaces it. A stop she
 // finished is marked, so that it stays finished on every device whatever she plays next.
-function progress(trail) {
-  const stops = trailProgress(trail, load);
+function progress(trail, now) {
+  const stops = trailProgress(trail, load, now);
   if (stops.some((stop, i) => stop.done && !trail.stops[i].done) || (!trail.kept && stops.some(stop => stop.gained)))
     keep({...trail, kept:true, stops:trail.stops.map((stop, i) => stops[i].done ? {...stop, done:true} : stop)});
   return stops;
 }
 export function todaysTrail(recent, now = Date.now()) {
   const day = localDay(now);
-  return {day, level:load(stationKey).level, stops:progress(current(day, now, recent))};
+  return {day, level:load(stationKey).level, stops:progress(current(day, now, recent), now)};
 }
 // A game can replace the record of a finished round as soon as she plays again, long before
 // she returns to the map. The account reports every change of its state, which follows each
@@ -90,7 +90,7 @@ export function markTodaysStops(now = Date.now()) {
   // A suggestion that the account has just answered is planned again from what arrived.
   if (held?.loose && answeredSince(held.since)) return;
   const trail = shown(day);
-  if (trail?.stops.some(stop => !stop.done)) progress(trail);
+  if (trail?.stops.some(stop => !stop.done)) progress(trail, now);
 }
 globalThis.window?.addEventListener?.('academy-account-status', () => markTodaysStops());
 // She is about to play a stop. The trail she chose from is the one that counts from now on.
@@ -110,7 +110,7 @@ export function swapTodaysStop(id, now = Date.now()) {
 // and the account keeps the level it already has.
 export function chooseLevel(value, recent, now = Date.now()) {
   const day = localDay(now), trail = shown(day);
-  const started = trail ? trailProgress(trail, load).map((stop, i) => stop.gained || stop.kind === 'continue' ? trail.stops[i] : null) : [];
+  const started = trail ? trailProgress(trail, load, now).map((stop, i) => stop.gained || stop.kind === 'continue' ? trail.stops[i] : null) : [];
   const next = planTrail({day, now:Math.max(now, (trail?.at || 0) + 1), read:load, level:value, recent, keep:started});
   own = {who:scope(), day, trail:{...next, kept:true}};
   save(stationKey, {...load(stationKey), level:value || 0, trail:own.trail});

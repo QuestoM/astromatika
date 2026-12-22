@@ -301,3 +301,68 @@ test('repeating a level she already finished today counts as a training', async 
   await five.finishFive('balance', 0, 'practice', attempt, true);
   assert.equal(stop().done, true, 'the same level again, three tasks, is new work');
 });
+
+// The multiplication lab, with the writer the game itself uses. It keeps the twelve newest rounds.
+const times = await import('../times-progress.js');
+async function timesRound() {
+  const id = times.newTimesAttempt(), answers = [], started = Date.now(), tail = id.slice(-8);
+  const facts = ['2x3','4x5','6x7','3x8','9x2','5x5'];
+  const draft = (phase, k) => ({mode:'daily', row:0, current:facts[k], promptId:'p' + k + '-' + tail, phase, answers:[...answers], helped:false, startedAt:started + k});
+  await times.saveTimesDraft(id, draft('question', 0));
+  for (let k = 0; k < 6; k++) {
+    const [a, b] = facts[k].split('x').map(Number);
+    answers.push({id:facts[k], correct:true, fast:true, assisted:false});
+    await times.recordTimesAnswer(id, {id:facts[k], attemptId:'p' + k + '-' + tail, at:started + k, answer:String(a * b), elapsedMs:900}, draft('feedback', k));
+    if (k < 5) await times.saveTimesDraft(id, draft('question', k + 1));
+  }
+}
+const closedRounds = () => Object.values(docs[key('times')]?.sessions || {}).filter(run => run.closed).length;
+// The clock of this device, moved for a while.
+async function withClock(shift, play) {
+  const real = Date.now;
+  Date.now = () => real() + shift;
+  try { await play(); } finally { Date.now = real; }
+}
+
+test('after twelve rounds in one day another round still finishes the multiplication stop', async () => {
+  start();
+  for (let count = 0; count < 12; count++) await timesRound();
+  assert.equal(closedRounds(), 12);
+  const at = Date.now();
+  const place = bring('times', at);
+  const stop = () => todaysTrail(undefined, Date.now()).stops[place];
+  assert.deepEqual([stop().done, stop().gained], [false, 0], 'what she played before the stop was offered is where it starts');
+  await timesRound();
+  assert.equal(closedRounds(), 12, 'the lab keeps twelve rounds, so the number of rounds does not grow');
+  assert.equal(stop().done, true);
+});
+
+test('rounds dated next year by a wrong clock neither finish the multiplication stop nor block it', async () => {
+  start();
+  await withClock(366 * 86400000, async () => { for (let count = 0; count < 12; count++) await timesRound(); });
+  const at = Date.now();
+  const place = bring('times', at);
+  const stop = () => todaysTrail(undefined, Date.now()).stops[place];
+  assert.deepEqual([stop().done, stop().gained], [false, 0], 'a round dated next year is not work of today');
+  await timesRound();
+  assert.equal(stop().done, true, 'a round with the right clock counts');
+});
+
+test('a multiplication round she left open is finished by the answers that remain', async () => {
+  start();
+  const id = times.newTimesAttempt(), started = Date.now(), tail = id.slice(-8);
+  const facts = ['2x3','4x5','6x7','3x8','9x2','5x5'], answers = [];
+  const draft = (phase, k) => ({mode:'daily', row:0, current:facts[k], promptId:'p' + k + '-' + tail, phase, answers:[...answers], helped:false, startedAt:started + k});
+  const reply = async k => {
+    answers.push({id:facts[k], correct:true, fast:true, assisted:false});
+    await times.recordTimesAnswer(id, {id:facts[k], attemptId:'p' + k + '-' + tail, at:started + k, answer:'0', elapsedMs:900}, draft('feedback', k));
+    if (k < 5) await times.saveTimesDraft(id, draft('question', k + 1));
+  };
+  await times.saveTimesDraft(id, draft('question', 0));
+  for (let k = 0; k < 3; k++) await reply(k);
+  const at = Date.now() + 5;
+  const trail = todaysTrail('times', at);
+  assert.deepEqual(trail.stops.map(stop => [stop.id, stop.kind])[0], ['times', 'continue']);
+  for (let k = 3; k < 6; k++) await reply(k);
+  assert.equal(todaysTrail('times', Date.now() + 9).stops[0].done, true);
+});

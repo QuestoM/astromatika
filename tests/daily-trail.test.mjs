@@ -48,7 +48,7 @@ test('a stop is finished only by new work inside its own game', () => {
   const docs = {[key('mind')]:{slots:{'fold/1':puzzle(3, false)}}};
   const trail = {day, at:now, stops:[
     {id:'mind', kind:'continue', from:2}, {id:'physics', kind:'discover', from:0}, {id:'times', kind:'discover', from:0}]};
-  const done = () => trailProgress(trail, reader(docs)).map(stop => stop.done);
+  const done = () => trailProgress(trail, reader(docs), now).map(stop => stop.done);
   assert.deepEqual(done(), [false, false, false]);
   docs[key('mind')] = {slots:{'fold/1':puzzle(3, true)}};
   assert.equal(trailProgress(trail, reader(docs))[0].gained, 1);
@@ -58,6 +58,9 @@ test('a stop is finished only by new work inside its own game', () => {
   // A closed round from yesterday can't tick off today's stop.
   const run = at => ({['9'.repeat(16)]:{at, closed:true}});
   docs[key('times')] = {sessions:run(startOfDay(day) - 1)};
+  assert.deepEqual(done(), [true, true, false]);
+  // Nor can a round that a wrong clock dated later than this moment.
+  docs[key('times')] = {sessions:run(now + 180000)};
   assert.deepEqual(done(), [true, true, false]);
   docs[key('times')] = {sessions:run(startOfDay(day) + 1)};
   assert.deepEqual(done(), [true, true, true]);

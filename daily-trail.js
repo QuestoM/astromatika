@@ -60,9 +60,15 @@ function trainingRounds(doc, from) {
   return Number(whole || shown - waiting >= 4);
 }
 
+// Two devices of one girl rarely agree on the minute.
+const ahead = 120000;
+
 const tasks = [
+  // The lab keeps only its twelve newest rounds, so their number stops growing. A time that a
+  // wrong clock set far ahead is neither where a stop starts nor work of today.
   {id:'times', levels:[1,2,3], need:1, goal:() => 'אימון קצר אחד בלוח הכפל',
-    work:(doc, since) => values(doc.sessions).filter(run => run?.closed && run.at >= since).length,
+    start:(doc, now) => Math.max(0, ...values(doc.sessions).map(run => n(run?.at)).filter(at => at <= now + ahead)),
+    since:(doc, from, now) => values(doc.sessions).filter(run => run?.closed === true && run.at > from && run.at <= now + ahead).length,
     shaky:(doc, now) => values(timesSummary(doc, now).cells).filter(cell => cell.due && (cell.reinforce || cell.stage > 1)).length > 4,
     played:doc => values(doc.facts).length > 0},
   {id:'math', levels:[1,2,3], need:1, goal:() => 'משימה אחת בכוכב שתבחרי', work:doc => n(doc.missions)},
@@ -113,9 +119,8 @@ export function interrupted(game, read) {
 const storageOf = id => id === 'en' || id === 'it' ? 'astromatika.dialogue.v1' : tracks[id].storage;
 export const trailGames = Object.freeze(tasks.map(task => task.id));
 // What a stop starts from, and how much was done since. Nothing from before today counts.
-const origin = (task, doc, day, now) => task.since ? task.start(doc, now) : task.work(doc, startOfDay(day));
-const gain = (task, doc, stop, day, now) => task.since ? task.since(doc, Math.max(stop.from, startOfDay(day)), now) :
-  task.work(doc, startOfDay(day)) - stop.from;
+const origin = (task, doc, now) => task.since ? task.start(doc, now) : task.work(doc);
+const gain = (task, doc, stop, day, now) => task.since ? task.since(doc, Math.max(stop.from, startOfDay(day)), now) : task.work(doc) - stop.from;
 
 // A first trail should show how different the rooms are from one another.
 const firstVisits = {
@@ -141,12 +146,12 @@ export function readTrail(doc, day) {
   return trail;
 }
 
-function survey({day, now, read, level}) {
+function survey({now, read, level}) {
   const cache = new Map();
   const load = key => { if (!cache.has(key)) cache.set(key, read(key) || {}); return cache.get(key); };
   const games = new Map(directory(load).flatMap(subject => subject.games.map(game => [game.id, {...game, topic:subject.id}])));
   return tasks.map(task => {
-    const doc = load(storageOf(task.id)), game = games.get(task.id), from = safely(() => origin(task, doc, day, now), 0);
+    const doc = load(storageOf(task.id)), game = games.get(task.id), from = safely(() => origin(task, doc, now), 0);
     const work = task.since ? 0 : from;
     return {id:task.id, topic:game.topic, from, open:safely(() => interrupted(game, load), false),
       played:work > 0 || !!game.resumeHref || safely(() => !!task.played?.(doc), false), shaky:safely(() => !!task.shaky?.(doc, now), false),
