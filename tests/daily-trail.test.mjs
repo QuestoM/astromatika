@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { parentOf } from '../game-directory.js';
+import { interrupted, localDay, planTrail, readTrail, startOfDay, swapStop, trailGames, trailLevels, trailProgress, trailSize } from '../daily-trail.js';
+import { mergeProgressKey } from '../progress-merge.js';
+import { validStationDocument } from '../api/src/station-document.js';
+
+const day = '2026-12-10', now = +new Date(2026, 11, 10, 16);
+const key = id => 'astromatika.' + id + '.v1';
+const reader = docs => name => docs[name] || {};
+const ids = trail => trail.stops.map(stop => stop.id);
+const topics = trail => new Set(ids(trail).map(id => parentOf(id).id));
+const puzzle = (seed, solved, at = 5) => ({seed, at, assisted:false, solved, proofs:solved ? [[seed, 'a'.repeat(64)]] : []});
+
+test('a first visit offers three new games from three subjects at every level, and the server accepts the plan', () => {
+  const nothing = reader({});
+  for (const level of [undefined, ...trailLevels.map(item => item.id)]) {
+    for (let date = 1; date <= 28; date++) {
+      const today = '2026-12-' + String(date).padStart(2, '0');
+      const trail = planTrail({day:today, now:startOfDay(today) + 1000, read:nothing, level});
+      assert.equal(trail.stops.length, trailSize);
+      assert.equal(topics(trail).size, trailSize, ids(trail).join());
+      assert.ok(trail.stops.every(stop => stop.kind === 'discover' && stop.from === 0));
+      assert.equal(readTrail({trail}, today), trail);
+      assert.equal(validStationDocument({track:'mind', trail, ...(level ? {level} : {})}), true);
+    }
+  }
+});
+
+test('an open mission comes first, a game that needs another look second and a new one last', () => {
+  const docs = {
+    [key('times')]:{version:1, facts:{}, sessions:{}, prefs:{}},
+    [key('research')]:{version:1, due:{'logic/order':{level:1, group:'g', after:0}}, stats:{logic:{rounds:2, best:3}}, runs:{}},
+    [key('mind')]:{slots:{'fold/1':puzzle(3, false)}},
+  };
+  const trail = planTrail({day, now, read:reader(docs), level:2, recent:'mind'});
+  assert.deepEqual(trail.stops[0], {id:'mind', kind:'continue', from:2});
+  // Logic shares a subject with the puzzle club. Another subject is preferred.
+  assert.notEqual(trail.stops[1].id, 'logic');
+  assert.equal(trail.stops[2].kind, 'discover');
+  assert.equal(topics(trail).size, 3);
+  delete docs[key('mind')];
+  const next = planTrail({day, now, read:reader(docs), level:2});
+  assert.deepEqual(next.stops[0], {id:'logic', kind:'strengthen', from:2});
+});
+
+test('a stop is finished only by new work inside its own game', () => {
+  const docs = {[key('mind')]:{slots:{'fold/1':puzzle(3, false)}}};
+  const trail = {day, at:now, stops:[
+    {id:'mind', kind:'continue', from:2}, {id:'physics', kind:'discover', from:0}, {id:'times', kind:'discover', from:0}]};
+  const done = () => trailProgress(trail, reader(docs)).map(stop => stop.done);
+  assert.deepEqual(done(), [false, false, false]);
+  docs[key('mind')] = {slots:{'fold/1':puzzle(3, true)}};
+  assert.equal(trailProgress(trail, reader(docs))[0].gained, 1);
+  docs[key('mind')] = {slots:{'fold/1':puzzle(4, true)}};
+  assert.deepEqual(done(), [true, false, false]);
+  docs[key('physics')] = {scenes:{inertia:{attempts:1, discoveries:1}}};
+  // A closed round from yesterday can't tick off today's stop.
+  const run = at => ({['9'.repeat(16)]:{at, closed:true}});
+  docs[key('times')] = {sessions:run(startOfDay(day) - 1)};
+  assert.deepEqual(done(), [true, true, false]);
+  docs[key('times')] = {sessions:run(startOfDay(day) + 1)};
+  assert.deepEqual(done(), [true, true, true]);
+});
+
+test('replacing a stop walks through other subjects and never touches the rest of the trail', () => {
+  const read = reader({});
+  let trail = planTrail({day, now, read, level:2});
+  const others = trail.stops.slice(1), seen = [];
+  for (let i = 0; i < 9; i++) {
+    const previous = trail.stops[0].id;
+    trail = swapStop({trail, id:previous, now, read, level:2});
+    assert.notEqual(trail.stops[0].id, previous);
+    assert.deepEqual(trail.stops.slice(1), others);
+    assert.equal(topics(trail).size, 3);
+    assert.ok(readTrail({trail}, day));
+    seen.push(trail.stops[0].id);
+  }
+  assert.equal(new Set(seen).size, seen.length, 'nothing is offered twice while other games are waiting');
+  assert.equal(swapStop({trail, id:'comics', now, read}), trail);
+});
+
+test('changing the level keeps a stop that was already started', () => {
+  const read = reader({}), first = planTrail({day, now, read, level:1});
+  const keep = [null, first.stops[1], null];
+  const trail = planTrail({day, now, read, level:3, keep});
+  assert.equal(trail.stops[1], first.stops[1]);
+  assert.equal(topics(trail).size, 3);
+});
+
+test('a player who has tried everything still gets a full trail', () => {
+  const books = Object.fromEntries(['frame','runway','midnight','scoop','radio','balloon'].flatMap(id =>
+    ['en','it'].map(lang => [lang + '-' + id, {page:1, at:1, seen:Array.from({length:id === 'radio' || id === 'balloon' ? 48 : 18}, (_, i) => i + 1), marks:{}}])));
+  const docs = {
+    [key('dialogue')]:{books}, [key('typing')]:{passed:[0,1,2,3,4,5,6,7], practiced:[0,1,2,3,4,5,6,7]},
+    [key('mind')]:{slots:{'fold/1':puzzle(9, true)}}, [key('market')]:{slots:{1:{...puzzle(9, true), draft:[]}}},
+    [key('rover')]:{slots:{1:{...puzzle(9, true), draft:[]}}}, [key('progress')]:{missions:4, xp:10},
+    [key('body')]:{tours:{itch:4}}, [key('knowledge')]:{explored:['gecko'], solved:['gecko'], proofs:{}, marks:{}},
+    [key('physics')]:{scenes:{inertia:{discoveries:3}}}, [key('astronomy')]:{scenes:{moon:{discoveries:3}}},
+    [key('research')]:{stats:Object.fromEntries(['quant','analogies','context','logic','class-clock','class-measure','english-words','english-radio'].map(id => [id, {rounds:2}]))},
+    [key('vocabulary')]:{version:1, stats:{rounds:3}}, [key('morse')]:{foundation:{completed:true}, completed:[0]},
+    [key('five')]:{slots:{'cups/0/practice':{id:'a', at:2, closed:true}}, completed:{}}, [key('times')]:{facts:{'1x1':{recent:[[5,'a',3]]}}, sessions:{}},
+  };
+  for (let date = 1; date <= 20; date++) {
+    const today = '2026-12-' + String(date).padStart(2, '0');
+    const trail = planTrail({day:today, now:startOfDay(today) + 5, read:reader(docs), level:2});
+    assert.ok(readTrail({trail}, today));
+    assert.equal(topics(trail).size, 3);
+    assert.ok(trail.stops.every(stop => stop.kind !== 'discover'), ids(trail).join());
+    assert.ok(!ids(trail).some(id => ['en','it','typing'].includes(id)), 'a finished collection cannot be a stop');
+  }
+});
+
+test('a saved plan is ignored on another day or when any part of it is unknown', () => {
+  const trail = planTrail({day, now, read:reader({})});
+  assert.equal(readTrail({trail}, '2026-12-11'), null);
+  for (const broken of [{...trail, stops:trail.stops.slice(1)}, {...trail, stops:[trail.stops[0], trail.stops[0], trail.stops[1]]},
+    {...trail, stops:[{...trail.stops[0], id:'middot'}, ...trail.stops.slice(1)]}, {...trail, stops:[{...trail.stops[0], kind:'bonus'}, ...trail.stops.slice(1)]}]) {
+    assert.equal(readTrail({trail:broken}, day), null);
+    assert.equal(validStationDocument({trail:broken}), false);
+  }
+  for (const extra of [{level:4}, {trail:{...trail, streak:3}}, {trail:{...trail, day:'today'}}])
+    assert.equal(validStationDocument({track:'math', ...extra}), false);
+  assert.equal(validStationDocument({track:'math', updatedAt:5}), true, 'records from earlier versions stay valid');
+  assert.equal(localDay(startOfDay(day)), day);
+  assert.ok(!trailGames.some(id => ['feelings','middot','comics','sky','cat','reef'].includes(id)),
+    'private stories and arcade play are never assigned');
+});
+
+test('only a puzzle she left before solving counts as interrupted', () => {
+  const read = slot => reader({[key('mind')]:{slots:{'fold/1':slot}}});
+  const game = {id:'mind', resumeHref:'#mind/fold/1'};
+  assert.equal(interrupted(game, read(puzzle(3, false))), true);
+  assert.equal(interrupted(game, read(puzzle(3, true))), false);
+  assert.equal(interrupted({id:'mind', resumeHref:''}, read(puzzle(3, false))), false);
+  assert.equal(interrupted({id:'comics', resumeHref:'#comics/kepler/3'}, reader({})), true);
+});
+
+test('two devices agree on one whole trail and navigation never erases it', () => {
+  const plan = (date, at, id) => ({day:date, at, stops:[{id, kind:'discover', from:0}, {id:'body', kind:'discover', from:0}, {id:'market', kind:'again', from:3}]});
+  const merge = (...sides) => mergeProgressKey(key('station'), ...sides);
+  const base = {track:'mind', level:1, trail:plan('2026-12-09', 90, 'mind')};
+  const left = {track:'rover', level:1, trail:plan(day, 100, 'rover')}, right = {track:'mind', level:3, trail:plan(day, 120, 'physics')};
+  const both = merge(base, left, right);
+  assert.deepEqual(both, {track:'rover', level:3, trail:right.trail});
+  assert.deepEqual(merge(base, right, left), both);
+  assert.deepEqual(merge(both, both, both), both);
+  assert.deepEqual(merge(base, {...base, track:'body'}, left).trail, left.trail);
+  // An older open tab writes the whole document and knows only about the track.
+  assert.deepEqual(merge(base, {track:'typing'}, base).trail, base.trail);
+});

@@ -46,7 +46,7 @@ function card({ title, cover, focalPoint, description, label, href, track, tint,
   );
 }
 
-function deck(title, cards, filter = '', after = '') {
+export function deck(title, cards, filter = '', after = '') {
   return (
     '<section class="st-map" aria-labelledby="deck-title"><header class="st-heading">' +
     '<h2 id="deck-title">' +
@@ -321,11 +321,19 @@ export function fitDeck(main, map) {
     if (!width || !height) return;
     const gap = parseFloat(getComputedStyle(grid).gap) || 0;
     const crewCollection = width >= 1040 && grid.querySelector('.st-cast-portrait');
-    const minWidth = crewCollection ? 160 : width < 640 ? 138 : 205;
+    const minWidth = Number(grid.dataset.minWidth) || (crewCollection ? 160 : width < 640 ? 138 : 205);
     const availableCols = Math.max(1, Math.min(crewCollection ? 6 : 4, items.length, Math.floor((width + gap) / (minWidth + gap))));
     const cols = gallery ? flightColumns(width) : availableCols;
     // An illustrated passport card needs room for both its cover and its action.
-    const minHeight = passportCollection ? 255 : width < 640 ? 140 : 165;
+    let minHeight = passportCollection ? 255 : width < 640 ? 140 : 165;
+    if (grid.dataset.minWidth) {
+      // Cards of plain text have no fixed shape: the longest one decides how many rows fit.
+      grid.style.setProperty('--cols', cols);
+      grid.dataset.measuring = '';
+      for (const item of items) item.hidden = false;
+      minHeight = Math.max(...items.map(item => item.offsetHeight));
+      delete grid.dataset.measuring;
+    }
     const rowCount = gallery ? Math.round((height + gap) / ((width / cols) * .57 + (width < 700 ? 46 : 65) + gap)) : Math.floor((height + gap) / (minHeight + gap));
     const rows = Math.max(
       1,

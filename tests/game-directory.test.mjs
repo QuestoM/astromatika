@@ -58,25 +58,35 @@ test('free play has its own search mode and no saved learning track', () => {
   }
 });
 
-test('the map remembers free play only in the current learner’s tab', t => {
+test('the map opens on today’s trail and leads back to a story left halfway only in the same learner’s tab', t => {
   let user = 'a';
-  const tab = new Map();
-  globalThis.window = {AstroAccounts:{scope:()=>user,load:()=>({})}};
+  const tab = new Map(), records = {a:{}, b:{}};
+  globalThis.window = {AstroAccounts:{scope:()=>user,load:key=>records[user][key] || {},save:(key,value)=>{records[user][key]=value;},
+    confirmedProgress:key=>records[user][key]}};
   globalThis.history = {state:null};
   globalThis.sessionStorage = {
     setItem:(key,value)=>tab.set(key,value), getItem:key=>tab.get(key), removeItem:key=>tab.delete(key),
   };
   t.after(() => { delete globalThis.window; delete globalThis.history; delete globalThis.sessionStorage; });
-  assert.equal(mapSelection([]).game.id, 'market');
+  const first = mapSelection([]);
+  assert.equal(first.topic.id, 'today');
+  assert.equal(first.game, first.topic.games[0]);
+  assert.equal(first.topic.games.length, 3);
+  assert.deepEqual(mapSelection([]).topic.games.map(game => game.id), first.topic.games.map(game => game.id), 'the plan is stored once a day');
+  // Free play has no unfinished mission. It stays one press away in its own subject.
   rememberReading('arcade/reef');
-  assert.equal(mapSelection([]).game.id, 'reef');
+  assert.equal(mapSelection([]).topic.id, 'today');
+  assert.equal(mapSelection(['arcade']).game.id, 'reef');
   assert.equal(mapSelection(['arcade','cat']).game.id, 'cat');
+  records.a['astromatika.comics.v1'] = {choices:{}, bookmarks:{kepler:7}, lastBook:'kepler'};
+  rememberReading('comics/kepler/7');
+  const back = mapSelection([]);
+  assert.equal(back.game.id, 'comics');
+  assert.equal(back.game.resumeHref, '#comics/kepler/7');
+  assert.equal(back.topic.games.length, 4, 'the three stops stay beside the open story');
   user = 'b';
-  assert.equal(mapSelection([]).game.id, 'market');
-  user = 'a';
-  assert.equal(mapSelection([]).game.id, 'reef');
-  rememberReading('market');
-  assert.equal(mapSelection([]).game.id, 'market');
+  assert.equal(mapSelection([]).topic.games.length, 3);
+  assert.equal(mapSelection(['skills']).game.id, 'rover');
 });
 
 test('search across all subjects retains every destination and expands the math map to its four planets once', () => {

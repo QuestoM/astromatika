@@ -2,7 +2,8 @@ import { checkScienceTargets } from './science-targets-play.mjs';
 import { checkMarket } from './market-play.mjs';
 import { checkRover } from './rover-play.mjs';
 import { checkComics } from './comic-play.mjs';
-import { checkHomeFeature, checkGameDirectory } from './home-feature-play.mjs';
+import { checkDailyTrail, checkHomeFeature, checkGameDirectory } from './home-feature-play.mjs';
+import { checkParents } from './parents-play.mjs';
 import { checkFlightDesign } from './flight-design-play.mjs';
 import { checkConceptHelp } from './science-concepts-play.mjs';
 import { checkTimesRoom } from './times-play.mjs';
@@ -225,7 +226,7 @@ try {
         if (compact) await page.locator('[data-show-topics]').click();
         const groups = page.locator('[data-home-world]:visible');
         assert.deepEqual(await groups.evaluateAll(nodes=>nodes.map(b=>b.dataset.homeWorld)),
-          ['math','arcade','thinking','classroom','skills','english','physics','astronomy','body','knowledge']);
+          ['today','math','arcade','thinking','classroom','skills','english','physics','astronomy','body','knowledge']);
         for(const b of await groups.all()) {
           assert.ok(await b.evaluate(el=>{
             const text=el.querySelector('span:last-of-type').getBoundingClientRect(), box=el.getBoundingClientRect();
@@ -255,6 +256,8 @@ try {
     await page.waitForURL((url) => url.pathname.endsWith('/math.html'));
   }
   await checkGameDirectory(browser,base);
+  await checkDailyTrail(browser,base);
+  await checkParents(browser,base);
   await checkFlightDesign(browser,base);
   await checkConceptHelp(browser, base);
   if (!process.env.ACADEMY_URL) {

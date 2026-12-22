@@ -573,6 +573,16 @@ function mergeScience(b, l, r, guest) {
   return out;
 }
 
+// One trail belongs to one calendar day. Its three stops travel together, so
+// two devices can never end up with a mixed list or bring yesterday back.
+function mergeStation(b, l, r, guest) {
+  const rest = ({ trail, ...others }) => others;
+  const out = fields(rest(b), rest(l), rest(r), guest);
+  const trail = preferred(l.trail, r.trail, (plan) => [String(plan.day || ''), n(plan.at)]) ?? b.trail;
+  if (trail) out.trail = trail;
+  return out;
+}
+
 function mergeVocabularyList(b = {}, l = b, r = b, guest) {
   if (same(l, r)) return l;
   const updated = max(b.updated, l.updated, r.updated);
@@ -740,7 +750,7 @@ const mergers = {
   vocabulary: mergeVocabulary,
   physics: mergeScience,
   astronomy: mergeScience,
-  station: fields,
+  station: mergeStation,
   knowledge: (b, l, r) => mergeKnowledge(b, l, r),
   five: (b, l, r) => mergeFive(b, l, r),
   secrets: (b, l, r) => ({ found: foundIds(b, l, r) }),

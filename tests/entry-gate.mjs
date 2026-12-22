@@ -58,7 +58,7 @@ async function checkRecoveryContact(page, {touch=false, rotate=false}={}) {
     await activate(opener);
     const contact = entry.locator('[data-aa-recovery]');
     await entry.getByRole('heading', {name:'שחזור חשבון במשחוק'}).waitFor();
-    const link = contact.getByRole('link'), back = entry.locator('[data-aa=recovery-back]');
+    const link = contact.getByRole('link'), back = entry.locator('[data-aa=side-back]');
     assert.equal(await link.count(), 1);
     assert.match(await link.innerText(), /משחוק/);
     assert.equal(await link.getAttribute('href'), 'tel:+972522313366');
@@ -90,6 +90,23 @@ async function checkRecoveryContact(page, {touch=false, rotate=false}={}) {
   } finally {
     page.off('request', observe);
   }
+}
+
+// A parent can find out what the site is before anyone types a password.
+async function checkAbout(page) {
+  const entry = modal(page), opener = entry.locator('[data-aa=about]');
+  await buttonHit(opener);
+  await opener.click();
+  const about = entry.locator('[data-aa-about]');
+  await entry.getByRole('heading', {name:'מה זה משחוק?'}).waitFor();
+  assert.match(await about.innerText(), /כינוי וסיסמה[\s\S]*דף להורים/);
+  assert.equal(await entry.locator('input:visible, form:visible').count(), 0);
+  assert.ok(await entry.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'the introduction fits without scrolling');
+  const back = entry.locator('[data-aa=side-back]');
+  await buttonHit(back);
+  await back.click();
+  await opener.waitFor();
+  assert.ok(await opener.evaluate(el => el === document.activeElement));
 }
 
 async function checkPublic(browser) {

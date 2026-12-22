@@ -1,0 +1,21 @@
+// The last game played and today's three suggestions. Only game names, one
+// starting count per game and a chosen exercise level are kept. There is no
+// history of days, so nothing here can become a streak.
+const games = new Set(['times','math','five','quant','mind','analogies','context','logic','market','class-clock',
+  'class-measure','rover','typing','morse','en','it','english-vocabulary','english-words','english-radio',
+  'physics','astronomy','body','knowledge']);
+const reasons = new Set(['continue','strengthen','again','discover']);
+const object = value => !!value && typeof value === 'object' && !Array.isArray(value);
+const exactly = (value, fields) => object(value) && Object.keys(value).length === fields.length && fields.every(key => Object.hasOwn(value, key));
+
+export function validStationDocument(value) {
+  if (!object(value)) return false;
+  if (value.level !== undefined && ![1,2,3].includes(value.level)) return false;
+  if (value.trail === undefined) return true;
+  const {trail} = value;
+  return exactly(trail, ['day','at','stops']) && typeof trail.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(trail.day) &&
+    Number.isSafeInteger(trail.at) && trail.at > 0 && Array.isArray(trail.stops) && trail.stops.length === 3 &&
+    trail.stops.every(stop => exactly(stop, ['id','kind','from']) && games.has(stop.id) && reasons.has(stop.kind) &&
+      Number.isSafeInteger(stop.from) && stop.from >= 0) &&
+    new Set(trail.stops.map(stop => stop.id)).size === 3;
+}

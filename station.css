@@ -432,6 +432,8 @@ html:has(.book-shell) {
 .station-footer span {
   gap: 5px;
 }
+.station-footer .st-footer-links { gap: 18px; }
+.st-footer-links a { padding-block: 5px; margin-block: -5px; text-decoration: none; }
 .station-footer .s-icon {
   width: 14px;
   height: 14px;
@@ -497,7 +499,7 @@ html:has(.book-shell) {
 }
 @media (max-width: 470px) {
   .station-footer {
-    font-size: 10px;
+    font-size: 12px;
     min-height: 21px;
   }
   .st-hero h1 {

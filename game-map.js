@@ -4,6 +4,8 @@ import { flightGameCover } from './flight-library.js';
 import { academyStars } from './academy-stars.js';
 import { load } from './storage.js';
 import { icon } from './icons.js';
+import { interrupted, stopReasons, trailLevels } from './daily-trail.js';
+import { chooseLevel, swapTodaysStop, todaysTrail } from './trail-store.js';
 
 export const lastKey = 'astromatika.station.v1';
 const esc = s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
@@ -28,19 +30,53 @@ function lastGame() {
   const id=load(lastKey).track;
   return id==='math' && recentMathMission(load('astromatika.progress.v1'))==='daily'?'daily':id;
 }
+// Today's trail opens the map. Its stops are ordinary games together with the
+// reason each was suggested and what finishes it. A game that she left halfway
+// and that isn't a stop joins them, so the map still leads back to it.
+function today(subjects,recent) {
+  const trail=todaysTrail(recent);
+  const all=new Map(subjects.flatMap(row=>row.games.map(game=>[game.id,{...game,host:row.host}])));
+  const games=trail.stops.map(stop=>({...all.get(stop.id),stop}));
+  const left=all.get(recent);
+  if(left && !games.some(g=>g.id===recent) && interrupted(left,load))games.push(left);
+  const rest={id:'rest',title:'סיימת את המסלול של היום',cover:'flight-observatory.webp',cue:'home',
+    description:'מחר יחכו לך כאן שלוש תחנות אחרות. בינתיים כל המשחקים פתוחים.',href:'#games'};
+  return {id:'today',title:'המסלול של היום',host:'thinking',games,rest,level:trail.level};
+}
 export function mapSelection(route) {
-  const rows=directory(load);
+  const subjects=directory(load);
   const recent=lastGame();
+  const rows=[today(subjects,recent),...subjects];
   const saved=history.state?.mapChoice;
   const selection=saved?.scope===scope() && saved.hash===location.hash ? saved : {};
-  const id=selection.topic || route[0] || parentOf(recent)?.id;
-  const topic=rows.find(row=>row.id===id) || rows.find(row=>row.id==='classroom');
-  const game=topic.games.find(g=>g.id===(selection.game || route[1])) || defaultGame(topic,recent);
+  const topic=rows.find(row=>row.id===(selection.topic || route[0])) || rows[0];
+  const chosen=topic.games.find(g=>g.id===(selection.game || route[1]));
+  // Coming Back from a stop she has just finished moves on to the next one.
+  const game=chosen && !chosen.stop?.done ? chosen : defaultGame(topic,recent);
   return {topic, game, rows, recent};
 }
-const defaultGame=(topic,recent)=>topic.games.find(g=>g.id===recent)||topic.games.find(g=>g.resumeHref)||topic.games[0];
+function defaultGame(topic,recent) {
+  const {games,rest}=topic, last=games.find(g=>g.id===recent && !g.stop?.done);
+  if(rest)return last || games.find(g=>g.stop && !g.stop.done) || rest;
+  return last || games.find(g=>g.resumeHref) || games[0];
+}
+
+function trailStage(topic,game) {
+  const {stop}=game, total=topic.games.filter(g=>g.stop).length;
+  const label=stop?`${topic.title} <i></i> <bdi dir="ltr">${topic.games.indexOf(game)+1} / ${total}</bdi>`:topic.title;
+  const note=!stop?'':stop.done?'✓ סיימת את התחנה הזאת':stopReasons[stop.kind]+' · '+stop.goal+
+    (stop.gained?' · <bdi dir="ltr">'+stop.gained+' / '+stop.need+'</bdi>':'');
+  const action=!stop?'לכל המשחקים':stop.done?'לשחק עוד':game.resumeHref&&stop.kind==='continue'?'להמשיך':'לשחק';
+  const href=stop?.done?game.href:game.resumeHref||game.href;
+  return {label,note,action,href,
+    second:!stop?'<a class="gm-base" href="#log/stars">ליומן הכוכבים</a>':
+      stop.done||stop.gained?'':'<button type="button" class="gm-base" data-trail-swap="'+stop.id+'">משהו אחר</button>'};
+}
+const levelButton=level=>`<button type="button" class="gm-level" data-trail-level aria-haspopup="dialog">
+  ${level?'הרמה שלי · <bdi dir="ltr">'+trailLevels.find(item=>item.id===level).sample+'</bdi>':'איזו רמה מתאימה לך?'}</button>`;
 
 function stage(topic,game) {
+  const daily=topic.rest && (game.stop || game===topic.rest) ? trailStage(topic,game) : null;
   const saved=!!game.resumeHref, label=saved?(game.id==='comics'?'להמשך הקריאה':'להמשיך'):game.id==='comics'||['en','it'].includes(game.id)?'לבחירת סיפור':
     ['physics','astronomy'].includes(game.id)?'למפת המסע':game.id==='body'?'לבחירת סיור':'לשחק';
   const secondary = game.id==='comics'?'לכל הספרים':['en','it'].includes(game.id)?'לכל הסיפורים':
@@ -50,34 +86,39 @@ function stage(topic,game) {
   const entry = game.id==='rover'?'#rover/levels':game.href;
   const track=game.track?' data-track="'+game.track+'"':'';
   const note=topic.id==='arcade'?'15 דקות ביום לכל משחקי האקשן יחד':game.note;
-  const portrait=['physics','astronomy','body','times','five','math','mind','typing','morse','daily','quant','class-clock','expedition'].includes(game.id);
+  const host=topic.rest?game.host||topic.host:topic.host;
+  const portrait=game===topic.rest || ['physics','astronomy','body','times','five','math','mind','typing','morse','daily','quant','class-clock','expedition'].includes(game.id);
   return `<div class="gm-picture" aria-hidden="true">
     <img class="home-backdrop" src="${art(game)}" fetchpriority="high" alt="">
-    ${portrait?'<img class="gm-character" src="'+AstroCrew.portrait(topic.host)+'" alt="">':''}</div>
+    ${portrait?'<img class="gm-character" src="'+AstroCrew.portrait(host)+'" alt="">':''}</div>
+    ${topic.rest?levelButton(topic.level):''}
     <div class="gm-copy">
-      <span class="gm-label">${topic.title}${topic.games.length>1?' <i></i> <bdi dir="ltr">'+(topic.games.indexOf(game)+1)+' / '+topic.games.length+'</bdi>':''}</span>
+      <span class="gm-label">${daily?daily.label:topic.rest?parentOf(game.id).title:topic.title+(topic.games.length>1?' <i></i> <bdi dir="ltr">'+(topic.games.indexOf(game)+1)+' / '+topic.games.length+'</bdi>':'')}</span>
       <h1 id="home-scene-title">${game.title}</h1>
       <p>${game.description}</p>
-      ${note?'<div class="gm-progress">'+(saved?'עצרת כאן · ':'')+esc(note.replace(/<\/?bdi>/g,''))+'</div>':''}
-      <div class="gm-actions"><a class="st-jump" href="${esc(game.resumeHref||game.href)}"${track} aria-label="${label} · ${game.title}">
-        <i aria-hidden="true"></i> ${label}</a>
-        ${saved && game.resumeHref!==entry && game.id!=='daily'?'<a class="gm-base" href="'+entry+'"'+track+'>'+secondary+'</a>':
+      ${daily?(daily.note?'<div class="gm-progress">'+daily.note+'</div>':''):note?'<div class="gm-progress">'+(saved?'עצרת כאן · ':'')+esc(note.replace(/<\/?bdi>/g,''))+'</div>':''}
+      <div class="gm-actions"><a class="st-jump" href="${esc(daily?daily.href:game.resumeHref||game.href)}"${track} aria-label="${daily?daily.action:label} · ${game.title}">
+        <i aria-hidden="true"></i> ${daily?daily.action:label}</a>
+        ${daily?daily.second:saved && game.resumeHref!==entry && game.id!=='daily'?'<a class="gm-base" href="'+entry+'"'+track+'>'+secondary+'</a>':
           !saved && sideGame?'<a class="gm-base" href="'+sideGame[0]+'"'+track+'>'+sideGame[1]+'</a>':''}
       </div>
     </div>`;
 }
 function shelf(topic,game) {
   if (topic.games.length===1) return '';
-  return topic.games.map(g=>`<button type="button" data-game="${g.id}" aria-controls="gm-hero" aria-pressed="${game===g}"
-    aria-label="${g.title}${g.resumeHref?', מחכה להמשך':''}">
-    <img src="${art(g)}" alt=""><span>${g.title}</span>${g.resumeHref?'<i title="מחכה להמשך" aria-hidden="true"></i>':''}</button>`).join('');
+  return topic.games.map((g,i)=>`<button type="button" data-game="${g.id}" aria-controls="gm-hero" aria-pressed="${game===g}"
+    aria-label="${g.stop?'תחנה '+(i+1)+', ':''}${g.title}${g.stop?.done?', הושלמה':g.stop?'':g.resumeHref?', מחכה להמשך':''}"${g.stop?.done?' data-done':''}>
+    <img src="${art(g)}" alt=""><span>${g.title}</span>${g.stop?'<b aria-hidden="true">'+(g.stop.done?'✓':i+1)+'</b>':
+      g.resumeHref?'<i title="מחכה להמשך" aria-hidden="true"></i>':''}</button>`).join('');
 }
+const trailSeal=topic=>'<span class="gm-seal gm-trail-seal" aria-hidden="true">'+
+  topic.games.filter(g=>g.stop).map(g=>'<i'+(g.stop.done?' class="is-done"':'')+'></i>').join('')+'</span>';
 export function home({topic, game, rows}) {
   const {stars}=academyStars(load);
   const starLink=`<a class="gm-stars" href="#log/stars" aria-label="יומן הכוכבים שלי, ${stars} כוכבים"><i aria-hidden="true">✦</i><bdi>${stars.toLocaleString('he-IL')}</bdi></a>`;
   const choices=rows.map(t=>`<button type="button" class="st-card home-world" data-home-world="${t.id}" aria-controls="gm-content"
       ${t===topic?'aria-current="true"':'tabindex="-1"'}>
-      <span class="gm-seal"><img class="st-cast-portrait" data-crew-area="${t.host}" src="${AstroCrew.portrait(t.host)}" alt=""></span>
+      ${t.rest?trailSeal(t):`<span class="gm-seal"><img class="st-cast-portrait" data-crew-area="${t.host}" src="${AstroCrew.portrait(t.host)}" alt=""></span>`}
       <span>${t.title}</span>${icon('left')}</button>`).join('');
   return `<div class="st-home-view" data-feature="${topic.id}" data-choice="${game.id}">
     <div class="gm-rail">
@@ -92,16 +133,21 @@ export function home({topic, game, rows}) {
     </section>
     <dialog class="gm-dialog" aria-labelledby="gm-subjects"><header><h2 id="gm-subjects">מה מעניין אותך?</h2>
       <button type="button" aria-label="סגירת התחומים" data-hide-topics>×</button></header></dialog>
+    <dialog class="gm-dialog gm-levels" aria-labelledby="gm-levels"><header><h2 id="gm-levels">איזה תרגיל מתאים לך עכשיו?</h2>
+      <button type="button" aria-label="סגירה בלי לשנות" data-hide-levels>×</button></header>
+      <div>${trailLevels.map(({id,sample})=>'<button type="button" data-level="'+id+'" aria-pressed="'+(rows[0].level===id)+'"><bdi dir="ltr">'+sample+'</bdi></button>').join('')}</div>
+      <p>הבחירה משנה רק את ההצעות במסלול. כל המשחקים נשארים פתוחים, ואפשר לשנות מתי שרוצים.</p>
+      <button type="button" class="gm-any" data-level="" aria-pressed="${!rows[0].level}">שיהיה קצת מהכול</button></dialog>
     <span role="status" class="gm-status"></span></div>`;
 }
-export function mountHome(view, {rows,recent}) {
+export function mountHome(view, {rows,recent,refresh}) {
   const choices=new Map();
   const $=s=>view.querySelector(s);
   const buttons=[...view.querySelectorAll('[data-home-world]')];
   const rail=$('.gm-rail'),nav=$('.home-worlds'),hero=$('.home-stage'),games=$('.gm-games');
-  const dialog=$('dialog'),toggle=$('[data-show-topics]');
+  const dialog=$('dialog'),toggle=$('[data-show-topics]'),levels=$('.gm-levels');
   const controller=new AbortController(), opt={signal:controller.signal};
-  let topic=rows.find(t=>t.id===view.dataset.feature),game=topic.games.find(g=>g.id===view.dataset.choice);
+  let topic=rows.find(t=>t.id===view.dataset.feature),game=topic.games.find(g=>g.id===view.dataset.choice)||topic.rest;
   choices.set(topic.id,game.id);
   let timer;
   const byIndex=(i)=>rows[(i+rows.length)%rows.length];
@@ -110,15 +156,19 @@ export function mountHome(view, {rows,recent}) {
     const line=window.AstroVoiceLines?.[game.cue];
     if(line)window.AstroVoice?.setNarration({id:game.cue,speaker:line.speaker,text:line.text,auto});
   }
-  function remember(){
-    choices.set(topic.id,game.id);
-    const mapChoice={hash:location.hash,scope:scope(),topic:topic.id,game:game.id};
+  function remember(id=game.id){
+    choices.set(topic.id,id);
+    const mapChoice={hash:location.hash,scope:scope(),topic:topic.id,game:id};
     const saved=history.state?.mapChoice;
     if(saved && Object.keys(mapChoice).every(k=>mapChoice[k]===saved[k]))return;
     // WebKit rate-limits history writes. A held arrow key should still
     // change the selection and announce it if Back can't be updated.
     try {history.replaceState({...history.state,mapChoice},'');}
     catch (error) {if(error.name!=='SecurityError')throw error;}
+  }
+  function forget(){
+    const {mapChoice,...rest}=history.state||{};
+    try {history.replaceState(rest,'');} catch (error) {if(error.name!=='SecurityError')throw error;}
   }
   function select(next,child,spoken=false,commit=true) {
     clearTimeout(timer);
@@ -191,8 +241,30 @@ export function mountHome(view, {rows,recent}) {
       list[i].focus({preventScroll:true});
     },opt);
   }
-  hero.addEventListener('click',remember,opt);
+  const closeLevels=()=>levels.close();
+  $('[data-hide-levels]').onclick=closeLevels;
+  levels.onclick=e=>{
+    if(e.target===levels)return closeLevels();
+    const b=e.target.closest('[data-level]');
+    if(!b)return;
+    closeLevels();
+    // A new level or stop is saved first. The map is then drawn from the save.
+    chooseLevel(Number(b.dataset.level)||undefined,recent);
+    forget();
+    refresh?.('[data-trail-level]');
+  };
+  hero.addEventListener('click',e=>{
+    if(e.target.closest('[data-trail-level]')) {levels.showModal();return;}
+    const swap=e.target.closest('[data-trail-swap]');
+    if(swap) {
+      const next=swapTodaysStop(swap.dataset.trailSwap);
+      if(next)remember(next);
+      refresh?.('[data-trail-swap]');
+      return;
+    }
+    remember();
+  },opt);
   const observer=new ResizeObserver(()=>{if(dialog.open&&!toggle.offsetWidth)close();});
   observer.observe(view);
-  return ()=>{clearTimeout(timer);controller.abort();observer.disconnect();if(dialog.open)close();};
+  return ()=>{clearTimeout(timer);controller.abort();observer.disconnect();if(dialog.open)close();if(levels.open)closeLevels();};
 }

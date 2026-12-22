@@ -13,7 +13,7 @@ export async function checkHomeFeature(page, touch) {
     assert.notEqual(await stage.locator('.home-backdrop').getAttribute('src'), initialArtwork);
     await home.locator('[data-home-step="-1"]').tap();
     await home.locator('[data-show-topics]').tap();
-    assert.equal(await home.locator('dialog[open] [data-home-world]:visible').count(),10);
+    assert.equal(await home.locator('dialog[open] [data-home-world]:visible').count(),11);
     await page.keyboard.press('Home');
     await page.keyboard.press('ArrowDown');
     assert.ok(await links.first().evaluate(first => {
@@ -46,6 +46,83 @@ export async function checkHomeFeature(page, touch) {
   assert.equal(await home.getAttribute('data-feature'), initial);
   assert.equal(await stage.locator('.home-backdrop').getAttribute('src'), initialArtwork);
   assert.equal(await home.locator('.home-world[aria-current=true]').count(), 1);
+}
+
+// The trail of the day: replace a stop, choose a level, finish the stops by real
+// progress records, and end calmly. The same journey runs with a mouse and by touch.
+export async function checkDailyTrail(browser, base, options = {viewport:{width:1280,height:720}}) {
+  const page = await newSignedInPage(browser, base, options);
+  const press = locator => options.hasTouch ? locator.tap() : locator.click();
+  const hero = page.locator('#gm-hero'), stops = page.locator('.gm-games [data-game]');
+  const ids = () => stops.evaluateAll(nodes => nodes.map(node => node.dataset.game));
+  const station = () => page.evaluate(() => AstroAccounts.load('astromatika.station.v1'));
+  const visit = async () => {
+    await page.goto(base + '#games');
+    await page.locator('.flight-library').waitFor();
+    await page.goto(base + '#home');
+    await page.locator('.st-home-view[data-feature=today]').waitFor();
+  };
+  const fits = async what => assert.deepEqual(await page.evaluate(() => {
+    const content = document.querySelector('.gm-content').getBoundingClientRect();
+    const outside = [...document.querySelectorAll('.st-home-view :is(.gm-copy *,.gm-level,.gm-games button)')].filter(node => {
+      const box = node.getBoundingClientRect();
+      return box.width && (box.left < content.left - 1 || box.right > content.right + 1 || box.bottom > content.bottom + 1 || box.top < content.top - 1);
+    }).map(node => node.className || node.localName);
+    return {scroll:document.scrollingElement.scrollHeight - innerHeight, outside};
+  }), {scroll:0, outside:[]}, what);
+  try {
+    await page.goto(base + '#home');
+    await page.locator('.st-home-view[data-feature=today]').waitFor();
+    const first = await ids();
+    assert.equal(first.length, 3);
+    assert.equal(await hero.locator('.st-jump').count(), 1);
+    assert.match(await hero.locator('.gm-progress').innerText(), /עוד לא ניסית · שתי חידות/);
+    await fits('first visit');
+
+    await press(hero.locator('[data-trail-swap]'));
+    await page.waitForFunction(old => document.querySelector('#gm-hero [data-trail-swap]')?.dataset.trailSwap !== old, first[0]);
+    const swapped = await ids();
+    assert.notEqual(swapped[0], first[0]);
+    assert.deepEqual(swapped.slice(1), first.slice(1));
+    assert.ok(await hero.locator('[data-trail-swap]').evaluate(node => node === document.activeElement), 'another press can follow at once');
+    await page.reload();
+    await page.locator('.st-home-view[data-feature=today]').waitFor();
+    assert.deepEqual(await ids(), swapped, 'the choice survives a reload');
+
+    await press(hero.locator('[data-trail-level]'));
+    const levels = page.locator('dialog.gm-levels[open]');
+    assert.ok(await levels.evaluate(node => { const box = node.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight && node.scrollHeight <= node.clientHeight + 1; }));
+    await press(levels.locator('[data-level="3"]'));
+    await page.waitForFunction(() => document.querySelector('#gm-hero [data-trail-level]')?.innerText.includes('3x + 2 = 14'));
+    assert.equal((await station()).level, 3);
+    assert.ok((await ids()).includes('five'), 'a harder level offers algebra');
+    assert.ok(await hero.locator('[data-trail-level]').evaluate(node => node === document.activeElement));
+    await fits('after choosing a level');
+
+    // Finish the stops through the documents that the games themselves write.
+    const plan = ['mind','physics','five'].map(id => ({id, kind:'discover', from:0}));
+    await page.evaluate(stops => {
+      const doc = AstroAccounts.load('astromatika.station.v1');
+      AstroAccounts.save('astromatika.station.v1', {...doc, trail:{...doc.trail, at:doc.trail.at + 1, stops}});
+      AstroAccounts.save('astromatika.mind.v1', {slots:{'fold/1':{seed:3, at:Date.now(), assisted:false, solved:true, proofs:[[2,'a'.repeat(64)],[3,'b'.repeat(64)]]}}});
+    }, plan);
+    await visit();
+    assert.equal(await page.locator('.gm-games [data-game=mind][data-done]').count(), 1);
+    assert.equal(await page.locator('.gm-trail-seal .is-done').count(), 1);
+    assert.equal(await page.locator('.st-home-view').getAttribute('data-choice'), 'physics', 'the next stop is ready');
+    await press(page.locator('.gm-games [data-game=mind]'));
+    assert.match(await hero.locator('.gm-progress').innerText(), /סיימת את התחנה/);
+    await page.evaluate(() => {
+      AstroAccounts.save('astromatika.physics.v1', {version:1, scenes:{inertia:{attempts:1, discoveries:1, history:[], clean:[]}}});
+      AstroAccounts.save('astromatika.five.v1', {completed:{}, placement:[], transfers:[], slots:{'cups/0/practice':{id:'0000000000000001-trailtrail', at:Date.now(), closed:true}}});
+    });
+    await visit();
+    await page.locator('.st-home-view[data-choice=rest]').waitFor();
+    assert.equal(await page.locator('.gm-games [data-done]').count(), 3);
+    assert.equal(await hero.locator('.st-jump').getAttribute('href'), '#games');
+    assert.equal((await hero.innerText()).match(/ברצף|נקודות|פרס/), null, 'a calm ending without a streak or a prize');
+    await fits('finished trail');
+  } finally { await page.close(); }
 }
 
 export async function checkGameDirectory(browser, base) {

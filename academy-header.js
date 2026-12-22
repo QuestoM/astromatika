@@ -245,8 +245,8 @@
           ),
         ];
       } else {
-        actions = [link('דרכון התגליות',this.local+'#passport'), link('הכוכבים שלי',this.local+'#log/stars')];
-        if (!['home','log','passport','games'].includes(context)) actions.unshift(journal);
+        actions = [link('דרכון התגליות',this.local+'#passport'), link('דף להורים',this.local+'#parents')];
+        if (!['home','log','passport','games','parents'].includes(context)) actions.unshift(journal);
       }
       if (resume && ['home', 'log', 'skills'].includes(context)) {
         const rest = actions.filter((a) => a.href !== resume.href);
