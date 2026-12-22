@@ -69,7 +69,7 @@ if (!pages) {
   await rm(join(out, 'staticwebapp.config.json'), { force: true });
   const registryPath = join(out,'voice-lines.js');
   await writeFile(registryPath,routeCloudGuides(await readFile(registryPath,'utf8'), revision, true));
-  await bundleRelease(out);
+  await bundleRelease(out, { keepSources: false });
   const { fitPagesArtwork } = await import('./pages-artwork.mjs');
   await fitPagesArtwork(out);
 }

@@ -2,7 +2,7 @@
 // open every door of the academy there too: no missing file, no page error,
 // no screen that stays empty or outgrows its window.
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,49 +12,30 @@ import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { directory, subjects } from '../game-directory.js';
+import { plainFiles } from '../scripts/release-bundle.mjs';
 import { newSignedInPage, registerSignedInSite, withSignedInAccounts } from './signed-in-fixture.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const out = await mkdtemp(join(tmpdir(), 'academy-release-'));
+const doorway = await mkdtemp(join(tmpdir(), 'academy-pages-'));
 const mime = { '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css', '.json':'application/json',
   '.svg':'image/svg+xml', '.webp':'image/webp', '.png':'image/png', '.mp3':'audio/mpeg', '.woff2':'font/woff2',
   '.wasm':'application/wasm', '.webmanifest':'application/manifest+json' };
 const served = new Set();
-const server = createServer(withSignedInAccounts(async (request, response) => {
+const site = (folder, served) => createServer(withSignedInAccounts(async (request, response) => {
   const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
-  const file = resolve(out, '.' + (pathname === '/' ? '/index.html' : pathname));
+  const file = resolve(folder, '.' + (pathname === '/' ? '/index.html' : pathname));
   try {
-    if (!file.startsWith(out + sep)) throw new Error('outside');
+    if (!file.startsWith(folder + sep)) throw new Error('outside');
     const body = await readFile(file);
     served.add(pathname.slice(1) || 'index.html');
     response.writeHead(200, { 'content-type': mime[extname(file)] || 'application/octet-stream' }).end(body);
   } catch { response.writeHead(404).end(); }
 }));
-let browser;
-try {
-  await promisify(execFile)(process.execPath, [join(root, 'scripts/build-cloud.mjs'), out], { cwd: root });
-  await new Promise(done => server.listen(0, '127.0.0.1', done));
-  const base = `http://127.0.0.1:${server.address().port}/`;
-  registerSignedInSite(base);
-  browser = await chromium.launch();
-
-  // What the first visit downloads before it can paint a lobby.
-  const index = await readFile(join(out, 'index.html'), 'utf8');
-  const blocking = [...index.matchAll(/(?:<script (?!type="module"|defer)[^>]*src|rel="stylesheet" href)="\.\/([^"]+)"/g)].map(m => m[1]);
-  let weight = 0;
-  for (const name of blocking) weight += gzipSync(await readFile(join(out, name))).length;
-  assert.ok(weight < 130_000, 'The first paint waits for ' + weight + ' compressed bytes');
-  assert.ok(blocking.length <= 10, 'The first paint waits for ' + blocking.length + ' files');
-  const config = JSON.parse(await readFile(join(out, 'staticwebapp.config.json'), 'utf8'));
-  assert.ok(JSON.stringify(config).length < 20_000, 'Azure rejects a larger configuration');
-
-  const games = directory(() => ({})).flatMap(subject => subject.games);
-  const doors = games.map(game => game.href).filter(href => href && !href.startsWith('#arcade'));
-  assert.ok(doors.length >= 28, 'Only ' + doors.length + ' games were found');
-  const routes = ['', '#home/arcade', '#games', '#log', '#log/stars', '#log/atlas', '#passport', '#area/thinking',
-    ...subjects.map(subject => '#home/' + subject.id), ...doors.map(href => href.replace(/^\.\//, '')),
-    '#physics/inertia', '#body/oxygen', '#market/pizza', '#class-clock/dial', '#knowledge/middot/together',
-    '#dialogue/en/frame/1', '#dialogue/en/express', '#comics/nitza/1', '#five/balance', '#rover/levels', 'brand.html'];
+const server = site(out, served), pagesServer = site(doorway, new Set());
+const run = promisify(execFile);
+// Opens a list of addresses, three at a time, and returns what went wrong.
+async function open(base, routes) {
   const jobs = [...new Set(routes)], failures = [];
   const wide = { viewport:{ width:1366, height:768 } };
   const phone = { viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true };
@@ -85,8 +66,35 @@ try {
       await page.close();
     }
   }
-  const total = jobs.length;
   await Promise.all([1, 2, 3].map(worker));
+  return failures;
+}
+let browser;
+try {
+  const { stdout:cloudLog } = await run(process.execPath, [join(root, 'scripts/build-cloud.mjs'), out], { cwd: root });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  const base = `http://127.0.0.1:${server.address().port}/`;
+  registerSignedInSite(base);
+  browser = await chromium.launch();
+
+  // What the first visit downloads before it can paint a lobby.
+  const index = await readFile(join(out, 'index.html'), 'utf8');
+  const blocking = [...index.matchAll(/(?:<script (?!type="module"|defer)[^>]*src|rel="stylesheet" href)="\.\/([^"]+)"/g)].map(m => m[1]);
+  let weight = 0;
+  for (const name of blocking) weight += gzipSync(await readFile(join(out, name))).length;
+  assert.ok(weight < 130_000, 'The first paint waits for ' + weight + ' compressed bytes');
+  assert.ok(blocking.length <= 10, 'The first paint waits for ' + blocking.length + ' files');
+  const config = JSON.parse(await readFile(join(out, 'staticwebapp.config.json'), 'utf8'));
+  assert.ok(JSON.stringify(config).length < 20_000, 'Azure rejects a larger configuration');
+
+  const games = directory(() => ({})).flatMap(subject => subject.games);
+  const doors = games.map(game => game.href).filter(href => href && !href.startsWith('#arcade'));
+  assert.ok(doors.length >= 28, 'Only ' + doors.length + ' games were found');
+  const routes = ['', '#home/arcade', '#games', '#log', '#log/stars', '#log/atlas', '#passport', '#area/thinking',
+    ...subjects.map(subject => '#home/' + subject.id), ...doors.map(href => href.replace(/^\.\//, '')),
+    '#physics/inertia', '#body/oxygen', '#market/pizza', '#class-clock/dial', '#knowledge/middot/together',
+    '#dialogue/en/frame/1', '#dialogue/en/express', '#comics/nitza/1', '#five/balance', '#rover/levels', 'brand.html'];
+  const total = new Set(routes).size, failures = await open(base, routes);
   assert.deepEqual(failures, [], failures.join('\n'));
 
   // Nothing but the documented files may be requested by its plain name.
@@ -94,8 +102,28 @@ try {
   const stale = [...served].filter(name => plain.has(name) && !/^dialogue-(?:local|mic)-/.test(name));
   assert.deepEqual(stale, [], 'The release requested unversioned files');
   console.log(`The release opened ${total} screens; ${blocking.length} files (${weight} compressed bytes) before the first paint.`);
+  console.log(cloudLog.trim());
+
+  // The Pages copy is the public doorway and the home of the narration. It is built from the same
+  // source with less in it and published only after a merge, so build it here: the build stops
+  // when the copy outgrows a published site, and the doorway must open with what is left in it.
+  const encoder = spawnSync('ffmpeg', ['-version']).status === 0;
+  if (!encoder && process.env.CI) throw new Error('FFmpeg is required to check the Pages copy.');
+  if (encoder) {
+    const { stdout:pagesLog } = await run(process.execPath, [join(root, 'scripts/build-cloud.mjs'), doorway, '--pages'], { cwd: root });
+    await new Promise(done => pagesServer.listen(0, '127.0.0.1', done));
+    const pagesBase = `http://127.0.0.1:${pagesServer.address().port}/`;
+    registerSignedInSite(pagesBase);
+    const lobby = await open(pagesBase, ['', '#games', '#log', '#passport', '#home/arcade', 'brand.html']);
+    assert.deepEqual(lobby, [], 'The Pages copy: ' + lobby.join('\n'));
+    const kept = await readdir(doorway);
+    for (const name of ['app.js', 'accounts.js', 'views.js', 'academy-header.css'])
+      assert.ok(plain.has(name) && !kept.includes(name), name + ' is in the release and should not be published beside it');
+    for (const name of plainFiles) assert.ok(kept.includes(name), name + ' is loaded by its address');
+    console.log(pagesLog.trim());
+  } else console.log('The Pages copy was not built here: FFmpeg is missing.');
 } finally {
   await browser?.close();
-  await new Promise(done => server.close(done));
-  await rm(out, { recursive:true, force:true });
+  await Promise.all([server, pagesServer].map(server => new Promise(done => server.listening ? server.close(done) : done())));
+  await Promise.all([out, doorway].map(folder => rm(folder, { recursive:true, force:true })));
 }

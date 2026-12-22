@@ -5,10 +5,12 @@
 // script and stylesheet is published under a name that contains its content
 // hash, and the narration registry no longer blocks the first paint.
 //
-// The plain files stay beside the hashed ones. A tab that was open during a
-// release can still ask for the module names it already knows.
+// On the account host the plain files stay beside the hashed ones. A tab that
+// was open during a release can still ask for the module names it already knows.
+// The Pages copy has no room for both: it holds the recordings and is close to
+// the size limit of a published site, so there only this release is kept.
 import { createHash } from 'node:crypto';
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import vm from 'node:vm';
 import { build, transform } from 'esbuild';
@@ -42,7 +44,7 @@ export function splitVoiceLines(source, cues = []) {
   return { core, registry: JSON.stringify({ backup: base, lines: compact }) };
 }
 
-export async function bundleRelease(out) {
+export async function bundleRelease(out, { keepSources = true } = {}) {
   out = resolve(out);
   const read = name => readFile(join(out, name), 'utf8');
   const hashed = {};
@@ -154,7 +156,14 @@ export async function bundleRelease(out) {
     await writeFile(join(out, name), text);
   }
   await assertHashed(out, html, [...Object.keys(outputs), ...[...classic].map(name => hashed[name])], hashed);
-  return { hashed, outputs, registry: registryFile };
+
+  // 6. Where room is short, drop every source that was built into a hashed file.
+  // The files that load by address keep their names, and so does anything that was not built.
+  const built = keepSources ? [] : [...new Set([...Object.keys(scripts.metafile.inputs),
+    ...Object.keys(styles.metafile.inputs), ...classicText.keys()])]
+    .filter(name => /^[\w.-]+\.(?:js|css)$/.test(name) && !plainFiles.includes(name));
+  await Promise.all(built.map(name => rm(join(out, name))));
+  return { hashed, outputs, registry: registryFile, removed: built };
 }
 
 async function directoryCues(read) {

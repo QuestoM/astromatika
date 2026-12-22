@@ -96,7 +96,7 @@ test('Pages keeps daily comic URLs while preserving other game artwork and origi
   }
 });
 
-test('only Pages gets the original voice files, even when staging directories are reused', async () => {
+test('each host gets the recordings it plays, even when staging directories are reused', async () => {
   const root = await mkdtemp(join(tmpdir(), 'academy-audio-origins-'));
   const input = join(root, 'source');
   const site = join(root, 'site');
@@ -106,21 +106,29 @@ test('only Pages gets the original voice files, even when staging directories ar
     const tour = 'guides/body-tour-itch-0.0123456789abcdef.mp3';
     const lesson = 'guides/lesson.0123456789abcdef.mp3';
     const voice = 'voices/cue.mp3';
-    const spelling = 'english/words.mp3';
-    for (const path of [tour, lesson, voice, spelling]) {
+    const spelling = 'english/pronunciation/words.mp3';
+    const word = 'dialogue/frame/word.mp3';
+    // Pictures and the speech engine keep their addresses on both hosts.
+    const page = 'dialogue/frame/01.webp', engine = 'english/fallback/engine.wasm', cover = 'english-town/street.mp3';
+    for (const path of [tour, lesson, voice, spelling, word, page, engine, cover]) {
       await mkdir(join(input, path, '..'), { recursive: true });
       await writeFile(join(input, path), cue);
     }
     await copyAcademyAssets(input, output, true);
-    await assert.rejects(stat(join(output, tour)), { code: 'ENOENT' });
-    for (const file of [voice, spelling, lesson]) assert.deepEqual(await readFile(join(output, file)), cue);
+    // The doorway leaves out what only a game on the account host plays.
+    for (const file of [tour, spelling, word]) await assert.rejects(stat(join(output, file)), { code: 'ENOENT' });
+    for (const file of [voice, lesson, page, engine, cover]) assert.deepEqual(await readFile(join(output, file)), cue);
     await writeFile(join(output, voice), 'outdated copy');
     await copyAcademyAssets(input, output, false);
     for (const file of ['voices', lesson]) await assert.rejects(stat(join(output, file)), { code: 'ENOENT' });
-    for (const file of [tour, spelling]) assert.deepEqual(await readFile(join(output, file)), cue);
+    for (const file of [tour, spelling, word, page, engine, cover]) assert.deepEqual(await readFile(join(output, file)), cue);
+    // A staging folder that held the account host's copy must not carry its game recordings to Pages.
+    await copyAcademyAssets(input, output, true);
+    for (const file of [spelling, word]) await assert.rejects(stat(join(output, file)), { code: 'ENOENT' });
+    await copyAcademyAssets(input, output, false);
     await writeFile(join(site, 'voice-lines.js'), JSON.stringify({ src: './assets/' + voice }));
     const { bytes, registry } = await fitCloudAudio(site, revision);
-    assert.equal(bytes, 2 * cue.length + Buffer.byteLength(registry));
+    assert.equal(bytes, 6 * cue.length + Buffer.byteLength(registry));
     assert.equal(JSON.parse(registry).src, pages + 'assets/' + voice + '?v=' + revision);
     await assert.rejects(fitCloudAudio(site, revision, bytes), /budget/);
     assert.deepEqual(await readFile(join(input, voice)), cue);

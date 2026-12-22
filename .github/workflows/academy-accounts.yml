@@ -31,6 +31,13 @@ jobs:
         env:
           ACADEMY_AZURITE_TEST: '1'
       - run: npx playwright install --with-deps chromium
+      - name: Ensure the Pages image encoder is available
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      # Builds both published copies, stops when either outgrows its host, and opens them.
       - run: npm run test:release
   screens:
     name: ${{ matrix.name }}
