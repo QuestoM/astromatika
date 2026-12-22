@@ -14,8 +14,9 @@ const thrifty = () => {
 };
 export function warmUp(href) {
   const id = /^#([\w-]+)/.exec(href || '')?.[1];
-  const track = id && Object.hasOwn(tracks, id) ? tracks[id] : null;
-  const [load, ...styles] = track?.loader ? [track.loader, track.style || id] : rooms[id] || [];
+  const own = map => id && Object.hasOwn(map, id) ? map[id] : null;
+  const track = own(tracks);
+  const [load, ...styles] = track?.loader ? [track.loader, track.style || id] : own(rooms) || [];
   if (!load || warmed.has(id) || thrifty()) return false;
   warmed.add(id);
   Promise.resolve().then(load).catch(() => warmed.delete(id));

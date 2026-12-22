@@ -144,6 +144,7 @@ async function checkPublic(browser) {
     assert.equal(await modal(page).locator('input[name=password]').count(), 0);
     assert.equal(cloudNavigation, undefined);
     await checkRecoveryContact(page);
+    await checkAbout(page);
     assert.equal(cloudNavigation, undefined);
     await modal(page).locator('[data-aa=no-guest]').click();
     await page.waitForURL(accountBase + '/**');
@@ -182,6 +183,8 @@ async function checkRecovery(browser) {
     await username.fill('הכינוי שלי');
     await password.fill('secret with space');
     await checkRecoveryContact(page, {touch:true, rotate:true});
+    await page.setViewportSize({width:320, height:480});
+    await checkAbout(page);
     assert.equal(await username.inputValue(), 'הכינוי שלי');
     assert.equal(await password.inputValue(), 'secret with space');
     await locked(page);

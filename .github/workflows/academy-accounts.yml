@@ -9,9 +9,11 @@ permissions:
   contents: read
 concurrency:
   group: academy-release-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer push to a pull request replaces the older check. A release always finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  verify:
+  code:
+    name: Rules, account service and built release
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -22,24 +24,51 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm ci --prefix api
-      - run: npx playwright install --with-deps chromium webkit
       - run: npm test
       - name: Start an isolated Azure Tables emulator
-        run: |
-          docker run -d --name academy-tables -p 127.0.0.1:10002:10002 mcr.microsoft.com/azure-storage/azurite:3.35.0 azurite-table --tableHost 0.0.0.0 --skipApiVersionCheck --disableTelemetry
-          if ! curl --silent --show-error --output /dev/null --retry-all-errors --retry 25 --retry-delay 1 --max-time 3 http://127.0.0.1:10002/; then
-            docker logs academy-tables
-            exit 1
-          fi
+        run: bash scripts/start-tables.sh
       - run: npm --prefix api test
         env:
           ACADEMY_AZURITE_TEST: '1'
-      - run: npm run test:mobile
-      - run: npm run test:viewport
-      - run: npm run test:accounts -- --azurite --pages=https://questom.github.io/astromatika/
-      - run: node tests/account-offline.mjs
-      - run: node tests/account-games.mjs --azurite
-      - run: npm run test:account-mobile
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:release
+  screens:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Phones, iPhone
+            run: npm run test:mobile -- iphone
+          - name: Phones, Android
+            run: npm run test:mobile -- android
+          - name: Every window size
+            run: npm run test:viewport
+          - name: Accounts and saving
+            run: |
+              bash scripts/start-tables.sh
+              npm run test:accounts -- --azurite --pages=https://questom.github.io/astromatika/
+              node tests/account-offline.mjs
+              node tests/account-games.mjs --azurite
+              npm run test:account-mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix api
+      - run: npx playwright install --with-deps chromium webkit
+      - run: ${{ matrix.run }}
+  verify:
+    needs: [code, screens]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.code.result }} ${{ needs.screens.result }}" = "success success"
   cloud:
     needs: verify
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -49,6 +78,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+      - run: npm ci
       - run: node scripts/build-cloud.mjs dist-cloud
       - uses: Azure/static-web-apps-deploy@v1
         with:
@@ -57,6 +88,7 @@ jobs:
           app_location: dist-cloud
           skip_app_build: true
           api_location: api
+      - run: node scripts/check-live.mjs https://agreeable-stone-0f5f9ac0f.8.azurestaticapps.net dist-cloud
   pages_build:
     needs: cloud
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -65,6 +97,11 @@ jobs:
       artifact_name: ${{ steps.artifact.outputs.name }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
       - name: Ensure the Pages image encoder is available
         run: |
           if ! command -v ffmpeg >/dev/null; then
