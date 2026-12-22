@@ -98,41 +98,86 @@ export async function checkScience(browser, base) {
     if (scene.id === 'lunar-phases') {
       const slider = await panelControl('[data-param="phase"]');
       const canvas = page.locator('.sc-instrument');
+      const value = () => slider.inputValue();
+      const reading = async () => unisolate(await page.locator('.sc-reading').innerText());
+      const goal = page.locator('.sc-visible [data-target]');
+      // The page answers a pointer in its own frames, so every reading is given time to arrive.
+      const eventually = async (read, expected, why) => {
+        const fits = seen => (expected instanceof RegExp ? expected.test(seen) : seen === expected);
+        const end = Date.now() + 5000;
+        let seen = await read();
+        while (!fits(seen) && Date.now() < end) {
+          await page.waitForTimeout(50);
+          seen = await read();
+        }
+        if (expected instanceof RegExp) assert.match(seen, expected, why);
+        else assert.equal(seen, expected, why);
+      };
+      // The panel is laid out again when fonts arrive and when the window settles, which moves
+      // the slider and the drawing. A place measured before that is no longer where they are.
+      const atRest = async target => {
+        await page.evaluate(() => document.fonts.ready);
+        let last = '';
+        for (let still = 0, frames = 0; frames < 240; frames++) {
+          const box = await target.boundingBox();
+          const now = box ? [box.x, box.y, box.width, box.height].join() : '';
+          still = now && now === last ? still + 1 : 0;
+          if (still === 3) return box;
+          last = now;
+          await page.evaluate(() => new Promise(done => requestAnimationFrame(done)));
+        }
+        throw new Error('The control never came to rest');
+      };
+      // A gesture is a fair test only while its target stays where the pointer was aimed. When a
+      // layout pass moves the target in the middle, the gesture starts again from the new place.
+      const gesture = async (target, act) => {
+        for (let tries = 0; ; tries++) {
+          const box = await atRest(target);
+          await act(box);
+          const now = await target.boundingBox();
+          if (tries === 3 || (now && ['x', 'y', 'width', 'height'].every(side => now[side] === box[side]))) return;
+          await page.mouse.up();
+        }
+      };
       const baseline = await canvas.evaluate(c => c.toDataURL());
+      // Leaves the pointer down, so the checks that follow see the moon while she is still scrubbing.
       const drag = async (from, to) => {
-        const { x, y, width, height } = await slider.boundingBox();
-        const thumb = value => x + 8 + (width - 16) * value / 7;
-        await page.mouse.move(thumb(from), y + height / 2);
-        await page.mouse.down();
-        await page.mouse.move(thumb(to), y + height / 2, { steps: 8 });
-        assert.equal(await slider.inputValue(), String(to));
-        assert.equal(unisolate(await page.locator('.sc-reading').innerText()), scene.readout({ phase: to }, scene.duration));
-        await page.mouse.up();
+        await gesture(slider, async ({ x, y, width, height }) => {
+          const thumb = value => x + 8 + (width - 16) * value / 7;
+          await page.mouse.move(thumb(from), y + height / 2);
+          await page.mouse.down();
+          await page.mouse.move(thumb(to), y + height / 2, { steps: 8 });
+        });
+        await eventually(value, String(to), 'The slider follows the pointer from ' + from + ' to ' + to);
+        await eventually(reading, scene.readout({ phase: to }, scene.duration));
       };
       await drag(0, 3);
-      const preview = await canvas.evaluate(c => c.toDataURL());
-      assert.notEqual(preview, baseline, 'The moon changes while scrubbing, before running measurement B');
-      assert.match(unisolate(await page.locator('.sc-reading').innerText()), /ירח מתמלא.*85%/);
-      assert.equal(await page.locator('.sc-visible [data-target]').getAttribute('data-reached'), 'false');
-      assert.match(unisolate(await page.locator('.sc-visible [data-target]').innerText()), /14\.8/);
+      await eventually(async () => (await canvas.evaluate(c => c.toDataURL())) !== baseline, true,
+        'The moon changes while scrubbing, before running measurement B');
+      await page.mouse.up();
+      await eventually(reading, /ירח מתמלא.*85%/);
+      await eventually(() => goal.getAttribute('data-reached'), 'false');
+      await eventually(async () => unisolate(await goal.innerText()), /14\.8/);
       await page.reload();
       await phase('change').waitFor();
       assert.equal((await record(area, scene.id)).lesson.params.phase, 3);
-      assert.equal(await slider.inputValue(), '3', '11.1 days survives reloading the tour');
-      assert.equal(unisolate(await page.locator('.sc-reading').innerText()), scene.readout({ phase: 3 }, scene.duration));
-      const box = await canvas.boundingBox();
-      const scale = Math.min(box.width / 800, box.height / 400);
-      const orbitX = x => box.x + (box.width - 800 * scale) / 2 + x * scale;
-      const orbitY = box.y + box.height / 2;
-      await page.mouse.move(orbitX(135), orbitY);
-      await page.mouse.down();
-      await page.mouse.move(orbitX(355), orbitY, { steps: 8 });
-      await page.mouse.up();
-      assert.equal(await slider.inputValue(), '4', 'Dragging the moon in its orbit also updates the slider');
-      assert.match(unisolate(await page.locator('.sc-reading').innerText()), /ירח מלא.*100%/);
-      assert.equal(await page.locator('.sc-visible [data-target]').getAttribute('data-reached'), 'true');
+      await eventually(value, '3', '11.1 days survives reloading the tour');
+      await eventually(reading, scene.readout({ phase: 3 }, scene.duration));
+      await gesture(canvas, async box => {
+        const scale = Math.min(box.width / 800, box.height / 400);
+        const orbitX = x => box.x + (box.width - 800 * scale) / 2 + x * scale;
+        const orbitY = box.y + box.height / 2;
+        await page.mouse.move(orbitX(135), orbitY);
+        await page.mouse.down();
+        await page.mouse.move(orbitX(355), orbitY, { steps: 8 });
+        await page.mouse.up();
+      });
+      await eventually(value, '4', 'Dragging the moon in its orbit also updates the slider');
+      await eventually(reading, /ירח מלא.*100%/);
+      await eventually(() => goal.getAttribute('data-reached'), 'true');
       await drag(4, 5); // 18.5 days: waxing and waning have the same fraction but different phases.
-      assert.match(unisolate(await page.locator('.sc-reading').innerText()), /ירח מתמעט.*85%/);
+      await page.mouse.up();
+      await eventually(reading, /ירח מתמעט.*85%/);
       assert.match(await action('lesson-run').innerText(), /כווני בשבילי/);
     } else {
       for (const c of target.changed) await setControl(c, target.b[c.id]);

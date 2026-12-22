@@ -388,5 +388,8 @@ export function fitDeck(main, map) {
   const observer = new ResizeObserver(() => update());
   observer.observe(grid);
   update();
+  // Cards of text are measured to decide how many fit. The first measure can meet the
+  // stand-in font, so the pages are counted again once the real letters have arrived.
+  if (grid.dataset.minWidth) document.fonts.ready.then(() => { if (grid.isConnected) update(); });
   return () => { observer.disconnect();preview?.dispose(); };
 }
