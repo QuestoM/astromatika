@@ -446,6 +446,8 @@
       wordContext ||= new Context();
       // iOS needs the resume call in the tap handler, before fetching the word.
       const [module] = await Promise.all([import('./english-pronunciations.js'), wordContext.resume()]);
+      // The sound of a phone can be ready seconds after the tap. A word she has already left is not downloaded.
+      if (epoch !== token || muted) return false;
       const clips = await module.loadEnglishPronunciations();
       if (epoch !== token || muted) return false;
       const clip = clips[module.normalizeEnglishWord(text)];

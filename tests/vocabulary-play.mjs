@@ -228,10 +228,49 @@ export async function checkTurningTheDictionary(page, act) {
   }
 }
 
+// The sound of a phone can be ready seconds after the tap. By then she may have gone on,
+// and the list of recorded words is not downloaded for a question she has left.
+async function checkLateSound(browser, base, device) {
+  const p = await newSignedInPage(browser, base, { ...device, viewport:{width:568,height:320}, reducedMotion:'reduce', hasTouch:true });
+  const act = name => p.locator('.vw-app [data-action="'+name+'"]').click();
+  try {
+    await p.goto(base+'#english-vocabulary');
+    await act('setup');
+    await p.locator('.vw-app [data-field="mode"]').selectOption('listen');
+    await p.evaluate(() => {
+      const {fetch} = window;
+      window.soundsWaiting = [];
+      window.listsAsked = 0;
+      (window.AudioContext || window.webkitAudioContext).prototype.resume = () => new Promise(ready => window.soundsWaiting.push(ready));
+      window.fetch = (...request) => {
+        if (String(request[0]).endsWith('/pronunciation/index.json')) window.listsAsked++;
+        return fetch(...request);
+      };
+    });
+    const soundReady = () => p.evaluate(async () => {
+      await import('./english-pronunciations.js');
+      window.soundsWaiting.splice(0).forEach(ready => ready());
+      await new Promise(done => setTimeout(done));
+      return window.listsAsked;
+    });
+    await act('begin');
+    await p.waitForFunction(() => window.soundsWaiting.length);
+    await act('pause');
+    await p.locator('.vw-app[data-view=home]').waitFor();
+    assert.equal(await soundReady(),0,'a question she has left');
+    await act('resume');
+    await p.locator('.vw-app[data-view=play]').waitFor();
+    if (!await p.evaluate(() => window.soundsWaiting.length)) await act('sound');
+    await p.waitForFunction(() => window.soundsWaiting.length);
+    assert.equal(await soundReady(),1,'the question in front of her');
+  } finally {await p.close();}
+}
+
 export async function checkVocabulary(browser, base, device = {}) {
   await checkWordsArrival(browser, base, device);
   await checkSideways(browser, base, device);
   await checkOlderBrowser(browser, base, device);
+  await checkLateSound(browser, base, device);
   const p = await newSignedInPage(browser, base, { ...device, viewport:{width:320,height:480}, reducedMotion:'reduce', hasTouch:true });
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
