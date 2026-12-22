@@ -7741,6 +7741,7 @@ window.AstroVoiceLines = Object.freeze({
   "market-first": {"speaker":"luma","text":"הצלחת בעצמך! עוד הזמנה אחת בלי עזרה ותקבלי כוכב.","src":"./assets/guides/market-first.f4a1c74ec7da160a.mp3"},
   "market-star": {"speaker":"luma","text":"הרווחת כוכב בשוק השכונה! פתרת שתי הזמנות שונות בעצמך.","src":"./assets/guides/market-star.e408dcf120e7e823.mp3"},
   "home-resume": {"speaker":"kepler","text":"טוב שחזרת למשחוק! לחצי על הכפתור הצהוב כדי להמשיך.","src":"./assets/guides/home-resume.6e88d3f8b5ca1b4b.mp3"},
+  "trail-rest": {"speaker":"kepler","text":"סיימת את המסלול של היום. מחר יחכה לך כאן מסלול חדש. בינתיים כל המשחקים פתוחים."},
   "find-game": {"speaker":"kepler","text":"זוכרת מילה משם המשחק? הקלידי אותה בחיפוש. אפשר גם לבחור תחום או דרך משחק.","src":"./assets/guides/find-game.054c9640817f2574.mp3"},
   "map-pin-classroom-shopping": {"speaker":"luma","text":"מה אפשר לקנות בכסף שבארנק? בחרי פירות לסל ובדקי כמה עודף מגיע לך.","src":"./assets/guides/map-pin-classroom-shopping.fed310e0473b8912.mp3"},
   "map-pin-skills-programming": {"speaker":"roni","text":"שישה רובוטים נתקעו בדרך. תוכלי לחלץ אותם? נתחיל בפקודה אחת.","src":"./assets/guides/map-pin-skills-programming.dc0ac8595fcf4677.mp3"},

@@ -9,6 +9,7 @@ import { dialogueKey } from '../dialogue-progress.js';
 import { fiveGames } from '../five-curriculum.js';
 import { browseHref, directory, parentOf, playModes, searchEntries } from '../game-directory.js';
 import { mapSelection, rememberReading } from '../game-map.js';
+import { homeFeatureVoiceLines } from '../home-worlds.js';
 
 function snapshot(docs = {}) {
   const read = key => docs[key] || {};
@@ -76,6 +77,12 @@ test('the map opens on today’s trail and leads back to a story left halfway on
   assert.equal(first.game, first.topic.games[0]);
   assert.equal(first.topic.games.length, 3);
   assert.deepEqual(mapSelection([]).topic.games.map(game => game.id), first.topic.games.map(game => game.id), 'the plan is stored once a day');
+  // When the three stops are behind her, the narrator says what the screen says and not the welcome.
+  const station = records.a['astromatika.station.v1'], finish = stop => ({...stop, done:true});
+  records.a['astromatika.station.v1'] = {...station, trail:{...station.trail, stops:station.trail.stops.map(finish)}};
+  const rest = mapSelection([]).game, line = homeFeatureVoiceLines.find(cue => cue.id === rest.cue);
+  assert.equal(line?.text, rest.title + '. ' + rest.description);
+  records.a['astromatika.station.v1'] = station;
   // Free play has no unfinished mission. It stays one press away in its own subject.
   rememberReading('arcade/reef');
   assert.equal(mapSelection([]).topic.id, 'today');

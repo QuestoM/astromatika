@@ -7,6 +7,8 @@ import { recordingPlan } from './voice-profiles.mjs';
 // in voice-lines.js. `heard` quotes what the present clip still says. A line with no
 // `heard` has no clip, so the device's own voice reads it when she asks to listen.
 export const pendingRecordings = {
+  // The end of the daily trail. Without a clip the map stays quiet there.
+  'trail-rest': {},
   // The rectangle lab also works in metres.
   'practice-even-s-rectangle-m': {},
   // A lantern parade used a girl's name with a masculine verb. The name changed, so these five have no clip.

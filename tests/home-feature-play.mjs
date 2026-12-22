@@ -116,8 +116,15 @@ export async function checkDailyTrail(browser, base, options = {viewport:{width:
       AstroAccounts.save('astromatika.physics.v1', {version:1, scenes:{inertia:{attempts:1, discoveries:1, history:[], clean:[]}}});
       AstroAccounts.save('astromatika.five.v1', {completed:{}, placement:[], transfers:[], slots:{'cups/0/practice':{id:'0000000000000001-trailtrail', at:Date.now(), closed:true}}});
     });
+    // The welcome asks her to choose a game. It doesn't belong at the end of the trail.
+    const welcomes = [];
+    page.on('request', request => { if (/\/assets\/guides\/home(?:-resume)?\./.test(request.url())) welcomes.push(request.url()); });
+    // The mouse still rests on a stop, which would open its preview.
+    if (!options.hasTouch) await page.mouse.move(2, 2);
     await visit();
     await page.locator('.st-home-view[data-choice=rest]').waitFor();
+    await page.waitForTimeout(400);
+    assert.deepEqual(welcomes, [], 'a finished trail is not greeted with the welcome');
     assert.equal(await page.locator('.gm-games [data-done]').count(), 3);
     assert.equal(await hero.locator('.st-jump').getAttribute('href'), '#games');
     assert.equal((await hero.innerText()).match(/ברצף|נקודות|פרס/), null, 'a calm ending without a streak or a prize');

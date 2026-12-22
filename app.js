@@ -139,9 +139,10 @@ async function render() {
   const map = ['home', 'map', 'content'].includes(id) ? mapSelection(hash.split('/').slice(1,3)) : null;
   // On a return to the map, describe the visible game. The original welcome
   // is useful just once per player, and never overrides a direct preview.
+  // It invites her to choose a game, so the end of the daily trail has its own line.
   const scope = window.AstroAccounts?.scope();
   const preview = map && (hash.includes('/') || (scope && welcomedScope === scope));
-  const entranceVoice = preview ? map.game.cue : map?.game.resumeHref ? 'home-resume' : 'home';
+  const entranceVoice = preview || map?.game.id === 'rest' ? map.game.cue : map?.game.resumeHref ? 'home-resume' : 'home';
   if (map) {
     mapDay = localDay();
     welcomedScope = scope;
