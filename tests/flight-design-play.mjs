@@ -61,6 +61,10 @@ async function searchGames(page) {
   await input.fill('ללאתוצאה');
   assert.ok(await shelf.locator('.flight-empty').isVisible());
   assert.ok(await play.isHidden(), 'No stale preview when no matches remain');
+  const idea = shelf.locator('[data-search-idea]').first(), word = await idea.textContent();
+  await idea.click();
+  assert.equal(await input.inputValue(), word);
+  assert.ok(await shelf.locator('.flight-tile:visible').first().evaluate(el => el === document.activeElement), 'an idea leads to a game');
   await input.press('Escape');
   assert.equal(await input.inputValue(),'');
   assert.equal(await shelf.locator('.flight-tile').count(),trackPaths.size);

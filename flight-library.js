@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 import { playMode, playModes } from './game-directory.js';
+import { findGames, searchIndex, searchText } from './game-search.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -18,18 +19,12 @@ export const flightGameCover = (track, fallback) => covers[track] || fallback;
 
 // Index only authored text. A query stays on this device, outside the URL,
 // account records, narration and any other learner's search.
-function normalizeSearch(value) {
-  return value.normalize('NFKD').toLowerCase()
-    .replace(/[\p{M}\p{Cf}״׳'"`‘’“”]/gu, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-}
-
 function tile(game) {
   const mode = playModes.find(item => item.id === (game.mode || playMode(game.id)))?.title || '';
   const note = (game.note || '').replace(/<\/?bdi>/g,'');
   const src = './assets/'+flightGameCover(game.track, game.cover);
   const action = esc(game.resumeHref || game.href);
-  const search = normalizeSearch([game.title,game.subject,game.description,game.keywords,game.id,game.track,mode].join(' '));
+  const search = searchText([game.title,[game.keywords,game.id,game.track].join(' '),[game.subject,mode,game.stories].join(' '),game.description]);
   return '<a class="st-card flight-tile" href="'+action+'" data-game-href="'+esc(game.href)+'"'+
     (game.track ? ' data-track="'+esc(game.track)+'"' : '')+' data-search="'+esc(search)+'"'+
     ' data-feature-action="'+action+'" data-intro="'+esc(game.description)+'"'+
@@ -92,7 +87,8 @@ export function flightLibrary(games, filters, modes) {
     icon('left')+'</button></div></div><div id="flight-results" class="st-grid flight-shelf" aria-label="משחקים לבחירה">'+
     games.map(tile).join('')+'</div>'+
     '<div class="flight-empty" hidden><strong>לא מצאנו משחק מתאים</strong>'+
-    '<span>נסי מילה אחרת או חפשי בכל התחומים.</span>'+
+    '<div class="flight-ideas" role="group" aria-label="רעיונות לחיפוש"><span>אפשר לנסות</span>'+
+    ideas.map(word => '<button type="button" data-search-idea>'+word+'</button>').join('')+'</div>'+
     '<a href="#games" data-reset-search>להציג את כל המשחקים</a></div>'+
     '<span class="flight-announcement" role="status"></span></section>'+sheet+'</div>';
 }
@@ -105,6 +101,8 @@ export function flightColumns(width) {
   return 4;
 }
 
+// Offered when nothing was found. Each one has games waiting.
+export const ideas = ['שברים', 'אנגלית', 'חלל', 'סיפורים'];
 let focusAfterFiltering;
 
 function mountSubjectPicker(gallery) {
@@ -196,11 +194,11 @@ export function mountFlightPreview(gallery, tiles, reveal, onFilter) {
   const empty = gallery.querySelector('.flight-empty');
   const count = gallery.querySelector('.flight-count');
   const all = tiles.slice();
+  const indexes = all.map(tile => searchIndex(tile.dataset.search));
   const scope = window.AstroAccounts?.scope() || 'guest';
   const route = location.hash;
   function applyQuery(restore) {
-    const words = normalizeSearch(input.value).split(' ').filter(Boolean);
-    const matches = words.length ? all.filter(tile => words.every(word => tile.dataset.search.includes(word))) : all;
+    const matches = input.value.trim() ? findGames(input.value, indexes).map(i => all[i]) : all;
     // The preview, the keyboard and the pager must all index the same list.
     if (tiles[selected]) delete tiles[selected].dataset.featured;
     selected = -1;
@@ -241,6 +239,20 @@ export function mountFlightPreview(gallery, tiles, reveal, onFilter) {
     }
   });
   clear.addEventListener('click',reset);
+  empty.addEventListener('click', event => {
+    const idea = event.target.closest('[data-search-idea]');
+    if (!idea) return;
+    // An idea may live outside the subject she is browsing.
+    if (route !== '#games') {
+      nextSearch = {route:'#games', scope, query:idea.textContent};
+      location.hash = '#games';
+      return;
+    }
+    input.value = idea.textContent;
+    applyQuery(false);
+    if (tiles.length) reveal(0,true);
+    (tiles[0] || input).focus({preventScroll:true});
+  });
   gallery.querySelector('[data-reset-search]').addEventListener('click', event => {
     if (route === '#games') {
       event.preventDefault();

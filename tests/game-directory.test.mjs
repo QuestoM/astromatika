@@ -98,7 +98,7 @@ test('search across all subjects retains every destination and expands the math 
   assert.deepEqual(resumable(results), []);
   for (const lang of ['it','en']) {
     const game = results.find(game => game.id === lang);
-    for (const story of stories) assert.ok(game.keywords.includes(story.he), story.id);
+    for (const story of stories) assert.ok(game.stories.includes(story.he), story.id);
   }
   assert.equal(browseHref(), '#games');
   assert.equal(browseHref('', 'practice'), '#games/all/practice');
@@ -171,7 +171,7 @@ test('a comic resumes the last book, its actual chapter art and page from both e
       assert.equal(tile.href, '#comics');
       assert.equal(tile.resumeHref, '#comics/'+id+'/49');
       assert.equal(tile.note, book.title+' · עמוד 49');
-      assert.ok(tile.keywords.includes(book.title));
+      assert.ok(tile.stories.includes(book.title));
       assert.equal(tile.cover, 'comic/'+id+'-10.webp');
       assert.ok(existsSync(new URL('../assets/'+tile.cover, import.meta.url)));
     }
