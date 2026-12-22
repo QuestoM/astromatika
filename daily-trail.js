@@ -40,6 +40,25 @@ export function startOfDay(day) {
 // stop starts at the latest time the game had saved (`start`), and counts what was finished
 // after it (`since`).
 const practiced = doc => sum(values(doc.slots), slot => n(slot?.seed) - 1 + Number(slot?.solved === true));
+// In the market and with the rover, "next" jumps over the puzzle that gave the only star proof
+// of a stage, so the seed can grow by two when she solved one. The lists say after how many
+// puzzles a stage returns to the same one (rover-model.js, market-model.js, pizza-orders.js).
+const rotations = {
+  rover:[3,6,6,4,4,6,4,3,4,4,4,6,5,7,6,6,5,5,6,6,6,6,5,6],
+  market:[119,167,83,71,17,61,16,16,16,71,71,77,4,4,6,5,5,7,4,6,5,5,5,6],
+};
+function jumped(slot, length) {
+  const first = slot?.proofs?.[0]?.[0], second = slot.proofs?.[1]?.[0];
+  return first && length ? Math.max(0, Math.floor((Math.min(slot.seed, second ?? slot.seed) - 1 - first) / length)) : 0;
+}
+const solvedIn = game => doc => sum(Object.entries(doc.slots || {}), ([stage, slot]) =>
+  n(slot?.seed) - 1 + Number(slot?.solved === true) - jumped(slot, rotations[game][stage - 1]));
+// One discovery is a card she opened or solved, a journey in the time machine or a case.
+// Reading a card and answering its question is one. The feelings room is hers alone.
+const list = items => Array.isArray(items) ? items : [];
+const discoveries = doc => new Set([...list(doc.explored), ...list(doc.solved),
+  ...Object.keys(doc.proofs || {}).filter(id => list(doc.proofs[id]).some(kind => kind === 'timeline' || kind === 'case')),
+].filter(id => typeof id === 'string' && !id.startsWith('feel-'))).size;
 const helped = doc => values(doc.slots).filter(slot => slot?.assisted && slot.seed > 1 && !slot.proofs?.length).length;
 const observations = doc => sum(values(doc.scenes), scene => n(scene?.discoveries) + Number(scene?.guidedDone === true));
 const pagesRead = language => doc => sum(Object.entries(doc.books || {}), ([id, book]) => id.startsWith(language + '-') ? size(book?.seen) : 0);
@@ -84,10 +103,10 @@ const tasks = [
   round('analogies', [2,3]),
   round('context', [2,3]),
   round('logic', [2,3]),
-  {id:'market', levels:[1,2], need:2, goal:() => 'שתי הזמנות', work:practiced, shaky:doc => helped(doc) > 1},
+  {id:'market', levels:[1,2], need:2, goal:() => 'שתי הזמנות', work:solvedIn('market'), shaky:doc => helped(doc) > 1},
   round('class-clock', [1,2]),
   round('class-measure', [1,2], doc => sum(values(doc.units?.topics), topic => values(topic?.proofs).filter(Boolean).length)),
-  {id:'rover', levels:[1,2,3], need:2, goal:() => 'שתי משימות חילוץ', work:practiced, shaky:doc => helped(doc) > 1},
+  {id:'rover', levels:[1,2,3], need:2, goal:() => 'שתי משימות חילוץ', work:solvedIn('rover'), shaky:doc => helped(doc) > 1},
   {id:'typing', levels:[1,2,3], need:1, room:16, goal:() => 'תרגול בתחנה אחת', work:doc => size(doc.practiced) + size(doc.passed)},
   {id:'morse', levels:[2,3], need:1, room:25, goal:doc => doc.foundation?.completed ? 'הודעה אחת לרוני' : 'השיעור הראשון עם רוני',
     work:doc => Number(doc.foundation?.completed === true) + size(doc.completed) + size(doc.deliveries),
@@ -104,7 +123,7 @@ const tasks = [
     shaky:doc => values(doc.scenes).some(scene => scene?.attempts > 1 && !scene.mastered)},
   {id:'body', levels:[1,2,3], need:1, goal:() => 'סיור אחד בגוף',
     work:doc => values(doc.tours).filter(step => step === 4).length + n(doc.oxygen?.cleared)},
-  {id:'knowledge', levels:[1,2,3], need:2, goal:() => 'שתי תגליות', work:doc => size(doc.explored) + size(doc.solved)},
+  {id:'knowledge', levels:[1,2,3], need:2, goal:() => 'שתי תגליות', work:discoveries},
 ];
 const byId = new Map(tasks.map(task => [task.id, task]));
 // In the puzzle rooms every unfinished level can be resumed. Only a puzzle she
