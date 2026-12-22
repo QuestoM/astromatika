@@ -273,7 +273,17 @@ export async function checkVocabulary(browser, base, device = {}) {
   await checkLateSound(browser, base, device);
   const p = await newSignedInPage(browser, base, { ...device, viewport:{width:320,height:480}, reducedMotion:'reduce', hasTouch:true });
   const errors = [];
-  p.on('pageerror', e => errors.push(e.message));
+  // This check loads the page again right after she turned a card, while the recording of the word
+  // is on its way. WebKit writes a line for the request that this cuts off. For a file of our own
+  // site an access check cannot fail, so during the reload the line means nothing else.
+  const cutOff = /\/assets\/english\/pronunciation\/\S+ due to access control checks\.$/;
+  const reload = p.reload.bind(p);
+  let leaving = false;
+  p.reload = async options => {
+    leaving = true;
+    try { return await reload(options); } finally { leaving = false; }
+  };
+  p.on('pageerror', e => { if (!leaving || !cutOff.test(e.message)) errors.push(e.message); });
   const key = 'astromatika.vocabulary.v1';
   const read = () => p.evaluate(k => window.AstroAccounts.load(k),key);
   const receiveOtherProgress = (switchRound = false) => p.evaluate(([key, switchRound]) => {
