@@ -17,6 +17,14 @@ const values = map => Object.values(map || {});
 const size = items => new Set(Array.isArray(items) ? items : []).size;
 const n = value => Number.isSafeInteger(value) && value > 0 ? value : 0;
 const sum = (items, value) => items.reduce((total, item) => total + n(value(item)), 0);
+// A saved document can come from an older or a newer version of its game, or from another
+// device. One the trail cannot read counts as untouched: the home map opens whatever was saved.
+const safely = (measure, otherwise) => {
+  try {
+    const result = measure();
+    return typeof otherwise === 'number' ? n(result) : result;
+  } catch { return otherwise; }
+};
 export const localDay = (now = Date.now()) => {
   const date = new Date(now);
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
@@ -54,7 +62,7 @@ const tasks = [
   round('logic', [2,3]),
   {id:'market', levels:[1,2], need:2, goal:() => 'שתי הזמנות', work:practiced, shaky:doc => helped(doc) > 1},
   round('class-clock', [1,2]),
-  round('class-measure', [1,2], doc => sum(values(doc.units?.topics), topic => (topic?.proofs || []).filter(Boolean).length)),
+  round('class-measure', [1,2], doc => sum(values(doc.units?.topics), topic => values(topic?.proofs).filter(Boolean).length)),
   {id:'rover', levels:[1,2,3], need:2, goal:() => 'שתי משימות חילוץ', work:practiced, shaky:doc => helped(doc) > 1},
   {id:'typing', levels:[1,2,3], need:1, room:16, goal:() => 'תרגול בתחנה אחת', work:doc => size(doc.practiced) + size(doc.passed)},
   {id:'morse', levels:[2,3], need:1, room:25, goal:doc => doc.foundation?.completed ? 'הודעה אחת לרוני' : 'השיעור הראשון עם רוני',
@@ -116,9 +124,9 @@ function survey({day, now, read, level}) {
   const load = key => { if (!cache.has(key)) cache.set(key, read(key) || {}); return cache.get(key); };
   const games = new Map(directory(load).flatMap(subject => subject.games.map(game => [game.id, {...game, topic:subject.id}])));
   return tasks.map(task => {
-    const doc = load(storageOf(task.id)), game = games.get(task.id), work = task.work(doc, since);
-    return {id:task.id, topic:game.topic, work, open:interrupted(game, load),
-      played:work > 0 || !!game.resumeHref || !!task.played?.(doc), shaky:!!task.shaky?.(doc, now),
+    const doc = load(storageOf(task.id)), game = games.get(task.id), work = safely(() => task.work(doc, since), 0);
+    return {id:task.id, topic:game.topic, work, open:safely(() => interrupted(game, load), false),
+      played:work > 0 || !!game.resumeHref || safely(() => !!task.played?.(doc), false), shaky:safely(() => !!task.shaky?.(doc, now), false),
       room:!task.room || task.room - work >= task.need, suits:fits(task, level)};
   });
 }
@@ -189,7 +197,7 @@ export function trailProgress(trail, read) {
   const since = startOfDay(trail.day);
   return trail.stops.map(stop => {
     const task = byId.get(stop.id), doc = read(storageOf(stop.id)) || {};
-    const gained = Math.max(0, task.work(doc, since) - stop.from);
-    return {...stop, need:task.need, gained:Math.min(gained, task.need), done:gained >= task.need, goal:task.goal(doc)};
+    const gained = Math.max(0, safely(() => task.work(doc, since), 0) - stop.from);
+    return {...stop, need:task.need, gained:Math.min(gained, task.need), done:gained >= task.need, goal:safely(() => task.goal(doc), task.goal({}))};
   });
 }

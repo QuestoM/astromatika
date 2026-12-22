@@ -105,32 +105,37 @@ export function directory(read) {
       const [label,description,cue,keywords]=cards[id];
       const t = tracks[id];
       const [extra,href,cover]=extras[id] || [null,t.href,t.art];
-      const state=t ? get(t.storage) : {};
-      const summary=t?.summary(state);
-      let resumeHref = summary?.resume ? t.resumeHref?.(state) || href : '';
-      let note = summary?.done || summary?.resume ? summary.label : '';
-      if (id==='math' && recentMathMission(state)==='daily') resumeHref='';
-      if (id==='daily') {
-        const math=get(tracks.math.storage);
-        if (recentMathMission(math)==='daily' && tracks.math.summary(math).resume) resumeHref='./math.html?mode=resume';
-      }
-      const bookmark = id==='comics' && lastComicBookmark(get(comicKey));
-      if (bookmark) {
-        resumeHref='#comics/'+bookmark.id+'/'+bookmark.page;
-        note=comicTitles[bookmark.id]+' · עמוד '+bookmark.page;
-      }
-      if (id==='it'||id==='en') {
-        const records=get(dialogueKey).books;
-        const recent=books.map(book=>{
-          const {page,seen,at}=records?.[id+'-'+book.id] || {};
-          return {...book,page,seen,at:Number.isFinite(at)?at:0};
-        }).filter(b=>Array.isArray(b.seen) && b.seen.length && Number.isInteger(b.page) && b.page>=1 && b.page<=b.pages && (b.page!==b.pages || b.seen.length<b.pages))
-          .sort((a,b)=>b.at-a.at)[0];
-        if (recent) {
-          resumeHref='#dialogue/'+id+'/'+recent.id+'/'+recent.page;
-          note=recent.he+' · עמוד '+recent.page;
+      // What a game saved decides only its note and where to continue. A document this version
+      // cannot read, from an older tab or another device, leaves the game listed as not yet played.
+      let resumeHref='', note='', bookmark=null;
+      try {
+        const state=t ? get(t.storage) : {};
+        const summary=t?.summary(state);
+        resumeHref = summary?.resume ? t.resumeHref?.(state) || href : '';
+        note = summary?.done || summary?.resume ? summary.label : '';
+        if (id==='math' && recentMathMission(state)==='daily') resumeHref='';
+        if (id==='daily') {
+          const math=get(tracks.math.storage);
+          if (recentMathMission(math)==='daily' && tracks.math.summary(math).resume) resumeHref='./math.html?mode=resume';
         }
-      }
+        bookmark = id==='comics' && lastComicBookmark(get(comicKey));
+        if (bookmark) {
+          resumeHref='#comics/'+bookmark.id+'/'+bookmark.page;
+          note=comicTitles[bookmark.id]+' · עמוד '+bookmark.page;
+        }
+        if (id==='it'||id==='en') {
+          const records=get(dialogueKey).books;
+          const recent=books.map(book=>{
+            const {page,seen,at}=records?.[id+'-'+book.id] || {};
+            return {...book,page,seen,at:Number.isFinite(at)?at:0};
+          }).filter(b=>Array.isArray(b.seen) && b.seen.length && Number.isInteger(b.page) && b.page>=1 && b.page<=b.pages && (b.page!==b.pages || b.seen.length<b.pages))
+            .sort((a,b)=>b.at-a.at)[0];
+          if (recent) {
+            resumeHref='#dialogue/'+id+'/'+recent.id+'/'+recent.page;
+            note=recent.he+' · עמוד '+recent.page;
+          }
+        }
+      } catch { resumeHref=''; note=''; bookmark=null; }
       return {id,subject:subject.title,title:label || extra || t.title,description,
         cue:/^(math-|thinking-|classroom-|skills-|verbal-|english-)/.test(cue)?'map-pin-'+cue:cue,mode:playMode(id),
         keywords: [keywords,t?.title,hosts[subject.host],subject.id==='arcade'?'ארקייד משחק חופשי arcade action':''].filter(Boolean).join(' '),

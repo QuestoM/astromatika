@@ -17,7 +17,9 @@ const list = names => names.length > 1 ? names.slice(0, -1).join(', ') + ' ו' +
 
 export function parentsView(section) {
   const how = section === 'how';
-  const {entries, waiting} = how ? {entries:[], waiting:[]} : parentsReport(load);
+  // A saved document this version cannot read must not close the page to a parent.
+  const report = () => { try { return parentsReport(load); } catch { return {entries:[], waiting:[]}; } };
+  const {entries, waiting} = how ? {entries:[], waiting:[]} : report();
   const cards = how
     ? facts.map(([title, text]) => '<article class="st-card pr-fact"><h3>' + title + '</h3><p>' + text + '</p></article>')
     : entries.map(entry => '<article class="st-card pr-game"><img src="./assets/' + flightGameCover(entry.id, entry.cover) + '" alt=""><div><h3>' +

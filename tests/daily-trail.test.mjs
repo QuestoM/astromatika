@@ -149,3 +149,30 @@ test('two devices agree on one whole trail and navigation never erases it', () =
   // An older open tab writes the whole document and knows only about the track.
   assert.deepEqual(merge(base, {track:'typing'}, base).trail, base.trail);
 });
+
+test('cases solved in the units workshop count as work in the measures game', () => {
+  const docs = {[key('research')]:{units:{topics:{kilo:{sample:2, proofs:{0:true, 1:true}}, litre:{sample:0, proofs:{}}}}}};
+  const trail = {day, at:now, stops:[
+    {id:'class-measure', kind:'discover', from:0}, {id:'physics', kind:'discover', from:0}, {id:'times', kind:'discover', from:0}]};
+  assert.equal(trailProgress(trail, reader(docs))[0].done, true);
+  assert.equal(trailProgress({...trail, stops:[{...trail.stops[0], from:2}, ...trail.stops.slice(1)]}, reader(docs))[0].done, false);
+  assert.equal(planTrail({day, now, read:reader(docs)}).stops.length, trailSize);
+});
+
+test('the home map opens whatever shape a saved document has', () => {
+  const fields = ['slots','sessions','facts','practice','stats','units','books','words','scenes','tours','oxygen','explored','solved',
+    'practiced','passed','completed','deliveries','foundation','missions','last','runs','due','skills','topics','run','draft'];
+  const odd = [null, 0, 7.5, true, 'text', [], [null], ['a', 3], {a:null}, {a:'x'}, {a:5}, {a:[]}, {a:{b:null}},
+    {topics:{a:{proofs:[true]}, b:{proofs:'x'}, c:null}}, {skills:{a:{last:null}, b:{last:{at:'x', next:{}}}}}, {quant:{rounds:-3}}, {a:{seen:5}}];
+  const storages = [...new Set(trailGames.map(id => id === 'en' || id === 'it' ? key('dialogue') : parentOf(id) && key(id)))];
+  for (const value of odd) {
+    const doc = Object.fromEntries(fields.map(field => [field, value]));
+    const read = name => name.startsWith('astromatika.') && name !== 'astromatika.station.v1' ? doc : {};
+    assert.ok(storages.length > 10);
+    const trail = planTrail({day, now, read});
+    assert.equal(trail.stops.length, trailSize, JSON.stringify(value));
+    assert.equal(validStationDocument({track:'mind', trail}), true, JSON.stringify(value));
+    assert.equal(trailProgress(trail, read).length, trailSize);
+    assert.equal(swapStop({trail, id:trail.stops[1].id, now:now + 5, read}).stops.length, trailSize);
+  }
+});
