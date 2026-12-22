@@ -161,7 +161,8 @@
       if (j%2) {
         turns.push({text:part,index:(j-1)/2});
       } else {
-        const sentences=count ? part.split(/(?<=[?!.])\s+(?=[A-Za-zא-ת])/u) : [part];
+        // iPhones before 16.4 reject a look-behind, so mark each break and split on the mark.
+        const sentences=count ? part.replace(/([?!.])\s+(?=[A-Za-zא-ת])/gu,'$1\0').split('\0') : [part];
         for (const words of sentences) {
           const en=english || (count && /[A-Za-z]/.test(words) && !/[א-ת]/.test(words));
           turns.push({text:words,en});

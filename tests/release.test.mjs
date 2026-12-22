@@ -66,6 +66,14 @@ test('the loading screen shows a name as text', () => {
   assert.doesNotMatch(loadingScreen({title:'שוק'}), /<img/);
 });
 
+test('no screen needs a look-behind, which iPhones before 16.4 reject', () => {
+  // In the packed release such an expression fails only when its line runs, so
+  // nothing else would catch it: there the device voice went silent on options.
+  const found = readdirSync(root).filter(name => /\.(?:js|html)$/.test(name))
+    .filter(name => /\(\?<[=!]/.test(readFileSync(new URL(name, root), 'utf8')));
+  assert.deepEqual(found, []);
+});
+
 test('every stylesheet a screen asks for by name exists', () => {
   const missing = [];
   for (const name of readdirSync(root).filter(file => /\.(?:js|html)$/.test(file)))
