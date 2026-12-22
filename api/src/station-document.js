@@ -10,7 +10,8 @@ const exactly = (value, fields) => object(value) && Object.keys(value).length ==
 
 export function validStationDocument(value) {
   if (!object(value)) return false;
-  if (value.level !== undefined && ![1,2,3].includes(value.level)) return false;
+  // Level 0 is her own choice of "a bit of everything". A document without a level says nothing about it.
+  if (value.level !== undefined && ![0,1,2,3].includes(value.level)) return false;
   if (value.trail === undefined) return true;
   const {trail} = value;
   return exactly(trail, ['day','at','stops']) && typeof trail.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(trail.day) &&

@@ -25,10 +25,12 @@ export function swapTodaysStop(id) {
   update({trail:next});
   return next.stops[trail.stops.findIndex(stop => stop.id === id)].id;
 }
-// A new level changes only suggestions she hasn't started.
+// A new level changes only suggestions she hasn't started. "A bit of everything" is saved
+// as level 0: a document without a level comes from a page that knows nothing about levels,
+// and the account keeps the level it already has.
 export function chooseLevel(value, recent, now = Date.now()) {
   const doc = {...load(stationKey)}, day = localDay(now), trail = readTrail(doc, day);
-  if (value) doc.level = value; else delete doc.level;
+  doc.level = value || 0;
   const keep = trail ? trailProgress(trail, load).map((stop, i) => stop.gained || stop.kind === 'continue' ? trail.stops[i] : null) : [];
   doc.trail = planTrail({day, now:Math.max(now, (trail?.at || 0) + 1), read:load, level:value, recent, keep});
   save(stationKey, doc);

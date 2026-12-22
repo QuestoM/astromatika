@@ -150,6 +150,15 @@ test('two devices agree on one whole trail and navigation never erases it', () =
   assert.deepEqual(merge(base, {track:'typing'}, base).trail, base.trail);
 });
 
+test('level 0 means a bit of everything on every page: it plans like no level and survives a merge', () => {
+  const read = reader({});
+  assert.deepEqual(planTrail({day, now, read, level:0}), planTrail({day, now, read}));
+  const merge = (...sides) => mergeProgressKey(key('station'), ...sides);
+  assert.equal(merge({track:'mind', level:3}, {track:'mind', level:0}, {track:'rover', level:3}).level, 0);
+  assert.equal(merge({track:'mind', level:0}, {track:'mind', level:0}, {track:'rover', level:2}).level, 2);
+  assert.equal(validStationDocument({track:'mind', level:0, trail:planTrail({day, now, read, level:0})}), true);
+});
+
 test('cases solved in the units workshop count as work in the measures game', () => {
   const docs = {[key('research')]:{units:{topics:{kilo:{sample:2, proofs:{0:true, 1:true}}, litre:{sample:0, proofs:{}}}}}};
   const trail = {day, at:now, stops:[

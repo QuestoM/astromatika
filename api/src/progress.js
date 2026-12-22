@@ -1,6 +1,7 @@
 import { accountGuard, guardAction } from './accounts.js';
 import { DOMAINS, validateDoc, encodeDoc, decodeDoc, fail } from './protocol.js';
 import { isRace } from './store.js';
+import { validStationDocument } from './station-document.js';
 
 const headerKey=domain=>'h.'+domain;
 const chunkKey=(domain,i)=>'d.'+domain+'.'+i;
@@ -32,7 +33,10 @@ export async function putProgress(db,auth,domain,body){
   if(!Object.hasOwn(body,'base')||!(body.base===null||(Number.isSafeInteger(body.base)&&body.base>0)))fail(400,'invalid_revision');
   validateDoc(domain,body.value);
   const legacyComic=domain==='comics'&&!Object.hasOwn(body.value,'bookmarks');
-  const encoded=legacyComic?null:await encodeDoc(body.value,domain),pk=auth.a.partitionKey,uid=auth.a.id;
+  // The chosen level and today's trail are written by the map only. A page that knows
+  // nothing of one of them leaves it out, and that is not a request to remove it.
+  const kept=domain==='station'?['level','trail'].filter(field=>!Object.hasOwn(body.value,field)):[];
+  const encoded=legacyComic||kept.length?null:await encodeDoc(body.value,domain),pk=auth.a.partitionKey,uid=auth.a.id;
   for(let i=0;i<10;i++){
     const [a,h]=await Promise.all([accountGuard(db,pk,uid),db.get(pk,headerKey(domain))]);
     if(h&&h.owner!==uid)fail(401,'not_authenticated');
@@ -48,6 +52,12 @@ export async function putProgress(db,auth,domain,body){
       const prior=h?(await readRecord(db,a,domain,h)).value:{};
       value={choices:{...prior.choices,...body.value.choices},bookmarks:prior.bookmarks||{}};
       if(prior.lastBook) value.lastBook=prior.lastBook;
+    }
+    if(kept.length&&h){
+      const prior=(await readRecord(db,a,domain,h)).value;
+      const whole={...body.value};
+      for(const field of kept)if(Object.hasOwn(prior,field))whole[field]=prior[field];
+      if(validStationDocument(whole))value=whole;
     }
     const parts=encoded??await encodeDoc(value,domain);
     const rev=(h?.rev||0)+1;
