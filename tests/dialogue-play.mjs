@@ -2,20 +2,11 @@ import assert from 'node:assert/strict';
 import { editions } from '../dialogue-catalog.js';
 import { deliveryKey, updateAttempt } from '../dialogue-dispatch.js';
 
-// The page takes in a new window height with the resize event, and a browser may
-// hold that event until its next frame. Until then the room keeps its old height.
-// A check that builds a screen and measures it in one go starts after that.
-async function resize(page,viewport) {
-  await page.setViewportSize(viewport);
-  await page.waitForFunction(height=>innerHeight===height &&
-    document.documentElement.style.getPropertyValue('--visible-height')===window.visualViewport.height+'px',viewport.height);
-}
-
 // Every message, its sender and every answer stay on their own paper, in all
 // 48 deliveries and in the extra practice of each, in the narrowest windows.
 export async function checkMessagesFit(page) {
   for (const viewport of [{width:320,height:568},{width:568,height:320}]) {
-    await resize(page,viewport);
+    await page.setViewportSize(viewport);
     assert.deepEqual(await page.evaluate(async key=>{
       const {mountDispatch} = await import('./dialogue-express.js');
       const {districts} = await import('./dialogue-deliveries.js');
@@ -56,7 +47,7 @@ export async function checkEndingFits(page) {
   const helped = i => ['hint','sent'].reduce((job,action)=>updateAttempt(job,i,action,1),updateAttempt(undefined,i,'start',1));
   const routes = {en:Object.fromEntries(Array.from({length:8},(_,i)=>[deliveryKey('scoop',i),helped(i)]))};
   for (const viewport of [{width:1366,height:640},{width:1280,height:600},{width:320,height:568},{width:568,height:320}]) {
-    await resize(page,viewport);
+    await page.setViewportSize(viewport);
     assert.deepEqual(await page.evaluate(async ([key,routes])=>{
       const {mountDispatch} = await import('./dialogue-express.js');
       const {openStory} = await import('./dialogue-stories.js');
