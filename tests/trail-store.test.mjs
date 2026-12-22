@@ -163,3 +163,27 @@ test('the first work in a stop marks the trail as hers', () => {
   todaysTrail('mind', now + 2000);
   assert.equal(stationSaves(), 2, 'written once');
 });
+
+test('a trail of another day that keeps arriving from a device with another clock is never answered with a new plan', () => {
+  start();
+  const hers = todaysTrail(undefined, now);
+  assert.equal(stationSaves(), 1);
+  // The tablet's clock shows tomorrow, and after it yesterday. With every poll its trail is back in the document.
+  for (const other of [localDay(now + 86400000), yesterday, '2031-01-05']) {
+    for (let poll = 0; poll < 4; poll++) {
+      docs[stationKey] = {...docs[stationKey], trail:plan(other, now + poll, ['en','physics','rover'])};
+      assert.deepEqual(ids(todaysTrail(undefined, now + 1000 + poll)), ids(hers), 'she keeps seeing the trail of her own day');
+      assert.equal(docs[stationKey].trail.day, other, 'and the document is left alone');
+    }
+  }
+  assert.equal(stationSaves(), 1, 'a poll never causes a plan and a save');
+  // What she does is still saved, once.
+  assert.equal(hers.stops[0].id, 'mind');
+  docs[key('mind')] = {slots:{'fold/1':puzzle(2, false)}};
+  assert.equal(todaysTrail(undefined, now + 5000).stops[0].gained, 1);
+  assert.equal(stationSaves(), 2);
+  assert.equal(docs[stationKey].trail.day, day);
+  docs[stationKey] = {...docs[stationKey], trail:plan(localDay(now + 86400000), now + 9, ['en','physics','rover'])};
+  assert.equal(todaysTrail(undefined, now + 6000).stops[0].gained, 1);
+  assert.equal(stationSaves(), 2);
+});

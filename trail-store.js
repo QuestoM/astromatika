@@ -52,7 +52,11 @@ function current(day, now, recent) {
     own = {who:scope(), day, trail:saved};
     return saved;
   }
-  if (held?.loose && !answeredSince(held.since)) return held.trail;
+  // The account holds a trail of another day, written by a device whose clock shows another
+  // date. Answering it with a new plan would make the two devices rewrite each other with
+  // every poll. This page keeps showing its own trail and saves again only when she does something.
+  if (held && !held.loose) return held.trail;
+  if (held && !answeredSince(held.since)) return held.trail;
   if (held || !away()) return settle(day, now, recent);
   const trail = planTrail({day, now, read:load, level:load(stationKey).level, recent});
   own = {who:scope(), day, trail, loose:true, since:Date.now(), now, recent};
