@@ -242,11 +242,13 @@ export function logbook(page, section, item) {
   practiced.sort((a, b) => priority(b) - priority(a));
   const cards = practiced.map(({ id, t, saved, s }) => {
     const area = areas.find(a => a.id === (t.area || (id === 'math' ? 'thinking' : 'skills')));
+    const label = s.done ? s.label : s.resume ? 'להמשיך מהמקום ששמרת' : 'לחזור לפעילות';
     return card({
       title: t.title,
       cover: t.art,
-      description: s.journal || s.detail || (s.resume ? 'המשימה שלך שמורה כאן.' : ''),
-      label: s.done ? s.label : s.resume ? 'להמשיך מהמקום ששמרת' : 'לחזור לפעילות',
+      // The measured result is already on the bar below. Say something else here, or nothing.
+      description: [s.journal, s.detail].find(text => text && text !== label) || (s.resume ? 'המשימה שלך שמורה כאן.' : ''),
+      label,
       href: t.resumeHref?.(saved) || t.href,
       track: id,
       subject: parentOf(id)?.title || area.title,
@@ -323,7 +325,7 @@ export function fitDeck(main, map) {
     const crewCollection = width >= 1040 && grid.querySelector('.st-cast-portrait');
     const minWidth = Number(grid.dataset.minWidth) || (crewCollection ? 160 : width < 640 ? 138 : 205);
     const availableCols = Math.max(1, Math.min(crewCollection ? 6 : 4, items.length, Math.floor((width + gap) / (minWidth + gap))));
-    const cols = gallery ? flightColumns(width) : availableCols;
+    let cols = gallery ? flightColumns(width) : availableCols;
     // An illustrated passport card needs room for both its cover and its action.
     let minHeight = passportCollection ? 255 : width < 640 ? 140 : 165;
     if (grid.dataset.minWidth) {
@@ -342,6 +344,8 @@ export function fitDeck(main, map) {
         rowCount,
       ),
     );
+    // When everything fits, share the cards out evenly: 4 and 3, not 6 and a lone one.
+    if (!gallery && rows > 1 && cols * rows >= items.length) cols = Math.ceil(items.length / rows);
     capacity = cols * rows;
     // During Back and rotation, the grid may briefly fit more cards than in its
     // final layout. A derived page boundary must never replace the chosen card.

@@ -111,7 +111,7 @@ async function render() {
     return;
   }
   main.dataset.view = arcade ? 'arcade' : track ? 'game' : 'map';
-  document.body.classList.toggle('flight-deck', ['home', 'map', 'content', 'games', 'area', 'log', 'parents'].includes(id));
+  document.body.classList.toggle('flight-deck', ['home', 'map', 'content', 'games', 'area', 'log', 'parents', 'passport'].includes(id));
   main.classList.toggle('fr-main', id === 'five');
   main.classList.toggle('kn-main', id === 'knowledge');
   main.classList.toggle('sc-main', track?.style === 'science');
