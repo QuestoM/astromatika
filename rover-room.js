@@ -68,6 +68,9 @@ export function mountRover(panel,api) {
   // Lit steps belong to the guided first board and to help she asked for.
   // After her own program misses, the board explains and the repair is hers.
   let helping = false;
+  // A hint she asked for is always answered. Without the request, a planned
+  // route that runs into something is first shown as it is, with its command.
+  let asked = false;
   // This display preference is local to the tab and never a progress event.
   const previewKey='rover.livePreview';
   let live=true;
@@ -110,6 +113,7 @@ export function mountRover(panel,api) {
     cursor = null;
     open = 0;
     helping = state.assisted;
+    asked = false;
     projected = [];
     board = missionAt(level,state.seed);
     ({code,times}=program(board,state.draft));
@@ -182,6 +186,7 @@ export function mountRover(panel,api) {
     const caret = editing && cursor!==null && code.length<board.limit ? cursor : -1;
     const preview = live && editing && code ? execute(board,code,times).frames : [];
     const end = preview.at(-1);
+    const stuck = !!end?.blocked && guide?.[0]!=='run' && !asked;
     projection(panel,board,preview,edited ? projected : null);
     projected=preview;
     const toggle=$('[data-rv=preview]');
@@ -237,7 +242,7 @@ export function mountRover(panel,api) {
     } else {
       if (bad) setCopy(phase,verdict.result==='blocked'?'הדרך חסומה':'כמעט שם',outcome(board,verdict));
       else setCopy(phase,board.title,instruction(board,live));
-      if (end?.blocked && guide?.[0]!=='run') {
+      if (stuck) {
         const lap = board.repeat?' בחזרה '+end.lap:'';
         $('.rv-status').textContent='הדרך חסומה בפקודה '+(end.i+1)+lap;
       } else if (guide) $('.rv-status').textContent=guide[1];
@@ -252,7 +257,7 @@ export function mountRover(panel,api) {
         ${done?advance(false):''}`;
     }
     $('.rv-point')?.classList.remove('rv-point');
-    if (guide && (!end?.blocked || guide[0]==='run')) $('[data-rv="'+guide[0]+'"]')?.classList.add('rv-point');
+    if (guide && !stuck) $('[data-rv="'+guide[0]+'"]')?.classList.add('rv-point');
   }
 
   function edit(sequence,count,focus,at=cursor,places=open) {
@@ -329,6 +334,7 @@ export function mountRover(panel,api) {
       if (state.seed!==board.seed || state.solved) {init();return;}
       helping=demo;
     }
+    asked=false;
     api.stopNarration();
     verdict=null;
     cursor=null;
@@ -443,7 +449,7 @@ export function mountRover(panel,api) {
     const at=cursor ?? code.length;
     if ((action==='run' && code) || action==='demo') run(action==='demo');
     else if (action==='hint') {
-      helping=true;
+      helping=asked=true;
       verdict=null;
       drawStep(panel,board,[],-1);
       update();
