@@ -78,6 +78,19 @@ test('a page the account has just answered plans and saves at once', async () =>
   assert.equal(waiting.length, 0, 'nothing more to ask');
 });
 
+test('the trail of a new day starts from other games than the one that is still saved from yesterday', async () => {
+  const names = ['mind','physics','times'], old = {...plan(yesterday, now - 86400000, names), stops:names.map(id => ({id, kind:'discover', from:0, done:true}))};
+  // At once, on a page the account has just answered, and also as a suggestion while the account is asked.
+  for (const away of [1000, 20 * 3600000]) {
+    start({[stationKey]:{track:'mind', level:2, trail:old}}, away);
+    const shown = ids(todaysTrail(undefined, now));
+    assert.ok(!shown.some(id => names.includes(id)), shown.join());
+    await answer();
+    assert.equal(docs[stationKey].trail.day, day);
+    assert.deepEqual(ids(docs[stationKey].trail), shown);
+  }
+});
+
 test('a map left open overnight asks the account first and takes the trail she already has today', async () => {
   // The tablet still holds yesterday. On the phone she replaced a stop this morning and played.
   const old = plan(yesterday, now - 86400000, ['mind','body','market']);

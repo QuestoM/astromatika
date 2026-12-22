@@ -114,6 +114,31 @@ test('a player who has tried everything still gets a full trail', () => {
   }
 });
 
+test('a new day brings other games than the last trail, and only work she left halfway may wait there again', () => {
+  const played = {
+    [key('mind')]:{slots:{'fold/1':puzzle(9, true)}}, [key('market')]:{slots:{1:{...puzzle(9, true), draft:[]}}}, [key('rover')]:{slots:{1:{...puzzle(9, true), draft:[]}}},
+    [key('body')]:{tours:{itch:4}}, [key('physics')]:{scenes:{inertia:{discoveries:3}}}, [key('astronomy')]:{scenes:{moon:{discoveries:3}}},
+    [key('research')]:{stats:Object.fromEntries(['quant','logic','class-clock','class-measure','english-words','english-radio'].map(id => [id, {rounds:2}]))},
+    [key('dialogue')]:{books:{'en-frame':{page:3, at:5, seen:[1,2,3], marks:{}}}},
+  };
+  // Sixty evenings of a girl who finishes every trail, before her first game and after many.
+  for (const docs of [{}, played]) for (const level of [undefined, ...trailLevels.map(item => item.id)]) {
+    let previous;
+    for (let date = 1; date <= 60; date++) {
+      const today = localDay(+new Date(2026, 11, date, 12));
+      const trail = planTrail({day:today, now:startOfDay(today) + 5, read:reader(docs), level, previous});
+      assert.equal(topics(trail).size, trailSize);
+      assert.ok(!previous?.some(stop => ids(trail).includes(stop.id)), 'level ' + level + ', day ' + date + ': ' + ids(trail).join());
+      previous = trail.stops.map(stop => ({...stop, done:true}));
+    }
+  }
+  // The comic is open. It waits again on the morning after an evening she did not read, not after one she did.
+  const next = done => planTrail({day, now, read:reader(played), level:2, previous:[{id:'en', kind:'continue', from:3, ...(done ? {done} : {})}, {id:'mind', kind:'again', from:9}, {id:'body', kind:'again', from:1}]});
+  assert.deepEqual(next(false).stops[0], {id:'en', kind:'continue', from:3});
+  assert.ok(!ids(next(true)).includes('en'));
+  for (const done of [true, false]) assert.ok(!ids(next(done)).some(id => ['mind', 'body'].includes(id)), 'a finished puzzle or tour is not work she left halfway');
+});
+
 test('a saved plan is ignored on another day or when any part of it is unknown', () => {
   const trail = planTrail({day, now, read:reader({})});
   assert.equal(readTrail({trail}, '2026-12-11'), null);

@@ -23,6 +23,8 @@ function away() {
 }
 const sameStops = (a, b) => JSON.stringify(a?.stops) === JSON.stringify(b?.stops);
 const tell = () => window.dispatchEvent(new Event('academy-trail-updated'));
+// The trail of an earlier day stays in the document until a new one replaces it.
+const lastStops = doc => readTrail(doc, doc.trail?.day)?.stops;
 
 // A map that wakes on a new day asks the account before it saves a plan. Until the answer
 // arrives she sees a suggestion made from this device's copies. The answer brings either
@@ -40,14 +42,14 @@ function settle(day, now, recent) {
   const doc = load(stationKey);
   let trail = readTrail(doc, day);
   if (!trail) {
-    trail = planTrail({day, now, read:load, level:doc.level, recent});
+    trail = planTrail({day, now, read:load, level:doc.level, recent, previous:lastStops(doc)});
     update({trail});
   }
   own = {who:scope(), day, trail};
   return trail;
 }
 function current(day, now, recent) {
-  const saved = readTrail(load(stationKey), day), held = mine(day);
+  const doc = load(stationKey), saved = readTrail(doc, day), held = mine(day);
   if (saved) {
     own = {who:scope(), day, trail:saved};
     return saved;
@@ -58,7 +60,7 @@ function current(day, now, recent) {
   if (held && !held.loose) return held.trail;
   if (held && !answeredSince(held.since)) return held.trail;
   if (held || !away()) return settle(day, now, recent);
-  const trail = planTrail({day, now, read:load, level:load(stationKey).level, recent});
+  const trail = planTrail({day, now, read:load, level:doc.level, recent, previous:lastStops(doc)});
   own = {who:scope(), day, trail, loose:true, since:Date.now(), now, recent};
   ask(own);
   return trail;

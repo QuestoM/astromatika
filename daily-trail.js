@@ -278,14 +278,18 @@ function candidates(facts, {day, level, recent}) {
 
 // Keep the stops that already have a story today. Fill the others so that one
 // continues, one refreshes and one is new, each from a different subject.
-export function planTrail({day, now = Date.now(), read, level, recent, keep = []}) {
+// The map promises a new trail every day, so the games of her last trail (`previous`) step
+// aside while others fit. Work she left halfway there may still wait for her.
+export function planTrail({day, now = Date.now(), read, level, recent, keep = [], previous = []}) {
   level = validLevel(level);
   const facts = survey({day, now, read, level}), pool = candidates(facts, {day, level, recent});
+  const waiting = new Set(facts.filter(item => item.open).map(item => item.id));
+  const aside = new Set(previous.filter(stop => stop.done || !waiting.has(stop.id)).map(stop => stop.id));
   const taken = new Set(keep.filter(Boolean).map(stop => stop.id));
   const topics = new Set([...taken].map(id => parentOf(id).id));
   const choose = kinds => {
-    for (const distinct of [true, false]) for (const kind of kinds) {
-      const item = pool[kind].find(entry => !taken.has(entry.id) && (!distinct || !topics.has(entry.topic)));
+    for (const repeat of [false, true]) for (const distinct of [true, false]) for (const kind of kinds) {
+      const item = pool[kind].find(entry => !taken.has(entry.id) && (repeat || !aside.has(entry.id)) && (!distinct || !topics.has(entry.topic)));
       if (!item) continue;
       taken.add(item.id);
       topics.add(item.topic);

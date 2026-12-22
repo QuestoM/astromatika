@@ -40,7 +40,7 @@ function today(subjects,recent) {
   const left=all.get(recent);
   if(left && !games.some(g=>g.id===recent) && interrupted(left,load))games.push(left);
   const rest={id:'rest',title:'סיימת את המסלול של היום',cover:'flight-observatory.webp',cue:'home',
-    description:'מחר יחכו לך כאן שלוש תחנות אחרות. בינתיים כל המשחקים פתוחים.',href:'#games'};
+    description:'מחר יחכה לך כאן מסלול חדש. בינתיים כל המשחקים פתוחים.',href:'#games'};
   return {id:'today',title:'המסלול של היום',host:'thinking',games,rest,level:trail.level};
 }
 export function mapSelection(route) {
