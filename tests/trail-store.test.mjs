@@ -366,3 +366,22 @@ test('a multiplication round she left open is finished by the answers that remai
   for (let k = 3; k < 6; k++) await reply(k);
   assert.equal(todaysTrail('times', Date.now() + 9).stops[0].done, true);
 });
+
+test('free play in the algebra road is not a round she left open', async () => {
+  start();
+  // The lab she plays in freely is saved as a draft that never closes.
+  await five.fiveDraftWriter('balance', 0, 'free', five.newFiveAttempt())({index:1});
+  const at = Date.now() + 5;
+  chooseLevel(3, 'five', at);
+  let stop = todaysTrail('five', at).stops.find(item => item.id === 'five');
+  assert.ok(!stop || stop.kind !== 'continue', 'nothing in free play can finish a stop');
+  const place = bring('five', at);
+  stop = todaysTrail('five', at + 200).stops[place];
+  assert.deepEqual([stop.kind, stop.href], ['again', '#five']);
+  // A level she began is a round she can finish.
+  await five.fiveDraftWriter('balance', 0, 'practice', five.newFiveAttempt())({index:1});
+  swapTodaysStop(stop.id, at + 300);
+  const again = bring('five', at + 400);
+  stop = todaysTrail('five', Date.now() + 500).stops[again];
+  assert.deepEqual([stop.kind, stop.href], ['continue', '#five/resume']);
+});

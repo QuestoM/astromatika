@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parentOf } from '../game-directory.js';
+import { directory, parentOf } from '../game-directory.js';
 import { interrupted, localDay, planTrail, readTrail, startOfDay, swapStop, trailGames, trailLevels, trailProgress, trailSize } from '../daily-trail.js';
 import { mergeProgressKey } from '../progress-merge.js';
 import { validStationDocument } from '../api/src/station-document.js';
@@ -426,4 +426,104 @@ test('a story stop asks for pages she has not seen and leads to them', () => {
   // Reading five new pages finishes the stop. Pages she has seen do not.
   docs = {[key('dialogue')]:{books:{'en-frame':book(3, 990, pages(1, 18)), 'en-runway':book(12, 995, pages(1, 12))}}};
   assert.deepEqual([stopOf('en', docs, 25).gained, stopOf('en', docs, 25).done], [5, true]);
+});
+
+// The game as the home map lists it, with these saved documents.
+const listed = (id, docs) => directory(reader(docs)).flatMap(subject => subject.games).find(game => game.id === id);
+const waits = (id, docs) => interrupted(listed(id, docs), reader(docs));
+// What science-engine.js saves for one station: the tour with the host and one comparison.
+const station = (lesson, run, more = {}) => ({revision:now, reference:null, lesson:lesson && {id:'first-visit', phase:lesson, t:0, params:{push:2}},
+  attempts:0, discoveries:0, clean:[], guidedDone:false, needsCoach:false, mastered:false, history:[], free:null,
+  run:run && {id:'run-1', index:0, phase:run, guided:true, helped:false, params:{push:2}, t:0, answer:run === 'result' ? 1 : null, scored:run === 'result'}, ...more});
+const compared = {attempts:1, discoveries:1, clean:[0], guidedDone:true, history:[{id:'run-1', sequence:1, index:0, correct:true, assisted:true}]};
+
+test('a science station waits only with a tour or a comparison that is not finished, and its stop leads to the experiment', () => {
+  for (const [id, scene] of [['physics', 'inertia'], ['astronomy', 'lunar-phases']]) {
+    const saved = (record, lastMode = 'mission') => ({[key(id)]:{version:1, scenes:{[scene]:record}, last:scene, lastMode}});
+    assert.equal(waits(id, saved(station('observe', null))), true, 'the tour with the host is not finished');
+    assert.equal(waits(id, saved(station('done', 'tune'))), true, 'a comparison waits for her prediction');
+    // One comparison done and nothing else begun: there is a way back, and nothing left halfway.
+    const done = saved(station('done', 'result', compared));
+    assert.ok(listed(id, done).resumeHref);
+    assert.equal(waits(id, done), false);
+    assert.equal(waits(id, saved(station('skipped', null))), false);
+    assert.equal(stopOf(id, done, 2).href, '#' + id + '/' + scene + '/mission/next');
+    // The target game and free play never count. The stop still leads to an experiment.
+    const target = saved({...station('done', 'result', compared), target:{best:3}}, 'target');
+    assert.equal(listed(id, target).resumeHref, '#' + id + '/' + scene + '/target');
+    assert.equal(stopOf(id, target, 2).href, '#' + id + '/' + scene + '/mission/next');
+    assert.equal(stopOf(id, saved(station('done', 'result', compared), 'free'), 2).href, '#' + id + '/' + scene + '/mission/next');
+    assert.equal(stopOf(id, {}).href, '');
+    for (let date = 1; date <= 28; date++) {
+      const today = '2026-12-' + String(date).padStart(2, '0');
+      const [first] = planTrail({day:today, now:startOfDay(today) + 5, read:reader(done), recent:id}).stops;
+      assert.notDeepEqual([first.id, first.kind], [id, 'continue'], today);
+    }
+  }
+  // A station of a chapter that is still locked is not a place to go back to, with or without a saved tour.
+  const locked = {[key('physics')]:{version:1, scenes:{collision:station('observe', null)}, last:'collision', lastMode:'mission'}};
+  assert.equal(listed('physics', locked).resumeHref, '');
+  assert.deepEqual([waits('physics', locked), stopOf('physics', locked).href], [false, '']);
+});
+
+test('the house of curiosity waits only with a card, a journey or a case she began and did not finish', () => {
+  const at = (mode, id, stage, more = {}) => ({checkpoint:{value:{mode, filter:'all', seed:7, id, stage, picks:[], misses:0, ...more}, at:now}});
+  const card = stage => ({explored:['nat-gecko-feet'], solved:stage === 'correct' ? ['nat-gecko-feet'] : [], proofs:{}, marks:{}, ...at('cards', 'nat-gecko-feet', stage)});
+  const saved = doc => ({[key('knowledge')]:doc});
+  assert.equal(waits('knowledge', saved(card('read'))), true);
+  assert.equal(waits('knowledge', saved(card('quiz'))), true);
+  for (const stage of ['correct', 'learn']) {
+    assert.ok(listed('knowledge', saved(card(stage))).resumeHref);
+    assert.equal(waits('knowledge', saved(card(stage))), false, stage);
+  }
+  // The next card was dealt and she has not opened it.
+  assert.equal(waits('knowledge', saved({explored:['nat-gecko-feet'], solved:[], proofs:{}, marks:{}, ...at('cards', 'inv-moon-tracks', 'intro')})), false);
+  assert.equal(waits('knowledge', saved({explored:[], solved:[], proofs:{}, marks:{}, ...at('time', 'time-moon-journeys', 'order')})), false);
+  assert.equal(waits('knowledge', saved({explored:[], solved:[], proofs:{}, marks:{}, ...at('time', 'time-moon-journeys', 'order', {picks:[0]})})), true);
+  assert.equal(waits('knowledge', saved({explored:[], solved:[], proofs:{}, marks:{}, ...at('case', 'case-shade', 'investigate')})), false);
+  assert.equal(waits('knowledge', saved({explored:[], solved:[], proofs:{}, marks:{}, ...at('case', 'case-shade', 'investigate', {misses:1, picks:[2]})})), true);
+  assert.equal(waits('knowledge', saved({explored:[], solved:[], proofs:{}, marks:{}, ...at('case', 'case-shade', 'interpret')})), true);
+  assert.equal(waits('knowledge', saved({explored:[], solved:[], proofs:{'case-shade':['case']}, marks:{}, ...at('case', 'case-shade', 'finish')})), false);
+  const solved = saved(card('correct'));
+  for (let date = 1; date <= 28; date++) {
+    const today = '2026-12-' + String(date).padStart(2, '0');
+    const [first] = planTrail({day:today, now:startOfDay(today) + 5, read:reader(solved), recent:'knowledge'}).stops;
+    assert.notDeepEqual([first.id, first.kind], ['knowledge', 'continue'], today);
+  }
+});
+
+test('the body journey, the stories, typing and the clock wait only with work she left unfinished', async () => {
+  const { boardFor } = await import('../body-oxygen.js');
+  const body = doc => ({[key('body')]:doc});
+  const oxygen = trail => ({cleared:2, variant:0, trail, help:false, at:now + 5});
+  const start = boardFor(2, 0).stops[0];
+  // Two deliveries arrived and the third was only opened: the game has a way back, and nothing is half done.
+  const opened = body({tours:{itch:4}, last:{id:'itch', at:now}, oxygen:oxygen([start])});
+  assert.equal(listed('body', opened).resumeHref, '#body/oxygen');
+  assert.equal(waits('body', opened), false);
+  assert.equal(waits('body', body({tours:{itch:4}, last:{id:'itch', at:now}, oxygen:oxygen([])})), false);
+  assert.equal(waits('body', body({tours:{itch:0}, last:{id:'itch', at:now}})), false, 'a tour she only opened');
+  assert.equal(waits('body', body({tours:{itch:2}, last:{id:'itch', at:now}})), true, 'a tour she left at its second step');
+  assert.equal(stopOf('body', body({tours:{itch:2}, last:{id:'itch', at:now}})).href, '');
+  assert.equal(listed('body', body({tours:{itch:2}, last:{id:'itch', at:now}})).resumeHref, '#body/itch');
+
+  const pages = (from, to) => Array.from({length:to - from + 1}, (_, i) => from + i);
+  const books = record => ({[key('dialogue')]:{books:record}});
+  const reread = books({'en-frame':{page:5, at:900, seen:pages(1, 18), marks:{}}});
+  assert.equal(listed('en', reread).resumeHref, '#dialogue/en/frame/5');
+  assert.equal(waits('en', reread), false, 'a story she finished and opened again');
+  assert.equal(waits('en', books({'en-runway':{page:7, at:500, seen:pages(1, 7), marks:{}}})), true);
+
+  const typing = (practiced, run) => ({[key('typing')]:{version:1, completed:0, level:1, passed:[], practiced, selected:run.stage, best:0, weak:{}, checks:[], hints:true, run}});
+  const run = stage => ({stage, mode:'practice', lines:['כח כח', 'חך חך'], line:0, pos:2, errors:0, ms:4000, touchCount:0});
+  assert.equal(waits('typing', typing([0], run(1))), true);
+  assert.ok(listed('typing', typing([0], run(0))).resumeHref);
+  assert.equal(waits('typing', typing([0], run(0))), false, 'finishing a practice in a station she already practised saves nothing new');
+
+  const clock = doc => ({[key('research')]:doc});
+  const dial = clock({clockDial:{at:now, finished:false}});
+  assert.equal(listed('class-clock', dial).resumeHref, '#class-clock/dial');
+  assert.equal(waits('class-clock', dial), false, 'moving the hands is not a round of questions');
+  assert.equal(stopOf('class-clock', dial).href, '#class-clock');
+  assert.equal(waits('class-clock', clock({runs:{'class-clock':{id:'r1', mode:'class-clock', size:5, index:1, order:[], focus:[], results:[{}], current:null}}})), true);
 });

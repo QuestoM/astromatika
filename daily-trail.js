@@ -5,6 +5,8 @@ import { timesSummary } from './times-engine.js';
 import { library } from './dialogue-catalog.js';
 import { bodyCount, resumeHref as bodyResume } from './body-progress.js';
 import { circuitCount } from './body-oxygen.js';
+import { fiveSummary } from './five-progress.js';
+import { lessonInProgress } from './science-engine.js';
 import { tracks } from './catalog.js';
 
 export const stationKey = 'astromatika.station.v1';
@@ -44,6 +46,8 @@ export function startOfDay(day) {
 // stop starts at the latest time the game had saved (`start`), and counts what was finished
 // after it (`since`). Where only new work is saved, the goal says so, `left` tells how much of
 // it remains, and `href` leads to it when the game's own way back leads somewhere else.
+// A game keeps a way back to many things. `open` says when that is work she left unfinished
+// and can finish towards the stop.
 const practiced = doc => sum(values(doc.slots), slot => n(slot?.seed) - 1 + Number(slot?.solved === true));
 // In the market and with the rover, "next" jumps over the puzzle that gave the only star proof
 // of a stage, so the seed can grow by two when she solved one. The lists say after how many
@@ -68,9 +72,10 @@ const observations = doc => sum(values(doc.scenes), scene => n(scene?.discoverie
 const pagesRead = language => doc => sum(Object.entries(doc.books || {}), ([id, book]) => id.startsWith(language + '-') ? size(book?.seen) : 0);
 // The reader saves a page once. The stop leads to the story she opened last that still has pages
 // she has not seen: at her bookmark when the next page is new, otherwise at the first new page.
+const openStory = (language, doc) => library.map(book => ({...doc.books?.[language + '-' + book.id], id:book.id, pages:book.pages}))
+  .filter(book => size(book.seen) && size(book.seen) < book.pages).sort((a, b) => n(b.at) - n(a.at))[0];
 function storyHref(language, doc) {
-  const [open] = library.map(book => ({...doc.books?.[language + '-' + book.id], id:book.id, pages:book.pages}))
-    .filter(book => size(book.seen) && size(book.seen) < book.pages).sort((a, b) => n(b.at) - n(a.at));
+  const open = openStory(language, doc);
   if (!open) return pagesRead(language)(doc) ? '#dialogue/' + language : '';
   let fresh = 1;
   while (open.seen.includes(fresh)) fresh++;
@@ -79,7 +84,7 @@ function storyHref(language, doc) {
 const story = (language, levels) => ({id:language, levels, need:5, work:pagesRead(language),
   left:doc => library.reduce((total, book) => total + book.pages, 0) - pagesRead(language)(doc),
   goal:doc => pagesRead(language)(doc) ? 'חמישה עמודים חדשים בסיפור שתבחרי' : 'חמישה עמודים בסיפור שתבחרי',
-  href:doc => storyHref(language, doc)});
+  href:doc => storyHref(language, doc), open:doc => !!openStory(language, doc)});
 // A station of the typing course is saved once, when she first practises it or passes it.
 const stations = doc => new Set([...list(doc.practiced), ...list(doc.passed)]).size;
 // The market saves orders only in a stage that has no star yet, and a star takes two orders.
@@ -93,6 +98,26 @@ function marketHref(doc) {
 // A tour of the body is saved once, and so is each delivery of the oxygen game.
 const bodyWork = doc => values(doc.tours).filter(step => step === 4).length + n(doc.oxygen?.cleared);
 const delivering = doc => bodyResume(doc) === '#body/oxygen' || values(doc.tours).filter(step => step === 4).length >= bodyCount;
+// The body journey leads back to the tour she opened last, or to the next delivery. It is left
+// halfway when that tour is past its first screen, or when she began to draw the route.
+const halfway = doc => bodyResume(doc) === '#body/oxygen' ? size(doc.oxygen?.trail) > 1 : [1, 2, 3].includes(doc.tours?.[bodyResume(doc).split('/')[1]]);
+// A science station keeps the last place for good. What can be left unfinished there is the tour
+// with the host or a comparison. Only a comparison counts, so the stop leads to it, never to
+// free play or to the target game.
+const stationOf = (id, doc) => doc.scenes?.[tracks[id].resumeHref(doc).split('/')[1]];
+const science = (id, levels, goal) => ({id, levels, need:1, goal:() => goal, work:observations,
+  open:doc => { const station = stationOf(id, doc); return lessonInProgress(station?.lesson) || (!!station?.run && !station.run.scored); },
+  href:doc => stationOf(id, doc) ? '#' + id + '/' + doc.last + '/mission/next' : '',
+  shaky:doc => values(doc.scenes).some(scene => scene?.attempts > 1 && !scene.mastered)});
+// The house of curiosity always keeps a bookmark. She left something halfway when the card is
+// open, or when she began to order a journey or to examine a case.
+function exploring(doc) {
+  const place = doc.checkpoint?.value;
+  return !!place && !['intro', 'correct', 'learn', 'finish'].includes(place.stage) &&
+    (place.stage === 'interpret' || size(place.picks) > 0 || place.misses > 0 || list(doc.explored).includes(place.id));
+}
+// A draft of free play never closes, so it is not a round she can finish.
+const fiveRound = doc => { const last = fiveSummary(doc).last; return !!last && !last.endsWith('/free'); };
 const round = (id, levels, extra = () => 0) => ({id, levels, need:1, goal:() => 'סיבוב אחד של חמש שאלות',
   work:doc => n(doc.stats?.[id]?.rounds) + extra(doc),
   shaky:doc => Object.keys(doc.due || {}).some(skill => skill.startsWith(id + '/'))});
@@ -127,6 +152,7 @@ const tasks = [
   {id:'five', levels:[3], need:1, goal:() => 'אימון אחד במעבדה',
     start:doc => Math.max(0, ...values(doc.slots).map(slot => n(slot?.at)), ...cardTimes(doc)),
     since:(doc, from) => values(doc.slots).filter(slot => slot?.closed === true && slot.at > from).length + trainingRounds(doc, from),
+    open:fiveRound, href:doc => fiveRound(doc) ? '#five/resume' : '#five',
     shaky:(doc, now) => values(doc.practice?.skills).filter(skill => skill?.last && skill.last.next * 86400000 <= now).length > 1,
     played:doc => values(doc.slots).length + values(doc.practice?.skills).length > 0},
   round('quant', [2,3]),
@@ -136,11 +162,13 @@ const tasks = [
   round('logic', [2,3]),
   {id:'market', levels:[1,2], need:2, goal:doc => values(doc.slots).length ? 'שתי הזמנות בדרך לכוכב' : 'שתי הזמנות',
     work:solvedIn('market'), left:doc => sum(stages, stage => 2 - proofs(doc, stage)), href:marketHref, shaky:doc => helped(doc) > 1},
-  round('class-clock', [1,2]),
+  // Moving the hands of the clock is saved as a bookmark too. Only a round of questions counts.
+  {...round('class-clock', [1,2]), open:doc => !!doc.runs?.['class-clock'], href:() => '#class-clock'},
   round('class-measure', [1,2], doc => sum(values(doc.units?.topics), topic => values(topic?.proofs).filter(Boolean).length)),
   {id:'rover', levels:[1,2,3], need:2, goal:() => 'שתי משימות חילוץ', work:solvedIn('rover'), shaky:doc => helped(doc) > 1},
   {id:'typing', levels:[1,2,3], need:1, left:doc => tracks.typing.total - stations(doc),
-    goal:doc => stations(doc) ? 'תרגול בתחנה חדשה' : 'תרגול בתחנה אחת', work:doc => size(doc.practiced) + size(doc.passed)},
+    goal:doc => stations(doc) ? 'תרגול בתחנה חדשה' : 'תרגול בתחנה אחת', work:doc => size(doc.practiced) + size(doc.passed),
+    open:doc => Number.isInteger(doc.run?.stage) && ![...list(doc.practiced), ...list(doc.passed)].includes(doc.run.stage)},
   {id:'morse', levels:[2,3], need:1, goal:doc => doc.foundation?.completed ? 'הודעה אחת לרוני' : 'השיעור הראשון עם רוני',
     work:doc => Number(doc.foundation?.completed === true) + size(doc.completed) + size(doc.deliveries),
     left:doc => 25 - Number(doc.foundation?.completed === true) - size(doc.completed) - size(doc.deliveries),
@@ -151,21 +179,21 @@ const tasks = [
     shaky:(doc, now) => values(doc.words).filter(word => word?.seen && word.due <= now).length > 2},
   round('english-words', [1,2]),
   round('english-radio', [1,2,3]),
-  {id:'physics', levels:[2,3], need:1, goal:() => 'ניסוי אחד', work:observations,
-    shaky:doc => values(doc.scenes).some(scene => scene?.attempts > 1 && !scene.mastered)},
-  {id:'astronomy', levels:[1,2,3], need:1, goal:() => 'תצפית אחת', work:observations,
-    shaky:doc => values(doc.scenes).some(scene => scene?.attempts > 1 && !scene.mastered)},
+  science('physics', [2,3], 'ניסוי אחד'),
+  science('astronomy', [1,2,3], 'תצפית אחת'),
   {id:'body', levels:[1,2,3], need:1, work:bodyWork, left:doc => bodyCount + circuitCount - bodyWork(doc),
     goal:doc => delivering(doc) ? 'משלוח אחד בשליחות החמצן' : bodyWork(doc) ? 'סיור חדש אחד בגוף' : 'סיור אחד בגוף',
-    href:doc => delivering(doc) ? '#body/oxygen' : ''},
-  {id:'knowledge', levels:[1,2,3], need:2, goal:() => 'שתי תגליות', work:discoveries},
+    href:doc => delivering(doc) ? '#body/oxygen' : '', open:halfway},
+  {id:'knowledge', levels:[1,2,3], need:2, goal:() => 'שתי תגליות', work:discoveries, open:exploring},
 ];
 const byId = new Map(tasks.map(task => [task.id, task]));
-// In the puzzle rooms every unfinished level can be resumed. Only a puzzle she
-// left before solving it counts as a mission that was interrupted.
+// A way back is not yet work she left unfinished. In the puzzle rooms every unfinished level
+// can be resumed, and only a puzzle she left before solving it counts as interrupted.
 const leveled = ['mind','market','rover'];
 export function interrupted(game, read) {
   if (!game?.resumeHref) return false;
+  const task = byId.get(game.id);
+  if (task?.open) return safely(() => !!task.open(read(storageOf(game.id)) || {}), false);
   if (!leveled.includes(game.id)) return true;
   const latest = values(read(storageOf(game.id))?.slots).reduce((last, slot) => slot?.at > (last?.at || 0) ? slot : last, null);
   return !!latest && latest.seed > 0 && !latest.solved;
