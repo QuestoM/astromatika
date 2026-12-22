@@ -76,6 +76,13 @@ test('all books open at once, bookmarks preserve rereads, and a chapter responds
   }
   assert.deepEqual(routeFor(['constructor','1']),{});
   assert.match(textRun('נפתור 2x + 3 = 15 ביחד'),/<bdi dir="ltr">2x \+ 3 = 15<\/bdi>/);
+  // A closing gershayim stays with the mark before it and cannot open a line of its own.
+  assert.equal(textRun('״לא הוגן!״ תמר ספרה.'),'״לא הוגן!\u2060״ תמר ספרה.');
+  assert.equal(textRun('״כלים״ ועוד'),'״כלים״ ועוד');
+  // An English phrase reads from left to right together with its own marks.
+  assert.equal(textRun('״Fly with me?״'),'״<bdi dir="ltr">Fly with me?</bdi>\u2060״');
+  assert.equal(textRun('״Yes, please. רק'),'״<bdi dir="ltr">Yes, please</bdi>. רק');
+  assert.equal(textRun('כתוב Push, לדחוף'),'כתוב <bdi dir="ltr">Push</bdi>, לדחוף');
 });
 
 test('comic clips use the exact current text and speaker including both branches and map prompts',async()=>{

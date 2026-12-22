@@ -1,74 +1,63 @@
+/* The evidence panel fills its side of the exhibit. On a phone it opens in place of the question. */
 .kn-trail {
-  --trail-ink:#244953;
-  container-type:inline-size;
-  margin:0;
-  min-width:0;
-  min-height:0;
-  width:100%;
-  height:100%;
-  position:relative;
-  isolation:isolate;
-  display:flex;
-  flex-direction:column;
-  justify-content:center;
-  gap:clamp(6px,1.6vh,17px);
-  padding:clamp(10px,2.2vmin,24px);
-  color:var(--trail-ink);
-  background:#f4edda;
-  border:1px solid #abac93;
-  border-radius:15px;
+  container-type:inline-size;min-width:0;min-height:0;margin:0;position:relative;isolation:isolate;
+  display:flex;flex-direction:column;justify-content:center;gap:clamp(6px,1.7vh,17px);padding:clamp(10px,2.6vmin,28px);
+  color:#244953;background:#f4edda;border-inline-end:1px solid #d3c6a5;overflow:hidden;
 }
-.kn-trail figcaption {font-weight:750;font-size:clamp(1rem,2.2vmin,1.35rem);line-height:1.2}
-.kn-trail-cover {flex:1 1 32%; min-height:46px; max-height:46%; overflow:hidden; border-radius:8px; background:#47655d}
+.kn-trail figcaption {font-weight:750;font-size:clamp(1.05rem,2.4vmin,1.45rem);line-height:1.2}
+.kn-trail-cover {flex:1 1 32%;min-height:46px;max-height:48%;overflow:hidden;border-radius:12px;background:#47655d}
 .kn-trail-cover img {display:block;width:100%;height:100%;object-fit:cover}
-.kn-trail-strip {
-  position:relative;
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:7px;
-  padding:0;margin:0;list-style:none;
-}
-.kn-trail-strip li {
-  position:relative;display:flex;align-items:stretch;flex-flow:column;
-  gap:6px;min-width:0;
-  border:1px dashed #8a9583;border-radius:7px;
-  background:#e6e3cf;
-  padding:5px;
-}
-.kn-trail-strip li[data-placed="true"] {border:1px solid #78958a;background:#fff9e9}
-.kn-trail-number {align-self:flex-start;min-width:1.45em;text-align:center;border-radius:1em;color:#52645c;background:#f7f2de;font-size:.78em;font-weight:700;line-height:1.45}
-.kn-trail-strip li[data-placed="true"] .kn-trail-number {color:white;background:#327369}
-.kn-trail-event-label {font-weight:650;font-size:clamp(.82rem,1.8vmin,1rem);line-height:1.24;overflow-wrap:break-word}
-.kn-empty-exposure, .kn-trail-strip kn-trail-drawing {display:block;width:100%;aspect-ratio:130/94;overflow:hidden;border-radius:3px}
-.kn-empty-exposure {background:repeating-linear-gradient(-45deg,#dee0cd 0 3px,#e5e5d4 3px 9px)}
-.kn-trail kn-trail-drawing, .kn-trail canvas {display:block;min-width:0;max-width:100%}
-.kn-trail canvas {width:100%;height:auto}
-.kn-trail-specimen {min-height:0;display:grid;align-items:center;border:1px solid #c5bba1;background:#f4ecda;border-radius:10px;overflow:hidden}
-.kn-trail-keys {display:flex;gap:6px;justify-content:space-around;text-align:center;color:#385766;font-size:clamp(.86rem,2vmin,1.1rem);font-weight:650;line-height:1.16}
+.kn-trail-strip {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1.1vmin,12px);padding:0;margin:0;list-style:none}
+.kn-trail-strip li {position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;padding:6px;border:2px dashed #a3ab98;border-radius:12px;background:#e9e6d3;color:#244953}
+.kn-trail-strip li[data-placed="true"] {border:1px solid #78958a;background:#fffaec}
+.kn-trail-number {position:absolute;top:9px;inset-inline-start:9px;z-index:1;display:grid;place-items:center;min-width:1.6em;height:1.6em;border-radius:1em;background:#fffaec;color:#45584f;font-size:.95rem;font-weight:800;line-height:1}
+.kn-trail-strip li[data-placed="true"] .kn-trail-number {background:#2f695b;color:white}
+.kn-trail-event-label {font-weight:650;font-size:clamp(.92rem,1.8vmin,1.12rem);line-height:1.24;overflow-wrap:break-word}
+.kn-empty-exposure,.kn-trail-strip kn-trail-drawing {display:block;width:100%;aspect-ratio:130/94;overflow:hidden;border-radius:7px}
+.kn-empty-exposure {background:repeating-linear-gradient(-45deg,#dfe1cf 0 5px,#e8e7d7 5px 14px)}
+kn-trail-drawing,kn-trail-drawing > canvas {display:block;min-width:0;width:100%;max-width:100%;height:auto}
+.kn-trail-specimen {min-height:0;overflow:hidden;background:#f4ecda}
+.kn-trail .kn-trail-specimen {border:1px solid #c5bba1;border-radius:14px}
+.kn-trail-keys {display:flex;gap:6px;justify-content:space-around;text-align:center;color:#385766;font-size:clamp(.95rem,2.1vmin,1.18rem);font-weight:700;line-height:1.16}
 .kn-trail-keys span {flex:1}
-.kn-trail-finding {margin:0;border-inline-start:3px solid #3d8271;padding-inline-start:10px;font-size:clamp(.91rem,2vmin,1.12rem);line-height:1.25;font-weight:650}
+.kn-specimen .kn-trail-cover {height:clamp(96px,17vh,150px);max-height:none;margin-bottom:9px}
+.kn-specimen[data-plain] .kn-trail-cover {display:none}
+.kn-specimen .kn-trail-keys {padding:5px;background:#fff5dd;color:#473816}
+.kn-specimen .kn-trail-strip {gap:6px}
+.kn-specimen .kn-trail-strip li {gap:4px;padding:4px;border-radius:10px}
+.kn-specimen .kn-trail-number {top:6px;inset-inline-start:6px;font-size:.88rem}
+.kn-specimen .kn-trail-event-label {font-size:.84rem;line-height:1.18}
 
+/* While she is still choosing, the answers under the frames already name each event. */
+@media (max-height:700px) {
+  [data-stage="order"] .kn-specimen .kn-trail-event-label {display:none}
+}
+
+/* Three frames need width. In a narrow panel they become three lines. */
 @container (max-width:350px) {
-  .kn-trail-strip {grid-template-columns:minmax(0,1fr);gap:4px}
-  .kn-trail-strip li {display:grid;grid-template-columns:24px clamp(30px,16cqw,52px) minmax(0,1fr);align-items:center;gap:6px;padding:3px 5px}
-  .kn-trail-strip li[data-placed="false"] {min-height:26px}
-  .kn-trail-number {align-self:center}
-  .kn-trail-event-label {font-size:.87rem}
-  .kn-empty-exposure {height:14px;aspect-ratio:auto}
+  .kn-trail-strip {grid-template-columns:minmax(0,1fr);gap:5px}
+  .kn-trail-strip li {display:grid;grid-template-columns:1.6em clamp(38px,22cqw,64px) minmax(0,1fr);align-items:center;gap:8px;min-height:36px;padding:3px 7px}
+  .kn-trail-number {position:static}
+  .kn-empty-exposure {grid-column:2/-1;height:16px;aspect-ratio:auto}
 }
-@media(max-height:540px) {
- .kn-trail {gap:5px;padding:7px 10px}
- .kn-trail-cover {flex:1 1 45px;max-height:64px}
- .kn-trail:not([data-trail-count="0"]) .kn-trail-cover {display:none}
- .kn-trail[data-trail-mode="case"] kn-trail-drawing {margin:auto;width:min(100%,61vh)}
- .kn-trail-strip li {gap:3px}
- .kn-trail-keys {font-size:.85rem}
- .kn-trail-finding {font-size:.85rem}
+/* On an upright tablet the panel lies above the question and leaves it room. */
+@media (min-width:651px) and (max-aspect-ratio:1/1) {
+  .kn-trail[data-trail-mode="case"] .kn-trail-specimen {align-self:center;width:min(100%,46vh)}
+  .kn-trail[data-trail-mode="case"] .kn-trail-keys {align-self:center;width:min(100%,46vh)}
 }
-@media(prefers-reduced-motion:no-preference) {
- .kn-trail[data-trail-count="1"] li:nth-child(1) kn-trail-drawing,
- .kn-trail[data-trail-count="2"] li:nth-child(2) kn-trail-drawing,
- .kn-trail[data-trail-count="3"] li:nth-child(3) kn-trail-drawing,
- .kn-trail[data-trail-stage="interpret"] kn-trail-drawing {animation:kn-trail-develop .35s ease-out both}
+@media (max-height:500px) {
+  .kn-trail {gap:5px;padding:7px 11px}
+  .kn-trail-cover {flex:1 1 45px;max-height:64px}
+  .kn-trail:not([data-trail-count="0"]) .kn-trail-cover {display:none}
+  .kn-trail figcaption {font-size:1rem}
+}
+@media (max-height:500px) and (max-width:699px) {
+  .kn-trail[data-trail-mode="case"] .kn-trail-specimen {align-self:center;width:min(100%,76vh)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .kn-trail-strip[data-trail-count="1"] li:nth-child(1) kn-trail-drawing,
+  .kn-trail-strip[data-trail-count="2"] li:nth-child(2) kn-trail-drawing,
+  .kn-trail-strip[data-trail-count="3"] li:nth-child(3) kn-trail-drawing,
+  [data-stage="interpret"] .kn-trail-specimen kn-trail-drawing {animation:kn-trail-develop .35s ease-out both}
 }
 @keyframes kn-trail-develop {from{opacity:.45;transform:translateY(3px)}to{opacity:1;transform:none}}

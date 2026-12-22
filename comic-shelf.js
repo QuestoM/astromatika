@@ -96,5 +96,8 @@ const journeys={
 export function experience(id,n) {return destinations[journeys[id].split(' ')[n-1]];}
 export function textRun(s) {
   return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-    .replace(/\d{1,2}:\d\d|(?:\d*x|\d+)(?:\s*[+=−-]\s*(?:\d*x|\d+))+|\d+x|[a-zA-Z]+(?: [a-zA-Z]+)*/g,m=>'<bdi dir="ltr">'+m+'</bdi>');
+    // Closing gershayim after a mark such as ! may otherwise start the next line alone.
+    .replace(/([!?.,…])״/g,'$1\u2060״')
+    // An English phrase keeps its own comma and its closing ? or ! on the English side.
+    .replace(/\d{1,2}:\d\d|(?:\d*x|\d+)(?:\s*[+=−-]\s*(?:\d*x|\d+))+|\d+x|[a-zA-Z]+(?:,? [a-zA-Z]+)*(?:[!?.](?=\u2060״))?/g,m=>'<bdi dir="ltr">'+m+'</bdi>');
 }

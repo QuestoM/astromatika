@@ -1,6 +1,7 @@
+import { escapeHtml as escape, prose } from './knowledge-prose.js';
+
 // A sequence reveals only the events already placed. An investigation shows
 // its starting objects until the child has chosen a test and earned the evidence.
-const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char]));
 const subjects = {
   shade:['שני העציצים','ליד החלון','במסדרון','במקום המואר','במקום המוצל'],
   echo:['המחיאה והקיר','מחיאת כף','הקיר','קרוב לקיר','רחוק מהקיר'],
@@ -25,32 +26,48 @@ const timelineCaptions = {
 const prefix = id => id.replace(/^(case|time)-/, '');
 const drawing = (key, frame) => '<kn-trail-drawing data-subject="'+escape(key)+'" data-frame="'+frame+'" aria-hidden="true"></kn-trail-drawing>';
 
-export function trailTable(mode, item, stage, picks = []) {
-  if (!item || !['case','time'].includes(mode)) return '';
+const solvedCase = stage => stage==='interpret' || stage==='finish';
+function strip(item, stage, picks) {
   const key=prefix(item.id);
+  // A saved run can be resumed at any prefix of its three placed events.
+  const placed=stage==='finish' ? -1 : item.steps.findIndex((_,i)=>!picks.includes(i));
+  const count=placed<0 ? item.steps.length : placed;
+  const track=item.steps.map((step,i) => {
+    const found=i<count;
+    return '<li data-trail-event="'+i+'" data-placed="'+found+'"'+(found?'':' aria-label="תחנה '+(i+1)+' טרם הונחה"')+'>'+
+      '<span class="kn-trail-number">'+(i+1)+'</span>'+
+      (found?drawing(key,i)+'<span class="kn-trail-event-label">'+escape(step)+'</span>':'<span class="kn-empty-exposure" aria-hidden="true"></span>')+'</li>';
+  }).join('');
+  return {count, html:'<ol class="kn-trail-strip" data-trail-count="'+count+'">'+track+'</ol>'};
+}
+const cover = item => '<div class="kn-trail-cover" aria-hidden="true"><img src="./assets/knowledge/'+escape(item.topic)+'.webp" alt=""></div>';
+function specimens(item, stage) {
+  const labels=subjects[prefix(item.id)], shown=solvedCase(stage);
+  const parts=labels.slice(shown?3:1, shown?5:3).filter(Boolean).map(escape);
+  return '<div class="kn-trail-specimen" role="img" aria-label="'+escape(labels[0])+': '+parts.join(', ')+'">'+drawing(prefix(item.id),shown?1:0)+'</div>'+
+    '<div class="kn-trail-keys" aria-hidden="true"><span>'+parts.join('</span><span>')+'</span></div>';
+}
+
+// What there is to go by: the mystery first, and then the line from the log.
+// It lies beside the drawing, or above the question on a phone.
+export function fieldNote(item, stage) {
+  const found=solvedCase(stage);
+  return '<blockquote class="kn-evidence"><strong>'+(found?'מתוך יומן החקירה':'התעלומה')+'</strong><p>'+
+    prose(found?'״'+item.observation+'״':item.story)+'</p></blockquote>';
+}
+// The same evidence without its frame, for a sheet that has room to spare.
+export function trailSample(mode, item, stage, picks = []) {
+  return mode==='time' ? cover(item)+strip(item,stage,picks).html : specimens(item,stage);
+}
+export function trailTable(mode, item, stage, picks = []) {
   const head='<figure id="kn-trail" class="kn-trail" data-trail-mode="'+mode+'" data-trail-stage="'+escape(stage)+'"';
   if (mode==='time') {
-    // A saved run can be resumed at any prefix of its three placed events.
-    const placed = stage==='finish' ? item.steps.length : item.steps.findIndex((_,i)=>!picks.includes(i));
-    const count=placed<0?item.steps.length:placed;
-    const track=item.steps.map((step,i) => {
-      const found=i<count;
-      return '<li data-trail-event="'+i+'" data-placed="'+found+'"'+(found?'':' aria-label="תחנה '+(i+1)+' טרם הונחה"')+'>'+
-        '<span class="kn-trail-number">'+(i+1)+'</span>'+
-        (found?drawing(key,i)+'<span class="kn-trail-event-label">'+escape(step)+'</span>':'<span class="kn-empty-exposure" aria-hidden="true"></span>')+'</li>';
-    }).join('');
-    return head+' data-trail-count="'+count+'" aria-label="רצף האירועים"><div class="kn-trail-cover" aria-hidden="true"><img src="./assets/knowledge/'+escape(item.topic)+'.webp" alt=""></div>'+
-      '<figcaption>'+escape(timelineCaptions[key]||item.title)+'</figcaption><ol class="kn-trail-strip">'+track+'</ol></figure>';
+    const {count,html}=strip(item,stage,picks);
+    return head+' data-trail-count="'+count+'" aria-label="רצף האירועים">'+cover(item)+
+      '<figcaption>'+escape(timelineCaptions[prefix(item.id)]||item.title)+'</figcaption>'+html+'</figure>';
   }
-  const labels=subjects[key];
-  if(!labels)return '';
-  const revealed=stage==='interpret'||stage==='finish';
-  const left=labels[revealed?3:1],right=labels[revealed?4:2];
-  const meaning=stage==='finish'?item.inference:revealed?item.observation:item.story;
-  return head+' aria-label="'+escape(labels[0])+'"><figcaption>'+escape(labels[0])+'</figcaption>'+
-    '<div class="kn-trail-specimen" role="img" aria-label="'+escape(meaning)+'">'+drawing(key,revealed?1:0)+'</div>'+
-    '<div class="kn-trail-keys" aria-hidden="true"><span>'+escape(left)+'</span>'+(right?'<span>'+escape(right)+'</span>':'')+'</div>'+
-    (stage==='finish'?'<p class="kn-trail-finding">'+escape(item.inference)+'</p>':'')+'</figure>';
+  const name=subjects[prefix(item.id)][0];
+  return head+' aria-label="'+escape(name)+'"><figcaption>'+escape(name)+'</figcaption>'+specimens(item,stage)+fieldNote(item,stage)+'</figure>';
 }
 
 const ink='#244653', teal='#327c78', mint='#81bca3', gold='#e9ab55', rust='#b75a4e', cream='#fbefcc', blue='#70aaca';
@@ -231,10 +248,12 @@ if (typeof customElements !== 'undefined' && !customElements.get('kn-trail-drawi
       if(this.childElementCount)return;
       const key=this.dataset.subject, frame=Number(this.dataset.frame), isCase=Object.hasOwn(subjects,key);
       const width=isCase?320:130,height=isCase?128:94;
-      const canvas=document.createElement('canvas');canvas.width=width*2;canvas.height=height*2;
+      // Dense enough for the widest panel on a sharp screen.
+      const density=4;
+      const canvas=document.createElement('canvas');canvas.width=width*density;canvas.height=height*density;
       const ctx=canvas.getContext('2d');
       if (!ctx)return;
-      ctx.scale(2,2);ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.scale(density,density);ctx.lineCap='round';ctx.lineJoin='round';
       if(isCase)illustrateCase(ctx,key,frame===1);else illustrateEvent(ctx,key,frame);
       this.append(canvas);
     }

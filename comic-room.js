@@ -1,6 +1,5 @@
 import descriptions from './comic-alt.js';
 import { diagram } from './comic-diagrams.js';
-import anime from './assets/vendor/anime/anime-3.2.2.js';
 import { comicState, chooseComic, bookmarkComic, comicPageCount } from './comic-progress.js';
 import { mountLab } from './comic-lab.js';
 import { stories, chapterEnd, panelPath, storyEnd, nextRead, routeFor, experience, textRun } from './comic-shelf.js';
@@ -11,6 +10,16 @@ const voices = (speaker, id, text, afterId) => {
 };
 const cover = (id, n) => './assets/comic/' + id + '-' + n + '.webp';
 const art = (id, n, alt = '') => '<img class="cb-art" src="' + cover(id,n) + '" alt="' + alt + '">';
+// Five drawings to a chapter, named after the order in which they were painted.
+const pageArt = n => ['scene-','','p3-','p4-','p5-'][(n-1)%5] + Math.ceil(n/5);
+// Fetch the drawing she will meet next, so a page and its picture turn together.
+const fetched = new Set();
+function fetchArt(src) {
+  const link = navigator.connection;
+  if (fetched.has(src) || link?.saveData || /(^|-)2g$/.test(link?.effectiveType || '')) return;
+  fetched.add(src);
+  new Image().src = src;
+}
 const button = (act, label, style='') => '<button class="cb-control ' + style + '" type="button" data-cb="' + act + '">' + label + '</button>';
 const go = (href, label, style='') => '<a class="cb-control ' + style + '" href="' + href + '">' + label + '</a>';
 // Neither the cover nor the lens should reveal a future episode.
@@ -38,7 +47,8 @@ function soundMark(id,page,path) {
   if(!word) return '';
   return '<span class="cb-beat" aria-hidden="true">'+word+'</span>';
 }
-const previousArt=(id,n)=>art(id,n===1?'step-0':'scene-'+(n-1));
+// A cover shows another moment while the pointer rests on it.
+const otherCover=(id,n)=>cover(id,n===1?'step-0':'scene-'+(n-1));
 const toShelf = go('#comics','<span aria-hidden="true">→</span> לספרייה','cb-back');
 const leaf = (id, n) => '#comics/' + id + '/' + n;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -48,44 +58,46 @@ function library(state) {
   const cards = Object.entries(stories).map(([id, { book, tint, name }]) => {
     const { page, started } = nextRead(id, state);
     const ch = Math.ceil(page / 5);
-    return '<a class="cb-volume" style="--dye:' + tint + ';--read:' + (started ? page/comicPageCount*100 : 0) + '%" href="' + leaf(id,page) + '">' +
-      art(id,'scene-'+ch) + previousArt(id,ch) +
+    // The book she read last carries the one main action of the shelf.
+    return '<a class="cb-volume' + (state.lastBook===id ? ' cb-last' : '') + '" style="--dye:' + tint + ';--read:' +
+      (started ? page/comicPageCount*100 : 0) + '%" href="' + leaf(id,page) + '" data-other="' + otherCover(id,ch) + '">' +
+      art(id,'scene-'+ch) +
       '<span class="cb-ribbon">' + name + '</span><div class="cb-volume-text"><h2>' + book.title + '</h2>' +
       '<p>' + book.teaser + '</p><span class="cb-stub">' +
-      (started ? 'להמשיך מעמוד ' + page : 'לפתוח את הספר') +
+      (!started ? 'לפתוח את הספר' : page===comicPageCount ? 'לעמוד האחרון' : '<span>להמשיך מ</span>עמוד ' + page) +
       '<b aria-hidden="true">←</b></span></div></a>';
   }).join('');
   return '<div class="cb-library"><header><div><h1>ספריית הקומיקס</h1><p>'+invitation+
-    '</p></div><a class="cb-control cb-gold cb-talk" href="#dialogue"><span>קומיקס מדבר</span><small>אנגלית ואיטלקית ←</small></a>' +
+    '</p></div><a class="cb-control cb-talk" href="#dialogue"><span>קומיקס מדבר</span><small>אנגלית ואיטלקית ←</small></a>' +
     '</header><div class="cb-shelves">' + cards + '</div></div>';
 }
 
 function indexView(id, state, chapter, current) {
   const {book} = stories[id];
-  const block = Math.floor((chapter-1)/5);
-  const numbers = Array.from({length:5},(_,i) => block*5+i+1);
-  const chapters = numbers.map(n=>
-    '<button type="button" data-chapter="'+n+'" aria-label="פרק '+n+' · '+book.chapters[n-1]+
-    '" aria-pressed="'+(n===chapter)+'"><b>'+n+'</b><span>'+book.chapters[n-1]+'</span></button>'
+  const chapters = book.chapters.map((name,i)=>
+    '<button type="button" data-chapter="'+(i+1)+'" aria-label="פרק '+(i+1)+' · '+name+
+    '" aria-pressed="'+(i+1===chapter)+'"><b>'+(i+1)+'</b><span>'+name+'</span></button>'
   ).join('');
-  const pages = Array.from({length:5}, (_,i)=>{
-    const p=(chapter-1)*5+i+1;
-    const picked=state.choices[id+'-'+p]!==undefined;
-    return '<a href="'+leaf(id,p)+'" data-page="'+p+'"'+(p===current?' aria-current="page"':'')+'>' +
+  const picked = p => state.choices[id+'-'+p]!==undefined;
+  const numbers = Array.from({length:5}, (_,i)=>(chapter-1)*5+i+1);
+  const pages = numbers.map(p=>
+    '<a href="'+leaf(id,p)+'" data-page="'+p+'"'+(p===current?' aria-current="page"':'')+'>' +
       '<bdi>'+p+'</bdi><span>'+book.pages[p-1][0]+'</span>' +
-      (picked?'<i aria-label="כבר בחרת בעמוד הזה">✓</i>':'')+'</a>';
-  }).join('');
-  return '<div class="cb-index"><nav aria-label="בחירת פרק"><div class="cb-chapters">'+chapters+'</div>'+
-    button('range',block?'פרקים 1 עד 5':'פרקים 6 עד 10')+'</nav><section><h2>פרק '+chapter+' · '+book.chapters[chapter-1]+'</h2>'+
-    '<div class="cb-pages">'+pages+'</div></section></div>';
+      (picked(p)?'<i aria-label="כבר בחרת בעמוד הזה">✓</i>':'')+'</a>'
+  ).join('');
+  return '<div class="cb-index"><nav class="cb-chapters" aria-label="בחירת פרק">'+chapters+'</nav>'+
+    '<section><h2>פרק '+chapter+' · '+book.chapters[chapter-1]+'</h2><div class="cb-pages">'+pages+'</div>'+
+    (numbers.some(picked) ? '<p class="cb-key">✓ כאן כבר בחרת איך להמשיך</p>' : '')+'</section></div>';
 }
 
+// The page she came from, so the next one can slide in from the side it lies on.
+let shown;
 export function mountComics(root, parts) {
   const {id, page} = routeFor(parts);
   // Write one bookmark on entry. Repainting a panel or receiving account updates
   // must never capture an old position over a newer one from a different device.
   let state = page ? bookmarkComic(id,page) : comicState();
-  let stage = 'read', frame = 0, choice, chapter, chIndex, lab, drag, suppress = false, turn, entry;
+  let stage = 'read', frame = 0, choice, chapter, chIndex, lab, drag, suppress = false, turn;
   let revealed = false, picking = false, alternate = false, swipe;
   const wrap = document.createElement('section');
   wrap.className = 'cb';
@@ -96,6 +108,8 @@ export function mountComics(root, parts) {
   const story = page && stories[id];
   const key = id+'-'+page;
   const where = 'comic-'+key;
+  const step = story && shown?.id===id ? Math.sign(page-shown.page) : 0;
+  shown = story ? {id,page} : undefined;
   if (story) {
     chapter = chIndex = Math.ceil(page/5);
     choice = state.choices[key];
@@ -108,10 +122,22 @@ export function mountComics(root, parts) {
     const reel = wrap.querySelector('[data-spin]');
     if (reel) reel.style.setProperty('--frame',(frame * 100/11)+'%');
   }
+  function stopSpin() {
+    cancelAnimationFrame(turn);
+    turn = undefined;
+  }
+  // One full turn of the keepsake shows that it can be moved.
+  function spin() {
+    const from = frame, first = performance.now() + 260;
+    const move = now => {
+      const t = Math.min(1, Math.max(0, (now-first)/1600));
+      moveFrame(from + Math.round(12 * (t<.5 ? 2*t*t : 1-2*(1-t)*(1-t))));
+      turn = t<1 ? requestAnimationFrame(move) : undefined;
+    };
+    turn = requestAnimationFrame(move);
+  }
   function stopMotion() {
-    turn?.pause();
-    entry?.pause();
-
+    stopSpin();
     lab?.();
     lab = undefined;
   }
@@ -119,15 +145,18 @@ export function mountComics(root, parts) {
     const target = wrap.querySelector('.cb-lab-mount');
     const note = wrap.querySelector('.cb-lab-note');
     const report = () => voices(id,'comic-'+id+'-lab',target.firstElementChild.dataset.say);
+    // Returning to the story becomes the main action once the puzzle is solved.
+    const solved = yes => wrap.querySelector('[data-cb="back"]').classList.toggle('cb-gold',yes);
     lab = mountLab(target,{speaker:id, page, chapter, frame, onTurn:moveFrame,
-      onReplay() {note.textContent=''; report();},
+      onReplay() {note.textContent=''; solved(false); report();},
       onSolved(message) {
         note.textContent = message;
+        solved(true);
         voices(id,'comic-'+id+'-found',message);
       },
     });
   }
-  function show(focus=false, animate=true) {
+  function show(focus=false, animate=true, side=0) {
     stopMotion();
     revealed=false;
     document.title = 'משחוק · ' + (story ? story.book.title+' · עמוד '+page : 'ספריית הקומיקס');
@@ -148,9 +177,9 @@ export function mountComics(root, parts) {
       const [href,goal] = experience(id,chapter);
       const index=stage==='index', extra=stage==='extra';
       const viewing=stage==='read' || stage==='result';
-      const pageLink=final ? button('extra','לסיום <span>הסיפור</span> ←','cb-gold cb-next') :
-        go(leaf(id,page+1),'הבא ←','cb-gold cb-next');
-      const pageArt = n => ['scene-','','p3-','p4-','p5-'][(n-1)%5]+Math.ceil(n/5);
+      // The last page of a chapter leads into its ending, and the ending into the next chapter.
+      const pageLink=page%5 ? go(leaf(id,page+1),'הבא ←','cb-gold cb-next') :
+        button('extra',final ? 'לסוף הסיפור ←' : 'לסוף הפרק ←','cb-gold cb-next');
       const draw = n => {
         const panel=diagram(id,n);
         const shot=pageArt(n);
@@ -201,36 +230,37 @@ export function mountComics(root, parts) {
       const speech = text => '<div class="cb-panel"><div class="cb-lines"><div class="cb-bubble">'+textRun(text)+'</div>'+
         (viewing && !picking ? soundMark(id,page,path) : '')+'</div>'+peek+'</div>';
       const head = '<header class="cb-mast" style="--read:'+page/comicPageCount*100+'%">'+toShelf+'<h1>'+book.title+'</h1>' +
-          (viewing? button('index','פרקים · עמוד '+page+' מתוך '+comicPageCount,'cb-page'):button('back','חזרה לעמוד '+page,'cb-gold'))+'</header>';
+          (viewing ? button('index','<span>פרקים · </span>עמוד '+page+' מתוך '+comicPageCount,'cb-page') : button('back','חזרה לעמוד '+page))+'</header>';
       let body, foot='', cue, say;
       if (index) {
         body=indexView(id,state,chIndex,page);
-        foot='<span>✓ כאן כבר בחרת איך להמשיך</span>';
         cue='comic-index';say='בחרי פרק ואז עמוד. סימן וי מסמן עמוד שכבר בחרת בו.';
       } else if (stage==='lab') {
         body='<section class="cb-lab"><h2>'+prop+'</h2><div class="cb-lab-mount"></div><p class="cb-lab-note" role="status"></p></section>';
-        foot=go(href,goal+' ←','cb-portal cb-gold') + '<span>דרך ״כלים״ תוכלי לחזור לעמוד הזה</span>';
+        foot=go(href,goal+' ←','cb-portal') + '<span>דרך ״כלים״ תוכלי לחזור לעמוד הזה</span>';
       } else if (extra) {
         const swap=button('alternate',alternate?'לסיום הראשון':'לגלות עוד סיום','cb-swap');
         const heading=alternate ? (final?'סיום אחר לסיפור':'סיום אחר לפרק '+chapter) :
           completed ? (final?'הסיום שיצרת לסיפור':'הסיום שיצרת לפרק '+chapter) : book.chapters[chapter-1];
         body='<div class="cb-spread">'+hero+'<section class="cb-story"><p class="cb-caption">' +
           heading + '</p>'+speech(end.text)+
-          '<div class="cb-actions">'+swap+(final ? go('#comics','לספר הבא ←','cb-gold cb-next') : go(leaf(id,chapter*5+1),'לפרק הבא ←','cb-gold cb-next'))+'</div></section></div>';
+          '<div class="cb-actions">'+swap+(final ? go('#comics','לבחור ספר נוסף ←','cb-gold cb-next') : go(leaf(id,chapter*5+1),'לפרק הבא ←','cb-gold cb-next'))+'</div></section></div>';
         if (strip) foot='<span>בחרי תמונה כדי לחזור לרגע הזה ולנסות בחירה אחרת.</span>';
+        if (final) foot+=go(leaf(id,1),'לקרוא שוב מההתחלה','cb-change');
         say=end.text; cue='comic-'+id+'-echo-'+chapter+'-'+end.variant;
       } else {
-        const ending=(completed || page%5===0) && !final && !picking ?
-          button('extra','<img src="'+cover(id,'end'+end.variant+'-'+chapter)+'" alt="">סוף הפרק','cb-end') : '';
+        // A different choice can change the ending, so offer it right after one.
+        const ending=completed && stage==='result' && page%5 ? button('extra','לסוף הפרק','cb-end') : '';
         const pick=button(picking?'cancel':'choose',picking?'חזרה לסיפור':'לשנות את הסיפור','cb-change');
         const response=picking ?
           '<div class="cb-actions">'+button('a',textRun(a),'cb-mint')+button('b',textRun(b),'cb-mint')+'</div>' :
           '<p class="cb-outcome"><b>'+textRun(path?b:a)+'</b> <span>'+textRun(result)+'</span></p>';
         body='<div class="cb-spread">'+hero+'<section class="cb-story"><p class="cb-caption">' +
           textRun(caption)+'</p>'+speech(line)+response+'</section></div>';
-        foot=(page>1 ? go(leaf(id,page-1),'→ הקודם','cb-prev') : '<span class="cb-first"></span>') +
-          '<span class="cb-ch-label">פרק '+chapter+' · '+book.chapters[chapter-1]+'</span>' +
-          pick+ending+pageLink;
+        const label='<span class="cb-ch-label">פרק '+chapter+' · '+book.chapters[chapter-1]+'</span>';
+        const previous=page>1 ? go(leaf(id,page-1),'→ <span>הקודם</span>','cb-prev') : '';
+        // While she chooses, only the two answers and the way back are on offer.
+        foot=picking ? label+pick : previous+label+pick+ending+pageLink;
         if (picking) {cue=where+'-pick'; say=a+'. '+b;}
         else if (stage==='result') {cue=resultCue; say=result;}
         else {cue=where; say=caption+' '+line;}
@@ -244,9 +274,15 @@ export function mountComics(root, parts) {
       }
       voices(id, cue, say, cue===where ? resultCue : undefined);
       moveFrame(frame);
-      if (viewing && !reduce.matches && animate && !focus) {
-        const wheel={f:frame};
-        turn=anime({targets:wheel, f:frame+12, duration:1600,delay:260, easing:'easeInOutQuad',update(){moveFrame(Math.round(wheel.f));}});
+      if (viewing && !reduce.matches && animate && !focus && (!step || page%5===1)) spin();
+      if (side && animate) wrap.firstElementChild.dataset.side=side>0 ? 'next' : 'prev';
+      if (viewing || extra) {
+        const following=extra ? (final ? '' : pageArt(chapter*5+1)) :
+          page%5 ? pageArt(page+1) : 'end'+end.variant+'-'+chapter;
+        const drawing=wrap.querySelector('.cb-picture > img.cb-art');
+        const ahead=()=>following && fetchArt(cover(id,following));
+        if (drawing && !drawing.complete) drawing.addEventListener('load',ahead,{once:true});
+        else ahead();
       }
     }
     wrap.removeAttribute('aria-labelledby');
@@ -258,10 +294,6 @@ export function mountComics(root, parts) {
       }
       wrap.tabIndex=-1;
       wrap.focus({preventScroll:true});
-    }
-    if (!reduce.matches && animate) {
-      entry=anime({targets:wrap.querySelectorAll('.cb-volume,.cb-picture,.cb-caption,.cb-panel,.cb-actions,.cb-outcome,.cb-strip a'),
-        opacity:[0.25,1], translateY:[8,0], duration:270, delay:anime.stagger(38), easing:'easeOutQuad'});
     }
   }
   function back() { stage='read'; picking=false; alternate=false; }
@@ -303,7 +335,9 @@ export function mountComics(root, parts) {
       return;
     }
     if (e.target.closest('.cb-strip a, .cb-pages a')?.hash===location.hash) {
-      e.preventDefault(); back(); show(true); return;
+      e.preventDefault();
+      const side=stage==='extra' ? -1 : 0;
+      back(); show(true,true,side); return;
     }
     if(e.target.closest('.cb-portal')) {
       try {sessionStorage.setItem('mishchuk.bookmark',JSON.stringify({scope:window.AstroAccounts.scope(),href:leaf(id,page)}));} catch {}
@@ -313,9 +347,8 @@ export function mountComics(root, parts) {
     const ctl=e.target.closest('button');
     if (!ctl || !story) return;
     const act = ctl.dataset.cb;
-    if (ctl.dataset.chapter) {
-      chIndex=Number(ctl.dataset.chapter);
-    } else if (act==='range') chIndex=chIndex>5 ? 1:6;
+    const side = act==='extra' ? 1 : act==='back' && stage==='extra' ? -1 : 0;
+    if (ctl.dataset.chapter) chIndex=Number(ctl.dataset.chapter);
     else if (act==='index') { stage='index'; chIndex=chapter; picking=false; }
     else if (act==='choose') { stage='read'; picking=true; }
     else if (act==='a'||act==='b') {
@@ -327,7 +360,7 @@ export function mountComics(root, parts) {
     else if(act==='alternate') alternate=!alternate;
     else if(act==='back'||act==='cancel') back();
     else return;
-    show(true,!['choose','cancel','a','b'].includes(act));
+    show(true,!['choose','cancel','a','b'].includes(act),side);
     if (act==='alternate' && !e.detail) wrap.querySelector('[data-cb="alternate"]')?.focus({preventScroll:true});
     if (stage==='read' && picking && !e.detail) wrap.querySelector('[data-cb="a"]')?.focus({preventScroll:true});
     if (stage==='index' && !e.detail) wrap.querySelector('[data-chapter="'+chIndex+'"]')?.focus({preventScroll:true});
@@ -336,7 +369,7 @@ export function mountComics(root, parts) {
     swipe=undefined;
     if (!e.isPrimary) return;
     if (e.target.matches('[data-spin]')) {
-      turn?.pause(); suppress=false; drag={id:e.pointerId,x:e.clientX,frame};
+      stopSpin(); suppress=false; drag={id:e.pointerId,x:e.clientX,frame};
       e.target.setPointerCapture(e.pointerId);
     } else if (e.pointerType==='touch' && e.target.closest('.cb-spread') && !e.target.closest('a,button')) {
       swipe={id:e.pointerId,x:e.clientX,y:e.clientY};
@@ -360,7 +393,7 @@ export function mountComics(root, parts) {
     const selector=forward?'.cb-next':'.cb-prev';
     const target=wrap.querySelector(selector);
     if (target) target.click();
-    else if (stage==='extra' && !forward) {back();show(true);}
+    else if (stage==='extra' && !forward) {back();show(true,true,-1);}
   }
   function keypress(e) {
     if (!story || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing) return;
@@ -370,7 +403,7 @@ export function mountComics(root, parts) {
     if (!['ArrowLeft','ArrowRight'].includes(e.key) || !['read','result','extra'].includes(stage)) return;
     e.preventDefault();
     if (e.target.matches('[data-spin]')) {
-      turn?.pause(); suppress=false; moveFrame(frame+(e.key==='ArrowRight'?1:-1));
+      stopSpin(); suppress=false; moveFrame(frame+(e.key==='ArrowRight'?1:-1));
     } else if (!e.repeat && !drag) navigate(e.key==='ArrowLeft');
   }
   function sync() {
@@ -383,10 +416,26 @@ export function mountComics(root, parts) {
     if (stage==='extra' && page%5!==0 && !chapterEnd(id,chapter,state)) back();
     show(false,false);
   }
-  const events={click,pointerdown:start,pointermove:move,pointerup:up,pointercancel:up};
+  // Interest in a book brings the page it opens on and, under a mouse or the
+  // keyboard, a second drawing for its cover. Phones never load that one.
+  function approach(e) {
+    const book=e.target.closest?.('.cb-volume');
+    if (!book) return;
+    const [, name, number]=book.hash.split('/');
+    fetchArt(cover(name,pageArt(Number(number))));
+    if (!book.dataset.other || !matchMedia('(hover:hover)').matches) return;
+    const other=new Image();
+    other.className='cb-art cb-other';
+    other.alt='';
+    other.src=book.dataset.other;
+    delete book.dataset.other;
+    book.querySelector('.cb-art').after(other);
+    other.decode().then(()=>book.classList.add('cb-alive'),()=>other.remove());
+  }
+  const events={click,pointerdown:start,pointermove:move,pointerup:up,pointercancel:up,pointerover:approach,focusin:approach};
   for(const [name,fn] of Object.entries(events)) wrap.addEventListener(name,fn);
   window.addEventListener('keydown',keypress);
-  show();
+  show(false,true,step);
   function dispose(){
     stopMotion();
     window.removeEventListener('keydown',keypress);

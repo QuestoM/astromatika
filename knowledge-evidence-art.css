@@ -1,8 +1,4 @@
-.kn-evidence {
-  display: block;
-  width: min(97%, 340cqh);
-  height: auto;
-  max-height: 97%;
+.kn-films {
   direction: rtl;
   font-family: inherit;
   font-weight: 650;
@@ -12,12 +8,12 @@
 .kn-evidence-clock { stroke-dasharray: 100; stroke-dashoffset: 0; }
 .kn-evidence-counter > [data-tally] { opacity: 0; }
 .kn-evidence-counter > [data-tally]:last-child { opacity: 1; }
-.kn-evidence[data-evidence-step="miss"] .kn-evidence-ended text,
-.kn-evidence[data-evidence-step="retry"] [data-clock] text {
+.kn-films[data-evidence-step="miss"] .kn-evidence-ended text,
+.kn-films[data-evidence-step="retry"] [data-clock] text {
   fill: #ffdb87;
   font-weight: 750;
 }
-.kn-evidence[data-evidence-step="done"] [data-tally]:last-child rect {
+.kn-films[data-evidence-step="done"] [data-tally]:last-child rect {
   stroke: #ffdc8a;
   stroke-width: 3;
 }

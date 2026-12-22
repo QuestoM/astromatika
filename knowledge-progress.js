@@ -40,7 +40,9 @@ export function mergeKnowledge(...docs) {
 
 export function knowledgeSummary(doc = {}) {
   const { explored, solved, proofs, marks, checkpoint } = mergeKnowledge(doc);
-  return { explored, solved, proofs, favorites: Object.keys(marks).filter(id => marks[id]?.on === true),
+  // The shelf starts with what she put there last.
+  const favorites = Object.keys(marks).filter(id => marks[id]?.on === true).sort((a, b) => time(marks[b]) - time(marks[a]));
+  return { explored, solved, proofs, favorites,
     resume: checkpoint?.value == null ? null : structuredClone(checkpoint.value) };
 }
 

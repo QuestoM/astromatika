@@ -1,7 +1,7 @@
 import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 import { facts } from '../knowledge-bank.js';
-import { cases, timelines, knowledgeGuideLines } from '../knowledge-games.js';
+import { cases, timelines, gameOptions, knowledgeGuideLines } from '../knowledge-games.js';
 import { spokenChoices } from '../spoken-choices.js';
 import { topics } from '../knowledge-meta.js';
 import { everyday, places } from '../knowledge-everyday.js';
@@ -35,7 +35,19 @@ async function readable(room, label) {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (!control.contains(hit)) problems.push('blocked ' + describe(control) + ' by ' + describe(hit || root));
     }
-    for (const text of root.querySelectorAll('.kn-hall h1,.kn-hall h2,.kn-bookmark,.kn-gate strong,.kn-gate small,.kn-passage h1,.kn-passage p,.kn-answer,.kn-feedback,.kn-chain span,.kn-result-event,.kn-result-answer')) {
+    // One action leads onward on every sheet, in the academy's own gold.
+    const probe = document.createElement('i');
+    probe.style.cssText = 'background:var(--action,#efbf70);color:var(--action-ink,#142234)';
+    root.append(probe);
+    const gold = getComputedStyle(probe), action = [gold.backgroundColor, gold.color].join();
+    const main = [...root.querySelectorAll('.kn-primary,.kn-cover-open')].filter(el => el.getClientRects().length);
+    if (main.length > 1) problems.push('more than one main action');
+    for (const el of main) {
+      const own = getComputedStyle(el);
+      if ([own.backgroundColor, own.color].join() !== action) problems.push('main action colour ' + own.backgroundColor + ' ' + describe(el));
+    }
+    probe.remove();
+    for (const text of root.querySelectorAll('.kn-hall h1,.kn-hall h2,.kn-bookmark,.kn-gate strong,.kn-gate small,.kn-passage h1,.kn-passage p,.kn-answer,.kn-feedback,.kn-chain span,.kn-result-event,.kn-result-answer,.kn-compared,.kn-again,.kn-test-receipt,.kn-case-step,.kn-found p,.kn-evidence p,.kn-trail figcaption,.kn-trail-event-label,.kn-trail-keys span')) {
       if (!text.textContent.trim() || !text.getClientRects().length) continue;
       const range = document.createRange();
       range.selectNodeContents(text);
@@ -67,17 +79,204 @@ async function readable(room, label) {
   assert.deepEqual(issues, [], label);
 }
 
+const storyRooms = { feelings:/feelings-room[^/]*\.js/, middot:/middot-experience[^/]*\.js/ };
+// On her way through the hall, a hand on a door is enough to start opening that
+// room alone. A metered connection brings nothing before she chooses.
+async function checkDoors(browser, base) {
+  for (const metered of [false, true]) {
+    const page = await newSignedInPage(browser, base, { viewport:{ width:1280, height:800 }, reducedMotion:'reduce' });
+    const requested = [], asked = file => requested.some(url => file.test(url));
+    page.on('request', request => requested.push(request.url()));
+    try {
+      await page.addInitScript(metered => {
+        if (metered) Object.defineProperty(Navigator.prototype, 'connection', { configurable:true, get:() => ({ saveData:true, effectiveType:'4g' }) });
+        // Without the timer of a longer stay, only the hand on the door is left to test.
+        else { const later = window.setTimeout; window.setTimeout = (run, wait, ...rest) => wait === 1500 ? 0 : later(run, wait, ...rest); }
+      }, metered);
+      await page.goto(base + '#knowledge');
+      await page.locator('.kn-hall').waitFor();
+      await page.waitForTimeout(300);
+      assert.ok(!asked(storyRooms.feelings) && !asked(storyRooms.middot), 'the hall opens without the rooms behind it');
+      await page.locator('.kn-hall a[href="#knowledge/feelings"]').focus();
+      if (metered) await page.waitForTimeout(1900);
+      else for (let i = 0; i < 80 && !asked(storyRooms.feelings); i++) await page.waitForTimeout(100);
+      assert.equal(asked(storyRooms.feelings), !metered, metered ? 'nothing comes ahead on a metered line' : 'the story room loads before the click');
+      assert.ok(!asked(storyRooms.middot), 'the other room stays closed');
+    } finally { await page.close(); }
+  }
+}
+// After a miss the sheet moves under a mouse that did not. The answer that now
+// lies beneath it must not light up as if the house recommended it.
+async function checkRestingMouse(browser, base) {
+  const page = await newSignedInPage(browser, base, { viewport:{ width:1440, height:900 }, reducedMotion:'reduce' });
+  const choice = n => page.locator('.kn-room [data-kn=answer][data-n="' + n + '"]');
+  const stage = name => page.locator('.kn-room[data-stage="' + name + '"]').waitFor();
+  const colour = () => choice(0).evaluate(el => getComputedStyle(el).backgroundColor);
+  try {
+    let under = false;
+    for (const item of cases.filter(item => gameOptions(item, 'interpret')[0].i === 1).slice(0, 8)) {
+      await page.goto(base + '#knowledge/case/' + item.id);
+      await page.locator('.kn-room[data-kn-id="' + item.id + '"]').waitFor();
+      await choice(item.correct).click();
+      await stage('interpret');
+      const plain = await colour();
+      const box = await choice(1).boundingBox(), at = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.click(...at);
+      await page.locator('.kn-feedback[data-tone=retry]').waitFor();
+      assert.equal(await colour(), plain, 'the remaining answer of ' + item.id + ' stays plain under a resting mouse');
+      if (under = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-kn=answer]')?.dataset.n === '0', at)) {
+        await page.mouse.move(at[0] + 9, at[1]);
+        await page.waitForFunction(plain => getComputedStyle(document.querySelector('.kn-answer:hover')).backgroundColor !== plain, plain,
+          { timeout: 2000 }).catch(() => assert.fail('and it answers to a hand that moves'));
+        break;
+      }
+    }
+    assert.ok(under, 'one of the sheets brought another answer under the mouse');
+  } finally { await page.close(); }
+}
+// A sheet is laid out once, in the frame that first shows it. With reduced motion a changed
+// size used to arrive a frame late: the words vanished for a moment and were then drawn again.
+async function checkFirstFrame(browser, base, item) {
+  const page = await newSignedInPage(browser, base, { viewport:{ width:360, height:640 }, reducedMotion:'reduce' });
+  try {
+    await page.goto(base + '#knowledge/card/' + item.id);
+    await page.locator('.kn-room[data-stage=intro]').waitFor();
+    await page.locator('[data-kn=quiz]').click();
+    await page.locator('.kn-room[data-stage=quiz]').waitFor();
+    const frames = await page.evaluate(wrong => new Promise(done => {
+      const seen = [];
+      const look = () => {
+        const sheet = document.querySelector('.kn-window'), words = sheet.querySelector('.kn-passage');
+        window.firstWords ??= words.firstElementChild;
+        seen.push([sheet.clientHeight, words.textContent, words.firstElementChild === window.firstWords].join(' · '));
+        if (seen.length < 6) requestAnimationFrame(look); else done(seen);
+      };
+      new MutationObserver((_, watch) => {
+        if (!document.querySelector('.kn-feedback[data-tone=retry]')) return;
+        watch.disconnect();
+        look();
+      }).observe(document.querySelector('.kn-room').parentElement, { childList:true });
+      document.querySelector('[data-kn=answer][data-n="' + wrong + '"]').click();
+    }), (item.correct + 1) % item.answers.length);
+    assert.ok(parseInt(frames[0]) > 100, 'the first frame already shows the words');
+    assert.deepEqual([...new Set(frames)], [frames[0]], 'and nothing is laid out again after it');
+  } finally { await page.close(); }
+}
+// Every discovery with a heart stands on the shelf, the last one first. Looking at
+// the shelf leaves the game she stopped in the middle of where it was.
+async function checkShelf(browser, base, device) {
+  const viewport = device.viewport || { width: 1280, height: 800 };
+  const page = await newSignedInPage(browser, base, { ...device, viewport, reducedMotion: 'reduce', locale: 'he-IL' });
+  const room = page.locator('.kn-room'), books = room.locator('.kn-book'), turn = dir => room.locator('[data-kn-page="' + dir + '"]');
+  const press = el => device.hasTouch ? el.tap() : el.press('Enter');
+  const stage = name => page.locator('.kn-room[data-stage="' + name + '"]').waitFor();
+  // The books of every page of the shelf, each one whole and readable.
+  async function shelved(label) {
+    const seen = [];
+    await readable(room, label);
+    if (await turn(-1).isVisible()) while (await turn(-1).isEnabled()) await press(turn(-1));
+    for (;;) {
+      await readable(room, label);
+      assert.deepEqual(await books.evaluateAll(list => {
+        const sheet = document.querySelector('.kn-window').getBoundingClientRect();
+        return list.filter(book => {
+          const box = book.getBoundingClientRect(), words = book.querySelector('span').getBoundingClientRect(), art = book.querySelector('img').getBoundingClientRect();
+          const inside = r => r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom;
+          return box.height < 44 || box.bottom > sheet.bottom + 1 || !inside(words) || !inside(art) || book.scrollHeight > book.clientHeight + 1 ||
+            words.top < art.bottom - 1 && words.right > art.left + 1 && words.left < art.right - 1;
+        }).map(book => book.textContent);
+      }), [], label + ' · whole books');
+      const here = await books.evaluateAll(list => list.map(book => book.dataset.book));
+      assert.ok(here.length, label + ' · every page of the shelf holds books');
+      seen.push(...here);
+      if (!(await turn(1).isVisible()) || await turn(1).isDisabled()) break;
+      await press(turn(1));
+    }
+    return seen;
+  }
+  const titled = [...facts].sort((a, b) => b.title.length - a.title.length);
+  const kept = [...titled.slice(0, 11), ...titled.slice(-9)].map(item => item.id);
+  const bookmark = () => page.evaluate(async () => (await import('./knowledge-progress.js')).readKnowledge().resume);
+  async function save(list) {
+    await page.evaluate(async list => {
+      const { readKnowledge, recordKnowledge } = await import('./knowledge-progress.js');
+      for (const id of list) if (!readKnowledge().favorites.includes(id)) {
+        await recordKnowledge(id, { favorite: true });
+        // Two hearts of a real hand are never pressed in the same millisecond.
+        await new Promise(resolve => setTimeout(resolve, 3));
+      }
+    }, list);
+  }
+  async function openShelf() {
+    await page.goto(base + '#knowledge');
+    await stage('hub');
+    await press(room.locator('[data-kn=favorites]'));
+    await stage('shelf');
+    assert.ok(await page.evaluate(() => document.activeElement?.matches('.kn-saved h1')), 'the shelf introduces itself first');
+  }
+  try {
+    await page.goto(base + '#knowledge/time/' + timelines[0].id);
+    await stage('order');
+    await page.waitForFunction(async id => (await import('./knowledge-progress.js')).readKnowledge().resume?.id === id, timelines[0].id);
+    const game = await bookmark();
+    for (const count of [1, 2, 4, 6, kept.length]) {
+      const list = kept.slice(0, count);
+      await save(list);
+      await openShelf();
+      for (const size of [viewport, { width: 390, height: 844 }, { width: 390, height: 664 }, { width: 1280, height: 650 }, ...shortScreens]) {
+        await page.setViewportSize(size);
+        assert.deepEqual(await shelved(count + ' on the shelf ' + size.width + '×' + size.height), [...list].reverse());
+      }
+      await page.setViewportSize(viewport);
+    }
+    assert.deepEqual(await bookmark(), game, 'looking at the shelf leaves the open game alone');
+    // From the last page she opens a discovery, and comes back to the place where it stands.
+    await page.setViewportSize({ width: 390, height: 664 });
+    await readable(room, 'a long shelf');
+    while (await turn(1).isEnabled()) await press(turn(1));
+    const chosen = await books.last().getAttribute('data-book');
+    assert.equal(chosen, kept[0]);
+    // A save that arrives from her other device leaves the page and the keyboard in place.
+    // When it brings nothing new, the room is not even drawn again.
+    await books.last().focus();
+    const before = await books.last().elementHandle();
+    const arrives = () => page.evaluate(key => window.dispatchEvent(new CustomEvent('academy-progress-updated',
+      { detail: { keys: [key], scope: AstroAccounts.scope() } })), knowledgeKey);
+    await arrives();
+    assert.ok(await before.evaluate(node => node.isConnected && node === document.activeElement));
+    await page.evaluate(async id => (await import('./knowledge-progress.js')).recordKnowledge(id, { explored: true }), titled[12].id);
+    await arrives();
+    assert.ok(await before.evaluate(node => !node.isConnected));
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset.book), chosen);
+    await press(books.last());
+    await page.locator('.kn-room[data-kn-id="' + chosen + '"][data-stage="intro"]').waitFor();
+    assert.equal(await room.getByRole('combobox', { name: 'אוסף' }).inputValue(), 'favorites');
+    await readable(room, 'a discovery from the shelf');
+    await press(room.locator('.kn-bar [data-kn=favorites]'));
+    await stage('shelf');
+    await page.waitForFunction(id => document.activeElement?.dataset.book === id, chosen, { timeout: 5000 })
+      .catch(() => assert.fail('the shelf opens where she put the discovery back'));
+    await page.reload();
+    await stage('shelf');
+    await room.locator('[data-book="' + chosen + '"]').waitFor();
+    assert.equal(new URL(page.url()).hash, '#knowledge/favorites');
+  } finally { await page.close(); }
+}
 export async function checkKnowledge(browser, base, device = {}) {
   const viewport = device.viewport || { width: 1280, height: 800 };
   const page = await newSignedInPage(browser, base, { ...device, viewport, reducedMotion: 'reduce', locale: 'he-IL' });
   const touch = Boolean(device.hasTouch);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  const requested = [];
+  page.on('request', request => requested.push(request.url()));
   await page.addInitScript(() => {
     const Audio = window.Audio;
     window.Audio = class extends Audio {
       constructor(...args) { super(...args); window.knowledgeTestAudio = this; }
     };
+    // The very room a press landed in. A save from the cloud may draw a new one just before it.
+    addEventListener('click', event => { window.pressedRoom = event.target.closest?.('.kn-room'); }, true);
   });
   const room = page.locator('.kn-room');
   const control = action => room.locator('[data-kn="' + action + '"]');
@@ -110,10 +309,9 @@ export async function checkKnowledge(browser, base, device = {}) {
   async function act(el) {
     await revealChoicePage(el);
     // A rotation may repaint a sheet in place. Only the game action replaces the room.
-    const old = await room.elementHandle();
+    await page.evaluate(() => { window.pressedRoom = null; });
     await press(el);
-    await page.waitForFunction(node => !node.isConnected, old);
-    await old.dispose();
+    await page.waitForFunction(() => window.pressedRoom && !window.pressedRoom.isConnected);
   }
   async function bothSizes(label) {
     for (const size of shortScreens) {
@@ -138,12 +336,14 @@ export async function checkKnowledge(browser, base, device = {}) {
     await page.setViewportSize(viewport);
     await readable(room, label + ' after the rotation');
   }
+  // What she can read, on one sheet or across its pages. A copy that is not displayed does not count.
   async function reading(selector) {
-    if (!(await pageTurn(1).isVisible())) return (await room.locator(selector).allTextContents()).join(' ').trim();
+    const displayed = () => room.locator(selector).evaluateAll(nodes => nodes.filter(n => n.getClientRects().length).map(n => n.textContent));
+    if (!(await pageTurn(1).isVisible())) return (await displayed()).join(' ').trim();
     while (await pageTurn(-1).isEnabled()) await press(pageTurn(-1));
     const parts = [];
     for (;;) {
-      parts.push(...await room.locator(selector).allTextContents());
+      parts.push(...await displayed());
       if (await pageTurn(1).isDisabled()) break;
       await press(pageTurn(1));
     }
@@ -210,11 +410,19 @@ export async function checkKnowledge(browser, base, device = {}) {
   const firstFact = longest(facts, f => f.title + f.body);
   const quizFact = longest(facts, f => f.question + f.answers.join(''));
   const whyFact = longest(facts, f => f.why + f.answers[f.correct]);
+  const againFact = longest(facts, f => f.body + f.question + f.answers.join(''));
   const longTime = longest(timelines, f => f.title + f.prompt + f.steps.join(''));
   const longCase = longest(cases, f => f.story + f.question + f.options.join(''));
   const timeResult = longest(timelines, f => f.title + f.steps.join('') + f.why);
   const caseInference = longest(cases, f => f.observation + f.inference + f.overreach);
   try {
+    // It fills a shelf, so it needs an account of its own.
+    if (!process.env.ACADEMY_URL) await checkShelf(browser, base, device);
+    if (!touch) {
+      await checkDoors(browser, base);
+      await checkRestingMouse(browser, base);
+      await checkFirstFrame(browser, base, firstFact);
+    }
     await page.goto(base + '#home');
     await page.locator('.st-home-view').waitFor();
     const chooser = page.locator('[data-show-topics]');
@@ -233,8 +441,12 @@ export async function checkKnowledge(browser, base, device = {}) {
     const feelings = room.getByRole('link', { name: /מחליפות עדשה/ });
     assert.equal(await feelings.getAttribute('href'), '#knowledge/feelings');
     await bothSizes('knowledge hall');
+    // Both story rooms arrive while she looks around, so their doors open at once.
+    const asked = file => requested.some(url => file.test(url));
+    for (let i = 0; i < 80 && !(asked(storyRooms.feelings) && asked(storyRooms.middot)); i++) await page.waitForTimeout(100);
+    assert.ok(asked(storyRooms.feelings) && asked(storyRooms.middot), 'the story rooms load while she stays in the hall');
     await press(feelings);
-    await page.locator('.fl-panel h1').waitFor();
+    await page.locator('.fl-room h1').waitFor();
     await press(page.getByRole('link', { name: 'לבית הסקרנות', exact: true }));
     await stage('hub');
     await act(control('favorites'));
@@ -277,6 +489,10 @@ export async function checkKnowledge(browser, base, device = {}) {
     assert.deepEqual((await raw()).explored, [firstFact.id]);
     await act(control('hub'));
     await act(control('favorites'));
+    await stage('shelf');
+    const shelved = room.locator('.kn-book');
+    assert.equal(await shelved.locator('strong').innerText(), firstFact.title);
+    await act(shelved);
     await shows(firstFact);
     await act(control('reveal'));
     assert.deepEqual((await raw()).explored, [firstFact.id], 'rereading a favorite is not another award');
@@ -289,20 +505,56 @@ export async function checkKnowledge(browser, base, device = {}) {
     assert.deepEqual((await raw()).solved, [], 'a peek does not solve the riddle');
     await act(control('quiz'));
     assert.equal(await id(),firstFact.id);
-    await act(choice((firstFact.correct + 1) % firstFact.answers.length));
+    const misses = [1, 2].map(step => (firstFact.correct + step) % firstFact.answers.length);
+    // After one miss the discovery lies open beside the question. The answer is still hers to find.
+    async function triedOnce() {
+      await page.locator('.kn-room[data-stage="quiz"] .kn-feedback[data-tone="retry"]').waitFor();
+      assert.equal(await reading('.kn-found p'), firstFact.body);
+      assert.equal(await room.locator('.kn-feedback').getAttribute('data-tone'), 'retry');
+      assert.equal(await room.locator('.kn-result-answer').count(), 0, 'the solution stays hidden while she can still work it out');
+      await revealChoicePage(choice(misses[0]));
+      assert.ok(await choice(misses[0]).isDisabled());
+      assert.equal(await room.locator('[data-kn=answer]:enabled').count(), 2, 'the question and both open answers share a page');
+      assert.equal(await reading('.kn-passage h1'), firstFact.question);
+      assert.deepEqual((await raw()).solved, []);
+    }
+    await act(choice(misses[0]));
+    assert.ok(await page.evaluate(() => document.activeElement?.closest('.kn-paper')), 'the keyboard stays on the sheet');
+    await triedOnce();
+    await bothSizes('second try ' + firstFact.id);
+    await page.reload();
+    await triedOnce();
+    await act(choice(misses[1]));
     await stage('learn');
-    assert.ok((await reading('.kn-compared')).includes(firstFact.answers[(firstFact.correct+1)%firstFact.answers.length]));
+    assert.ok((await reading('.kn-compared')).includes(firstFact.answers[misses[1]]));
     assert.ok((await reading('.kn-result-answer')).includes(firstFact.answers[firstFact.correct]));
     assert.equal(await reading('.kn-passage p'), firstFact.why);
     assert.equal((await raw()).solved.length, 0, 'reading the solution earns no independent-answer credit');
-    await act(control('next')); // The one-card shelf cycles back to its cover.
+    // The answer has just been on the screen, so giving it back is practice.
+    await page.reload();
+    await stage('learn');
+    await act(control('quiz'));
+    await act(choice(firstFact.correct));
+    await stage('correct');
+    assert.match(await reading('.kn-passage h1'), /זכרת/);
+    assert.match(await room.locator('.kn-feedback').innerText(), /תרגול/);
+    assert.deepEqual((await raw()).solved, [], 'an answer copied from the solution is not independent');
+    // With a single discovery on the shelf, the way onward leads to a new one.
+    assert.equal(await control('next').count(), 0);
+    await act(room.locator('.kn-controls [data-kn=cards]'));
+    assert.notEqual(await id(), firstFact.id);
+    await page.goBack();
+    await stage('shelf');
+    await act(shelved);
     await shows(firstFact);
     await act(control('quiz'));
     await act(choice(firstFact.correct));
     await stage('correct');
-    assert.equal(await room.locator('.kn-controls [data-kn=next]').count(),1);
+    assert.equal(await room.locator('.kn-controls .kn-primary').count(),1);
     assert.deepEqual((await raw()).solved, [firstFact.id]);
-    await act(control('next'));
+    await act(control('favorites'));
+    assert.match(await shelved.innerText(), /✓ פתרת/);
+    await act(shelved);
     await act(control('quiz'));
     await act(choice(firstFact.correct));
     assert.deepEqual((await raw()).solved, [firstFact.id], 'the same solved card is never counted twice');
@@ -350,9 +602,10 @@ export async function checkKnowledge(browser, base, device = {}) {
     });
     await stage('finish');
     assert.deepEqual((await raw()).proofs[longTime.id], ['timeline']);
+    // The finished sequence lies on the sheet or on its panel. Where neither has room, a button opens it.
     const trailToggle = control('view-trail');
     if (await trailToggle.isVisible()) await press(trailToggle);
-    const events = room.locator('.kn-trail [data-trail-event][data-placed="true"]');
+    const events = room.locator('[data-trail-event][data-placed="true"]:visible');
     assert.equal(await events.count(), longTime.steps.length);
     for (const [i, step] of longTime.steps.entries()) {
       assert.ok(await events.nth(i).isVisible());
@@ -410,11 +663,11 @@ export async function checkKnowledge(browser, base, device = {}) {
       const pixels = c.getContext('2d').getImageData(0,0,c.width,c.height).data;
       return new Set(new Uint32Array(pixels.buffer)).size > 6;
     }), 'the evidence drawing has been painted');
-    assert.equal(await room.locator('blockquote.kn-evidence p').innerText(),'״'+shade.observation+'״');
+    assert.equal(await room.locator('blockquote.kn-evidence p:visible').innerText(),'״'+shade.observation+'״');
     assert.equal(await room.locator('.kn-answer:visible').count(),2);
     await act(choice(1));
     await readable(room, 'shaded plants · rejected conclusion');
-    assert.equal(await room.locator('blockquote.kn-evidence p').innerText(),'״'+shade.observation+'״');
+    assert.equal(await room.locator('blockquote.kn-evidence p:visible').innerText(),'״'+shade.observation+'״');
     assert.equal(await room.locator('.kn-feedback').getAttribute('data-tone'),'retry');
 
     // Dedicated long-layout checks are independent of the scored journey above.
@@ -423,8 +676,37 @@ export async function checkKnowledge(browser, base, device = {}) {
     await bothSizes('longest three options ' + quizFact.id);
     await goCard(whyFact);
     await act(control('quiz'));
-    await act(choice((whyFact.correct + 1) % whyFact.answers.length));
+    for (const step of [1, 2]) await act(choice((whyFact.correct + step) % whyFact.answers.length));
+    await stage('learn');
     await bothSizes('longest explanation ' + whyFact.id);
+    await goCard(againFact);
+    await act(control('quiz'));
+    await act(choice((againFact.correct + 1) % againFact.answers.length));
+    await bothSizes('longest second try ' + againFact.id);
+
+    // A riddle whose answer was shown comes back after three other discoveries.
+    const riddle = facts.find(f => f.id === 'nat-gecko-feet');
+    await goCard(riddle);
+    await act(control('quiz'));
+    for (const step of [1, 2]) await act(choice((riddle.correct + step) % riddle.answers.length));
+    await stage('learn');
+    assert.match(await room.locator('.kn-feedback').innerText(), /תחזור אלייך/);
+    const met = [riddle.id];
+    for (let i = 0; i < 3; i++) {
+      await act(control('next'));
+      met.push(await id());
+    }
+    assert.equal(new Set(met).size, 4, 'three other discoveries come in between');
+    await act(control('next'));
+    await shows(riddle);
+    await stage('quiz');
+    await room.locator('.kn-again').waitFor();
+    await bothSizes('a riddle that came back');
+    await act(choice(riddle.correct));
+    await stage('correct');
+    assert.ok((await raw()).solved.includes(riddle.id), 'this time the answer is her own');
+    await act(control('next'));
+    assert.ok(!met.includes(await id()), 'the deck goes on from where it stopped');
     if (timeResult.id !== longTime.id) {
       await act(control('hub'));
       await findInDeck('time', timeResult, timelines.length);
