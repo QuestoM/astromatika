@@ -1,0 +1,164 @@
+{
+ "summary": "The area is finished: six labs, practice workshop, transfer stories and the road between them. I reviewed the earlier builder's diff, kept its structure, corrected what was wrong or half done, and compared the original (port 8001) with the present version in play.\n\nWhat a girl will notice:\n- After a mistake she reads why this exact choice or number is wrong, with the question, drawing and equation still in view.\n- Every road screen has one brass button for the next step.\n- The labs fill a desktop.\n- A set of three tasks opens with the lightest and asks for three different numbers.\n\nThis session I also fixed the workshop on small phones. After a mistake the drawing now stays beside the explanation far more often, the keys are bigger, and girls using reduced motion no longer get the wrong layout.\n\nMastery rules, saved fields, problem generators and recorded texts are unchanged. All unit and browser checks of the area pass in Chromium; Safari was not available here. The new metre sentence still waits for a recording. The edits in tests/five-puzzles.mjs and tests/skills-practice.test.mjs are not mine.",
+ "changes": [
+  {
+   "what": "Lab feedback names the exact wrong choice or number and what to check next (new five-feedback.js). It also fixes a map reason that said she was subtracting when the screen showed a plus.",
+   "why": "The old feedback was general and sometimes did not match the equation she had chosen.",
+   "seen": "Played all six labs, stages 1-3, with wrong model, equation, step and value on 1440x900, 390x844 and 844x390; samples on 320x568. Covered by tests/five-feedback.test.mjs and checkFiveWalkthrough."
+  },
+  {
+   "what": "Labs and stories share one layout (new five-frame.js): the question and controls on one side, the drawing with its story and equation on the other, using the full desktop width.",
+   "why": "The desktop was mostly empty, and the drawing, story and equation were not always visible together with the question.",
+   "seen": "Viewed at 1440x900, 1280x650, 768x1024, 390x844, 320x568 and 844x390. A scan of the longest texts in every stage found no overflow. Covered by checkFiveInstruments and checkFiveWalkthrough."
+  },
+  {
+   "what": "Lab drawings: words no longer cover each other or the lines, main pictures use at least 12px letters, axes have names and units, and the two receipts keep a fixed scale of their own while she moves the sliders.",
+   "why": "Captions sat on the axes, station letters were crossed by the route, and small letters were unreadable on phones.",
+   "seen": "About 170,000 lab drawings scanned at real sizes, and sheets viewed at all sizes. tests/five-art.test.mjs (new, with the helper tests/five-canvas.mjs) includes two tests that fail on the old drawings."
+  },
+  {
+   "what": "The three tasks of a level now ask for three different numbers, starting with the lightest. Tasks already saved are unchanged.",
+   "why": "The same answer could repeat, and the first task could be the hardest, so the difficulty did not rise gently.",
+   "seen": "Covered by tests/five-model.test.mjs and by the played flows."
+  },
+  {
+   "what": "The road shows one brass next step on the map, levels, leap and summaries. Stories come after the last level, then the workshop, and the workshop door says when a review is due.",
+   "why": "Practice, placement, free play, stories and workshop competed for attention, and the next step was unclear.",
+   "seen": "Viewed in new, middle, finished and returning states on desktop and phones. checkFiveRoad now counts the brass buttons on these screens and requires exactly one."
+  },
+  {
+   "what": "Transfer stories behave like the labs: a reason for each wrong equation and number, a hint that does not reveal the answer, and drawings without crowded labels.",
+   "why": "The stories followed different rules from the labs, and a mistake got little explanation.",
+   "seen": "All six stories viewed, plus the second-level graph and scale stories. Covered by tests/five-stories.test.mjs (new) and checkFiveTransfer."
+  },
+  {
+   "what": "Workshop after a mistake: the drawing stays beside the explanation more often. In 108 sampled mistakes, pages that split in two fell from 19 to 0 at 360x640, 13 to 0 at 390x664, 14 to 8 at 320x568 and 53 to 18 at 568x320. When a page does split, the question stays in sight, with one exception in the sample.",
+   "why": "She lost the evidence at the moment she needed it.",
+   "seen": "Scanned all 36 skills in every state on 13 window sizes, and viewed samples at 360x640, 390x664, 320x568, 568x320 and 390x844. checkPracticeRoom now requires the question beside the solution and the number pad."
+  },
+  {
+   "what": "Workshop with reduced motion: the page now measures its real layout. The academy's 0.01ms transitions made it read the former columns and hide the question by mistake.",
+   "why": "A real defect for girls who use reduced motion, on low landscape screens.",
+   "seen": "Traced step by step at 568x320 and rechecked after the fix. checkPracticeRoom runs with reduced motion and rotates to 568x320."
+  },
+  {
+   "what": "Workshop touch and reading: brass main button; quiet buttons beside the question give a finger 44px even on low screens; number keys on 320x568 grew from 35 to 58px; drawing labels are at least 12px at 320px; the focus ring is gold on the dark panel; the back button no longer breaks into two lines.",
+   "why": "Buttons were 28-34px high on phones, some labels were 11px, and the purple ring had only about 2:1 contrast on dark.",
+   "seen": "Measured by touch points and viewed at 390x844, 844x390, 320x568, 568x320, 360x640 and 1280x650. A new test in tests/practice-lab.test.mjs checks every drawing label."
+  },
+  {
+   "what": "Workshop wording: '68%' instead of '68 %', 'מספר הטור הוא 11' instead of '11 מספר הטור', and a clear 'הפעם זה לא התאים' heading.",
+   "why": "The old lines read badly in Hebrew or put the sign on the wrong side.",
+   "seen": "Zoomed screenshots, and a new test over every question of every skill."
+  },
+  {
+   "what": "The rectangle sentence now matches the unit on screen: 'סנטימטר אחד' keeps its recording, and 'מטר אחד' is a second cue (even-s-rectangle-m) for the metre contexts.",
+   "why": "Contexts 1-3 measure in metres while the sentence spoke of centimetres.",
+   "seen": "tests/practice-lab.test.mjs checks all 72 combinations; tests/voice-catalog.test.mjs passes."
+  },
+  {
+   "what": "One true minus sign everywhere, always left of its number, and typed answers such as '1,200' or '25%' survive a refresh in the middle.",
+   "why": "Signs were mixed, and some typed answers were lost on returning.",
+   "seen": "Zoomed screenshots, tests/five-frame.test.mjs (new) and tests/five-progress.test.mjs."
+  }
+ ],
+ "filesChanged": [
+  "five-algebra.js",
+  "five-art.js",
+  "five-feedback.js",
+  "five-frame.js",
+  "five-model.js",
+  "five-player.js",
+  "five-progress.js",
+  "five-road.css",
+  "five-road.js",
+  "five-scale-view.css",
+  "five-scale-view.js",
+  "five-step-guide.js",
+  "five-steps.css",
+  "five-story-art.js",
+  "five-story-hints.js",
+  "five-trail.js",
+  "five-transfer.css",
+  "five-transfer.js",
+  "five-walkthrough.js",
+  "five.css",
+  "practice-algebra.js",
+  "practice-content.js",
+  "practice-data.js",
+  "practice-lab.js",
+  "practice-memory.js",
+  "practice-numbers.js",
+  "practice-room.js",
+  "practice-space.js",
+  "practice.css",
+  "voice-lines.js",
+  "scripts/pending-recordings.mjs",
+  "tests/five-art.test.mjs",
+  "tests/five-canvas.mjs",
+  "tests/five-feedback.test.mjs",
+  "tests/five-frame.test.mjs",
+  "tests/five-stories.test.mjs",
+  "tests/five-model.test.mjs",
+  "tests/five-progress.test.mjs",
+  "tests/five-question-voices.test.mjs",
+  "tests/five-road.test.mjs",
+  "tests/five-trail.test.mjs",
+  "tests/five-step-guide.test.mjs",
+  "tests/practice-lab.test.mjs",
+  "tests/practice-memory.test.mjs",
+  "tests/five-instruments-play.mjs",
+  "tests/five-road-play.mjs",
+  "tests/five-transfer-play.mjs",
+  "tests/five-walkthrough-play.mjs",
+  "tests/practice-play.mjs"
+ ],
+ "tests": [
+  {
+   "command": "node --test tests/five-*.test.mjs tests/practice-*.test.mjs",
+   "result": "149 pass, 0 fail"
+  },
+  {
+   "command": "node --test tests/voice-catalog.test.mjs tests/station-narration.test.mjs",
+   "result": "41 pass, 0 fail"
+  },
+  {
+   "command": "node --test on the 36 other unit test files that mention five, practice or mastery",
+   "result": "300 pass, 0 fail"
+  },
+  {
+   "command": "run-checks.mjs five-road-play:checkFiveRoad, five-transfer-play:checkFiveTransfer, five-instruments-play:checkFiveInstruments, five-walkthrough-play:checkFiveWalkthrough, practice-play:checkPracticeRoom --profiles=p,d,l,s",
+   "result": "All five pass on all four profiles (Chromium)"
+  },
+  {
+   "command": "The same five checks at the phone sizes CI uses (360x640/640x360 and 320x568/568x320), through my own runner",
+   "result": "All pass in Chromium. Transfer runs in landscape only, as it does in CI."
+  },
+  {
+   "command": "My own script that bundles the working tree and opens nine routes of this area on desktop and phone",
+   "result": "No page errors, no missing or unbundled files, no page overflow"
+  }
+ ],
+ "sharedRequests": [
+  {
+   "file": "voice-lines.js and scripts/pending-recordings.mjs",
+   "request": "In the next voice production, record 'practice-even-s-rectangle-m' in Kepler's voice with the text already in voice-lines.js, add its src there and remove its line from pendingRecordings. Until then this sentence appears without a clip."
+  },
+  {
+   "file": "station.css",
+   "request": "Optional. The reduced-motion rule gives every element a 0.01ms transition, so code that measures in the same frame as a layout change reads the old layout. I turned transitions off inside .pr-room, and mind.css and body.css already do the same for their areas. Other areas that measure and then rearrange may have the same defect. If you change the shared rule to transition-property:none, first check for code that waits for transitionend."
+  }
+ ],
+ "notVerified": [
+  "WebKit/Safari and a physical phone were not available, so the real Hebrew keyboard and address bar were not tried.",
+  "I did not listen to any audio or use a screen reader. Narration was checked only through the tests.",
+  "The full npm run test:release and npm run test:mobile were not run. I ran only this area's flows and routes.",
+  "In the workshop I played one skill per topic and viewed samples of others. The rest of the 36 skills were measured by a script (the worked example plus three number sets each), not by eye.",
+  "At 320x568, 8 of 108 sampled mistakes still put the drawing one tap away; at 568x320 it is 18 of 108.",
+  "At 568x320, outside the five required sizes, some workshop drawing labels are about 10-11px.",
+  "The small thumbnail drawings in the lab summary cards use 10.5px letters. The main pictures use at least 12px.",
+  "In the lowest landscape phone picture of the map lab, a thin marker thread can touch a station letter while she is still moving the marker.",
+  "When one box is left in the balance lab, the value step still shows 'x = N' in the picture. That is the original behaviour and existing tests fix it, so I left it."
+ ],
+ "staleRecordings": []
+}

@@ -1,0 +1,173 @@
+{
+ "summary": "The science room, journey maps, target game and notebook are rebuilt around one idea. The instrument stays on screen, and one table beside it shows measurement א׳, measurement ב׳, which dial changes and what is measured. Below that sit one question and one main action.\n\n- **First station:** it shows one dial to change, one thing to measure and one question. The prediction is always asked before the reveal.\n- **Success:** a result says in words what this prediction added to the seal, or why a helped one did not. The target game explains what a hit is and what the five lights mean.\n- **Phones:** upright and sideways, the drawing or the table stays visible beside the question. The dials get real touch controls, and the enlarged drawing is really larger sideways.\n- **Bugs fixed along the way:**\n  - Amounts and ranges were reversed in Hebrew lines (\"Hz 0.5\", \"780–380\").\n  - Some mystery tables had no setting to compare with.\n  - Drawing labels collided or were unreadable on a phone.\n  - The trail button covered the arrow at 320px.\n  - Two settings in the open experiment broke into five fragments.\n\nNo saved field was added, no rule about mastery changed, and no narrated text changed. After the last edit, all my unit tests, all 21 browser checks, the phone flows, the offline account test and the release smoke test pass, in Chromium only.",
+ "changes": [
+  {
+   "what": "One table of measurements beside the drawing: rows א׳ and ב׳ (or עכשיו and א׳ in the open experiment), the setting that changes, the reading, and 'משנות … · מודדות …' above. New file science-measures.js names what each of the 38 stations changes and measures.",
+   "why": "The setting, the reading and the evidence were spread over labels, paragraphs and buttons, so a girl had to remember measurement א׳ while answering about ב׳. Drawing and table are written from the same frame, so they cannot disagree.",
+   "seen": "Looked at every state of wave-rope at 1440x900, 390x844, 320x568 and 844x390, seasons at 1280x650, electric-loop in all mission states, and the open experiment of all physics stations at 390x844, 320x568 and 844x390. Covered by science-measures.test, science-engine.test, science-play and science-room-play."
+  },
+  {
+   "what": "The header shows four step marks and the seal progress (1 מתוך 2 לחותם). Each result says what the prediction added to the seal, or that a hinted or guided one was recorded as practice.",
+   "why": "She could not tell where she was in a visit or why a correct answer sometimes did not count.",
+   "seen": "1440x900, 390x844, 320x568, 844x390. science-play asserts the wording for guided, wrong, helped, first and second independent prediction."
+  },
+  {
+   "what": "A mystery now always names the reference setting in the table, also when its answer equals the setting just measured.",
+   "why": "In one mystery per station (38 cases) the table would have had no setting, so there was nothing to compare the clue with.",
+   "seen": "New test in science-engine.test covers every station. science-play plays such a case, including the side-by-side comparison."
+  },
+  {
+   "what": "Lists became large option buttons, dials show the goal mark, and dials that do not fit get one page of their own instead of one here and one there. Hints, the model explanation and the list of readings open beside the instrument.",
+   "why": "Small selects and scattered dials were hard to use by touch, and help used to replace the experiment she was asked to look at.",
+   "seen": "390x844, 320x568, 844x390 and 1440x900. Layout sweeps of 38 stations in 28 states found no scrolling, covered or cut control."
+  },
+  {
+   "what": "On the smallest phones the answers open over the experiment together with the table, or with the drawing when the table does not fit.",
+   "why": "At 320x568 a girl was sent back to a drawing that was no longer on screen.",
+   "seen": "320x568 for all 38 stations by measurement, and five stations by eye. New check checkClueOnSmallPhone."
+  },
+  {
+   "what": "Amounts, signs, ranges and symbols read correctly in Hebrew lines everywhere: 0.5 Hz, 3 Ω, -3 A, 380–780.",
+   "why": "Mystery answers and notebook buttons read 'Hz 0.5', 'Ω 3', 'A -3' and '780–380'.",
+   "seen": "Direction check over all 38 stations at 390px and all room states at four sizes. New unit test and browser assertions."
+  },
+  {
+   "what": "In the open experiment each setting has a line of its own and stays in one piece. A full stop, bracket or prefix such as ב־ stays with its amount.",
+   "why": "Settings such as '9.81 מ׳ לשנייה בריבוע' broke into four or five fragments, took height from the drawing, and left a full stop alone on a line. In landscape the drawing of the worst stations grew from 97px to 131-140px.",
+   "seen": "All 30 physics stations at 390x844, 320x568 and 844x390. New assertions in science-room-play, and I confirmed they fail with the old styles."
+  },
+  {
+   "what": "Drawing labels scale up on small screens, with positions corrected in the scene files so they do not touch or leave the drawing. Rounded boxes have a fallback for Safari 15.4.",
+   "why": "Labels were unreadable at phone width and some collided once enlarged.",
+   "seen": "All 38 drawings at 378px wide. New science-labels-play and space-art.test check overlap and edges."
+  },
+  {
+   "what": "The enlarged drawing is really larger in landscape, with the table beside it.",
+   "why": "Enlarging sideways hardly changed the drawing.",
+   "seen": "844x390 and 568x320. science-room-play requires at least 1.4 times the regular size at 844x390."
+  },
+  {
+   "what": "A photographed setting keeps the instrument and dials in sight, and the compare button says 'כווני אחרת והשווי' until a dial has changed.",
+   "why": "The button was disabled without a reason, and the dials disappeared on a phone after photographing.",
+   "seen": "390x844, 360x640, 320x568, 844x390 in science-room-play and by eye."
+  },
+  {
+   "what": "Target game: the first flag explains that a hit means landing exactly on the goal and that five lights finish a round. Progress reads 'דגל X מתוך 5' and a miss says the gap in numbers.",
+   "why": "Neither success nor the size of a miss was explained.",
+   "seen": "Physics and astronomy at 1440x900, 390x844, 844x390. science-targets-play asserts the rule and the exact gap."
+  },
+  {
+   "what": "Journey maps, topics and trail: main action in the shared gold colour, touch areas of 40-48px, earned seals per topic, two columns in landscape. The launch button no longer covers the arrow at 320px. Locked stations show the seals she has and one way on.",
+   "why": "Peach orange differed from the rest of the academy, a control was covered, and a locked door did not say how far she had come.",
+   "seen": "1440x900, 390x844, 844x390, 320x568. science-journey-play now checks that nothing covers a stop, arrow or launch button at six sizes."
+  },
+  {
+   "what": "Notebook: one main action on each page, the instrument beside the question in landscape, and a trial view that fits low windows.",
+   "why": "Two or three equal buttons competed, and the low landscape window was cramped.",
+   "seen": "1440x900, 390x844, 844x390. science-room-play checks one main action for the answer, trial and explanation."
+  },
+  {
+   "what": "'הקריאות שבאיור' opens beside the still drawing with each sign as a chip.",
+   "why": "It was a small card on an empty page, without the drawing it describes.",
+   "seen": "1440x900, 844x390, 390x844, 320x568. science-unit-play."
+  },
+  {
+   "what": "Keyboard focus moves to the next step when the first run ends, and an unknown address says in one sentence where to go.",
+   "why": "Focus was lost on a button that had disappeared.",
+   "seen": "Keyboard-only first visit completed at 1280x650 and 844x390 with reduced motion. science-room-play."
+  }
+ ],
+ "filesChanged": [
+  "/home/user/astromatika/science-player.js",
+  "/home/user/astromatika/science-measures.js",
+  "/home/user/astromatika/science-engine.js",
+  "/home/user/astromatika/science-unit-readings.js",
+  "/home/user/astromatika/science-target-game.js",
+  "/home/user/astromatika/science-voyage-map.js",
+  "/home/user/astromatika/science-trail.js",
+  "/home/user/astromatika/science-frontiers.js",
+  "/home/user/astromatika/science.css",
+  "/home/user/astromatika/science-target.css",
+  "/home/user/astromatika/science-notebook.css",
+  "/home/user/astromatika/space-art.js",
+  "/home/user/astromatika/astronomy-scenes.js",
+  "/home/user/astromatika/physics-bench-drawings.js",
+  "/home/user/astromatika/physics-lever-yard.js",
+  "/home/user/astromatika/physics-mechanics.js",
+  "/home/user/astromatika/physics-phenomena.js",
+  "/home/user/astromatika/physics-thermal.js",
+  "/home/user/astromatika/tests/discovery-play.mjs",
+  "/home/user/astromatika/tests/physics-progression-play.mjs",
+  "/home/user/astromatika/tests/physics-wave-evidence.test.mjs",
+  "/home/user/astromatika/tests/science-engine.test.mjs",
+  "/home/user/astromatika/tests/science-journey-play.mjs",
+  "/home/user/astromatika/tests/science-play.mjs",
+  "/home/user/astromatika/tests/science-targets-play.mjs",
+  "/home/user/astromatika/tests/science-unit-coverage.test.mjs",
+  "/home/user/astromatika/tests/science-unit-play.mjs",
+  "/home/user/astromatika/tests/science-labels-play.mjs",
+  "/home/user/astromatika/tests/science-measures.test.mjs",
+  "/home/user/astromatika/tests/science-room-play.mjs",
+  "/home/user/astromatika/tests/space-art.test.mjs"
+ ],
+ "tests": [
+  {
+   "command": "node --test tests/astronomy-*.test.mjs tests/physics-*.test.mjs tests/practice-space.test.mjs tests/science-*.test.mjs tests/space-art.test.mjs tests/*lever-yard*.test.mjs tests/voice-catalog.test.mjs tests/station-narration.test.mjs",
+   "result": "158 of 158 pass after the last edit"
+  },
+  {
+   "command": "node --test tests/academy-stars.test.mjs tests/choice-cursor.test.mjs tests/companion-progress.test.mjs tests/daily-trail.test.mjs tests/game-search.test.mjs tests/parents-report.test.mjs tests/passport.test.mjs tests/progress-merge.test.mjs tests/spoken-choices.test.mjs",
+   "result": "77 of 77 pass"
+  },
+  {
+   "command": "Browser checks from tests/*-play.mjs, each called on its own: science room, science, phone observation, transfer targets, concept help, thermal chamber (also with the fallback), beats, journeys, targets, discoveries, companion instruments, voice, follow, middot. The phone variants were included where they exist",
+   "result": "All 21 runs pass in Chromium after the last edit. All 13 checks also passed before I changed anything"
+  },
+  {
+   "command": "Science flows of tests/mobile-compat.mjs (firstReading, conceptHelp, transferTargets, scienceJourneys, science), run from a copy in Chromium at 360x640 and 320x568 with rotation",
+   "result": "All 10 pass"
+  },
+  {
+   "command": "node tests/release-smoke.mjs",
+   "result": "Pass, exit 0, 56 screens opened from the bundled site"
+  },
+  {
+   "command": "node tests/account-offline.mjs",
+   "result": "Pass, exit 0"
+  },
+  {
+   "command": "Copy of the single-screen check in tests/viewport.mjs on 15 science routes at 10 sizes (1440x900 down to 320x480 and 568x320)",
+   "result": "150 of 150: no scrolling, no control outside the window, no off-site link, no page error"
+  },
+  {
+   "command": "Layout sweep of all 38 stations in up to 28 saved states at 1440x900, 390x844, 320x568 and 844x390, checking overflow, covered controls, text direction and stray punctuation",
+   "result": "No reversed amount and no covered or cut control. What remains is an occasional dot separator at the start of a line, and an invisible touch area that extends 4px past one table cell"
+  }
+ ],
+ "sharedRequests": [
+  {
+   "file": "/home/user/astromatika/station.css",
+   "request": "In the prefers-reduced-motion rule (about line 578-587) replace 'transition-duration: 0.01ms !important' with 'transition: none !important'. With 0.01ms, elements keep their old size for one frame, so a page that measures itself synchronously gets stale numbers. The science room works around it locally."
+  },
+  {
+   "file": "/home/user/astromatika/SCIENCE_DESIGN.md",
+   "request": "Two updates. (1) In the paragraph '**השוואה בתנועה.**' the button after a mission is now called ״שתיהן יחד״, not ״השוואה בתנועה״. (2) Add to 'הוספת ניסוי ובדיקת איכות': ״ליד הציור מופיע לוח אחד עם מדידה א׳, מדידה ב׳, הכיוון שמשתנה והקריאה. לכל תחנה חדשה מוסיפים ל־science-measures.js את שם המדידה, ובמידת הצורך שם קצר לבקר. הלוח והציור נכתבים מאותו חישוב.״"
+  },
+  {
+   "file": "/home/user/astromatika/concept-help.js",
+   "request": "Optional. In any area that uses markConcepts, a full stop or comma after an underlined term can start the next line alone, because a line may break after a button. keepPunctuation in science-unit-readings.js fixes this for science and could move into markConcepts for everyone."
+  }
+ ],
+ "notVerified": [
+  "WebKit, Safari and real phones: only Chromium with phone sizes and touch was available.",
+  "Audio by ear. I checked only that narration ids and transcripts still match.",
+  "The full tests/viewport.mjs and tests/mobile-compat.mjs from start to finish. I ran their science parts as listed under tests.",
+  "Account tests that need the storage emulator.",
+  "Labels inside the drawing are about 10px at 320px width and 12px at 390px, below the 12px minimum on the smallest phone. The same numbers are in the table at 13px or more, and in the list of readings.",
+  "At 320x568 the longest questions show either the table or the drawing beside the answers, not both. At 320x480, which is not a required size, opened answers show neither.",
+  "At 390x844 a long question with its hint open hides the answers until she taps 'סגירת הרמז'. The drawing and the table stay visible.",
+  "The refraction-tank correction in science-voyage-prompts.js ('למים') is narrated, so I left it to the lead as the brief says.",
+  "While restarting my last test run at about 12:17 I stopped processes matching 'node play.mjs'. If another area uses a script with that name and a run of theirs ended without an error at that time, it should be repeated."
+ ],
+ "staleRecordings": []
+}

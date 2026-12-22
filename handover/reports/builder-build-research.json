@@ -1,0 +1,155 @@
+{
+ "summary": "The nine question games now teach after a mistake instead of just giving the answer. A wrong answer leaves the question open, says what to check about that particular choice, and offers a second try or the solution. The first answer is still the saved one, and nothing new is saved. Mastery rules are unchanged and no narrated text was edited.\n\nThe passage, question and answers are on one screen at 1440x900, 1280x650 and 390x844, in both phone landscape sizes tested, and at 320x568 in every game except the longest context passages. Solutions carry a reason and, for clocks, measures and fractions, a labelled drawing made from the same numbers. The clock dial is large and draggable, and all five units in the workshop have something to move. Main buttons use the shared action colour. Every confirmed content item for my files that is not narrated is applied, including the weak analogies.\n\nAll 865 unit tests in the repository pass, and so do my area's browser checks in Chromium. WebKit and real phones were not checked.\n\nNeeds action first: daily-trail.js (not mine, first item in sharedRequests) throws in planTrail, which plans the home page, for any child who solved a case in the units workshop. I reproduced it on the current file.",
+ "changes": [
+  {
+   "what": "One rule for a wrong answer everywhere: in the round, in both follow-ups (\"לבדוק את הרעיון\" and \"לנסות מקרה חדש\") and in the units workshop. The chosen option is crossed out, a short note says what to check, and she tries again or taps \"להראות את הפתרון\".",
+   "why": "A wrong answer used to reveal the solution at once, with no reason and no retry. More than 2,000 wrong options now have their own note, and none of them names the answer. The first answer is recorded immediately and is the only one that counts.",
+   "seen": "Looked at it in all eight question banks at 1440x900, 390x844 and 844x390, and in the follow-ups at 390x844, 320x568, 844x390 and 1440x900. Covered by tests/research-feedback.test.mjs and by the retry and reload steps in tests/research-play.mjs."
+  },
+  {
+   "what": "The hint and the worked example open in place, beside the question.",
+   "why": "The hint was hidden in the tools menu and opened a nearly empty separate screen. A hinted answer still counts as solved together, as before.",
+   "seen": "Whole rounds stepped through at 1440x900, 390x844, 844x390 and 320x568. Hint scoring is checked in tests/research-play.mjs."
+  },
+  {
+   "what": "New layout module (research-layout.js) that measures each question and picks side by side, stacked or two panes, with separate text sizes for the passage and the answers. The passage keeps its size and place from question to solution.",
+   "why": "On phones the question disappeared at feedback time, and on a desktop the content sat at the top of a mostly empty panel.",
+   "seen": "Scripted walk of every screen of a round for all nine games at 16 window sizes: nothing cut, covered or too small, apart from one long name shortened with an ellipsis on the 320x480 result screen. The longest items are checked in tests/research-play.mjs at 320x568, 375x553, 390x844 and 844x390."
+  },
+  {
+   "what": "Solutions show what she chose and why it does not fit, the right answer, \"למה?\", and a labelled drawing for clock, measuring and fraction items (hops on a time line, ruler, bars).",
+   "why": "Feedback has to explain. The drawings use the same numbers as the answer. Labels no longer overlap and never drop below 12px.",
+   "seen": "All 234 solution drawings checked at nine sizes, and the ruler and hop drawings looked at in five. Tests in research-feedback.test.mjs and research-play.mjs fail on the old drawings."
+  },
+  {
+   "what": "The result screen lists each puzzle with how it went. Each one opens its solution, and after a chosen topic the main button continues that topic.",
+   "why": "It used to say only \"4 מתוך 5\" and then threw her back into a mixed round.",
+   "seen": "Looked at the result and solution notebook at 1440x900, 390x844, 844x390 and 320x568, and at the longest names at 320x480 and 375x553."
+  },
+  {
+   "what": "Units workshop: a clear map, plus something to move in all five units (weighing bags, reading a ruler, pouring cups, choosing a tool, comparing cotton and sand), with one obvious next step and reasons for wrong choices.",
+   "why": "On a desktop it was tiny, and only the kilogram unit was hands-on.",
+   "seen": "The map looked at in nine sizes, the benches at desktop, phone and landscape. tests/unit-workshop-play.mjs checks all five units at five sizes."
+  },
+  {
+   "what": "Clock dial: large, with hands that can be dragged as well as moved by buttons and keyboard.",
+   "why": "It was about 270px in an empty desktop page and could not be dragged. It is now 495px at 1440x900, 292px at 390x844 and 212px at 844x390.",
+   "seen": "Looked at in six sizes. tests/clock-dial-play.mjs passes."
+  },
+  {
+   "what": "Topic pages deal out as many cards as really fit. Games with few topics get larger cards that fill a desktop page. Cards are never covered by the page buttons.",
+   "why": "Phones showed three topics per page, the lower half of a desktop page was empty, and at 375x553 one card was hidden behind the buttons.",
+   "seen": "Looked at desktop, 1280x650, tablet, both phone orientations, 320x568, 320x480 and 568x320. The covered card has a test that failed on the old code."
+  },
+  {
+   "what": "Main buttons use the shared action colour, buttons are about 44px, and the phone header is shorter. Counters read \"X מתוך Y\", and English, numbers and sums keep their order inside Hebrew lines. The English speaker button says when sound is off or unavailable.",
+   "why": "The main action was peach orange and buttons were about 37px. Mixed Hebrew, English and numbers could come out in the wrong order.",
+   "seen": "Seen in the same screenshots. The ordering is tested on every text of the banks in research-feedback.test.mjs."
+  },
+  {
+   "what": "Content fixes from the confirmed list: weak analogies whose answer repeated a word of the question, the courier and approximate-time passages in context, and \"שני התגים\" in logic.",
+   "why": "The analogies could be solved by matching words, and the other three were unclear or wrong.",
+   "seen": "Checked in the running banks. tests/analogy-bank.test.mjs and research-feedback.test.mjs assert that no analogy answer repeats a word of the question."
+  }
+ ],
+ "filesChanged": [
+  "/home/user/astromatika/research-game.js",
+  "/home/user/astromatika/research.css",
+  "/home/user/astromatika/research-layout.js",
+  "/home/user/astromatika/research-drawings.js",
+  "/home/user/astromatika/research-bench.js",
+  "/home/user/astromatika/research-inquiry.js",
+  "/home/user/astromatika/research-cases.js",
+  "/home/user/astromatika/research-narration.js",
+  "/home/user/astromatika/bank-analogies.js",
+  "/home/user/astromatika/bank-context.js",
+  "/home/user/astromatika/bank-quant.js",
+  "/home/user/astromatika/logic-bank.js",
+  "/home/user/astromatika/english-bank.js",
+  "/home/user/astromatika/class-bank.js",
+  "/home/user/astromatika/clock-dial.js",
+  "/home/user/astromatika/unit-workshop.js",
+  "/home/user/astromatika/tests/research-feedback.test.mjs",
+  "/home/user/astromatika/tests/research-play.mjs",
+  "/home/user/astromatika/tests/unit-workshop-play.mjs",
+  "/home/user/astromatika/tests/clock-dial-play.mjs",
+  "/home/user/astromatika/tests/five-puzzles.mjs",
+  "/home/user/astromatika/tests/account-games.mjs",
+  "/home/user/astromatika/tests/analogy-bank.test.mjs",
+  "/home/user/astromatika/tests/mobile-compat.mjs"
+ ],
+ "tests": [
+  {
+   "command": "node --test tests/*.test.mjs (whole repository, final code)",
+   "result": "865 tests, 865 pass, 0 fail"
+  },
+  {
+   "command": "node --test on the 15 unit files of my area, including tests/voice-catalog.test.mjs and tests/station-narration.test.mjs",
+   "result": "119 tests, 119 pass, 0 fail. Three hint sentences were edited afterwards; the whole-repository run above covers them."
+  },
+  {
+   "command": "Browser checks in Chromium: checkResearch, checkUnitWorkshop, checkClockDial, checkFivePuzzles, checkDiscoveries",
+   "result": "All five pass. checkResearch takes about 60 to 70 seconds on this shared machine."
+  },
+  {
+   "command": "The parts of tests/mobile-compat.mjs that cover my games, in Chromium with Pixel 5 and iPhone SE profiles",
+   "result": "Pass"
+  },
+  {
+   "command": "The account and sync check (tests/account-games.mjs) for my nine games",
+   "result": "Pass"
+  },
+  {
+   "command": "Single-screen route check for my games at nine window sizes",
+   "result": "Pass at all nine"
+  },
+  {
+   "command": "Release bundle built locally and my nine games, the workshop and the dial opened from it",
+   "result": "No problems, no unversioned files"
+  },
+  {
+   "command": "Scripted walk of every screen of a round, nine games, 16 window sizes (eight of them repeated on the final code)",
+   "result": "Clean, apart from one long analogy name shortened with an ellipsis on the 320x480 result screen"
+  }
+ ],
+ "sharedRequests": [
+  {
+   "file": "/home/user/astromatika/daily-trail.js",
+   "request": "Important, reproduced on the current file. Line 57 calls (topic?.proofs || []).filter(...), but workshop proofs are saved as an object such as {0:true}. planTrail then throws \"filter is not a function\" for any child who solved a workshop case, and the home page depends on it. Replace with values(topic?.proofs).filter(Boolean).length, and add a case with units:{topics:{kilo:{proofs:{0:true}}}} to tests/daily-trail.test.mjs."
+  },
+  {
+   "file": "/home/user/astromatika/station.css",
+   "request": "Line 576, inside the @media (max-height: 460px) rule: raise .st-crumbs from 11px to 12px, the smallest size we allow."
+  },
+  {
+   "file": "/home/user/astromatika/voice-lines.js",
+   "request": "Six English words have no recording and use the device voice: sharpener, gloves, boots, socks, workshop, tripod. Record them when recording is possible."
+  },
+  {
+   "file": "/home/user/astromatika/logic-bank.js",
+   "request": "Narrated, left for the lead: line 47 'רקפת' to 'פרג'. Apply only together with new recordings."
+  },
+  {
+   "file": "/home/user/astromatika/english-bank.js",
+   "request": "Narrated, left for the lead: line 111 'איזה מבין האפשרויות' to 'איזו מבין האפשרויות', and line 158 'איזה פריט מבקשים שתמצאי?' to 'איזה מקום מבקשים שתמצאי?' for the places family only. Apply only together with new recordings."
+  },
+  {
+   "file": "/home/user/astromatika/class-bank.js",
+   "request": "Narrated, left for the lead: line 93, the singular form ('מטר אחד הוא 100 ס״מ' instead of '1 מטר הם 100 ס״מ'), as worded in confirmed.json. Apply only together with new recordings."
+  },
+  {
+   "file": "/home/user/astromatika/BRAND_BOOK.md and /home/user/astromatika/LEARNING_DESIGN.md",
+   "request": "Describe the behaviour the question games now share: a second try in place after a wrong answer with the first answer saved, hint and example beside the question, solution drawings, the hands-on workshop units and the draggable dial."
+  }
+ ],
+ "notVerified": [
+  "WebKit and Safari were not run, and neither were real phones. Everything was checked in Chromium only.",
+  "Sound was not heard by ear. I checked which recording or text is sent to the narrator, not how it sounds.",
+  "The complete viewport, mobile-compat, account-games and release suites were not run, only their parts that cover my games.",
+  "Three hint sentences in the \"check the idea\" follow-up were reworded after the last full browser run. The unit tests and a layout check at five small sizes were repeated on them.",
+  "On the smallest phones not everything fits together. For longer items at 320x568 and 568x320 the solution shows the puzzle through a \"להציץ בחידה\" button, mostly in context and the clock game. A context retry can put the passage and the answers on separate panes, and at 568x320 the longest context questions stand apart from their answers.",
+  "At 320x480 a very long analogy name on the result screen is shortened with an ellipsis. The full name is in the button's text.",
+  "The new Hebrew hints and reasons were reviewed by me and by automatic checks for giving away the answer, not by a teacher or a child."
+ ],
+ "staleRecordings": []
+}

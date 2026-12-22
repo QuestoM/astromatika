@@ -1,0 +1,190 @@
+{
+ "summary": "I finished the house of curiosity, \"מחליפות עדשה\", \"מה קרה אחר כך?\" (alone and together) and the Hebrew comics library. I played each one in a browser at desktop, upright phone and sideways phone.\n\n- **House of curiosity:**\n  - A first miss keeps the question open and shows the discovery beside it. After a second miss the solution appears and further answers count only as practice. That riddle returns after three other discoveries.\n  - \"המדף שלי\" is now a real shelf of everything she marked with a heart. Before, it was a button that opened one card.\n- **\"מחליפות עדשה\":** it fills a desktop. A miss marks the exact word that is not in the story, and she can compare two ways through the same event.\n- **\"ניסוי בשניים\":** it has large boards, stamps and scripts, with clear turns.\n- **\"מה קרה אחר כך?\":** it opens with a story for today and a full library. On common upright phones the picture stays through the whole story.\n- **Comics:** the library is visible in the first frame and downloads about 60% less. Every chapter leads into its ending and then into the next chapter.\n- **Loading:** after a short stay in the hall the story rooms open in under 0.11 seconds, where they took 0.4 to 1 second. Opened immediately, feelings and the two-player room are 80 to 150 ms slower than before, because they now wait for their stylesheet.\n- **Reduced motion:** I fixed a flash of empty sheets that girls with reduced motion saw on phones.\n\nSocial choices are still never graded, praised or stored. I added no saved fields and changed no narrated text.\n\nAll 865 unit tests passed on the last full run. The browser tests of my area pass in Chromium, including at CI's two phone sizes. Safari, real phones and the full CI browser suites were not run. The five confirmed content mistakes in my files are all narrated, so I left them for the lead.",
+ "changes": [
+  {
+   "what": "Knowledge riddles: the first miss disables that answer and opens the discovery beside the question. The second miss shows the solution, and answering again counts only as practice. The riddle returns after three other discoveries, marked '↻ החידה חזרה אלייך'.",
+   "why": "A miss used to end the question, and a girl could copy the answer she had just been shown. Now she can still work it out herself, and a revealed answer never earns stars.",
+   "seen": "Looked at 1440x900, 390x844 and 844x390, plus small phones and tablets. tests/knowledge-play.mjs covers miss, reload, second miss, practice and the return."
+  },
+  {
+   "what": "New 'המדף שלי': every discovery with a heart on one shelf, newest first, with picture, topic and '✓ פתרת'. A card opened from it leads back to its place on the shelf. With one discovery saved, the main action goes to a new one. Looking at the shelf leaves the open game's bookmark alone.",
+   "why": "The shelf button used to open one card straight away. She could not see or choose what she had saved, and with a single favourite the 'next' button returned the same card.",
+   "seen": "Looked at 1, 2, 4, 5 and 24 books at 1440x900, 1280x650, 390x844, 320x568, 844x390 and more. checkShelf in tests/knowledge-play.mjs covers 1 to 20 books at six sizes. The order has a unit test in tests/academy-stars.test.mjs."
+  },
+  {
+   "what": "With reduced motion, reading sheets are laid out once, in the frame that shows them. A cloud save redraws the room only when it brings something new, and keeps keyboard focus.",
+   "why": "The academy's reduced-motion rule makes every size change land a frame late. On phones the words vanished for a frame or two after a miss, and the sheet was then laid out twice.",
+   "seen": "Measured frame by frame at 360x640 with and without the fix: the sheet was 0px high for two frames before, 340px from the first frame after. checkFirstFrame guards it."
+  },
+  {
+   "what": "Knowledge layouts rebuilt for every size: larger pictures and text, one gold main action, evidence and question visible together, focus rings no longer clipped, closing gershayim kept with their word. After a miss, a mouse that has not moved no longer lights up another answer.",
+   "why": "Desktops were mostly empty and small phones broke sheets into pages needlessly. The remaining answer turned green under a still mouse, which looked like a recommendation.",
+   "seen": "Looked at hall, card, time machine and evidence screens at desktop, phone and sideways. Scripts checked every timeline and case at 8 sizes and a sample of the discoveries at 7, with 0 problems. checkRestingMouse covers the hover."
+  },
+  {
+   "what": "Feelings: story cover with a paged shelf, four large steps and a trail of what she picked. A miss marks the word that is not in the story and gives a tip. The ending compares both ways through the event. 'הרגע בסיפור' is a full-room picture.",
+   "why": "The game was small and sparse on a desktop, and a miss did not say what to look for. There is still no score, praise or record of a choice.",
+   "seen": "Looked at every step at 1440x900, 390x844 and 844x390. A script ran every story, step and both endings at 17 sizes earlier; the nine phone sizes were re-run after the last edit with 0 problems. tests/feelings-play.mjs passes on desktop and phone."
+  },
+  {
+   "what": "'ניסוי בשניים': large boards, stamps and radio script on coloured tables, with visible turns. The second radio player sees the opening line. 'לשדר את המבזק' plays both lines and lights each one, and it works with sound off.",
+   "why": "It was tiny on a desktop, maps were cut at 1920x1080 and on common phones, and it was unclear whose turn it was.",
+   "seen": "Looked at hall, map and radio at 1440x900, 390x844 and 844x390 in the final state. A script checked 71 states at 16 sizes earlier and at 5 sizes at the end, with 0 problems. checkTables in tests/middot-play.mjs."
+  },
+  {
+   "what": "'מה קרה אחר כך?' alone: a library with 'סיפור להיום', a paged story shelf with place icons, step dots, both versions side by side with listen buttons, a waiting screen with a way out, and 44px voice buttons in the invitation. On upright phones the picture takes all the room the words leave.",
+   "why": "The room opened blank for almost a second, and on phones the picture vanished in the middle of a story.",
+   "seen": "Looked at library and all steps at 1440x900, 390x844, 844x390, 390x664, 320x568 and 320x480. A script checked 216 views at each of 12 sizes. checkPicture in tests/middot-play.mjs."
+  },
+  {
+   "what": "Rooms load ahead: a hand on a door, or a short stay in the hall, starts loading that room. Nothing is loaded ahead on a metered or 2G line.",
+   "why": "The delay when opening #knowledge/middot was a known complaint.",
+   "seen": "On a slowed connection: after 2.6 seconds in the hall middot opens in 54-102 ms (was about 1000) and feelings in 33-53 ms (was 556-595). Opened at once, middot takes 850-915 ms (was 980-1130), feelings about 700 ms (was 560) and the two-player room about 520 ms (was 440). checkDoors covers the behaviour."
+  },
+  {
+   "what": "Comics library: complete in the first frame, second cover only on hover with a mouse, last-read book carries the gold action, animation library no longer used.",
+   "why": "Covers faded in slowly, so the first second on a phone looked empty.",
+   "seen": "On a slowed connection a phone shows the full library after 2.3 seconds (was 2.95), all covers after 4.3 (was 7.8), with 7 pictures and 417KB (was 13 and 1119KB). Looked at from 320x480 to 1920x1080."
+  },
+  {
+   "what": "Comics reading: the last page of a chapter leads into its ending and then the next chapter. A changed choice in a finished chapter offers the new ending at once. The contents show all ten chapters. While choosing, only the way back is offered. Layouts are larger and page turns slide from the correct side.",
+   "why": "Endings were easy to miss, and a finished chapter gave no clear next step.",
+   "seen": "Looked at pages, choices, both endings, the chapter strip, enlarged picture, contents and puzzles from phones to 1920x1080. All six books were checked by script at 11 sizes. tests/comic-play.mjs covers the flow."
+  },
+  {
+   "what": "Comics puzzles and mixed text: puzzles are larger on big screens, offer 'עוד סיבוב' after success, and the way back turns gold. English phrases keep their own '?' and '!' on the right side.",
+   "why": "Puzzles were small on a desktop, and 'Fly with me?' appeared with its question mark on the wrong side.",
+   "seen": "Looked at puzzles at desktop, phone and sideways. tests/comic-lab-play.mjs solved 300 puzzles at the end. tests/comic-shelf.test.mjs covers the text direction."
+  }
+ ],
+ "filesChanged": [
+  "/home/user/astromatika/feelings-cases.js",
+  "/home/user/astromatika/feelings-room.js",
+  "/home/user/astromatika/feelings.css",
+  "/home/user/astromatika/knowledge-doors.js",
+  "/home/user/astromatika/knowledge-style.js",
+  "/home/user/astromatika/knowledge-prose.js",
+  "/home/user/astromatika/knowledge-track.js",
+  "/home/user/astromatika/knowledge-layout.js",
+  "/home/user/astromatika/knowledge-progress.js",
+  "/home/user/astromatika/knowledge-room.js",
+  "/home/user/astromatika/knowledge-trail-art.js",
+  "/home/user/astromatika/knowledge-trail-art.css",
+  "/home/user/astromatika/knowledge-evidence-art.js",
+  "/home/user/astromatika/knowledge-evidence-art.css",
+  "/home/user/astromatika/knowledge.css",
+  "/home/user/astromatika/middot-duo.js",
+  "/home/user/astromatika/middot-duo.css",
+  "/home/user/astromatika/middot-experience.js",
+  "/home/user/astromatika/middot.css",
+  "/home/user/astromatika/middot-context.css",
+  "/home/user/astromatika/comic-room.js",
+  "/home/user/astromatika/comic-shelf.js",
+  "/home/user/astromatika/comic-lab.js",
+  "/home/user/astromatika/comic.css",
+  "/home/user/astromatika/comic-lab.css",
+  "/home/user/astromatika/tests/feelings-play.mjs",
+  "/home/user/astromatika/tests/middot-play.mjs",
+  "/home/user/astromatika/tests/social-stories.test.mjs",
+  "/home/user/astromatika/tests/knowledge-play.mjs",
+  "/home/user/astromatika/tests/knowledge-workshop-art-play.mjs",
+  "/home/user/astromatika/tests/comic-play.mjs",
+  "/home/user/astromatika/tests/comic-shelf.test.mjs",
+  "/home/user/astromatika/tests/academy-stars.test.mjs"
+ ],
+ "tests": [
+  {
+   "command": "node --test tests/*.test.mjs (whole tree, run once before my last small edits to the knowledge room, layout styles and tests)",
+   "result": "865 tests, 865 pass, 0 fail"
+  },
+  {
+   "command": "node --test on voice-catalog, station-narration, social-stories, story-choices, choice-cursor, answer-voices, spoken-choices, passport, academy-stars, game-directory, skills-practice, knowledge-* and comic-* (after the last edit)",
+   "result": "119 tests, 119 pass, 0 fail"
+  },
+  {
+   "command": "checkKnowledge from tests/knowledge-play.mjs in Chromium: desktop, 390x664 phone, and CI's phone sizes 320x568 and 360x640",
+   "result": "PASS at all four sizes. Two runs under heavy load failed earlier, which led to the reduced-motion fix. It has passed every run since."
+  },
+  {
+   "command": "checkFeelings from tests/feelings-play.mjs in Chromium: desktop, 390x664, 320x568, 360x640",
+   "result": "PASS at all four sizes. After the last stylesheet edit only desktop and 320x568 were re-run."
+  },
+  {
+   "command": "checkMiddot from tests/middot-play.mjs in Chromium: desktop, 390x664, 320x568, 360x640 with rotation",
+   "result": "PASS at all four sizes. After the last stylesheet edit only desktop and 320x568 were re-run."
+  },
+  {
+   "command": "checkComics from tests/comic-play.mjs and checkKnowledgeWorkshopArt from tests/knowledge-workshop-art-play.mjs, desktop Chromium",
+   "result": "PASS"
+  },
+  {
+   "command": "node tests/comic-lab-play.mjs",
+   "result": "300 comic puzzles solved, replayed and closed"
+  },
+  {
+   "command": "checkFollow from tests/voice-play.mjs",
+   "result": "PASS"
+  },
+  {
+   "command": "My own reduced check of the bundled site: build the current tree and open and play the doors of my area at desktop and phone size",
+   "result": "No problems, no overflow, all stylesheets loaded under their hashed names"
+  },
+  {
+   "command": "My own scripts over every timeline, case, story and two-player state, plus a sample of the discoveries, at the smallest and largest sizes",
+   "result": "0 clipped or overflowing views in the final runs"
+  }
+ ],
+ "sharedRequests": [
+  {
+   "file": "station.css",
+   "request": "Lines 579-587: the reduced-motion rule sets transition-duration:0.01ms on everything. Because the default transition covers every property, any size change is measured one frame late, so rooms that measure themselves flash or lay out twice. Use transition-duration:0s !important and transition-delay:0s !important instead. No root JS file listens for transitionend. mind.css, body.css, knowledge.css and feelings.css already work around it locally."
+  },
+  {
+   "file": "warm-up.js",
+   "request": "warmUp(href) calls track.loader without the link's hash and remembers only the track id. Pointing at #knowledge/feelings, #knowledge/middot or #knowledge/middot/together from the map therefore loads the wrong module. Call track.loader(href) and remember knowledge rooms by their full hash."
+  },
+  {
+   "file": "app.js",
+   "request": "Line 172: use panel.innerHTML = loadingScreen(track.opening?.(hash) || track). knowledge-track.js already provides opening(hash) with the title and picture of the chosen room, so the loading screen would show the right story room instead of the house of curiosity."
+  },
+  {
+   "file": "LEARNING_DESIGN.md",
+   "request": "Section 'בית הסקרנות ויומן הכוכבים': replace 'טעות מפנה להבנת ההסבר, ודילוג משאיר את הצבירה בעינה.' with 'אחרי טעות ראשונה התגלית נפתחת ליד השאלה ונשארות שתי תשובות לבחור ביניהן. אחרי טעות שנייה מופיע הפתרון, ותשובה נוספת נחשבת לתרגול בלי כוכבים. אותה חידה חוזרת אחרי שלוש תגליות אחרות. דילוג משאיר את הצבירה בעינה.' Also add 'המדף שלי מציג יחד את כל התגליות שסומנו בלב, האחרונה ראשונה.'"
+  },
+  {
+   "file": "LEARNING_DESIGN.md",
+   "request": "Section 'ספריית הקומיקס': add that the last page of each chapter leads into its ending and then the next chapter, that a changed choice in a finished chapter offers the new ending at once, and that the contents show all ten chapters."
+  },
+  {
+   "file": "README.md",
+   "request": "Line 36: 48 discoveries have a home activity, not 24 (knowledge-everyday.js has 48 entries). It also says she can open the source ('ולפתוח את המקור'), but the cards deliberately have no external links, so remove that phrase."
+  },
+  {
+   "file": "assets/vendor/anime/",
+   "request": "Delete this folder. Only comic-room.js imported it and it no longer does. Then remove 'anime' from the allowed vendor folders in the server pattern of tests/mobile-compat.mjs and wherever else that pattern is copied."
+  },
+  {
+   "file": "companion.css",
+   "request": ".pal-chip is 36px high inside the rooms. Raise it to 44px where space allows."
+  },
+  {
+   "file": "academy-header.css",
+   "request": "Lines 347-391: .av-play and .av-mute inside academy-voice are 30-36px. Raise them to 44px in dialogs. I already did this inside the story invitation."
+  },
+  {
+   "file": "All other game areas",
+   "request": "Three problems I fixed in my rooms probably exist elsewhere. Closing gershayim can wrap alone after ! or ? (see prose() in knowledge-prose.js). English phrases in Hebrew text can show their ? or ! on the wrong side (see textRun in comic-shelf.js). After a redraw, a still mouse can light up a different answer (see restPointer in knowledge-style.js)."
+  }
+ ],
+ "notVerified": [
+  "Safari and WebKit, real phones, real on-screen keyboards and screen readers: none were available here.",
+  "The full tests/viewport.mjs, tests/mobile-compat.mjs, tests/release-smoke.mjs and the two-device account journey were not run. I ran only my area's parts of the first two, my own smaller bundle check, and the knowledge half of the two-device journey in Chromium.",
+  "I did not listen to the recordings. Tests confirm that the right file plays, stops and is followed on screen.",
+  "Speed was measured on a slowed local server without bundling, not on the published site.",
+  "The five confirmed content mistakes in my files (fungal fibres, chronology scholars, glacier river, Jane Addams, the last pass in feelings) are all narrated, so I did not apply them.",
+  "I looked at a selection of the comic pages by eye. All six books were checked by script at 11 sizes earlier, and that run was not repeated at the end.",
+  "Some touch targets are still under 44px where height is short. In comics they are 40px at 320x568, 36-38px on the shortest screens, and contents rows are 28-34px at 568x320. The social rooms are 40px on sideways phones, and the knowledge room's are 34-40px there.",
+  "On 320x480 and 568x320 some sheets still take two or more pages, and the story picture is hidden at 568x320."
+ ],
+ "staleRecordings": []
+}

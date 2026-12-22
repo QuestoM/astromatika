@@ -1,0 +1,186 @@
+{
+ "checked": [
+  "Reviewed commit d70815d1 against 841492b8. The later commit 29a5e605 touches none of the files in this part. companion*.js has no committed changes.",
+  "Unit tests at that commit (search, directory, daily trail, catalog): 34 pass, 0 fail.",
+  "757 different searches run through the real index and compared with the old version: Hebrew and English, half-typed words, niqqud, prefixes, plurals, misspellings, wrong keyboard layout, grade and age phrases, names shown on screen. Single common words work well (חשבון, כפל, שברים, אנגלית, חלל, ירח, רובוט, שעון, פיצה, רגשות, all game titles, math, clock, robot, puzzle). The failures are in the findings.",
+  "2,951 everyday Hebrew words from the site's own vocabulary list, to measure how often the one-letter-slip rule invents a game.",
+  "Search screen in the browser at 320x568, 568x320, 390x844, 844x390, 768x1024, 1280x720 and 1920x1080, and with a software keyboard open (320x300, 390x440, 360x330, 844x190, 667x165, 320x240). Nothing overflows, and the empty screen fits.",
+  "Search by keyboard only: Enter opens the first tile, arrows move, Esc clears, focus stays visible, the number of results is announced once.",
+  "Home map, level window and subject picker at 7 or more sizes, including the new two rows on 568x320. No overflow, Esc and choosing return focus to the opener.",
+  "Level button against the text of all 23 trail games at 14 window sizes, also with a chosen level. Fine at every common phone size; low windows are in the findings.",
+  "Finished-trail screen at 7 sizes: the layout fits. Its narration and its promise about tomorrow are in the findings.",
+  "Narration: each lobby screen is read once. Nothing starts while typing, after an empty search, after choosing an idea, on hover, in the level window or on the parents' page.",
+  "Built release made from the reviewed commit in a scratch folder, with the recordings list delayed 7 seconds and blocked. Games open without it; the listen button gives a wrong message (finding).",
+  "Screen reader names on home, search, log, stars, atlas, passport and parents: no unnamed controls, no duplicate ids. The shorter header names and the telescope link without aria-label read correctly.",
+  "Zoom to 200 percent (640x360) and other low windows from 512x384 to 1024x600: usable on home, search, log, stars and passport.",
+  "Waiting screen between choosing and playing, for 17 games with slow scripts at 320x568, and for 4 games at 568x320 and 1920x1080: fits, readable, and has a status role. Reduced motion stops its bar.",
+  "Tools menu with the new parents item at 320x568 and 568x320: fits, every item reachable by keyboard, Esc closes it. The shared header on math.html and brand.html loads without errors.",
+  "Sign-in window and the new 'מה זה משחוק?' view at 8 sizes and with the software keyboard open: fits, Esc returns focus. The new parents link in the account window works by mouse and keyboard.",
+  "Two girls on one computer in the same tab, with the local account service: the second girl sees neither the first girl's search text nor her map choice, also after pressing Back.",
+  "Footer with every saving message at 5 sizes, and a 24-letter user name in the header and account window: no overflow.",
+  "scripts/pending-recordings.mjs: prints nothing when empty and valid scripts for sample entries. An entry with an unknown id stops with a TypeError that does not name the id.",
+  "index.html: link preview tags, manifest and icons all point at files that exist."
+ ],
+ "findings": [
+  {
+   "file": "/home/user/astromatika/game-search.js",
+   "line": 6,
+   "severity": "wrong",
+   "problem": "The usual Hebrew way to phrase a search loses the right game. 'משחקי' and 'תרגילי' are not in the list of ignored words, and the first pass needs every typed word to match. So 'משחקי' matches the subject name 'משחקי אקשן', and 'תרגילי' matches a search word of כוכב הפעולות.",
+   "reproduction": "Typed on #games at 390x844. 'תרגילי כפל' gives one game, כוכב הפעולות; the times-table game is missing. 'משחקי חלל' gives one game, מרוץ העננים; מצפה היקום is missing, although 'חלל' alone puts it first. By running the search code: 'משחקי פיצה' gives only חתולה על הגגות (פיצה~ריצה). 'משחקי מתמטיקה' gives 11 games with מרוץ העננים third on the first page. 'משחקי חשבון', 'משחקי אנגלית', 'משחקי חשיבה' and 'משחקי מילים' all add the three action games. 'משחקי זיכרון', 'משחקי כדורגל', 'משחקי צביעה' and 'משחקי בישול' show the three action games instead of the not-found screen.",
+   "fix": "Add 'משחקי' and 'תרגילי' to filler. 'משחקי אקשן' still works through 'אקשן'. I tried this and the search fixes in the next three findings in a scratch copy, /tmp/claude-0/s/332371888917/scratchpad/review/fixed/game-search.js: the five search tests pass and all the phrases above come out right. Add the phrases to tests/game-search.test.mjs."
+  },
+  {
+   "file": "/home/user/astromatika/game-search.js",
+   "line": 68,
+   "severity": "wrong",
+   "problem": "Words about the girl decide the answer instead of being ignored. filler is checked only on the exact word, so 'כיתה' is skipped but the natural 'לכיתה' is not. 'בנות', 'ילדות', 'גיל' and 'שלי' are missing from the list.",
+   "reproduction": "'לכיתה ג', 'לכיתה ד׳' and 'משחקים לכיתה ד' give only הרובוט של רוני (לכיתה~הביתה in its description), while 'כיתה ג' gives all 34 games. 'חשבון לכיתה ב' and 'אנגלית לכיתה ו' add the robot at the end. 'משחקים לבנות', the site's own words in the sign-in window, gives בעיות מילוליות (לבנות~מלבן) and הדרך ל־5 יחידות (the verb לבנות in its description). 'משחקים לילדות' gives בית הסקרנות. 'לגיל 8' gives nothing. 'הגוף שלי' gives לוח הכפל first (שלי~בשליפה), then the body game, then the market.",
+   "fix": "Add כיתות, גיל, בנות, ילדות, ילדה, ילדים, שלי and שלנו to filler. Skip a word also when its form without prefix letters is in filler: filler.has(word) || bare(word).some(rest => filler.has(rest)). Keep the three-letter minimum in bare, otherwise 'לומה' turns into 'מה' and is ignored."
+  },
+  {
+   "file": "/home/user/astromatika/game-search.js",
+   "line": 32,
+   "severity": "wrong",
+   "problem": "The one-letter-slip pass invents answers. A word that no game covers now shows an unrelated game as if it were the answer, where the old search honestly said nothing was found. The first letter may differ too.",
+   "reproduction": "All of these were empty before: עיגול → מסע בגוף האדם. משולש → מסע משולב. שירים → שוק, גוף, בעיות מילוליות. בדיחות → שיחות באנגלית. לצייר → מועדון החידות (צייר~נייר). עוגה → מצפה היקום (עוגה~נוגה). משפחה → comics in English and Italian. חתונה → חתולה על הגגות. שביט → הקלדה עיוורת. הורים → שוק. דף להורים → כוכב הסדרות. 'כח המשיכה' → כוכב הסדרות first, while 'כוח המשיכה' correctly gives physics. Of 2,951 everyday Hebrew words that match no game properly, 544 (18 percent) still get a game this way.",
+   "fix": "Tell her it is a guess: when only a loose pass matched, show and announce 'לא מצאנו את המילה הזאת. אולי התכוונת ל…' above the games. Also require the same first letter. That alone removes about a sixth of the false answers, and all ten real misspellings I tried are still caught. It is not enough without the label, because עיגול and משולש still match."
+  },
+  {
+   "file": "/home/user/astromatika/game-search.js",
+   "line": 21,
+   "severity": "wrong",
+   "problem": "Prefix letters are handled badly in three ways. Two-letter nouns with a prefix are never found. Letters are removed from both the typed word and the indexed word, so unrelated words meet. And prefixes are tried only after the first pass finds nothing, so one chance word in a description hides the right games.",
+   "reproduction": "'הלב', 'בלב' and 'היד' give nothing, although 'לב' and 'יד' find the body game. 'הדם' gives only קומיקס באיטלקית (הדמ~הדמויות). 'איך עובד הלב' gives only בית הסקרנות (עובד~עובדות). 'מפות' gives the five language games first (פות~שפות). 'לשון' gives סודות השונית. 'בחלל' gives only הרובוט של רוני because its description contains 'בחלל', while 'חלל' gives four games with מצפה היקום first. 'ציור' gives only הדרך ל־5 יחידות ('התחילי בציור').",
+   "fix": "Allow one of ה/ב/ל before a two-letter noun when the noun is a whole word in a title or search words. Remove prefix letters from one side only. In the first pass, also compare titles and search words with the typed word's prefix removed. The scratch copy named in the first finding does all three and passes the tests. It then needs 'אנגלית' in the search words of english-words and english-radio, or 'לאנגלית' loses those two."
+  },
+  {
+   "file": "/home/user/astromatika/flight-library.js",
+   "line": 89,
+   "severity": "wrong",
+   "problem": "On a subject or play-style page the search covers only that shelf, but the empty screen says 'לא מצאנו משחק מתאים' as if the academy had no such game. The old line that explained this, 'נסי מילה אחרת או חפשי בכל התחומים.', was removed in this change. The remaining link opens the full list and drops what she typed.",
+   "reproduction": "Open #games/english and type 'כפל': 'לא מצאנו משחק מתאים'. Press 'להציג את כל המשחקים': #games opens with an empty search field. Measured by running the search code with 40 common words on every shelf: of 480 searches for a game that sits on another shelf, 417 end in 'not found' and 33 show an unrelated game (#games/astronomy 'שעון' → מצפה היקום, #games/body 'שברים' → מסע בגוף האדם).",
+   "fix": "When route is not '#games' and the full list has a match, say so and offer it, for example a button 'לחפש „כפל” בכל התחומים' that calls carry('#games') and then opens #games. At least restore the removed sentence and let the existing link carry the query."
+  },
+  {
+   "file": "/home/user/astromatika/game-map.js",
+   "line": 42,
+   "severity": "wrong",
+   "problem": "The finished-trail screen uses the voice line 'home'. Every return to the map after finishing plays a welcome that contradicts the screen. AGENTS.md asks to update the character's narration when a screen gets a new name or goal.",
+   "reproduction": "Finish the three stops, then go to #games, #log or #passport and back to #home. Each return plays the recording 'home' ('ברוכה הבאה למשחוק! מה מסקרן אותך היום? בחרי משחק. מתחילים בכפתור הצהוב.') while the screen says 'סיימת את המסלול של היום'. It played on all three returns. The cause is app.js line 143, which uses map.game.cue on a return, and here that cue is 'home'.",
+   "fix": "Give rest its own cue, for example 'trail-rest', in voice-lines.js with the text shown on screen, and list it in scripts/pending-recordings.mjs. Until it is recorded, keep this screen silent on arrival (auto:false)."
+  },
+  {
+   "file": "/home/user/astromatika/game-map.js",
+   "line": 43,
+   "severity": "wrong",
+   "problem": "'מחר יחכו לך כאן שלוש תחנות אחרות' is a promise the planner does not keep. planTrail does not look at yesterday's stops, so tomorrow's trail often repeats one of them.",
+   "reproduction": "Simulated a girl who finishes every trail for 60 days with planTrail and sample saves for all 23 games. A stop of the previous day came back on 32 of 59 days with no level chosen, and on 31, 23 and 28 of 59 for levels 1, 2 and 3. Example: english-vocabulary, math, market, and the next day en, class-measure, math.",
+   "fix": "Either leave out the previous day's stops in planTrail when others are available (the old trail is still in the station document when the new day starts), or change the sentence to 'מחר יחכה לך כאן מסלול חדש.'"
+  },
+  {
+   "file": "/home/user/astromatika/game-directory.js",
+   "line": 141,
+   "severity": "wrong",
+   "problem": "Two games carry the wrong character as a search word. The host is taken from the subject, so מחליפות עדשה and מה קרה אחר כך? are indexed under קפלר. Luma hosts the first and Roni introduces the second.",
+   "reproduction": "voice-lines.js: 'feelings-intro' is spoken by luma and says 'מחליפות עדשה עם לומה'; 'middot-guide' is spoken by roni. Searching 'קפלר' lists both games among its 17 answers. Searching 'לומה' gives only the market, the clock and measuring. Searching 'רוני' gives six games without מה קרה אחר כך?. The other 29 games match their host.",
+   "fix": "Take the host's name from the speaker of the game's own cue, or override it for feelings ('לומה') and middot ('רוני')."
+  },
+  {
+   "file": "/home/user/astromatika/game-directory.js",
+   "line": 160,
+   "severity": "wrong",
+   "problem": "The four number planets distort two basic searches. Their titles start with 'כוכב', so they come before the observatory for 'כוכבים'. And searchEntries replaces the search words of the maths card, so 'חשבון' and 'arithmetic' never reach the planets.",
+   "reproduction": "'כוכבים' → כוכב הסדרות, כוכב הפעולות, כוכב המכונות, כוכב המסלולים, and only then מצפה היקום. That puts the observatory on page 2 at 1280x720 and 390x844, and on page 3 at 320x568 and 844x390. In the old version it was first of two. 'חשבון' gives four games without כוכב הפעולות, which is about addition, subtraction, multiplication and division. 'math' and 'maths' give seven games without the times tables.",
+   "fix": "Add 'חשבון' and 'arithmetic' to the planets' search words, and 'math maths' to the times tables. For 'כוכב' and 'כוכבים', rank the observatory first, for example by giving a full match in the search words more weight than a word all four planet titles share."
+  },
+  {
+   "file": "/home/user/astromatika/game-directory.js",
+   "line": 75,
+   "severity": "wrong",
+   "problem": "Searches for reading in Hebrew put foreign-language comics or the clock first. 'סיפורים' is one of the four ideas the site itself offers after an empty search.",
+   "reproduction": "'סיפורים' and 'סיפור' → קומיקס באנגלית, קומיקס באיטלקית, and only then ספריית הקומיקס. On a 320x568 phone two games fit on a page, so the first page holds only English and Italian. The old order for 'סיפורים' started with בית הסקרנות and ספריית הקומיקס. 'עברית' → קומיקס באנגלית first. 'לקרוא' and 'ללמוד לקרוא' → שעון וזמן before ספריית הקומיקס.",
+   "fix": "Remove the search words 'סיפור', 'סיפורים' and 'עברית' from en and it, or give them less weight, so comics, middot and context come first. In class-clock keep only the phrase about reading a clock from matching 'לקרוא' alone. Add tests for these four searches."
+  },
+  {
+   "file": "/home/user/astromatika/game-directory.js",
+   "line": 74,
+   "severity": "wrong",
+   "problem": "Names she sees on screen do not find their game. The header calls Morse 'תחנת הקשר · מורס' and typing 'תא הטייס · הקלדה', and the rooms of the road to 5 units have their own names. None of these are search words.",
+   "reproduction": "'תחנת הקשר' → מילים מתוך הקשר and קשרים בין מילים, no Morse. 'תא הטייס' → nothing. 'מאזני התעלומה' → physics first, then the right game. 'מעבדת ההגרלות' → physics and the times tables. 'מפת השליחויות' → קשרים בין מילים. 'סטודיו לדגמים' → סודות השונית. 'סדנת האריחים' → nothing. 'דרכון' and 'יומן' → nothing.",
+   "fix": "Add 'תחנת הקשר' to morse, 'תא הטייס' to typing, and the five room titles from five-curriculum.js to the stories field of five, the way the comic titles are already added. For 'דרכון' and 'יומן', a link to that screen in the empty state would do."
+  },
+  {
+   "file": "/home/user/astromatika/academy-voice.js",
+   "line": 458,
+   "severity": "wrong",
+   "problem": "On the built site, pressing 'להאזנה' before the list of recordings has arrived shows a false message, 'אין הקלטה זמינה למסך הזה', and also cancels the narration that was about to start. The list is about 570 KB compressed and loads at low priority, so on a first visit over a slow line this lasts several seconds. The old site could not reach this state.",
+   "reproduction": "Built the release from the reviewed commit and delayed voice-registry-*.json by 7 seconds. Opened #times and #mind and pressed the listen button after 3 seconds: 'אין הקלטה זמינה למסך הזה.' When the list arrived nothing played and the message stayed. A second press then played 'times-relay-map' and 'mind-spatial', so the recordings exist. With the list blocked, three attempts are made and then every game screen says this until a reload.",
+   "fix": "In toggle(), when window.AstroVoiceReady exists and known(current) is false, wait for it and then play if the screen has not changed. Show a short loading message meanwhile. If the list never arrives, say that the recording did not load, and try to fetch it again on the next press."
+  },
+  {
+   "file": "/home/user/astromatika/game-map.js",
+   "line": 258,
+   "severity": "weak",
+   "problem": "After 'משהו אחר' and after choosing a level, a new game replaces the old one but the status line stays empty and focus lands on the same button. A screen reader user with automatic narration off is not told which game arrived. Choosing a stop in the strip does announce it.",
+   "reproduction": "Narration off, on #home: focus 'משהו אחר' and press Enter. The title changes from מועדון החידות to הרובוט של רוני, then to הקלדה עיוורת. The text of .gm-status is empty both times. The same happens after choosing level 3 (new title הדרך ל־5 יחידות). Choosing the second stop in the strip writes the full announcement.",
+   "fix": "After refresh in both handlers, write the same text that announce(true) writes (topic, title, description) into the new .gm-status element."
+  },
+  {
+   "file": "/home/user/astromatika/game-map.css",
+   "line": 91,
+   "severity": "weak",
+   "problem": "The new level button sits on top of the text in low windows. No rule moves or shrinks it there.",
+   "reproduction": "Measured with all 23 trail games as the current stop. At 480x320 it covers the end of the title in 13 of them, for example לוח הכפל בשליפה. At 568x232 it covers words of the description in all 23, where the old version covered nothing. At 427x240 (300 percent zoom of 1280x720) it covers the title and the description. Common phone sizes, including 568x320 and 320x568, are fine.",
+   "fix": "In '@container game-stage (max-height:340px)' move the button into the row of actions, or give .gm-copy top space equal to the button's height."
+  },
+  {
+   "file": "/home/user/astromatika/game-search.js",
+   "line": 78,
+   "severity": "weak",
+   "problem": "Typing with the wrong keyboard layout always ends in 'not found'. This is common on a family computer that switches between Hebrew and English.",
+   "reproduction": "'fpk' (the keys of כפל) → 0 results. 'צשאי' (the keys of math) → 0 results.",
+   "fix": "When no pass matched, translate the raw text by the Israeli layout and try once more: Latin letters to Hebrew, and Hebrew to Latin. Do it before fold(), because the comma and period keys are ת and ץ. If it matches, show the word that was understood."
+  },
+  {
+   "file": "/home/user/astromatika/game-directory.js",
+   "line": 69,
+   "severity": "weak",
+   "problem": "Plain words for things that are in the games find nothing.",
+   "reproduction": "0 results for: שעה and דקה (the clock game has only the plurals), מדוזה (the reef game is about jellyfish and only מדוזות works), פלוס and מינוס, נפטון, אורנוס and פלנטה (the observatory compares Neptune and Uranus), כח, תא הטייס. 'אינגלית', 'ענגלית' and 'אנגליט' find only two of the four English games, because english-words and english-radio have no search word 'אנגלית'. 'איך כותבים תוכנה' misses the robot game.",
+   "fix": "Add: class-clock 'שעה דקה'; reef 'מדוזה מדוזות'; planetWords.operators 'פלוס מינוס'; astronomy 'נפטון אורנוס פלנטה פלנטות'; physics 'כח'; rover 'תוכנה'; english-words and english-radio 'אנגלית'."
+  },
+  {
+   "file": "/home/user/astromatika/accounts.css",
+   "line": 296,
+   "severity": "weak",
+   "problem": "On a short sideways phone the first tap on the new 'מה זה משחוק?' link is lost when a text field is focused. Roni's banner is hidden during typing and comes back when the field loses focus, so the window jumps before the tap ends. The cause is older and already affected the register link; the new link inherits it.",
+   "reproduction": "568x320, sign-in window, focus the user name field, then tap 'מה זה משחוק?', 'יצירת חשבון חדש' or 'שכחתי שם משתמש או סיסמה'. The button moves 40 pixels and the sign-in form stays. It works at 667x375, 640x360, 844x390 and 320x568. The original version fails the same way for register and recovery.",
+   "fix": "Keep the banner hidden for as long as the window is tight, for example with a data attribute set on focusin and removed only when the layout is measured again, instead of tying it to :focus."
+  },
+  {
+   "file": "/home/user/astromatika/flight-library.js",
+   "line": 246,
+   "severity": "weak",
+   "problem": "Choosing a search idea from a subject page opens the full list with focus on the whole content area, and nothing announces the results. The same button on #games moves focus to the first game.",
+   "reproduction": "On #games/english type 'כפל', then choose 'שברים' with the keyboard. #games opens with the results, document.activeElement is main#content and .flight-announcement is empty. On #games the same action focuses the first tile and announces the number of games.",
+   "fix": "When the page opens from nextSearch, write the count into the announcement and focus the first tile, as the handler does on #games."
+  },
+  {
+   "file": "/home/user/astromatika/flight-library.css",
+   "line": 47,
+   "severity": "weak",
+   "problem": "The font rule of the new idea buttons is invalid. 'inherit' cannot be the family inside the font shorthand, so the browser drops the whole declaration.",
+   "reproduction": "Computed style of .flight-ideas button at 1280x720: 16px, weight 400, line height normal. The rule asks for weight 650, clamp(15px,1.4cqw,18px) and line height 1.1.",
+   "fix": "Write the parts separately: font-family:inherit; font-size:clamp(15px,1.4cqw,18px); font-weight:650; line-height:1.1."
+  },
+  {
+   "file": "/home/user/astromatika/account-panel.js",
+   "line": 100,
+   "severity": "weak",
+   "problem": "Two new sentences read unnaturally. In the text for parents, 'היא' has nothing to refer to: the paragraph before it speaks of 'הורים' and never mentions a daughter. In the level window (game-map.js, the line starting 'הבחירה משנה') 'מתי שרוצים' leaves the feminine singular used on the rest of the map.",
+   "reproduction": "Sign-in window, 'מה זה משחוק?': 'אחרי הכניסה יש דף להורים. רואים בו מה היא כבר עושה לבד ועל מה אפשר לדבר איתה.' Level window: 'כל המשחקים נשארים פתוחים, ואפשר לשנות מתי שרוצים.'",
+   "fix": "'אחרי הכניסה יש דף להורים. רואים בו מה הבת שלכם כבר עושה לבד ועל מה אפשר לדבר איתה.' and 'כל המשחקים נשארים פתוחים, ואפשר לשנות מתי שתרצי.'"
+  }
+ ]
+}

@@ -1,0 +1,157 @@
+{
+ "summary": "The arcade (sky, cat, reef) and the puzzle club are finished: every screen in my area fits the five required sizes, and all unit and browser tests for the area pass on the final files.\n\nIn the arcade, a new player now starts at the calm pace after a 3-2-1 count. She can steer by touching the stage. When a round ends she sees why, and one tip about that very fall. A lost connection no longer ends a round: the screen keeps her round, checks again by itself and offers the puzzle club. On a simulated slow phone the frame time dropped by more than half.\n\nIn the puzzle club, drawings and answers now fill the board instead of leaving most of a phone empty. Answers stay in place after a mistake, and the way to a star is shown and explained. All twelve stages are visible where there is room. All four confirmed content mistakes in my files are fixed.\n\nI added no saved fields and did not change what counts as mastery. I compared 7,200 puzzles before and after: no question or drawing text changed, so stars already earned remain valid.\n\n**Needs your attention:** I found a bug in the shared file academy-voice.js. On iPhones with Safari 15.4 to 16.3, reading answer options in the device voice stops with an error and she hears nothing. I reproduced it in a simulated older browser and tested a one-line fix; it is the first shared request.\n\nI could not test on real Safari, on a physical phone or against the live arcade time service.",
+ "changes": [
+  {
+   "what": "Arcade, no connection or another device playing: the screen keeps her round and score and checks again by itself after 3, 5, 8, 12, 20 and then every 30 seconds (sooner when another device holds the clock). It has a 'לבדוק עכשיו' button and a link to the puzzle club. When the daily time is over, the way out leads to the map of all games.",
+   "why": "The old screen was terse, never retried and offered nothing else to do.",
+   "seen": "Looked at the offline, busy and limit screens at 1440x900, 390x844, 320x568, 844x390 and 568x320. tests/arcade-play.mjs cuts the service in mid-round and checks that the round returns with the same score without any action from her."
+  },
+  {
+   "what": "Arcade clock: extra time is requested earlier, and a request that gets lost is repeated while the seconds already granted run on. An explicit refusal still ends the round at once.",
+   "why": "One lost request on a weak connection used to end the round.",
+   "seen": "tests/arcade-time.test.mjs covers slow, failed, refused, expired and repeated requests. The daily limit cannot be extended by any of them."
+  },
+  {
+   "what": "Fair start: a player without a record of at least 300 begins at the calm pace, and every round starts with a 3-2-1 count that uses no play time. The three paces now have names and a short explanation.",
+   "why": "At the old default pace a first round without input was over in about 8 to 9 seconds, and the pace buttons had no clear labels.",
+   "seen": "tests/arcade-play.mjs checks the calm default, the count, that the clock still shows 15:00, and pausing during the count. Viewed at desktop, phone and landscape."
+  },
+  {
+   "what": "Learning from a fall: losing a heart shows the reason with a moment of slow motion. The end screen gives the reason and one tip matched to what she did, for example turning too late, turbo into a barrier, or jumping too early. The last scene stays visible above or beside it. When that tip has no recording, she can hear the reason and tip in the device voice.",
+   "why": "The old end screen covered the scene and showed no visible tip. A girl who listens would have heard only that the round was over.",
+   "seen": "Unit tests in the sky, cat and reef files and the new tests/arcade-room.test.mjs. Every reason and tip was measured at 16 sizes with a five-digit score and fits (one text is 1px over at 568x276). Listened with a stand-in voice in sky and cat: it says exactly what the screen shows."
+  },
+  {
+   "what": "Touch: a finger on the stage steers, and the matching arrow lights up. All arcade controls are at least 44px, including pause.",
+   "why": "On a 320px phone the arrows were 46x42 and pause was 18x32, and touching the stage did nothing.",
+   "seen": "Measured every control in sky and cat at 320x568, 390x844, 844x390 and 568x320. tests/arcade-play.mjs steers by touch in sky and reef."
+  },
+  {
+   "what": "Turning the phone, changing tabs or losing focus pauses the round.",
+   "why": "Rotation moved every control while the round continued.",
+   "seen": "tests/arcade-play.mjs covers rotation, focus loss, Escape and the pause button."
+  },
+  {
+   "what": "Smoother drawing: scenery is drawn once and reused, and sharpness adapts to what the device manages.",
+   "why": "Sky ran at about 8 frames per second on a slow phone.",
+   "seen": "Measured in Chromium at phone size with a 4x slower processor. Milliseconds per frame before and after: sky 126.9 to 33.4, cat 65.9 to 23.1, reef 49.3 to 20.1."
+  },
+  {
+   "what": "Start and end screens sit below or beside the stage instead of on top of it. Main buttons use the academy's action colour. The remaining time shows in the bar, with a single quiet message when the last minute begins.",
+   "why": "The panels covered the ship, the button colour was off brand, and the time left needed to be clear without pressure.",
+   "seen": "All arcade states viewed at 1440x900, 390x844, 320x568 and 844x390. Start and end screens also at 568x320 and 667x331."
+  },
+  {
+   "what": "Puzzle board: a new layout file, mind-board.js, picks the largest arrangement of drawing and answers for each screen. Nothing moves after a wrong answer, and the explanation keeps its own place.",
+   "why": "On a 390x844 phone drawings filled about 150 to 165px of a 370px empty area, and the answers jumped when feedback appeared.",
+   "seen": "All ten families at levels 1, 6 and 12 viewed on a phone; level 12 also in landscape and on desktop. An automatic pass over all 120 stages in four states found no faults at 12 sizes, including the five required. tests/mind-board.test.mjs and tests/mind-play.mjs."
+  },
+  {
+   "what": "The puzzle club no longer depends on container queries.",
+   "why": "The whole club was sized with units that Safari 15.4 does not know.",
+   "seen": "Searched my styles and scripts for features Safari 15.4 lacks and found none without a fallback. Not run on a real Safari."
+  },
+  {
+   "what": "Star progress is shown as two dots and a star with a plain explanation, and the headings say what comes next: practice, one more for the star, or the star is yours.",
+   "why": "'0 / 2 ☆' was never explained.",
+   "seen": "Earned stars in fold level 12 and tower level 3, and viewed the star screen at 390x844, 320x568, 844x390, 568x320 and 1440x900."
+  },
+  {
+   "what": "Club map: all twelve stages are visible wherever there is room. On small phones a list opens in place and keeps the title and the way back. The islands keep their true proportions, and the stage label in a puzzle opens the list directly.",
+   "why": "Stages were hidden even on large screens and the art was stretched. On sideways phones the stage buttons had shrunk to 23 to 38px and the open list was cut.",
+   "seen": "Every station, list open and closed, measured at 18 sizes and viewed at nine. A new check in tests/mind-play.mjs covers the map on phones both ways, and it catches the old layout when I put it back."
+  },
+  {
+   "what": "Small example ('דוגמה קטנה'): the gears are 1.9 times larger where only the direction matters, and the answer fits its card at 320px.",
+   "why": "The gears were tiny and 'נגד כיוון השעון' ran out of its card.",
+   "seen": "All ten examples viewed at 320x568, gears also in landscape and on desktop. 600 views per size measured at 12 sizes without faults."
+  },
+  {
+   "what": "Fixed four confirmed content mistakes: feedback that called a mirrored stamp's symbol correctly placed when it was not, two gender agreement errors, and arrows said to cancel out when they add up to a full turn.",
+   "why": "These were all the entries for my files in confirmed.json, applied as finalFix describes.",
+   "seen": "tests/mind-spatial.test.mjs and tests/mind-primer.test.mjs."
+  }
+ ],
+ "filesChanged": [
+  "/home/user/astromatika/arcade-time.js",
+  "/home/user/astromatika/arcade-sky.js",
+  "/home/user/astromatika/arcade-cat.js",
+  "/home/user/astromatika/arcade-reef.js",
+  "/home/user/astromatika/arcade-room.js",
+  "/home/user/astromatika/arcade.css",
+  "/home/user/astromatika/mind-spatial.js",
+  "/home/user/astromatika/mind-rules.js",
+  "/home/user/astromatika/mind-primer.js",
+  "/home/user/astromatika/mind-room.js",
+  "/home/user/astromatika/mind-board.js (new)",
+  "/home/user/astromatika/mind.css",
+  "/home/user/astromatika/tests/arcade-time.test.mjs",
+  "/home/user/astromatika/tests/arcade-sky.test.mjs",
+  "/home/user/astromatika/tests/arcade-cat.test.mjs",
+  "/home/user/astromatika/tests/arcade-reef.test.mjs",
+  "/home/user/astromatika/tests/arcade-room.test.mjs (new)",
+  "/home/user/astromatika/tests/arcade-play.mjs",
+  "/home/user/astromatika/tests/mind-spatial.test.mjs",
+  "/home/user/astromatika/tests/mind-primer.test.mjs",
+  "/home/user/astromatika/tests/mind-board.test.mjs (new)",
+  "/home/user/astromatika/tests/mind-play.mjs"
+ ],
+ "tests": [
+  {
+   "command": "node --test tests/arcade-room.test.mjs tests/arcade-time.test.mjs tests/arcade-sky.test.mjs tests/arcade-cat.test.mjs tests/arcade-reef.test.mjs tests/mind-board.test.mjs tests/mind-primer.test.mjs tests/mind-progress.test.mjs tests/mind-rules.test.mjs tests/mind-spatial.test.mjs",
+   "result": "77 pass, 0 fail, on the final files."
+  },
+  {
+   "command": "node --test tests/voice-catalog.test.mjs tests/station-narration.test.mjs",
+   "result": "41 pass, 0 fail, on the final files."
+  },
+  {
+   "command": "WEBKIT_AS_CHROMIUM=1 turn node tests/arcade-play.mjs",
+   "result": "Passes on the final files. Both halves ran on Chromium, because WebKit is not available here. I updated old checks where behaviour changed on purpose: calm is now the default pace, and extra time is requested at 7 seconds instead of 9 (the second change is in arcade-time.test.mjs)."
+  },
+  {
+   "command": "checkMind from tests/mind-play.mjs with the iPhone SE and Pixel 5 settings and reduced motion, as tests/mobile-compat.mjs calls it, plus 320x568, 360x640, 390x664, 412x732 and 430x932",
+   "result": "Passes everywhere with no page errors, on Chromium. I put 11 layout faults in on purpose, and the check caught each one."
+  },
+  {
+   "command": "node --test tests/game-directory.test.mjs tests/daily-trail.test.mjs tests/academy-stars.test.mjs tests/progress-merge.test.mjs",
+   "result": "49 pass, 0 fail. These are shared tests that use my games; run before the last small arcade-room.js change."
+  },
+  {
+   "command": "scripts/release-bundle.mjs on a scratch copy of the final files, then the club check and the start and end screens of all three arcade games in the bundled site",
+   "result": "The bundle builds, the club check passes with no page errors, and the arcade screens fit. The copy has been deleted."
+  }
+ ],
+ "sharedRequests": [
+  {
+   "file": "/home/user/astromatika/academy-voice.js",
+   "request": "Bug, line 164: part.split(/(?<=[?!.])\\s+(?=[A-Za-zא-ת])/u) uses a look-behind, which Safari supports only from 16.4. The build targets Safari 15.4 and turns it into new RegExp(...), which throws there. The result is that 'הקראה בקול המכשיר' says nothing for any text that lists answer options. Replace it with part.replace(/([?!.])\\s+(?=[A-Za-zא-ת])/gu,'$1\\n').split('\\n'). I tested the built form in a browser that rejects look-behinds: today 0 parts are spoken and an error is raised; with the change all 15 parts are spoken, including the three options. This is the only look-behind in the root scripts, so a small test that forbids them would keep it that way."
+  },
+  {
+   "file": "/home/user/astromatika/choice-cursor.js",
+   "request": "Add two routes so the puzzle club's options light up while they are read aloud: [/^mind-round-[a-z]+-\\d+-\\d+-/, '.mc-play .mc-answers:not(.mc-solution) > .mc-option[data-answer]'] and [/^mind-mini-[a-z]+-\\d+-\\d+-(?:try|retry)$/, '.mc-mini .mc-answers > .mc-option[data-pick]']. I tested them with a patched copy at 390x844, 844x390, 1440x900 and 1280x650: each option lights up once, in reading order."
+  },
+  {
+   "file": "/home/user/astromatika/BRAND_BOOK.md",
+   "request": "Line 19 says the arcade arrows are at the edges of the screen (בקצות המסך). On upright phones they are now one full-width row under the stage, and touching the stage steers too."
+  },
+  {
+   "file": "/home/user/astromatika/LEARNING_DESIGN.md",
+   "request": "In 'משחקי אקשן' (from line 33) add: a 3-2-1 count that uses no play time, the calm pace for a new player, steering by touching the stage, a tip matched to the fall, reconnecting by itself with a link to the puzzle club, and pausing when the phone is turned. In 'מועדון החידות' (from line 165) add: the small example, the direct link to a game's stage list (#mind/map/<region>/<game>/levels), and that a new puzzle family must define parts and frame for mind-board.js."
+  },
+  {
+   "file": "/home/user/astromatika/README.md",
+   "request": "Line 8, on the arcade games: mention that touching the stage also steers, next to the keyboard arrows and touch buttons."
+  }
+ ],
+ "notVerified": [
+  "Real Safari or WebKit. Everything here ran on Chromium, including the half of arcade-play labelled webkit; CI will be the first WebKit run.",
+  "A physical phone. The frame times come from Chromium with a 4x slower processor on this machine, and I have not felt the touch steering on a real screen.",
+  "The live arcade time service at /api/academy/arcade. I used the repo's local account fixture and a mock that follows its rules.",
+  "Narration by ear and a screen reader. I checked texts, ids and labels, and used a stand-in for the device voice.",
+  "The full tests/mobile-compat.mjs, tests/viewport.mjs and tests/release-smoke.mjs runs, and the full npm test. I ran only the parts that concern my area.",
+  "Whether the calm pace and the difficulty suit real girls of 8 to 14. I tuned them by playing and measuring only.",
+  "Remaining limits on very small windows: at 320px wide the twelve stage buttons are 44px high but only 41px wide. At 320x480 the map pins show numbers without names, and at 480x320 the longest puzzle notes are tight."
+ ],
+ "staleRecordings": []
+}
