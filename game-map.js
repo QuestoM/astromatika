@@ -5,7 +5,7 @@ import { academyStars } from './academy-stars.js';
 import { load } from './storage.js';
 import { icon } from './icons.js';
 import { interrupted, stopReasons, trailLevels } from './daily-trail.js';
-import { chooseLevel, swapTodaysStop, todaysTrail } from './trail-store.js';
+import { chooseLevel, keepTodaysTrail, swapTodaysStop, todaysTrail } from './trail-store.js';
 
 export const lastKey = 'astromatika.station.v1';
 const esc = s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
@@ -262,7 +262,18 @@ export function mountHome(view, {rows,recent,refresh}) {
       refresh?.('[data-trail-swap]');
       return;
     }
+    // The stop she opens belongs to the trail she is looking at, even if the account has not answered yet.
+    if(game.stop && e.target.closest('.st-jump'))keepTodaysTrail();
     remember();
+  },opt);
+  // The account answered after the map was drawn, and today's trail is not the one on screen.
+  window.addEventListener('academy-trail-updated',()=>{
+    if(dialog.open||levels.open)return;
+    const active=view.contains(document.activeElement)?document.activeElement:null;
+    const place=!active?undefined:active.dataset.homeWorld?'[data-home-world="'+active.dataset.homeWorld+'"]':
+      active.dataset.game?'.gm-games [data-game="'+active.dataset.game+'"]':active.matches('[data-trail-level]')?'[data-trail-level]':'#gm-hero .st-jump';
+    refresh?.(place);
+    if(place && !document.activeElement?.matches(place))document.querySelector('#gm-hero .st-jump')?.focus({preventScroll:true});
   },opt);
   const observer=new ResizeObserver(()=>{if(dialog.open&&!toggle.offsetWidth)close();});
   observer.observe(view);

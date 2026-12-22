@@ -136,18 +136,43 @@ test('only a puzzle she left before solving counts as interrupted', () => {
   assert.equal(interrupted({id:'comics', resumeHref:'#comics/kepler/3'}, reader({})), true);
 });
 
+const suggestion = (date, at, id, more = {}) => ({day:date, at,
+  stops:[{id, kind:'discover', from:0}, {id:'body', kind:'discover', from:0}, {id:'market', kind:'again', from:3}], ...more});
+const mergeStations = (...sides) => mergeProgressKey(key('station'), ...sides);
+
 test('two devices agree on one whole trail and navigation never erases it', () => {
-  const plan = (date, at, id) => ({day:date, at, stops:[{id, kind:'discover', from:0}, {id:'body', kind:'discover', from:0}, {id:'market', kind:'again', from:3}]});
-  const merge = (...sides) => mergeProgressKey(key('station'), ...sides);
+  const plan = suggestion, merge = mergeStations;
   const base = {track:'mind', level:1, trail:plan('2026-12-09', 90, 'mind')};
   const left = {track:'rover', level:1, trail:plan(day, 100, 'rover')}, right = {track:'mind', level:3, trail:plan(day, 120, 'physics')};
   const both = merge(base, left, right);
-  assert.deepEqual(both, {track:'rover', level:3, trail:right.trail});
+  // Each device suggested a trail for the same day. The first suggestion stays.
+  assert.deepEqual(both, {track:'rover', level:3, trail:left.trail});
   assert.deepEqual(merge(base, right, left), both);
   assert.deepEqual(merge(both, both, both), both);
   assert.deepEqual(merge(base, {...base, track:'body'}, left).trail, left.trail);
   // An older open tab writes the whole document and knows only about the track.
   assert.deepEqual(merge(base, {track:'typing'}, base).trail, base.trail);
+});
+
+test('a trail she changed or played in is not replaced by a later suggestion from another device', () => {
+  const merge = (left, right) => mergeStations({}, {track:'mind', trail:left}, {track:'mind', trail:right}).trail;
+  const hers = suggestion(day, 100, 'rover', {kept:true}), late = suggestion(day, 900, 'physics');
+  assert.deepEqual(merge(hers, late), hers);
+  assert.deepEqual(merge(late, hers), hers);
+  // She changed the trail on both devices: the later change stands.
+  const again = suggestion(day, 500, 'en', {kept:true});
+  assert.deepEqual(merge(hers, again), again);
+  assert.deepEqual(merge(again, hers), again);
+  // A new day replaces the day before, whatever happened in it.
+  const tomorrow = suggestion('2026-12-11', 50, 'logic');
+  assert.deepEqual(merge(again, tomorrow), tomorrow);
+  assert.deepEqual(merge(tomorrow, again), tomorrow);
+  for (const trail of [hers, late, again, tomorrow]) {
+    assert.equal(readTrail({trail}, trail.day), trail);
+    assert.equal(validStationDocument({track:'mind', trail}), true);
+  }
+  for (const kept of [false, 1, 'yes', null])
+    assert.equal(validStationDocument({track:'mind', trail:{...late, kept}}), false, 'the mark is either there or not: ' + kept);
 });
 
 test('level 0 means a bit of everything on every page: it plans like no level and survives a merge', () => {

@@ -84,6 +84,14 @@ test('an account without a trail keeps accepting the oldest shape', async () => 
   assert.deepEqual(await girl.stored(), {rev:2, value:{track:'math', updatedAt:7}});
 });
 
+test('the mark of a trail she changed is saved, and nothing else can be added to a trail', async () => {
+  const girl = await account();
+  assert.equal((await girl.put(null, {track:'mind', trail:{...trail, kept:true}})).status, 200);
+  for (const more of [{kept:false}, {kept:1}, {streak:3}, {days:[trail.day]}])
+    assert.equal((await girl.put(1, {track:'mind', trail:{...trail, ...more}})).status, 400, JSON.stringify(more));
+  assert.deepEqual((await girl.stored()).value.trail, {...trail, kept:true});
+});
+
 test('the level is one of the three samples, or 0 for a bit of everything', () => {
   for (const level of [0, 1, 2, 3]) assert.equal(validStationDocument({track:'mind', level}), true, String(level));
   for (const level of [4, -1, 1.5, '2', null, true]) assert.equal(validStationDocument({track:'mind', level}), false, String(level));

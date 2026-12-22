@@ -575,10 +575,14 @@ function mergeScience(b, l, r, guest) {
 
 // One trail belongs to one calendar day. Its three stops travel together, so
 // two devices can never end up with a mixed list or bring yesterday back.
+// One whole trail survives. A later day replaces the day before. On the same day a trail
+// that she changed or played in beats one that a device only suggested. Of two suggestions
+// the first stays, and of two trails she changed, the later change.
 function mergeStation(b, l, r, guest) {
   const rest = ({ trail, ...others }) => others;
   const out = fields(rest(b), rest(l), rest(r), guest);
-  const trail = preferred(l.trail, r.trail, (plan) => [String(plan.day || ''), n(plan.at)]) ?? b.trail;
+  const rank = (plan) => [String(plan.day || ''), Number(plan.kept === true), plan.kept === true ? n(plan.at) : -n(plan.at)];
+  const trail = preferred(l.trail, r.trail, rank) ?? b.trail;
   if (trail) out.trail = trail;
   return out;
 }

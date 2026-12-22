@@ -6,7 +6,9 @@ const games = new Set(['times','math','five','quant','mind','analogies','context
   'physics','astronomy','body','knowledge']);
 const reasons = new Set(['continue','strengthen','again','discover']);
 const object = value => !!value && typeof value === 'object' && !Array.isArray(value);
-const exactly = (value, fields) => object(value) && Object.keys(value).length === fields.length && fields.every(key => Object.hasOwn(value, key));
+// Every named field is there, and nothing else except marks. A mark is either true or absent.
+const shaped = (value, fields, marks = []) => object(value) && fields.every(key => Object.hasOwn(value, key)) &&
+  Object.keys(value).every(key => fields.includes(key) || (marks.includes(key) && value[key] === true));
 
 export function validStationDocument(value) {
   if (!object(value)) return false;
@@ -14,9 +16,10 @@ export function validStationDocument(value) {
   if (value.level !== undefined && ![0,1,2,3].includes(value.level)) return false;
   if (value.trail === undefined) return true;
   const {trail} = value;
-  return exactly(trail, ['day','at','stops']) && typeof trail.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(trail.day) &&
+  // `kept` says that she changed the trail or played in it, so no later suggestion replaces it.
+  return shaped(trail, ['day','at','stops'], ['kept']) && typeof trail.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(trail.day) &&
     Number.isSafeInteger(trail.at) && trail.at > 0 && Array.isArray(trail.stops) && trail.stops.length === 3 &&
-    trail.stops.every(stop => exactly(stop, ['id','kind','from']) && games.has(stop.id) && reasons.has(stop.kind) &&
+    trail.stops.every(stop => shaped(stop, ['id','kind','from']) && games.has(stop.id) && reasons.has(stop.kind) &&
       Number.isSafeInteger(stop.from) && stop.from >= 0) &&
     new Set(trail.stops.map(stop => stop.id)).size === 3;
 }
