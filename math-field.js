@@ -1,6 +1,6 @@
 // Each mission follows one instrument from a first reading to a prediction or a repair.
 // Its seed is supplied by the flight so reopening it restores exactly the same readings.
-window.AstroMathField = (() => {
+export const mathField = (() => {
   const isolate = value => '\u2066' + value + '\u2069';
   const stations = [
     {
@@ -101,12 +101,15 @@ window.AstroMathField = (() => {
       else if (i === operations.length - 1) display.push(readings.at(-1));
     });
     const correct = readings[hidden];
+    // On the third stage the buttons she walks back through subtract and never add.
+    const backwards = level === 2 ? 'התחילי מהתוצאה ועברי לאחור. בטלי כל כפל בחילוק וכל חיסור בחיבור.' :
+      'התחילי מהתוצאה ועברי לאחור. בטלי כל כפל בחילוק וכל חיבור בחיסור.';
     return {
       prompt: reverse ? 'איזה מספר היה על הצג לפני הפעלת הכפתורים?' :
         'איזה מספר יופיע במקום סימן השאלה?',
       display: display.join(' → '), correct,
       nearby: [correct + gain, correct - gain, correct + factor, correct + 1],
-      hint: reverse ? 'התחילי מהתוצאה ועברי לאחור. בטלי כל כפל בחילוק וכל חיבור בחיסור.' :
+      hint: reverse ? backwards :
         'התחילי במספר שמשמאל. בכל כפתור שַני את מה שמופיע כרגע על הצג.',
       explanation: 'קריאות הצג לפי הסדר הן ' + isolate(readings.join(' → ')) + '.'
     };
@@ -154,8 +157,8 @@ window.AstroMathField = (() => {
       prompt, pairs: examples, correct, nearby: [correct + change, correct - 1, correct + extras, correct + 1],
       hint: 'הטור השמאלי סופר מגשים והימני דגימות. בדקי מה משתנה כשנכנס עוד מגש אחד.',
       explanation: rule + (index === 4 ? ' ההפרש בין שתי השורות הראשונות הוא ' + change + '.' :
-        inverse ? 'אחרי ' + (trays - 1) + ' מגשים המונה מראה ' + previous + '. מגש נוסף מביא אותו ל־' + amount + '.' :
-        'לפי הקצב הזה, אחרי ' + trays + ' מגשים המונה מראה ' + amount + '.')
+        inverse ? ' אחרי ' + (trays - 1) + ' מגשים המונה מראה ' + previous + '. מגש נוסף מביא אותו ל־' + amount + '.' :
+        ' לפי הקצב הזה, אחרי ' + trays + ' מגשים המונה מראה ' + amount + '.')
     };
   }
 

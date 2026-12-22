@@ -1449,6 +1449,7 @@ window.AstroVoiceLines = Object.freeze({
   "math-flight-hint-1m20598": {"speaker":"kepler","text":"התחילי במספר שמשמאל. בכל כפתור שַני את מה שמופיע כרגע על הצג.","src":"./assets/voices/math-flight-hint-1m20598.mp3"},
   "math-flight-task-g77hws": {"speaker":"kepler","text":"על לוח הפיקוד מופיעים המספרים והכפתורים של המשימה. איזה מספר היה על הצג לפני הפעלת הכפתורים?","src":"./assets/voices/math-flight-task-g77hws.mp3"},
   "math-flight-hint-vkdgsr": {"speaker":"kepler","text":"התחילי מהתוצאה ועברי לאחור. בטלי כל כפל בחילוק וכל חיבור בחיסור.","src":"./assets/voices/math-flight-hint-vkdgsr.mp3"},
+  "math-flight-hint-1ha565n": {"speaker":"kepler","text":"התחילי מהתוצאה ועברי לאחור. בטלי כל כפל בחילוק וכל חיסור בחיבור."},
   "math-flight-task-12vd1pw": {"speaker":"kepler","text":"על לוח הפיקוד מופיעים המספרים והכפתורים של המשימה. הכפתור הראשון נשחק. איזה מספר חסר על הכפתור?","src":"./assets/voices/math-flight-task-12vd1pw.mp3"},
   "math-flight-hint-1rnbag9": {"speaker":"kepler","text":"חלקי את התוצאה במספר שהופיע בהתחלה.","src":"./assets/voices/math-flight-hint-1rnbag9.mp3"},
   "math-flight-hint-i7w58z": {"speaker":"kepler","text":"בדקי את ההפרש בין שתי הקריאות.","src":"./assets/voices/math-flight-hint-i7w58z.mp3"},

@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
 import { fiveChoiceTask, fiveAlgebra, orderedFiveChoices } from '../five-algebra.js';
 import { makeFiveProblem } from '../five-model.js';
 import { fiveGames } from '../five-curriculum.js';
 import { fiveOrientation, orientationVoiceLines } from '../five-orientation.js';
 import { transferProblems, mathTransferLines } from '../math-transfer-lines.js';
 import { flightQuestionText, readEquation } from '../math-speech.js';
+import { getQuestion } from '../math-puzzles.js';
 
 function assertReadInOrder(text, labels) {
   const ordinals = ['ראשונה', 'שנייה', 'שלישית', 'רביעית'];
@@ -55,15 +54,10 @@ test('all algebra phases and seed rotations read the graded order, including com
   }
 });
 
-test('four reasoning worlds in both routes narrate each seeded shuffle and keep hints private', async () => {
-  const html = await readFile(new URL('../math.html',import.meta.url),'utf8');
-  const ctx = {window:{}};
-  runInNewContext(html.slice(html.indexOf('  var math ='),html.indexOf('  // work/offline-src/play.js')),ctx);
-  for (const src of ['math-field.js','math-deep.js'])
-    runInNewContext(await readFile(new URL('../'+src,import.meta.url),'utf8'),ctx);
+test('four reasoning worlds in both routes narrate each seeded shuffle and keep hints private', () => {
   for (let world=0;world<4;world++) for (let level=0;level<6;level++) for (let item=0;item<5;item++) {
     for (const field of [true,false]) for (let seed=0;seed<10;seed++) {
-      const q = ctx.getQuestion(world,level,item,seed,field);
+      const q = getQuestion(world,level,item,seed,field);
       for (const exam of [true,false]) {
         const text = flightQuestionText(q,exam);
         assertReadInOrder(text,q.options);

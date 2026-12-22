@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { deepMath } from '../math-deep.js';
+import { mathField } from '../math-field.js';
+import { mathVoice as voice } from '../math-narration.js';
+import { randomSource, worlds } from '../math-puzzles.js';
 
 const context = { window: {} };
-const html = await readFile(new URL('../math.html', import.meta.url), 'utf8');
-runInNewContext(html.slice(html.indexOf('  var math ='), html.indexOf('  function getQuestion')), context);
-for (const file of ['math-field.js', 'math-deep.js', 'math-narration.js', 'voice-lines.js'])
-  runInNewContext(await readFile(new URL('../' + file, import.meta.url), 'utf8'), context);
-const voice = context.window.AstroMathVoice;
+runInNewContext(await readFile(new URL('../voice-lines.js', import.meta.url), 'utf8'), context);
 
 test('neutral math instructions and requested hints remain stable across seeded numbers in every mission', () => {
   const scripts = new Map();
@@ -18,10 +18,10 @@ test('neutral math instructions and requested hints remain stable across seeded 
         for (let i = 0; i < 5; i++) {
           const guides = new Set(), hints = new Set();
           for (let seed = 0; seed < 24; seed++) {
-            const pick = context.randomSource(seed, world, level, i);
-            const q = level >= 3 ? context.window.AstroDeepMath.question(world, field, level, i, pick) :
-              field ? context.window.AstroMathField.question(world, level, i, pick) :
-              context.worlds[world](level, i, pick);
+            const pick = randomSource(seed, world, level, i);
+            const q = level >= 3 ? deepMath.question(world, field, level, i, pick) :
+              field ? mathField.question(world, level, i, pick) :
+              worlds[world](level, i, pick);
             q.world = world;
             const guide = voice.guide(q, field), hint = voice.hint(q);
             assert.notEqual(guide.text, hint.text);
@@ -39,7 +39,7 @@ test('neutral math instructions and requested hints remain stable across seeded 
           assert.equal(guides.size, 1);
           assert.equal(hints.size, 1);
         }
-  assert.equal(scripts.size, 135);
+  assert.equal(scripts.size, 136);
   for (const [id, text] of scripts) {
     const clip = context.window.AstroVoiceLines[id];
     assert.ok(clip, 'Missing recording for ' + id);

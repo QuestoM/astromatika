@@ -1,6 +1,6 @@
 // Three later stages in each route. The original seed and level keys stay
 // intact, even if the player continues a week later on another device.
-window.AstroDeepMath = (() => {
+export const deepMath = (() => {
   const isolate = value => '\u2066'+value+'\u2069';
   const range = (n, f) => Array.from({length:n}, (_, i) => f(i));
   const stage = (name,prompt,hint,example,solution,retry) => ({name,prompt,hint,example,solution,retry});
@@ -357,7 +357,7 @@ window.AstroDeepMath = (() => {
         const net=Math.abs(bottom.at(-1)-bottom[0]);
         const explanation='אורכי הנסיעות הם '+isolate(top.join(' + ')+' = '+distance)+' צעדים.'+
           (tier===2 ? ' נחשב דלק. '+isolate(`${distance} × 2 = ${correct}`)+'.':' גם החזרה נכללת במרחק.');
-        operationLabel=i<2?'כל חץ מציג שינוי במיקום':'בחץ חסר השווי בין התחנות משני צדדיו';
+        operationLabel=i<2?'כל חץ מציג שינוי במיקום':'חסר מספר מעל חץ? השווי בין התחנות שלידו.';
         return {correct,diagram:{top:moves,bottom,operationLabel},explanation,nearby:[net,net*2,distance,distance*2,correct-2]};
       }
       const hidden=[4,3,2,1,0][i], correct=bottom[hidden];

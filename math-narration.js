@@ -1,5 +1,5 @@
 // Question guides describe the instrument and the task. Only an explicit hint uses the hint script.
-window.AstroMathVoice = (() => {
+export const mathVoice = (() => {
   const introductions = [
     ['המספרים בסדרה נקראים משמאל לימין.', 'באנטנת האותות רשומות הקריאות לפי הסדר.'],
     ['על הצג כתובים כלל הפעולה והביטוי שצריך לפענח.', 'על לוח הפיקוד מופיעים המספרים והכפתורים של המשימה.'],

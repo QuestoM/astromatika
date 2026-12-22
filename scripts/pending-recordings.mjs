@@ -50,6 +50,8 @@ export const pendingRecordings = {
   'know-hum-jane-addams': {heard:'האֵל האוס'},
   // The old clip said that snow joins a glacier even if some of it does not melt. It was withdrawn.
   'know-nat-glacier-river': {},
+  // On the third stage of the control panel the buttons subtract, so the way back adds.
+  'math-flight-hint-1ha565n': {},
   // The ray enters a clear material with the index the instrument shows, not water.
   'voyage-stop-refraction-tank': {heard:'שעוברת מהאוויר למים'},
   // The name Eliya is pointed so it is not read as a preposition. Nobody has listened to the clip yet.

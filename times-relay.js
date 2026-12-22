@@ -184,6 +184,5 @@ export function relayView(answers=[], transmit=false, destination='') {
     '<div class="mt-radio-image mt-radio-'+destination+'" data-receiving="'+transmit+'" style="--previous:'+previous+'%;--received:'+portion+'%"></div>'+
     '<small>'+(count === 6 ? 'התמונה נקלטה' : 'תמונה נכנסת')+'</small></div>' : '';
   return '<figure class="mt-landscape"><times-relay data-signals="'+signals+'" data-transmit="'+transmit+'" aria-hidden="true"></times-relay>'+
-    receiver+'<figcaption><span class="mt-transceiver" aria-hidden="true">◉</span> רשת הממסרים'+
-    '<span class="mt-station-count" dir="ltr">'+count+' / 6</span></figcaption></figure>';
+    receiver+'</figure>';
 }
