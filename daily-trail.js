@@ -197,7 +197,8 @@ export function trailProgress(trail, read) {
   const since = startOfDay(trail.day);
   return trail.stops.map(stop => {
     const task = byId.get(stop.id), doc = read(storageOf(stop.id)) || {};
-    const gained = Math.max(0, safely(() => task.work(doc, since), 0) - stop.from);
+    // A stop she finished today carries a mark, and stays finished whatever its game saves next.
+    const gained = stop.done === true ? task.need : Math.max(0, safely(() => task.work(doc, since), 0) - stop.from);
     return {...stop, need:task.need, gained:Math.min(gained, task.need), done:gained >= task.need, goal:safely(() => task.goal(doc), task.goal({}))};
   });
 }

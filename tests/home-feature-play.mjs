@@ -123,11 +123,14 @@ export async function checkDailyTrail(browser, base, options = {viewport:{width:
     assert.equal((await hero.innerText()).match(/ברצף|נקודות|פרס/), null, 'a calm ending without a streak or a prize');
     await fits('finished trail');
 
-    // The tab was left open overnight. Coming back to it brings the new day.
+    // The tab was left open overnight. Coming back to it brings the new day. The map asks the
+    // account first, and saves the new trail once the account has answered.
     await page.clock.setFixedTime(Date.now() + 26 * 3600000);
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await page.waitForFunction(() => document.querySelectorAll('.gm-games [data-game]').length >= 3 && !document.querySelector('.gm-games [data-done]'));
+    await page.waitForFunction(() => AstroAccounts.load('astromatika.station.v1').trail.day === new Date().toLocaleDateString('en-CA'));
     assert.notEqual((await station()).trail.day, new Date().toLocaleDateString('en-CA'));
+    assert.deepEqual((await station()).trail.stops.map(stop => stop.id), await ids(), 'the saved trail is the one on screen');
   } finally { await page.close(); }
 }
 

@@ -575,12 +575,26 @@ function mergeScience(b, l, r, guest) {
 
 // One trail belongs to one calendar day. Its three stops travel together, so
 // two devices can never end up with a mixed list or bring yesterday back.
+// One whole trail survives. A later day replaces the day before. On the same day a trail
+// that she changed or played in beats one that a device only suggested. Of two suggestions
+// the first stays, and of two trails she changed, the later change.
 function mergeStation(b, l, r, guest) {
   const rest = ({ trail, ...others }) => others;
   const out = fields(rest(b), rest(l), rest(r), guest);
-  const trail = preferred(l.trail, r.trail, (plan) => [String(plan.day || ''), n(plan.at)]) ?? b.trail;
-  if (trail) out.trail = trail;
+  const rank = (plan) => [String(plan.day || ''), Number(plan.kept === true), plan.kept === true ? n(plan.at) : -n(plan.at)];
+  const trail = preferred(l.trail, r.trail, rank) ?? b.trail;
+  if (trail) out.trail = joinFinished(trail, trail === l.trail ? r.trail : l.trail);
   return out;
+}
+// What she finished today stays finished on both devices. A stop that both trails hold takes
+// the mark. A finished stop that only the other trail holds takes the place of one she has not finished.
+function joinFinished(trail, other) {
+  if (!other || other.day !== trail.day || !Array.isArray(trail.stops) || !Array.isArray(other.stops)) return trail;
+  const finished = other.stops.filter((stop) => stop?.done === true);
+  const stops = trail.stops.map((stop) => (!stop.done && finished.some((mark) => mark.id === stop.id) ? { ...stop, done: true } : stop));
+  const others = finished.filter((mark) => !stops.some((stop) => stop.id === mark.id));
+  for (let i = stops.length - 1; i >= 0 && others.length; i--) if (!stops[i].done) stops[i] = others.pop();
+  return same(stops, trail.stops) ? trail : { ...trail, kept: true, stops };
 }
 
 function mergeVocabularyList(b = {}, l = b, r = b, guest) {
