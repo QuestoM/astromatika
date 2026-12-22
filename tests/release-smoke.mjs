@@ -97,6 +97,31 @@ try {
   const total = new Set(routes).size, failures = await open(base, routes);
   assert.deepEqual(failures, [], failures.join('\n'));
 
+  // The list of recordings follows the first screen. A press on the listen button that comes before
+  // it waits for the list, and a list that did not arrive is asked for again on the next press.
+  for (const [route, wide] of [['#times', true], ['#mind', false]]) {
+    const page = await newSignedInPage(browser, base, wide ? { viewport:{ width:1366, height:768 } } : { viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true });
+    const notice = text => page.waitForFunction(text => document.querySelector('academy-voice .av-notice')?.textContent.includes(text), text, { timeout:20_000 });
+    let arrive, lost = !wide;
+    const slow = new Promise(done => { arrive = done; });
+    await page.route(/voice-registry-[0-9a-f]+\.json/, async route => { if (lost) return route.abort(); await slow; await route.continue(); });
+    await page.route(/\.mp3(?:\?|$)/, route => route.abort());
+    await page.goto(base + route);
+    await page.waitForFunction(() => document.querySelector('main')?.innerText.trim().length > 12 && !document.querySelector('main [aria-busy=true], main[aria-busy=true]'));
+    const listen = page.locator('academy-voice .av-play');
+    await listen.click();
+    await notice('ההקלטה נטענת');
+    if (lost) {
+      await notice('ההקלטה לא נטענה. אפשר לנסות שוב.');
+      lost = false;
+    }
+    const recording = page.waitForRequest(/\.mp3(?:\?|$)/, { timeout:20_000 });
+    arrive();
+    if (!wide) await listen.click();
+    assert.match((await recording).url(), new RegExp('/guides/' + route.slice(1) + '-'), 'The screen played another recording');
+    await page.close();
+  }
+
   // Nothing but the documented files may be requested by its plain name, and no source is
   // published beside the release: it would be cached for a year like a hashed file.
   const plain = new Set((await readdir(root)).filter(name => /\.(?:js|css)$/.test(name)));

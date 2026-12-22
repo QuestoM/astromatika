@@ -458,7 +458,22 @@
   function toggle(control) {
     if (active) return stop();
     if (muted) mute(false);
-    play(false, undefined, false, control);
+    // On the published site the list of recordings follows the first screen. A press that comes
+    // before it waits for the list instead of answering that this screen has no recording.
+    const list = !known(current) && !Object.isFrozen(window.AstroVoiceLines) && window.AstroVoiceList;
+    if (!list) return play(false, undefined, false, control);
+    stop();
+    const token = epoch;
+    notice = 'ההקלטה נטענת…';
+    noticeOwner = control;
+    changed();
+    list().then(here => {
+      if (epoch !== token) return;
+      if (here) return play(false, undefined, false, control);
+      // Without the list, a screen that brought its own words can still offer the device's voice.
+      offerDevice(current.deviceText || current.text, current.id);
+      finish(token, deviceOption ? '' : 'ההקלטה לא נטענה. אפשר לנסות שוב.');
+    });
   }
   function activate(event) {
     if (!waitingForGesture || !event.isTrusted || !shouldFollow() || event.defaultPrevented) return;

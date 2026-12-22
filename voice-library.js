@@ -13,11 +13,15 @@
     window.AstroVoiceLines = Object.freeze(lines);
   };
   const pause = time => new Promise(resolve => setTimeout(resolve, time));
-  const library = attempt()
+  const arrived = () => true, missing = () => false;
+  let library = attempt()
     .catch(() => pause(1500).then(attempt))
     .catch(() => pause(6000).then(attempt))
-    .catch(() => {});
+    .then(arrived, missing);
   // Narration may start a little late. A game waits only for a moment.
   window.AstroVoiceReady = Promise.race([library, pause(8000)]);
   window.AstroVoiceGrace = Promise.race([library, pause(1800)]);
+  // The listen button waits as long as it takes. A list that did not arrive is asked for once more
+  // on each press. The answer says whether the list is here.
+  window.AstroVoiceList = () => library = library.then(here => here || attempt().then(arrived, missing));
 })();
