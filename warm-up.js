@@ -16,11 +16,17 @@ export function warmUp(href) {
   const id = /^#([\w-]+)/.exec(href || '')?.[1];
   const own = map => id && Object.hasOwn(map, id) ? map[id] : null;
   const track = own(tracks);
-  const [load, ...styles] = track?.loader ? [track.loader, track.style || id] : own(rooms) || [];
-  if (!load || warmed.has(id) || thrifty()) return false;
-  warmed.add(id);
-  Promise.resolve().then(load).catch(() => warmed.delete(id));
-  for (const style of styles) fetch(assetUrl(style + '.css'), { priority:'low' }).catch(() => {});
+  // A track with rooms of its own picks the room from the whole address, so each room is
+  // remembered by its own address: warming the lobby must not count as warming a story.
+  const key = track?.opening ? href.split('/').slice(0, 3).join('/') : id;
+  const [load, ...styles] = track?.loader ? [() => track.loader(href), track.style || id] : own(rooms) || [];
+  if (!load || warmed.has(key) || thrifty()) return false;
+  warmed.add(key);
+  Promise.resolve().then(load).catch(() => warmed.delete(key));
+  for (const style of styles.filter(style => !warmed.has(style + '.css'))) {
+    warmed.add(style + '.css');
+    fetch(assetUrl(style + '.css'), { priority:'low' }).catch(() => warmed.delete(style + '.css'));
+  }
   return true;
 }
 export function warmOnIntent(target) {

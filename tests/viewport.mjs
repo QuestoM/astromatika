@@ -1,5 +1,6 @@
 import { checkScienceTargets } from './science-targets-play.mjs';
 import { checkMarket } from './market-play.mjs';
+import { checkSkills } from './skills-play.mjs';
 import { checkRover } from './rover-play.mjs';
 import { checkComics } from './comic-play.mjs';
 import { checkDailyTrail, checkHomeFeature, checkGameDirectory } from './home-feature-play.mjs';
@@ -48,7 +49,7 @@ const types = {
 const server = createServer(withSignedInAccounts(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
   try {
-    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|comic|dialogue\/(?:runway|midnight|scoop|radio|balloon|frame|words)(?:\/(?:it|en))?|vendor\/(?:fflate|ogl|anime))\/)?)?[\w.-]+$/.test(path)) throw Error();
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|comic|dialogue\/(?:runway|midnight|scoop|radio|balloon|frame|words)(?:\/(?:it|en))?|vendor\/(?:fflate|ogl))\/)?)?[\w.-]+$/.test(path)) throw Error();
     const content = await readFile(new URL(path, root));
     res.writeHead(200, { 'Content-Type': types[path.split('.').pop()] || 'text/plain' }).end(content);
   } catch {
@@ -262,6 +263,7 @@ try {
   await checkConceptHelp(browser, base);
   if (!process.env.ACADEMY_URL) {
     await checkMarket(browser,base);
+    await checkSkills(browser,base);
     await checkScienceTargets(browser,base);
     const pilot = await newSignedInPage(browser,base,{viewport:{width:390,height:844},hasTouch:true});
     try { await checkRover(pilot,base); } finally { await pilot.close(); }

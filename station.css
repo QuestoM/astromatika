@@ -409,6 +409,13 @@ html:has(.book-shell) {
 .st-crumbs a {
   gap: 6px;
   text-decoration: none;
+  position: relative;
+}
+/* The way back is a short word in a low strip. A finger gets more room than the letters take. */
+.st-crumbs a::after {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
 }
 .st-crumbs a:hover,
 .st-brand-guide:hover {
@@ -447,6 +454,40 @@ html:has(.book-shell) {
 }
 .st-empty h1 {
   font-size: 24px;
+}
+/* A room that did not arrive: one clear way to try again, and a quiet way out beside it. */
+.st-loading:has([data-retry]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: 12px 18px;
+  min-height: 55%;
+  text-align: center;
+}
+.st-loading:has([data-retry]) :is(h1, h2, p) {
+  flex-basis: 100%;
+  margin: 0;
+}
+.st-loading [data-retry] {
+  min-height: 44px;
+  padding: 8px 24px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--action);
+  color: var(--action-ink);
+  font: inherit;
+  font-weight: 750;
+  font-size: 17px;
+  cursor: pointer;
+}
+.st-loading [data-retry] + a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 6px;
+  font-weight: 650;
 }
 @media (max-width: 700px) {
   .station-wrap {
@@ -562,7 +603,8 @@ html:has(.book-shell) {
   }
   .station-footer {
     min-height: 18px;
-    font-size: 10px;
+    font-size: 12px;
+    line-height: 1.2;
   }
   .playing:not(.temporary-store) .station-footer {
     display: none;
@@ -573,7 +615,7 @@ html:has(.book-shell) {
     display: none;
   }
   .st-crumbs {
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -582,7 +624,10 @@ html:has(.book-shell) {
   *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    /* Not a tiny duration: a transition of any length delays a new size by a frame, and rooms
+       that measure themselves would lay out twice. Nothing waits for a transition to end. */
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
   }
 }
 .st-card-copy p {

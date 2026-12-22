@@ -19,7 +19,8 @@ async function researchFlight(page, base, requestHint) {
     if (requestHint && turn === 1) {
       await page.locator('academy-header .ac-trigger').click();
       await page.getByRole('button', { name: 'רמז מקפלר', exact: true }).click();
-      await action('close').click();
+      await page.locator('.rq-note[data-kind=hint]').waitFor();
+      assert.ok(await choice.isVisible(), 'The hint opens beside the answers');
       assert.equal((await read()).runs.analogies.current.hinted, true);
     }
     const q = presented(index, entry);

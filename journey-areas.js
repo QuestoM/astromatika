@@ -1,4 +1,4 @@
-import { cityStops } from './vocabulary-city.js';
+import { cityStops } from './vocabulary-map.js';
 import { homeFeatureVoiceLines } from './home-worlds.js';
 import { club } from './mind-prompts.js';
 // The painted landmarks are keyed by curriculum route, never by an array index.

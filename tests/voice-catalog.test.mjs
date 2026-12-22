@@ -56,7 +56,7 @@ import { arcadeVoiceLines } from '../arcade-prompts.js';
 import { directory } from '../game-directory.js';
 import { homeFeatureVoiceLines } from '../home-worlds.js';
 import { bodyLines } from '../body-prompts.js';
-import { cityPhrases } from '../vocabulary-city.js';
+import { cityPhrases } from '../vocabulary-phrases.js';
 import { vocabularyRecordings } from '../vocabulary-narration.js';
 import { stepCues } from '../five-step-guide.js';
 import { firstStepVoices } from '../five-first-steps.js';

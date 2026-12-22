@@ -15,6 +15,7 @@ import { timesKey } from './times-progress.js';
 import { secretKey } from './secret-progress.js';
 import { rememberTrack } from './trail-store.js';
 import { localDay } from './daily-trail.js';
+import { library as dialogueStories } from './dialogue-catalog.js';
 import { home, areaView, library, journalEntries, logbook, passportView, gamePath, lastKey, fitDeck } from './views.js';
 
 let welcomedScope;
@@ -169,7 +170,8 @@ async function render() {
     main.innerHTML = gamePath(id);
     const panel = document.createElement('div');
     panel.className = 'station-module';
-    panel.innerHTML = loadingScreen(track);
+    // A room inside a track names itself, so the wait shows what she chose and not its building.
+    panel.innerHTML = loadingScreen(track.opening?.(hash) || track);
     main.append(panel);
     main.setAttribute('aria-busy', 'true');
     try {
@@ -239,8 +241,11 @@ async function render() {
     main.removeAttribute('aria-busy');
   } else if (reading) {
     main.setAttribute('aria-busy','true');
+    const [, language, chosen] = hash.split('/'), story = id === 'dialogue' && dialogueStories.find(book => book.id === chosen);
     main.innerHTML = loadingScreen(id === 'comics' ? {title:'ספריית הקומיקס', art:'comic/kepler-1.webp'}
-      : hash.split('/')[1] === 'it' ? {title:'הקומיקס באיטלקית', art:'dialogue/runway/03.webp'}
+      : story ? {title:story.he, art:'dialogue/' + story.id + '/' + String(story.cover).padStart(2, '0') + '.webp'}
+      : chosen === 'express' ? {title:'דואר הקומיקס', art:'crew-pip.webp'}
+      : language === 'it' ? {title:'הקומיקס באיטלקית', art:'dialogue/runway/03.webp'}
       : {title:'הקומיקס באנגלית', art:'dialogue/frame/03.webp'});
     try {
       const [{ mountComics }] = await Promise.all(id === 'dialogue'

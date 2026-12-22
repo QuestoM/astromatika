@@ -33,6 +33,8 @@
     [/^middot-duo-((?:radio|odd)-(?:first|second))(?:-[23])?$/, '.duo-room[data-duo-cue="$1"] button[data-duo-pick]'],
     [/^morse-pick-pair-\d+$/, '.ms-pair > button[data-m="pick"]'],
     [/^morse-pick-(?:durations|spacing|letters-rx)$/, '.mi-answers > button.mi-choice[data-value]'],
+    [/^mind-round-[a-z]+-\d+-\d+-/, '.mc-play .mc-answers:not(.mc-solution) > .mc-option[data-answer]'],
+    [/^mind-mini-[a-z]+-\d+-\d+-(?:try|retry)$/, '.mc-mini .mc-answers > .mc-option[data-pick]'],
     [/^math-question-\d+-math-(?:sequence|operation|machine|path|field|retry)$/, 'dialog[open] .flight-options > button.flight-option[data-choice]'],
     [/^(?:vocabulary-[^/]+\/\d+\/prompt|city-pip-[a-z -]+)$/i, '.vw-choices > button[data-answer]']
   ];
