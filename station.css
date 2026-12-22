@@ -923,3 +923,48 @@ body.playing:not(.temporary-store) .station-footer {
   .st-knowledge-link { font-size: 13px; padding-inline: .4em; }
   .st-heading h2 .s-icon, .st-knowledge-link .s-icon { display: none; }
 }
+
+/* Between choosing a game and playing it. A quick load ends before this shows. */
+.st-opening {
+  min-height: min(60dvh, 460px);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+  animation: st-opening-in 0.35s 0.16s ease-out both;
+}
+.st-opening img {
+  width: min(300px, 62vw);
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 22px;
+  box-shadow: 0 14px 34px #16233e38;
+}
+.st-opening p {
+  font-size: 17px;
+}
+.st-opening b {
+  display: block;
+  font-size: 23px;
+}
+.st-opening i {
+  width: 132px;
+  height: 6px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, transparent, #efbf70 50%, transparent) 0 0 / 60% 100% no-repeat, #16233e1f;
+  animation: st-opening-bar 1.1s ease-in-out infinite alternate;
+}
+@keyframes st-opening-in {
+  from { opacity: 0; }
+}
+@keyframes st-opening-bar {
+  to { background-position: 100% 0, 0 0; }
+}
+@media (max-height: 460px) {
+  .st-opening { min-height: 60dvh; gap: 9px; }
+  .st-opening img { width: 168px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-opening i { animation: none; background-size: 100% 100%, auto; }
+}

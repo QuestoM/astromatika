@@ -13,7 +13,7 @@ await mkdir(out, { recursive: true });
 if (out !== resolve(root)) for (const name of await readdir(out))
   if (/\.(?:html|css|js|json)$/.test(name)) await rm(join(out, name));
 for (const f of await readdir(root, { withFileTypes: true })) {
-  if (f.isFile() && /\.(?:html|css|js)$/.test(f.name) && f.name !== 'brand.js')
+  if (f.isFile() && /\.(?:html|css|js|webmanifest)$/.test(f.name) && f.name !== 'brand.js')
     await cp(join(root, f.name), join(out, f.name));
 }
 await copyAcademyAssets(join(root, 'assets'), join(out, 'assets'), pages);
@@ -36,6 +36,7 @@ if (!pages) {
     JSON.stringify(
       {
         platform: { apiRuntime: 'node:22' },
+        mimeTypes: { '.webmanifest': 'application/manifest+json' },
         globalHeaders: {
           'X-Content-Type-Options': 'nosniff',
           'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -48,6 +49,7 @@ if (!pages) {
           { route: '/api/*', headers: { 'Cache-Control': 'no-store' } },
           { route: '/', headers: { 'Cache-Control': 'no-cache' } },
           { route: '/*.html', headers: { 'Cache-Control': 'no-cache' } },
+          { route: '/app.webmanifest', headers: { 'Cache-Control': 'no-cache' } },
           ...plainFiles.map(file => ({ route: '/' + file, headers: { 'Cache-Control': 'no-cache' } })),
           // Every other script and stylesheet carries its content hash in its name.
           { route: '/*.{js,css,json}', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } },

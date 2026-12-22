@@ -3,6 +3,7 @@ import './viewport.js';
 import { assetUrl } from './asset-url.js';
 import { loadingScreen } from './loading-screen.js';
 import { recoverModule } from './module-recovery.js';
+import { warmLater, warmOnIntent } from './warm-up.js';
 import { mapSelection, rememberReading } from './game-map.js';
 import './middot-context.js';
 import { areas, tracks, catalogRoute } from './catalog.js';
@@ -165,7 +166,7 @@ async function render() {
     main.append(panel);
     main.setAttribute('aria-busy', 'true');
     try {
-      const [mount] = await Promise.all([track.loader(), styleFor(track.style || id), window.AstroVoiceReady]);
+      const [mount] = await Promise.all([track.loader(), styleFor(track.style || id), window.AstroVoiceGrace]);
       if (serial !== generation) return;
       panel.replaceChildren();
       const owner = window.AstroAccounts?.scope();
@@ -217,7 +218,7 @@ async function render() {
     main.setAttribute('aria-busy','true');
     main.innerHTML = loadingScreen(arcadeCards[game]);
     try {
-      const [room] = await Promise.all([import('./arcade-room.js'),styleFor('arcade'),window.AstroVoiceReady]);
+      const [room] = await Promise.all([import('./arcade-room.js'),styleFor('arcade'),window.AstroVoiceGrace]);
       if (serial !== generation) return;
       const {createGame} = await room.games[game].load();
       if (serial !== generation) return;
@@ -236,8 +237,8 @@ async function render() {
       : {title:'הקומיקס באנגלית', art:'dialogue/frame/03.webp'});
     try {
       const [{ mountComics }] = await Promise.all(id === 'dialogue'
-        ? [import('./dialogue-room.js'),styleFor('dialogue'),window.AstroVoiceReady]
-        : [import('./comic-room.js'),styleFor('comic'),styleFor('comic-lab'),window.AstroVoiceReady]);
+        ? [import('./dialogue-room.js'),styleFor('dialogue'),window.AstroVoiceGrace]
+        : [import('./comic-room.js'),styleFor('comic'),styleFor('comic-lab'),window.AstroVoiceGrace]);
       if (serial !== generation) return;
       main.replaceChildren();
       dispose = mountComics(main, hash.split('/').slice(1));
@@ -262,7 +263,10 @@ async function render() {
   else if (id === 'passport') main.innerHTML = passportView(hash.split('/').slice(1));
   else if (id === 'games') main.innerHTML = library(...hash.split('/').slice(1,3));
   else if (area) main.innerHTML = areaView(area);
-  else if (map) main.innerHTML = home(map);
+  else if (map) {
+    main.innerHTML = home(map);
+    warmLater(map.game.resumeHref || map.game.href);
+  }
   else
     main.innerHTML =
       '<div class="st-empty"><h1>הכתובת הזאת לא נמצאה במפה</h1><a href="#home">בחזרה למפת האקדמיה</a></div>';
@@ -298,6 +302,7 @@ document.addEventListener('click', (e) => {
     save(lastKey, { track: a.dataset.track });
   if (e.target.closest('[data-retry]')) location.reload();
 });
+warmOnIntent(main);
 main.addEventListener('change', (event) => {
   if (event.target.matches('[data-star-destination]')) location.hash = event.target.value;
 });

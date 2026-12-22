@@ -4,5 +4,5 @@ const text = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;'
 export function loadingScreen({ title, art }) {
   return '<div class="st-opening" role="status">' +
     (art ? '<img src="./assets/' + text(art) + '" alt="" decoding="async">' : '') +
-    '<p><span>פותחות את</span> <b>' + text(title) + '</b></p><i aria-hidden="true"></i></div>';
+    '<p><span>כבר פותחות</span> <b>' + text(title) + '</b></p><i aria-hidden="true"></i></div>';
 }

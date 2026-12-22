@@ -17,7 +17,7 @@
     .catch(() => pause(1500).then(attempt))
     .catch(() => pause(6000).then(attempt))
     .catch(() => {});
-  // A game may start without its narration. It may not wait for it forever.
-  window.AstroVoiceReady = Promise.race([library, pause(5000)]);
-  window.AstroVoiceLibrary = library;
+  // Narration may start a little late. A game waits only for a moment.
+  window.AstroVoiceReady = Promise.race([library, pause(8000)]);
+  window.AstroVoiceGrace = Promise.race([library, pause(1800)]);
 })();
