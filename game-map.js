@@ -141,6 +141,16 @@ export function home({topic, game, rows}) {
       <button type="button" class="gm-any" data-level="" aria-pressed="${!rows[0].level}">שיהיה קצת מהכול</button></dialog>
     <span role="status" class="gm-status"></span></div>`;
 }
+// "Something else" and a new level put another game under the button she has just pressed. The map is
+// drawn again, and a screen reader follows its new status line only once that line is in the page.
+let arrival;
+function nameArrival() {
+  clearTimeout(arrival);
+  arrival=setTimeout(()=>{
+    const view=document.querySelector('.st-home-view'),text=selector=>view.querySelector(selector).textContent;
+    if(view)view.querySelector('.gm-status').textContent=[view.querySelector('.gm-content').getAttribute('aria-label'),text('#home-scene-title'),text('.gm-copy p')].join(' · ');
+  },120);
+}
 export function mountHome(view, {rows,recent,refresh}) {
   const choices=new Map();
   const $=s=>view.querySelector(s);
@@ -253,6 +263,7 @@ export function mountHome(view, {rows,recent,refresh}) {
     chooseLevel(Number(b.dataset.level)||undefined,recent);
     forget();
     refresh?.('[data-trail-level]');
+    nameArrival();
   };
   hero.addEventListener('click',e=>{
     if(e.target.closest('[data-trail-level]')) {levels.showModal();return;}
@@ -261,6 +272,7 @@ export function mountHome(view, {rows,recent,refresh}) {
       const next=swapTodaysStop(swap.dataset.trailSwap);
       if(next)remember(next);
       refresh?.('[data-trail-swap]');
+      nameArrival();
       return;
     }
     // The stop she opens belongs to the trail she is looking at, even if the account has not answered yet.

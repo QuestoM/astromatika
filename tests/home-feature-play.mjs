@@ -56,6 +56,11 @@ export async function checkDailyTrail(browser, base, options = {viewport:{width:
   const hero = page.locator('#gm-hero'), stops = page.locator('.gm-games [data-game]');
   const ids = () => stops.evaluateAll(nodes => nodes.map(node => node.dataset.game));
   const station = () => page.evaluate(() => AstroAccounts.load('astromatika.station.v1'));
+  // A screen reader hears which game is on the screen now.
+  const named = what => page.waitForFunction(() => {
+    const said = document.querySelector('.gm-status').textContent;
+    return said.startsWith('המסלול של היום · ') && said.includes(document.querySelector('#home-scene-title').textContent);
+  }, null, {timeout:5000}).catch(() => assert.fail(what + ' is not announced'));
   const visit = async () => {
     await page.goto(base + '#games');
     await page.locator('.flight-library').waitFor();
@@ -85,6 +90,7 @@ export async function checkDailyTrail(browser, base, options = {viewport:{width:
     assert.notEqual(swapped[0], first[0]);
     assert.deepEqual(swapped.slice(1), first.slice(1));
     assert.ok(await hero.locator('[data-trail-swap]').evaluate(node => node === document.activeElement), 'another press can follow at once');
+    await named('the game that replaced a stop');
     await page.reload();
     await page.locator('.st-home-view[data-feature=today]').waitFor();
     assert.deepEqual(await ids(), swapped, 'the choice survives a reload');
@@ -97,6 +103,7 @@ export async function checkDailyTrail(browser, base, options = {viewport:{width:
     assert.equal((await station()).level, 3);
     assert.ok((await ids()).includes('five'), 'a harder level offers algebra');
     assert.ok(await hero.locator('[data-trail-level]').evaluate(node => node === document.activeElement));
+    await named('the game that came with a new level');
     await fits('after choosing a level');
 
     // Finish the stops through the documents that the games themselves write.
