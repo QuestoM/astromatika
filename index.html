@@ -37,6 +37,14 @@
     <link rel="stylesheet" href="./academy-secrets.css" />
     <link rel="stylesheet" href="./secret-placements.css" />
     <link rel="stylesheet" href="./crew.css" />
+    <script>
+      // A page that the browser kept may name files which a later release replaced. Without them the
+      // academy does not start, so she gets a button instead. Once app.js runs it draws over the offer.
+      addEventListener('error', ({ target }) => target.localName === 'script' && addEventListener('DOMContentLoaded', () => {
+        for (const place of document.querySelectorAll('.aa-entry-screen, #content:empty')) place.innerHTML =
+          '<div class="st-loading"><p role="alert">משחוק לא נטען. בדקי את החיבור ונסי שוב.</p><button type="button" data-retry onclick="location.reload()">טעינה מחדש</button></div>';
+      }), true);
+    </script>
     <script src="./crew.js"></script>
     <link rel="stylesheet" href="./companion.css" />
     <link rel="stylesheet" href="./journey-areas.css" />

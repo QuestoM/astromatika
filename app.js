@@ -217,7 +217,7 @@ async function render() {
         },
       });
     } catch (e) {
-      if (serial !== generation || recoverModule()) return;
+      if (serial !== generation || await recoverModule() || serial !== generation) return;
       console.error('Station module failed to load', e);
       panel.innerHTML =
         '<div class="st-loading"><h2>המשחק לא נטען</h2><p>בדקי את החיבור ונסי שוב.</p><button type="button" data-retry>טעינה מחדש</button></div>';
@@ -234,7 +234,7 @@ async function render() {
       document.title = 'משחוק · ' + room.games[game].title;
       dispose = room.mountArcade(main,game,createGame);
     } catch (error) {
-      if (serial !== generation || recoverModule()) return;
+      if (serial !== generation || await recoverModule() || serial !== generation) return;
       console.error('Arcade failed to load',error);
       main.innerHTML = '<div class="st-loading"><h1>המשחק לא נטען</h1><button type="button" data-retry>ניסיון נוסף</button><a href="#home/arcade">למפת המשחקים</a></div>';
     }
@@ -255,7 +255,7 @@ async function render() {
       main.replaceChildren();
       dispose = mountComics(main, hash.split('/').slice(1));
     } catch (error) {
-      if (serial !== generation || recoverModule()) return;
+      if (serial !== generation || await recoverModule() || serial !== generation) return;
       console.error('Could not load comics', error);
       main.innerHTML = '<div class="st-loading"><h1>הספרייה לא נטענה</h1><button data-retry>לנסות שוב</button><a href="#home">למפה</a></div>';
     }
@@ -267,7 +267,7 @@ async function render() {
       if (serial !== generation) return;
       main.innerHTML = flightAtlas(areas, journalEntries(), lastTrack);
     } catch {
-      if (serial !== generation) return;
+      if (serial !== generation || await recoverModule() || serial !== generation) return;
       main.innerHTML = '<div class="st-loading"><h1>האטלס לא נטען</h1><button type="button" data-retry>לטעון שוב</button><a href="#log">ליומן הטיסה</a></div>';
     }
     main.removeAttribute('aria-busy');
@@ -282,7 +282,7 @@ async function render() {
       // a fixed description of the page, without her name or her record.
       voice.setNarration({ id, speaker: 'kepler', auto: false, text: parentsNarration(hash.split('/')[1]) });
     } catch {
-      if (serial !== generation || recoverModule()) return;
+      if (serial !== generation || await recoverModule() || serial !== generation) return;
       main.innerHTML = '<div class="st-loading"><h1>הדף לא נטען</h1><button type="button" data-retry>ניסיון נוסף</button><a href="#home">למפה</a></div>';
     }
     main.removeAttribute('aria-busy');
@@ -370,6 +370,11 @@ window.addEventListener('academy-account-changing', () => clearMounted());
 window.addEventListener('academy-account-changed', () => {
   updateNote();
 });
+// A game may bring a style sheet of its own. Without it a screen would open bare, with its
+// hint and its solution in plain sight, so a sheet that is gone is treated like a missing screen.
+window.addEventListener('error', ({ target }) => {
+  if (target instanceof HTMLLinkElement && target.rel === 'stylesheet') recoverModule();
+}, true);
 window.addEventListener('academy-account-checkpoint', () => {
   if (Object.hasOwn(tracks, current.split('/')[0])) {
     clearMounted();

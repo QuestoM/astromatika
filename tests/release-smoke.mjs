@@ -122,6 +122,38 @@ try {
     await page.close();
   }
 
+  // A tab can outlive its release: the files it has not asked for yet are replaced under it. A step
+  // inside a screen and the style sheet of a game bring the new release with one reload. On a dead
+  // line the tab keeps its own message, and a kept page without its scripts offers to load again.
+  const settled = page => page.waitForFunction(() => {
+    const main = document.querySelector('main');
+    return main?.innerText.trim().length > 12 && !main.matches('[aria-busy=true]') && !main.querySelector('.fr-loading, .st-opening, [data-retry]');
+  }, null, { timeout:20_000 });
+  for (const [route, file] of [['#five/balance/play/1', /\/part-five-player-/], ['#knowledge/feelings', /\/feelings-[^/]+\.css/], ['#times', 'line'], ['', /\/app-[^/]+\.js/]]) {
+    const page = await newSignedInPage(browser, base, { viewport:{ width:1366, height:768 } });
+    let visits = 0, gone = false;
+    page.on('request', request => { if (request.isNavigationRequest()) gone = ++visits === 1 && !route; });
+    await page.route(file === 'line' ? '**/*' : file, answer => !gone ? answer.fallback() : file === 'line' ? answer.abort() : answer.fulfill({ status:404 }));
+    await page.goto(base);
+    if (route) {
+      await settled(page);
+      gone = true;
+      await page.evaluate(route => { location.hash = route; }, route);
+    }
+    if (file === 'line' || !route) {
+      const again = page.locator('main [data-retry]');
+      await again.waitFor({ timeout:20_000 });
+      assert.equal(visits, 1, 'The page was reloaded without an answer');
+      gone = false;
+      await again.click();
+    }
+    await page.waitForFunction(() => performance.getEntriesByType('navigation')[0].type === 'reload', null, { timeout:20_000 });
+    await settled(page);
+    assert.equal(visits, 2, (route || 'The start page') + ' was loaded ' + visits + ' times');
+    assert.equal(new URL(page.url()).hash, route);
+    await page.close();
+  }
+
   // Nothing but the documented files may be requested by its plain name, and no source is
   // published beside the release: it would be cached for a year like a hashed file.
   const plain = new Set((await readdir(root)).filter(name => /\.(?:js|css)$/.test(name)));

@@ -97,8 +97,8 @@ export function mountVocabulary(root, api, source) {
       // An open card can now say what each of its answers means.
       if (view !== 'play' || query('input')) return narrate();
       refresh();
-    }, error => {
-      if (disposed || recoverModule()) return;
+    }, async error => {
+      if (disposed || await recoverModule() || disposed) return;
       failed = true;
       console.error('The word library did not load', error);
       if (waiting) lostWords();

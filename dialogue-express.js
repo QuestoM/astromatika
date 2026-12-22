@@ -211,8 +211,8 @@ export function mountDispatch(root,parts) {
     district=null;
     change('wait',`<header>${backMap}<h1>${title}</h1><b>${labels[lang]}</b></header>
       ${loadingScreen({title,art:image(id,cover).replace('./assets/','')})}`);
-    openStory(lang,id).then(()=>{ if(!gone && ticket===visit)start(i,n); }).catch(error=>{
-      if(gone || ticket!==visit || recoverModule())return;
+    openStory(lang,id).then(()=>{ if(!gone && ticket===visit)start(i,n); }).catch(async error=>{
+      if(gone || ticket!==visit || await recoverModule() || gone || ticket!==visit)return;
       console.error('Could not open the mail',error);
       $('.st-opening').outerHTML='<div class="st-loading"><p>ההודעות לא הגיעו. בדקי את החיבור ונסי שוב.</p><button type="button" data-retry>לנסות שוב</button></div>';
     });

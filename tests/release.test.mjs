@@ -24,26 +24,31 @@ test('a release keeps every recorded line and sends only the lobby ahead of the 
   assert.deepEqual(JSON.parse(JSON.stringify(page.window.AstroVoiceLines)), lines);
 });
 
-test('a tab from an earlier release reloads once and never in a loop', t => {
-  const before = Object.fromEntries(['sessionStorage', 'location', 'navigator'].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+test('a tab from an earlier release reloads once, never in a loop and never into a dead line', async t => {
+  const before = Object.fromEntries(['sessionStorage', 'location', 'navigator', 'fetch'].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   t.after(() => {
     delete globalThis.AstroAssets;
     for (const [name, value] of Object.entries(before)) value ? Object.defineProperty(globalThis, name, value) : delete globalThis[name];
   });
   const stored = new Map(), network = {onLine:true};
-  let reloads = 0;
+  let reloads = 0, answers = true;
   const set = (name, value) => Object.defineProperty(globalThis, name, {value, configurable:true, writable:true});
   set('sessionStorage', {getItem:key => stored.get(key) ?? null, setItem:(key, value) => stored.set(key, value)});
-  set('location', {reload:() => { reloads++; }});
+  set('location', {href:'https://example.test/#times', reload:() => { reloads++; }});
+  set('fetch', async () => { if (!answers) throw new TypeError('no line'); return {ok:true}; });
   set('navigator', network);
-  assert.equal(recoverModule(1e12), false, 'the source tree has no releases');
+  assert.equal(await recoverModule(1e12), false, 'the source tree has no releases');
   globalThis.AstroAssets = {};
   network.onLine = false;
-  assert.equal(recoverModule(1e12), false, 'a reload without a connection would lose the page');
+  assert.equal(await recoverModule(1e12), false, 'a reload without a connection would lose the page');
   network.onLine = true;
-  assert.equal(recoverModule(1e12), true);
-  assert.equal(recoverModule(1e12 + 5000), false);
-  assert.equal(recoverModule(1e12 + 61_000), true);
+  answers = false;
+  assert.equal(await recoverModule(1e12), false, 'the browser believes in a connection that does not answer');
+  answers = true;
+  assert.deepEqual(await Promise.all([recoverModule(1e12), recoverModule(1e12)]), [true, true], 'a screen and its style sheet ask together');
+  assert.equal(reloads, 1);
+  assert.equal(await recoverModule(1e12 + 5000), false);
+  assert.equal(await recoverModule(1e12 + 61_000), true);
   assert.equal(reloads, 2);
 });
 

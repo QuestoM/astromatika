@@ -4,6 +4,7 @@ import { transferProblems } from './math-transfer-lines.js';
 import { fiveRoadGuides } from './five-road-lines.js';
 import { fiveTaskKey, finishFive, newFiveAttempt, readFive, fiveDraftWriter, recoverFiveRuns } from './five-progress.js';
 import { practiceDue } from './practice-memory.js';
+import { recoverModule } from './module-recovery.js';
 
 const games = new Map(fiveGames.map(game => [game.id, game]));
 const images = {
@@ -306,7 +307,7 @@ export function mountFiveRoad(root, api) {
         onNext:leave(() => {location.hash = fiveTaskHref(game.id, level + 1, 'practice');}),
         onAgain:leave(() => {gameDispose?.(); gameDispose = null; openGame(route, true);})});
     } catch (error) {
-      if (disposed) return;
+      if (disposed || await recoverModule() || disposed) return;
       console.error('Could not open five-unit game', error);
       root.innerHTML = '<div class="fr-loading"><p>המשחק לא נטען.</p>' +
         '<button type="button" data-fr-retry>נסי שוב</button>' + link(gameHref(game.id), 'לבחירת שלב') + '</div>';

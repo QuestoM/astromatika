@@ -73,8 +73,8 @@ export function mountComics(root,parts) {
   if (place.ready) return enter();
   let leave, left = false;
   root.innerHTML = loadingScreen(place);
-  place.open().then(() => { if (!left) leave = enter(); }).catch(error => {
-    if (left || recoverModule()) return;
+  place.open().then(() => { if (!left) leave = enter(); }).catch(async error => {
+    if (left || await recoverModule() || left) return;
     console.error('Could not open the comic',error);
     root.classList.add('dt-host');
     root.innerHTML = `<article class="dt dt-lost"><img src="./assets/${place.art}" alt=""><h1>${place.title}</h1>
