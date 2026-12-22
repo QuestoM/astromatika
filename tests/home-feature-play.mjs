@@ -104,8 +104,11 @@ export async function checkDailyTrail(browser, base, options = {viewport:{width:
     await page.evaluate(stops => {
       const doc = AstroAccounts.load('astromatika.station.v1');
       AstroAccounts.save('astromatika.station.v1', {...doc, trail:{...doc.trail, at:doc.trail.at + 1, stops}});
-      AstroAccounts.save('astromatika.mind.v1', {slots:{'fold/1':{seed:3, at:Date.now(), assisted:false, solved:true, proofs:[[2,'a'.repeat(64)],[3,'b'.repeat(64)]]}}});
+      AstroAccounts.save('astromatika.mind.v1', {slots:{'fold/1':{seed:1, at:Date.now(), assisted:false, solved:true, proofs:[[1,'a'.repeat(64)]]}}});
     }, plan);
+    await visit();
+    assert.equal(await hero.locator('.gm-progress').innerText(), 'שתי חידות · 1 / 2', 'in a stop she has begun, the count replaces the reason for the offer');
+    await page.evaluate(() => AstroAccounts.save('astromatika.mind.v1', {slots:{'fold/1':{seed:2, at:Date.now(), assisted:false, solved:true, proofs:[[1,'a'.repeat(64)],[2,'b'.repeat(64)]]}}}));
     await visit();
     assert.equal(await page.locator('.gm-games [data-game=mind][data-done]').count(), 1);
     assert.equal(await page.locator('.gm-trail-seal .is-done').count(), 1);

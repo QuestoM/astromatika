@@ -58,6 +58,7 @@
 .gm-copy h1 {color:#fff6db;line-height:1.12;font-size:clamp(28px,min(7.5cqw,13cqh),82px);letter-spacing:-.04em;margin:2.6cqh 0 0;font-weight:830;text-wrap:balance}
 .gm-copy p {margin:2.6cqh 0 0;line-height:1.46;font-size:clamp(16px,min(2.4cqw,5.3cqh),25px);text-wrap:pretty}
 .gm-progress {margin-top:2.7cqh;color:#a3ebdb;font-weight:620;font-size:clamp(14px,2cqw,19px)}
+.gm-progress bdi {white-space:nowrap}
 .gm-actions {margin-top:5cqh;display:flex;align-items:center;gap:12px}
 .gm-actions .st-jump,.gm-actions .gm-base {min-height:clamp(42px,9.7cqh,61px);display:inline-flex;align-items:center;justify-content:center;gap:.55em;font-size:clamp(16px,2.35cqw,24px);margin:0;text-shadow:none;font-weight:770;text-decoration:none;border-radius:16px;padding:6px 3cqw;line-height:1.12}
 .gm-actions .st-jump {background:linear-gradient(#ffe897,#ffca5c);color:#182c37;border:1px solid #ffda84;box-shadow:0 4px 0 #b97826,inset 0 2px #fff9d4;min-width:17cqw}

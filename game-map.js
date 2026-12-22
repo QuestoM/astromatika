@@ -64,8 +64,9 @@ function defaultGame(topic,recent) {
 function trailStage(topic,game) {
   const {stop}=game, total=topic.games.filter(g=>g.stop).length;
   const label=stop?`${topic.title} <i></i> <bdi dir="ltr">${topic.games.indexOf(game)+1} / ${total}</bdi>`:topic.title;
-  const note=!stop?'':stop.done?'✓ סיימת את התחנה הזאת':stopReasons[stop.kind]+' · '+stop.goal+
-    (stop.gained?' · <bdi dir="ltr">'+stop.gained+' / '+stop.need+'</bdi>':'');
+  // Once she has begun, the reason for the offer is behind her: 'not tried yet' can't stand beside 3 / 5.
+  const note=!stop?'':stop.done?'✓ סיימת את התחנה הזאת':
+    stop.gained?stop.goal+' · <bdi dir="ltr">'+stop.gained+' / '+stop.need+'</bdi>':stopReasons[stop.kind]+' · '+stop.goal;
   const action=!stop?'לכל המשחקים':stop.done?'לשחק עוד':game.resumeHref&&stop.kind==='continue'?'להמשיך':'לשחק';
   const href=stop?.done?game.href:stop?.href||game.resumeHref||game.href;
   return {label,note,action,href,
