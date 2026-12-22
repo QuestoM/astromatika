@@ -92,6 +92,16 @@ test('the mark of a trail she changed is saved, and nothing else can be added to
   assert.deepEqual((await girl.stored()).value.trail, {...trail, kept:true});
 });
 
+test('a finished stop is marked, and the mark is the only thing a stop can carry', async () => {
+  const girl = await account();
+  const marked = stops => ({...trail, kept:true, stops});
+  const done = {...trail.stops[0], done:true};
+  assert.equal((await girl.put(null, {track:'mind', trail:marked([done, ...trail.stops.slice(1)])})).status, 200);
+  for (const more of [{done:false}, {done:1}, {days:2}, {at:5}])
+    assert.equal((await girl.put(1, {track:'mind', trail:marked([{...trail.stops[0], ...more}, ...trail.stops.slice(1)])})).status, 400, JSON.stringify(more));
+  assert.deepEqual((await girl.stored()).value.trail.stops[0], done);
+});
+
 test('the level is one of the three samples, or 0 for a bit of everything', () => {
   for (const level of [0, 1, 2, 3]) assert.equal(validStationDocument({track:'mind', level}), true, String(level));
   for (const level of [4, -1, 1.5, '2', null, true]) assert.equal(validStationDocument({track:'mind', level}), false, String(level));

@@ -175,6 +175,55 @@ test('a trail she changed or played in is not replaced by a later suggestion fro
     assert.equal(validStationDocument({track:'mind', trail:{...late, kept}}), false, 'the mark is either there or not: ' + kept);
 });
 
+test('a stop that carries the mark of a finished stop stays finished whatever its game saves next', () => {
+  const at = startOfDay(day) + 3600000;
+  const closed = {id:'0001797933600000-trailtrail', at, closed:true};
+  // She pressed "again" in the same training: the receipt of the finished round is replaced by a new draft.
+  const reopened = {id:'0001797933700000-trailagain', at:at + 60000, rev:1, draft:{index:0, answers:[]}};
+  const docs = {[key('five')]:{completed:{}, placement:{}, transfers:[], slots:{'cups/0/practice':closed}}};
+  const stops = [{id:'five', kind:'discover', from:0}, {id:'physics', kind:'discover', from:0}, {id:'mind', kind:'discover', from:0}];
+  const trail = {day, at:now, stops};
+  assert.equal(trailProgress(trail, reader(docs))[0].done, true);
+  docs[key('five')].slots['cups/0/practice'] = reopened;
+  assert.equal(trailProgress(trail, reader(docs))[0].done, false, 'the count alone forgets');
+  const marked = {...trail, kept:true, stops:[{...stops[0], done:true}, ...stops.slice(1)]};
+  assert.deepEqual(trailProgress(marked, reader(docs)).map(stop => [stop.done, stop.gained]), [[true, 1], [false, 0], [false, 0]]);
+  assert.equal(readTrail({trail:marked}, day), marked);
+  assert.equal(validStationDocument({track:'five', trail:marked}), true);
+  for (const done of [false, 1, 'yes', null])
+    assert.equal(validStationDocument({track:'five', trail:{...trail, stops:[{...stops[0], done}, ...stops.slice(1)]}}), false, String(done));
+  assert.equal(validStationDocument({track:'five', trail:{...trail, stops:[{...stops[0], days:3}, ...stops.slice(1)]}}), false);
+});
+
+test('finished stops survive a merge of two devices', () => {
+  const stop = (id, done) => ({id, kind:'again', from:1, ...(done ? {done:true} : {})});
+  const trail = (at, stops, kept = true) => ({day, at, stops, ...(kept ? {kept:true} : {})});
+  const merge = (left, right) => mergeStations({}, {track:'mind', trail:left}, {track:'mind', trail:right}).trail;
+  // The same trail on both devices, a different stop finished on each.
+  const phone = trail(100, [stop('mind', true), stop('body'), stop('market')]);
+  const tablet = trail(100, [stop('mind'), stop('body', true), stop('market')]);
+  const both = trail(100, [stop('mind', true), stop('body', true), stop('market')]);
+  assert.deepEqual(merge(phone, tablet), both);
+  assert.deepEqual(merge(tablet, phone), both);
+  assert.deepEqual(merge(both, both), both);
+  // Two different trails, each with a finished stop. The later change stands, and the stop
+  // she finished on the other device takes the place of one she has not played.
+  const other = trail(500, [stop('en'), stop('rover', true), stop('physics')]);
+  const joined = trail(500, [stop('en'), stop('rover', true), stop('mind', true)]);
+  assert.deepEqual(merge(phone, other), joined);
+  assert.deepEqual(merge(other, phone), joined);
+  assert.equal(validStationDocument({track:'mind', trail:joined}), true);
+  // A stop both trails share is marked, never repeated.
+  const shared = trail(500, [stop('mind'), stop('rover', true), stop('physics')]);
+  assert.deepEqual(merge(phone, shared).stops, [stop('mind', true), stop('rover', true), stop('physics')]);
+  // Nothing is carried over when every place is already finished, or from the day before.
+  const full = trail(900, [stop('en', true), stop('rover', true), stop('physics', true)]);
+  assert.deepEqual(merge(phone, full), full);
+  const next = {...trail(50, [stop('logic'), stop('typing'), stop('it')], false), day:'2026-12-11'};
+  assert.deepEqual(merge(both, next), next);
+  assert.deepEqual(merge(next, both), next);
+});
+
 test('level 0 means a bit of everything on every page: it plans like no level and survives a merge', () => {
   const read = reader({});
   assert.deepEqual(planTrail({day, now, read, level:0}), planTrail({day, now, read}));

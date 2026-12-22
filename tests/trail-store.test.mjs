@@ -4,7 +4,7 @@ import test from 'node:test';
 // The trail is saved through the shared save interface. This stand-in is the account of one
 // girl on one page: her local copies, the time of the last answer from the account, and a
 // sync that the test completes by hand.
-const docs = {}, saves = [], heard = [];
+const docs = {}, saves = [], heard = [], listeners = {};
 let answered = 0, waiting = [];
 globalThis.window = {
   AstroAccounts:{
@@ -14,10 +14,11 @@ globalThis.window = {
     save:(key, value) => { docs[key] = structuredClone(value); saves.push(key); },
     sync:() => new Promise((resolve, reject) => waiting.push({resolve, reject})),
   },
-  addEventListener() {}, dispatchEvent(event) { heard.push(event.type); return true; },
+  addEventListener(type, listener) { (listeners[type] ||= []).push(listener); },
+  dispatchEvent(event) { heard.push(event.type); return true; },
 };
 const { localDay, startOfDay, stationKey } = await import('../daily-trail.js');
-const { chooseLevel, keepTodaysTrail, swapTodaysStop, todaysTrail } = await import('../trail-store.js');
+const { chooseLevel, keepTodaysTrail, markTodaysStops, swapTodaysStop, todaysTrail } = await import('../trail-store.js');
 
 const now = +new Date(2026, 11, 10, 16), day = localDay(now), yesterday = localDay(now - 86400000);
 const key = id => 'astromatika.' + id + '.v1';
@@ -39,10 +40,12 @@ function start(saved = {}, away = 1000) {
 }
 const moment = () => new Promise(resolve => setImmediate(resolve));
 // The account answers: what other devices saved arrives in the local copies first.
-async function answer(arrived = {}) {
+async function answer(arrived = {}, reported = () => {}) {
   await moment();
   Object.assign(docs, structuredClone(arrived));
   answered = Date.now() + 1;
+  // The account announces its new state before the request of this page returns.
+  reported();
   for (const request of waiting.splice(0)) request.resolve();
   await moment();
 }
@@ -106,6 +109,10 @@ test('work that arrives from another device is where the new trail starts, not p
     [key('mind')]:{slots:{'fold/1':puzzle(3, true), 'fold/2':puzzle(3, true)}},
     [key('body')]:{tours:{itch:4, sweat:4}, last:{id:'sweat', at:now - 86400000}},
     [key('market')]:{slots:{1:{...puzzle(4, true), draft:[]}}},
+  }, () => {
+    // That is not the moment to mark stops: the suggestion still counts from the old copies.
+    markTodaysStops(now + 50);
+    assert.equal(stationSaves(), 0);
   });
   const trail = todaysTrail(undefined, now + 100);
   assert.equal(stationSaves(), 1, 'the plan is saved once, after the answer');
@@ -186,4 +193,40 @@ test('a trail of another day that keeps arriving from a device with another cloc
   docs[stationKey] = {...docs[stationKey], trail:plan(localDay(now + 86400000), now + 9, ['en','physics','rover'])};
   assert.equal(todaysTrail(undefined, now + 6000).stops[0].gained, 1);
   assert.equal(stationSaves(), 2);
+});
+
+test('a stop she finished stays finished when she plays the same training again', () => {
+  const at = startOfDay(day) + 3600000;
+  const five = slot => ({completed:{}, placement:{}, transfers:[], slots:{'cups/0/practice':slot}});
+  start({[stationKey]:{track:'five', trail:{day, at:now, stops:[
+    {id:'five', kind:'discover', from:0}, {id:'physics', kind:'discover', from:0}, {id:'mind', kind:'discover', from:0}]}}});
+  assert.equal(todaysTrail('five', now).stops[0].done, false);
+  docs[key('five')] = five({id:'0001797933600000-trailtrail', at, closed:true});
+  assert.equal(todaysTrail('five', now + 1000).stops[0].done, true);
+  assert.deepEqual(docs[stationKey].trail.stops[0], {id:'five', kind:'discover', from:0, done:true});
+  assert.equal(docs[stationKey].trail.kept, true);
+  // "Again" replaces the receipt of the finished round with a new draft.
+  docs[key('five')] = five({id:'0001797933700000-trailagain', at:at + 60000, rev:1, draft:{index:0, answers:[]}});
+  const after = todaysTrail('five', now + 2000);
+  assert.deepEqual([after.stops[0].done, after.stops[0].gained], [true, 1]);
+  assert.equal(stationSaves(), 1, 'the mark is written once');
+});
+
+test('the mark is written when the game saves, also when she never returns to the map', () => {
+  const at = startOfDay(day) + 3600000;
+  start({[stationKey]:{track:'five', trail:{day, at:now, stops:[
+    {id:'five', kind:'discover', from:0}, {id:'physics', kind:'discover', from:0}, {id:'mind', kind:'discover', from:0}]}}});
+  assert.equal(listeners['academy-account-status']?.length, 1, 'the store listens to the account');
+  markTodaysStops(now);
+  assert.equal(stationSaves(), 0, 'nothing to write before she plays');
+  docs[key('five')] = {completed:{}, placement:{}, transfers:[], slots:{'cups/0/practice':{id:'0001797933600000-trailtrail', at, closed:true}}};
+  markTodaysStops(now + 1000);
+  assert.equal(docs[stationKey].trail.stops[0].done, true);
+  markTodaysStops(now + 2000);
+  assert.equal(stationSaves(), 1);
+  // On a day without a trail the listener plans nothing.
+  start({[stationKey]:{track:'five', trail:plan(yesterday, now - 86400000, ['mind','body','market'])}});
+  markTodaysStops(now);
+  assert.equal(stationSaves(), 0);
+  assert.equal(docs[stationKey].trail.day, yesterday);
 });
