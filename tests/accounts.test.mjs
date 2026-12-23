@@ -183,33 +183,42 @@ test('what stays here after a sign-out survives a tab from before the release', 
   assert.deepEqual([saved('typing').completed, saved('morse').completed, saved('vocabulary').draft], [4, [0, 1], 'שלום']);
   assert.equal(Object.keys(saved('vocabulary').words).length, 1200);
   assert.equal(second(visit), null, 'nothing is kept twice once she is back');
-  next.close();
-  // She may also come back through the earlier tab. It reads the account, and she goes on playing there.
-  const again = await playing({ morse: { completed: [1] }, five: { completed: { linear: [0] } } });
-  again.server.refuse = { morse: 400, five: 400 };
-  again.tab.save('morse', { completed: [0, 1] });
-  again.tab.save('five', { completed: { linear: [0, 1] } });
-  await signedOut(again);
-  clearedByEarlierTab(again);
-  again.tab.close();
-  again.server.refuse = {};
-  const record = value => ({ base: value, local: value, rev: 1, dirty: false });
-  again.account.records.set('morse', { rev: 2, value: { completed: [1, 2] } });
-  again.device.signIn(again.account);
-  const own = 'astromatika.profile.' + again.account.user.id + '.';
-  again.device.store.set(own + keyOf('morse'), JSON.stringify({ ...record({ completed: [1, 2] }), rev: 2 }));
-  again.device.store.set(own + keyOf('five'), JSON.stringify({ ...record({ completed: { linear: [0] } }), local: { completed: { linear: [0], graph: [1] } }, dirty: true }));
-  let page = again.device.open();
-  await again.clock.until(() => page.playing && page.sync === 'saved');
-  assert.deepEqual([...again.saved('morse').completed].sort(), [0, 1, 2]);
-  assert.deepEqual(again.saved('five').completed, { linear: [0], graph: [1] });
-  assert.deepEqual(Object.keys(second(again)), [keyOf('five')], 'the unsent record went first');
+});
+
+test('she may also come back through the earlier tab, and nothing of the second copy is lost', async () => {
+  const visit = await playing({ morse: { completed: [1] }, five: { completed: { linear: [0] } } });
+  const { clock, server, device, account, saved } = visit;
+  server.refuse = { morse: 400, five: 400 };
+  visit.tab.save('morse', { completed: [0, 1] });
+  visit.tab.save('five', { completed: { linear: [0, 1] } });
+  await signedOut(visit);
+  clearedByEarlierTab(visit);
+  visit.tab.close();
+  server.refuse = {};
+  // The earlier tab read the account, which has moved on, and she went on playing one of the two games there.
+  const own = 'astromatika.profile.' + account.user.id + '.';
+  account.records.set('morse', { rev: 2, value: { completed: [1, 2] } });
+  device.signIn(account);
+  device.store.set(own + keyOf('morse'), JSON.stringify({ base: { completed: [1, 2] }, local: { completed: [1, 2] }, rev: 2, dirty: false }));
+  device.leaveUnsent(account, 'five', { completed: { linear: [0] } }, { completed: { linear: [0], graph: [1] } }, 1);
+  const page = visit.tab = device.open();
+  await clock.until(() => page.playing && page.sync === 'saved');
+  assert.deepEqual([...saved('morse').completed].sort(), [0, 1, 2]);
+  assert.deepEqual(saved('five').completed, { linear: [0], graph: [1] });
+  assert.deepEqual(Object.keys(second(visit)), [keyOf('five')], 'the unsent record went first');
+  // Something waits again when she signs out. The copy now holds both.
+  server.refuse = { morse: 400 };
+  page.save('morse', { completed: [0, 1, 2, 3] });
+  await signedOut(visit);
+  assert.deepEqual(Object.keys(second(visit)).sort(), [keyOf('five'), keyOf('morse')]);
+  clearedByEarlierTab(visit);
   page.close();
-  page = again.device.open();
-  await again.clock.until(() => page.playing && page.sync === 'saved');
-  await again.clock.pass(5000);
-  assert.deepEqual(again.saved('five').completed, { linear: [0, 1], graph: [1] });
-  assert.equal(second(again), null);
+  server.refuse = {};
+  const next = await signedIn(visit);
+  await clock.until(() => next.sync === 'saved');
+  assert.deepEqual([...saved('morse').completed].sort(), [0, 1, 2, 3]);
+  assert.deepEqual(saved('five').completed, { linear: [0, 1], graph: [1] });
+  assert.equal(second(visit), null);
 });
 
 test('a guest import that waits survives a tab from before the release as well', async () => {
