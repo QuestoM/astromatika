@@ -97,7 +97,7 @@ function freshSession(a,now) {
 }
 // A browser may send its cookies apart. Should a server on the way join them with a comma, both of hers are still found.
 // Only names that begin with __Host- are read this way, because no other site can set those.
-const cookieValues=(req,name)=>(req.headers.get('cookie')||'').split(';').map(s=>s.trim()).flatMap(s=>s.startsWith('__Host-') ? s.split(/\s*,\s*/) : s)
+const cookieValues=(req,name)=>(req.headers.get('cookie')||'').split(';').map(s=>s.trim()).flatMap(s=>s.startsWith('__Host-') ? s.split(',').map(part=>part.trim()) : s)
   .filter(s=>s.startsWith(name+'=')).map(s=>s.slice(name.length+1));
 function tokenFrom(req){
   const found=cookieValues(req,cookieName);
@@ -153,8 +153,12 @@ function household(ip){
 }
 async function forget(db,pk,prefix,expired){
   // Housekeeping never stands between a child and her account. It is sent once, and what fails waits for the next visit.
+  // One visit reads a hundred rows. Where some of those are still in use, it looks in a different place each time,
+  // so the old ones further on are found as well.
   try{
-    const old=(await db.list(pk,prefix,100)).filter(expired);
+    let rows=await db.list(pk,prefix,100);
+    if(rows.length===100&&!rows.every(expired))rows=await db.list(pk,prefix,100,prefix+randomBytes(2).toString('hex'));
+    const old=rows.filter(expired);
     if(old.length)await db.transaction(old.map(row=>['delete',entity(pk,row.rowKey)]),true);
   }catch{}
 }
@@ -162,7 +166,7 @@ async function forget(db,pk,prefix,expired){
 // left from the retired callback form. A counter stays for a day after it has run out, so none is cleared while it is in
 // use. Those of the version before have a start instead, and none of them runs for longer than an hour.
 const tidy=(db,now)=>Promise.all([
-  ...['register','login','delete'].map(action=>forget(db,'rate.'+action,'',row=>!((row.until||row.start)+day*1000>now()))),
+  ...['register','login','browser','delete'].map(action=>forget(db,'rate.'+action,'',row=>!((row.until||row.start)+day*1000>now()))),
   forget(db,'support.callbacks','r.',row=>row.createdAt<=now()-days30*1000),
 ]);
 // What only helps later has two seconds. After that it goes on by itself, and she gets her answer.
@@ -299,11 +303,11 @@ export async function login(db,req,data,pepper,now,hash){
   // A device row that cannot be read leaves the browser unknown, which is how every browser was treated before.
   const [row,mark]=await Promise.all([db.get(u.pk,profileKey),rk ? db.get(u.pk,rk).catch(()=>null) : null]);
   const a=row?.state==='active'?row:null,knows=!!a&&!!mark&&known(mark,a,now());
-  // A browser that has opened this account before is counted by itself. What happens in any other browser,
-  // also one that shares its address, takes nothing from it. Many people can share an address, so it keeps
+  // A browser that has opened this account before is counted by itself, in a part of the table of its own. What happens in
+  // any other browser, also one that shares its address, takes nothing from it. Many people can share an address, so it keeps
   // new browsers apart only as well as it can. When it is full, no nickname gets a counter of its own.
   const counters=knows ? [[12,75,'browser',rk]] : [[240,10,'address',home],[12,75,'nickname at address',home,u.pk],[60,75,'nickname',u.pk]];
-  const first=await count(db,'login',pepper,now,...counters),tidying=first&&tidy(db,now);
+  const first=await count(db,knows?'browser':'login',pepper,now,...counters),tidying=first&&tidy(db,now);
   // Where she has opened the account with this password before, she waits for nobody's turn.
   if(!(knows&&proven(mark,device,a,p))&&!await matches(p,a,hash,knows))fail(401,'invalid_credentials');
   const s=freshSession(a,now);

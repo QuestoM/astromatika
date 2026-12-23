@@ -453,8 +453,8 @@ test('her own browser has twelve tries of its own, and from then on one more eve
   const wrong=[];
   for(let i=0;i<13;i++)wrong.push((await home.call('login','POST',{username:'own tries',password:'wrong '+i},elsewhere(i))).status);
   assert.deepEqual(wrong,[...Array(12).fill(401),429]);assert.equal(hash.checks,12);
-  // They are counted in one place, for this browser and this account, and nowhere else.
-  assert.equal([...f.db.rows.values()].filter(r=>r.partitionKey==='rate.login').length,1);
+  // They are counted in one place, for this browser and this account, and apart from what others type.
+  assert.deepEqual([...f.db.rows.values()].map(r=>r.partitionKey).filter(key=>key.startsWith('rate.')),['rate.register','rate.browser']);
   assert.equal((await f.browser('198.51.100.7').call('login','POST',{username:'own tries',password:'nope99'})).status,401);
   // After twelve wrong passwords the right one has to wait a little as well.
   const early=await home.call('login','POST',secret);
@@ -589,6 +589,8 @@ test('two cookies that were joined with a comma on the way are both read',async(
   }
   // Another site could set a cookie with a name of its own. Nothing in its value counts as one of these two.
   assert.deepEqual((await ask('theme=dark, '+session)).jsonBody,{user:null});
+  // However long a cookie is, it is read at once.
+  const from=performance.now();await ask('__Host-long='+' '.repeat(200000)+'end');assert.ok(performance.now()-from<1000);
 });
 test('the check at page load gives a signed-in browser its device cookie once',async()=>{
   const f=fixture(new MemoryTable(),{derive:quickHash().derive}),a=await f.account('Earlier Session');
@@ -711,6 +713,18 @@ test('deleting the account removes its device rows, and a nickname registered ag
   assert.equal((await newcomer.call('login','POST',secret)).status,200);
   assert.deepEqual(f.partition('second life').filter(isDevice).map(row=>row.rowKey),[deviceKey('second life',newcomer.jar.get(deviceName))]);
 });
+test('a sign-in makes the browser known, also when the account changes at that very moment',async()=>{
+  const f=fixture(new MemoryTable(),{derive:quickHash().derive}),tablet=f.browser('198.51.100.8'),store=f.db.transaction.bind(f.db);let changes=0,asked=0;
+  await f.browser('198.51.100.7').call('register','POST',{username:'busy child',password:'abc123'});
+  f.db.transaction=async(actions,once)=>{if(actions.some(([,row])=>isDevice(row))){asked++;if(changes-->0)throw error(412);}return store(actions,once);};
+  changes=3;const signedIn=await tablet.call('login','POST',{username:'busy child',password:'abc123'});
+  assert.deepEqual(signedIn.cookies.map(c=>c.name),signedInAndKnown);assert.equal(asked,4);
+  assert.equal(f.partition('busy child').filter(isDevice).length,2);
+  // The next page load serves the rest, so a page load asks once.
+  tablet.jar.delete(deviceName);changes=1;asked=0;
+  assert.equal((await tablet.call('session')).cookies,undefined);assert.equal(asked,1);
+  assert.deepEqual((await tablet.call('session')).cookies.map(c=>c.name),[deviceName]);
+});
 test('a device row that cannot be stored or read never keeps a child out',async()=>{
   const f=fixture(new MemoryTable(),{derive:quickHash().derive}),home=f.browser(),{transaction,list,get}=MemoryTable.prototype;
   f.db.transaction=async function(actions){if(actions.some(([,row])=>isDevice(row)))throw error(500);return transaction.call(this,actions);};
@@ -747,20 +761,20 @@ test('what only helps later keeps nobody waiting for more than two seconds',asyn
     await until(()=>stuck===lists);t.mock.timers.tick(1999);for(let i=0;i<9;i++)await new Promise(next=>setImmediate(next));
     assert.equal(res,undefined);t.mock.timers.tick(1);await until(()=>res);return res;
   };
-  // Four lists for the tidying, one for the device rows and, at a sign-in, one for the sessions that have ended.
-  const made=await answered(home.call('register','POST',secret),5);
+  // Five lists for the tidying, one for the device rows and, at a sign-in, one for the sessions that have ended.
+  const made=await answered(home.call('register','POST',secret),6);
   assert.equal(made.status,201);assert.deepEqual(made.cookies.map(c=>c.name),[sessionName]);
   const check=await answered(home.call('session'),1);
   assert.equal(check.jsonBody.user.name,'Patient Girl');assert.equal(check.cookies,undefined);
-  const back=await answered(home.call('login','POST',secret),6);
+  const back=await answered(home.call('login','POST',secret),7);
   assert.equal(back.status,200);assert.deepEqual(back.cookies.map(c=>c.name),[sessionName]);
   // When only the tidying hangs, the browser still becomes known.
   f.advance(3600001);f.db.list=(...range)=>range[1]==='d.' ? list.apply(f.db,range) : never();
-  const known=await answered(home.call('login','POST',secret),5);
+  const known=await answered(home.call('login','POST',secret),6);
   assert.equal(known.status,200);assert.deepEqual(known.cookies.map(c=>c.name),signedInAndKnown);
   // A wrong password is answered without any wait.
   f.advance(3600001);stuck=0;
-  assert.equal((await home.call('login','POST',{...secret,password:'wrong99'})).status,401);assert.equal(stuck,4);
+  assert.equal((await home.call('login','POST',{...secret,password:'wrong99'})).status,401);assert.equal(stuck,5);
   delete f.db.list;
   assert.equal((await home.call('progress')).status,200);
 });
@@ -858,7 +872,7 @@ function heldChecks(t){
 // What comes back asks for the answer, and fails the test if there is none.
 function lineUp(f){
   let counted=0;const {transaction}=MemoryTable.prototype;
-  f.db.transaction=async function(actions,once){const done=await transaction.call(this,actions,once);if(actions[0]?.[1].partitionKey==='rate.login')counted++;return done;};
+  f.db.transaction=async function(actions,once){const done=await transaction.call(this,actions,once);if(['rate.login','rate.browser'].includes(actions[0]?.[1].partitionKey))counted++;return done;};
   return async(browser,name)=>{
     const from=counted;let answer;
     browser.call('login','POST',{username:name,password:name}).then(res=>{answer=res;});
@@ -1052,6 +1066,18 @@ test('ended sessions, old counters and expired callback numbers are cleared when
   f.advance(2*3600000);const left=await from(2);assert.equal(left.length,5);assert.ok(left.every(r=>r.until>f.now()-3*3600000));
   f.advance(3*day);f.db.list=async()=>{throw error(500);};
   assert.equal((await f.call('login','POST',{username:'long timer',password:'abc123'})).status,200,'clean-up never blocks a sign-in');
+});
+test('old counters are found behind a hundred that are in use',async()=>{
+  const f=fixture();await f.account('Tidy Child');
+  // One visit reads a hundred rows from the front. When not all of those are old, it goes on from anywhere between 0000 and ffff.
+  const put=(front,length,until)=>f.db.transaction(Array.from({length},(_,i)=>['create',{partitionKey:'rate.login',rowKey:front+i.toString(16).padStart(2,'0'),until}]));
+  await put('0!',100,f.now()+60000);await put('ffff',60,f.now()-2*86400000);
+  assert.equal((await f.call('login','POST',{username:'tidy child',password:'abc123'})).status,200);
+  const left=[...f.db.rows.values()].filter(r=>r.partitionKey==='rate.login');
+  assert.equal(left.filter(r=>r.rowKey.startsWith('0!')).length,100);assert.equal(left.length,103);
+  // Once the hundred at the front are old as well, one visit clears them all.
+  f.advance(3*86400000);assert.equal((await f.call('login','POST',{username:'tidy child',password:'abc123'})).status,200);
+  assert.deepEqual([...f.db.rows.keys()].filter(key=>key.startsWith('rate.login|0!')),[]);
 });
 test('password-confirmed deletion is resumable, invalidates all sessions, and a reused name is an empty new account',async()=>{
   const f=fixture(),a=await f.account('Temporary User');
