@@ -11,8 +11,8 @@ const digest=v=>createHash('sha256').update(v).digest('hex');
 const fakeSalt=randomBytes(16).toString('hex');
 const fakeHash=Buffer.alloc(64);
 let activeHashes=0;
-// The passwords that wait for a turn: first those from a browser that knows the account, then all others.
-const waiting={known:[],others:[]};
+// The passwords that wait for a turn, by address: one line for browsers that know the account and one for all others.
+const waiting={known:new Map(),others:new Map()},lines=[waiting.known,waiting.others];
 const profileKey='account';
 const generationKey=id=>'generation.'+id;
 // The digest covers the account as well, so the rows of two sisters who share a computer cannot be matched to each other.
@@ -36,25 +36,42 @@ function validPassword(p) {
   return typeof p==='string'&&[...p].length>=6&&[...p].length<=128;
 }
 const slowHash=(p,salt)=>scryptHash(p,Buffer.from(salt,'hex'),64,{N:65536,r:8,p:2,maxmem:96*1024*1024});
+// Classes sign in within the same minute, so the fifth girl waits her turn. A line has a hundred places. When all are
+// taken, the address with the most of them gives one up to a visitor from elsewhere. Tells whether the turn came.
+const turn=(line,home)=>new Promise(called=>{
+  const mine=line.get(home)||[],all=[...line.values()];
+  if(all.flat().length>=100){
+    const longest=all.reduce((a,b)=>b.length>a.length?b:a);
+    if(longest.length<=mine.length+1)return called(false);
+    longest.pop()(false);
+  }
+  line.set(home,mine);mine.push(called);
+});
+// The two lines take turns, and in each of them the turn goes round by address. Whoever sends many requests
+// waits behind themself, and nobody else does.
+function nextTurn(){
+  lines.reverse();
+  for(const line of lines)for(const [home,mine] of line){
+    line.delete(home);
+    const called=mine.shift();
+    if(mine.length)line.set(home,mine);
+    return called;
+  }
+}
 // The password hashing of one request, created when the request arrives. Tests pass their own `derive` to imitate a slow processor.
-export function hasher(now,derive=slowHash) {
-  const arrived=now();
+export function hasher(req,now,derive=slowHash) {
+  const arrived=now(),home=household(clientIp(req)),busy=()=>fail(503,'busy',undefined,{'Retry-After':'2'});
   return async(p,salt,knows=false)=>{
     if(activeHashes<4)activeHashes++;
-    else {
-      // Classes sign in within the same minute, so the fifth girl waits her turn.
-      const line=knows?waiting.known:waiting.others;
-      if(line.length>=100)fail(503,'busy',undefined,{'Retry-After':'2'});
-      await new Promise(turn=>line.push(turn));
-    }
+    else if(!await turn(knows?waiting.known:waiting.others,home))busy();
     try{
       // Her browser waits 18 seconds for an answer, and on a slow processor a line can outlast that. An account
       // created after it gave up would meet her next attempt as a nickname that is already taken.
-      if(now()-arrived>9000)fail(503,'busy',undefined,{'Retry-After':'2'});
+      if(now()-arrived>9000)busy();
       return await derive(p,salt);
     }finally{
-      const next=waiting.known.shift()||waiting.others.shift();
-      if(next)next();else activeHashes--;
+      const next=nextTurn();
+      if(next)next(true);else activeHashes--;
     }
   };
 }

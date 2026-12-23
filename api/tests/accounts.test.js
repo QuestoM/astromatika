@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { createHandler } from '../src/handler.js';
 import { AccountTable } from '../src/store.js';
-import { username } from '../src/accounts.js';
+import { hasher, username } from '../src/accounts.js';
 import { validComicDocument } from '../src/comic-document.js';
 import { DOMAINS, MAX_DOC, encodeDoc, decodeDoc } from '../src/protocol.js';
 
@@ -746,27 +746,89 @@ test('girls who sign in together wait for each other, and nobody is turned away'
   const all=await Promise.all(Array.from({length:30},(_,i)=>f.call('login','POST',{username:'girl '+i,password:'123456'},{headers:{'x-azure-clientip':'198.51.100.'+i}})));
   assert.deepEqual([...new Set(all.map(r=>r.status))],[401]);
 });
-test('a password from a browser that knows the account is checked before those of new browsers',async()=>{
-  const quick=quickHash(),held=[],order=[];let slow=false;
-  const derive=async(password,salt)=>{order.push(password);if(slow)await new Promise(letGo=>held.push(letGo));return quick.derive(password,salt);};
-  const f=fixture(new MemoryTable(),{derive}),home=f.browser('198.51.100.7');
-  await home.call('register','POST',{username:'Front Row',password:'abc123'});await home.call('logout','POST',{});
-  slow=true;order.length=0;
-  // Four are being checked and a hundred wait, so there is no place for another new browser. Hers has a place of its own.
-  const others=Array.from({length:104},(_,i)=>f.call('login','POST',{username:'visitor '+i,password:'visitor '+i},{headers:{'x-azure-clientip':'203.0.113.'+i}}));
-  await until(()=>order.length===4&&[...f.db.rows.values()].filter(r=>r.partitionKey==='rate.login').length===312);
-  await new Promise(done=>setTimeout(done,20));
-  const full=await f.call('login','POST',{username:'visitor 200',password:'visitor 200'},{headers:{'x-azure-clientip':'203.0.113.200'}});
-  assert.equal(full.status,503);assert.deepEqual(full.jsonBody,{error:'busy'});assert.ok(+full.headers['Retry-After']>0);
-  const hers=home.call('login','POST',{username:'front row',password:'abc123'});
-  await until(()=>[...f.db.rows.values()].filter(r=>r.partitionKey==='rate.login').length===316);
-  await new Promise(done=>setTimeout(done,20));
-  held.shift()();
-  await until(()=>order.length===5);
-  assert.equal(order[4],'abc123');
-  slow=false;held.splice(0).forEach(letGo=>letGo());
-  assert.equal((await hers).status,200);
-  assert.deepEqual([...new Set((await Promise.all(others)).map(r=>r.status))],[401]);
+// Holds every password check until the test lets it go or ends, and notes the order in which they begin.
+function heldChecks(t){
+  const quick=quickHash(),held=[],begun=[];let holding=false;
+  const letGo=()=>{holding=false;held.splice(0).forEach(end=>end());};
+  t.after(letGo);
+  return {begun,letGo,
+    async derive(password,salt){begun.push(password);if(holding)await new Promise(end=>held.push(end));return quick.derive(password,salt);},
+    hold(){holding=true;begun.length=0;},
+    // One check ends, and the password whose turn it is begins.
+    async next(){const before=begun.length;held.shift()();await until(()=>begun.length>before);return begun.at(-1);}};
+}
+// Sends a sign-in, with the nickname as its password, and returns once it is being checked, was refused or stands in line.
+// What comes back asks for the answer, and fails the test if there is none.
+function lineUp(f){
+  let counted=0;const {transaction}=MemoryTable.prototype;
+  f.db.transaction=async function(actions,once){const done=await transaction.call(this,actions,once);if(actions[0]?.[1].partitionKey==='rate.login')counted++;return done;};
+  return async(browser,name)=>{
+    const from=counted,places=browser.jar.has(deviceName)?1:3;let answer;
+    browser.call('login','POST',{username:name,password:name}).then(res=>{answer=res;});
+    await until(()=>counted===from+places);for(let i=0;i<5;i++)await new Promise(next=>setImmediate(next));
+    return async()=>{await until(()=>answer);return answer;};
+  };
+}
+test('turns go round by address, so whoever sends many passwords waits behind themself',async t=>{
+  const checks=heldChecks(t),f=fixture(new MemoryTable(),{derive:checks.derive}),line=lineUp(f),crowd='203.0.113.9';
+  for(const name of ['her account','his account'])await f.browser().call('register','POST',{username:name,password:name});
+  checks.hold();
+  // Four are being checked and a hundred wait, all from one address. There is no place for one more from there.
+  const sent=[];for(let i=0;i<104;i++)sent.push(await line(f.browser(crowd),'visitor '+i));
+  assert.equal(checks.begun.length,4);
+  const refused=await (await line(f.browser(crowd),'visitor 104'))();
+  assert.equal(refused.status,503);assert.deepEqual(refused.jsonBody,{error:'busy'});assert.ok(+refused.headers['Retry-After']>0);
+  // Two visitors from elsewhere find a place all the same, which the last ones of the crowd give up.
+  const hers=await line(f.browser('198.51.100.7'),'her account'),his=await line(f.browser('198.51.100.8'),'his account');
+  for(const last of [103,102])assert.equal((await sent[last]()).status,503);
+  const turns=[];for(let i=0;i<5;i++)turns.push(await checks.next());
+  assert.deepEqual(turns,['visitor 4','her account','his account','visitor 5','visitor 6']);
+  checks.letGo();
+  assert.equal((await hers()).status,200);assert.equal((await his()).status,200);
+  for(const answer of sent.slice(0,102))assert.equal((await answer()).status,401);
+});
+test('browsers that know the account wait in a line of their own, and the two lines take turns',async t=>{
+  const checks=heldChecks(t),f=fixture(new MemoryTable(),{derive:checks.derive}),line=lineUp(f);
+  const home=f.browser('198.51.100.7');await home.call('register','POST',{username:'her account',password:'her account'});await home.call('logout','POST',{});
+  // A hundred visitors from a hundred addresses fill the line of the new browsers, so nobody there gives up a place.
+  checks.hold();
+  const visitors=[];for(let i=0;i<104;i++)visitors.push(await line(f.browser('203.0.113.'+i),'visitor '+i));
+  assert.equal((await (await line(f.browser('203.0.113.200'),'visitor 200'))()).status,503);
+  const hers=await line(home,'her account'),early=[await checks.next(),await checks.next()].sort();
+  assert.deepEqual(early,['her account','visitor 4']);
+  checks.letGo();
+  assert.equal((await hers()).status,200);
+  for(const answer of visitors)assert.equal((await answer()).status,401);
+  // The other way round: a hundred known browsers at one address, and a girl who opens her account in a new one.
+  const crowd=[];
+  for(let i=0;i<104;i++){const own=f.browser('203.0.113.9');assert.equal((await own.call('register','POST',{username:'member '+i,password:'member '+i})).status,201);crowd.push(own);}
+  checks.hold();
+  const members=[];for(let i=0;i<104;i++)members.push(await line(crowd[i],'member '+i));
+  assert.equal((await (await line(crowd[0],'member 0'))()).status,503);
+  const school=await line(f.browser('198.51.100.9'),'her account');
+  const turns=[await checks.next(),await checks.next()].sort();
+  assert.deepEqual(turns,['her account','member 4']);
+  checks.letGo();
+  assert.equal((await school()).status,200);
+  for(const answer of members)assert.equal((await answer()).status,200);
+});
+test('four passwords are checked at a time, and everybody gets an answer',async()=>{
+  for(let seed=1;seed<=40;seed++){
+    let state=seed*48271,running=0,most=0,open=0;const held=[],answers=[];
+    const random=()=>(state=state*48271%2147483647)/2147483647,later=()=>new Promise(next=>setImmediate(next));
+    // Some checks fail, as they would if the machine ran out of memory. Their place must be free again as well.
+    const derive=password=>new Promise((done,failed)=>{most=Math.max(most,++running);held.push(()=>{running--;random()<.15?failed(Error('no memory')):done(password);});});
+    const end=()=>{if(held.length)held.splice(Math.floor(random()*held.length),1)[0]();};
+    for(let i=0;i<150;i++){
+      const visitor={headers:new Headers({'x-azure-clientip':'198.51.100.'+Math.floor(random()*random()*30)})};open++;
+      answers.push(hasher(visitor,()=>0,derive)('password '+i,'00',random()<.4).then(()=>'checked',e=>e.code||e.message).finally(()=>open--));
+      if(random()<.3)await later();
+      if(random()<.5)end();
+    }
+    while(open){await later();end();}
+    assert.equal(most,4);
+    for(const answer of await Promise.all(answers))assert.ok(['checked','busy','no memory'].includes(answer),answer);
+  }
 });
 test('on a slow processor a password that waited more than nine seconds for its turn is refused before any work',async()=>{
   // Four passwords are hashed at a time. While `slow` is set, this stand-in hash holds each of them until the test lets go.

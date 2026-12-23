@@ -14,9 +14,9 @@ const withCookies=(reply,...offered)=>{
 };
 export function createHandler({store=openAccountTable,now=Date.now,pepper=()=>process.env.ACADEMY_RATE_PEPPER,origin=CLOUD_ORIGIN,derive}={}){
   return async request=>{
-    // Her browser waits 18 seconds from the moment it asked, so the wait for a password check is measured from here.
-    const hash=hasher(now,derive);
     try{
+      // Her browser waits 18 seconds from the moment it asked, so the wait for a password check is measured from here.
+      const hash=hasher(request,now,derive);
       const {action,doc}=request.params||{},method=request.method.toUpperCase();
       checkOrigin(request,origin);
       const routes={health:'GET',register:'POST',login:'POST',session:'GET',logout:'POST',account:'DELETE',arcade:'POST','recovery-cancel':'POST','recovery-inbox':'GET','recovery-close':'POST',progress:doc?'PUT':'GET'};
