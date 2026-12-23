@@ -280,7 +280,8 @@ function transferSnapshot(draft) {
   const snapshot = {index, step};
   if (Number.isInteger(dial) && Math.abs(dial)<=1000) snapshot.dial=dial;
   if (inEquation === true && step==='equation') snapshot.inEquation=true;
-  if (typeof answerText==='string' && /^[+−–\d٠-٩۰-۹ -]{1,14}$/.test(answerText)) snapshot.answerText=answerText;
+  // Whatever the answer field can read has to survive a refresh, 1,200 and 25% too.
+  if (typeof answerText==='string' && /^[+−–\d٠-٩۰-۹ ,٬%-]{1,14}$/.test(answerText)) snapshot.answerText=answerText;
   return snapshot;
 }
 export function saveFiveDraft(game, level, mode, attemptId, draft) {

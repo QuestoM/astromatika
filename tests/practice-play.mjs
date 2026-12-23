@@ -84,10 +84,12 @@ export async function checkPracticeRoom(browser, base, device = {}, landscape) {
     await at('.pr-explain[data-right="' + correct + '"]').waitFor();
     assert.equal(await at('.pr-equation[dir=ltr]').textContent(), q.equation);
     assert.ok((await at('.pr-explain').innerText()).includes(q.work));
+    assert.ok(await at('.pr-problem h2').isVisible(), 'the question stays in sight with its solution');
     await fits(page, 'worked solution');
   }
   async function answer(q, value = q.answer) {
     await show('.pr-pad');
+    assert.ok(await at('.pr-problem h2').isVisible(), 'the question stays in sight beside the number pad');
     assert.ok(await at('[data-pr=check]').isDisabled());
     for (const digit of String(value)) await key(digit);
     assert.equal(await at('.pr-readout output').innerText(), String(value));

@@ -69,21 +69,23 @@ test('fractional frame times accumulate, and pausing while renewing ignores a la
   const pending = Promise.withResolvers();
   f.renew = () => pending.promise;
   assert.ok(await clock.start());
-  for (let i = 0; i < 720; i++) assert.ok(clock.tick(12.5, 93));
+  for (let i = 0; i < 559; i++) assert.ok(clock.tick(12.5, 93));
+  assert.equal(f.calls.at(-1).body.op, 'start');
+  assert.ok(clock.tick(12.5, 93));
   assert.equal(f.calls.at(-1).body.op, 'renew');
-  assert.equal(f.calls.at(-1).body.spent, 9000);
+  assert.equal(f.calls.at(-1).body.spent, 7000);
   assert.ok(clock.tick(403.1, 63));
-  assert.equal(clock.remaining, 890_596);
+  assert.equal(clock.remaining, 892_596);
   await Promise.all([clock.pause(75), clock.pause(75)]);
   const saved = f.calls.at(-1);
   assert.equal(saved.body.op, 'pause');
-  assert.equal(saved.body.spent, 9404);
+  assert.equal(saved.body.spent, 7404);
   assert.equal(saved.body.score, 93);
-  pending.resolve({ ...grant, granted: 21_000 });
+  pending.resolve({ ...grant, granted: 19_000 });
   await flush();
   assert.equal(clock.tick(16, 120), false);
   assert.equal(clock.best, 93);
-  assert.equal(clock.remaining, 890_596);
+  assert.equal(clock.remaining, 892_596);
   assert.equal(f.calls.filter(r => r.body.op === 'pause').length, 1);
 });
 
@@ -180,11 +182,11 @@ test('a changed account never receives the previous player’s score or approval
   assert.equal(clock.reason, 'offline');
 });
 
-test('slow, failed and expired renewals cannot extend the current reservation', async t => {
-  for (const kind of ['slow', 'failed', 'day']) {
+test('slow, failed, refused and expired renewals cannot extend the current reservation', async t => {
+  for (const kind of ['slow', 'failed', 'refused', 'day']) {
     await t.test(kind, async t => {
       const f = fixture(t), { clock } = f;
-      f.renew = () => kind === 'slow' ? new Promise(() => {}) : null;
+      f.renew = () => ({ slow: new Promise(() => {}), failed: null, refused: { ...menu, reason: 'busy' } })[kind];
       if (kind === 'day') f.start = () => ({ ...grant, boundary: 'day', valid: 200 });
       assert.ok(await clock.start());
       if (kind === 'day') f.time = 201;
@@ -192,10 +194,44 @@ test('slow, failed and expired renewals cannot extend the current reservation', 
         assert.ok(clock.tick(9000, 100));
         await flush();
       }
+      // A missing answer leaves her the seconds that were already granted. An
+      // explicit refusal ends the round at once.
+      if (kind === 'failed') assert.ok(clock.tick(2999, 110));
       assert.equal(clock.tick(kind === 'slow' ? 3100 : 1, 110), false);
-      assert.equal(clock.reason, kind === 'day' ? 'day' : 'offline');
+      assert.equal(clock.reason, { day: 'day', refused: 'busy' }[kind] || 'offline');
+      assert.equal(clock.tick(1, 120), false);
       await clock.pause();
-      assert.equal(f.calls.at(-1).body.spent, { slow: 12000, failed: 9000, day: 0 }[kind]);
+      assert.equal(f.calls.at(-1).body.spent, { slow: 12000, failed: 12000, refused: 9000, day: 0 }[kind]);
+      assert.equal(f.calls.at(-1).body.score, kind === 'day' ? 0 : 110 - 10 * (kind === 'refused'));
     });
   }
+});
+
+test('a renewal that gets lost is asked for again while the round goes on', async t => {
+  const f = fixture(t), { clock } = f;
+  const answers = [null, null];
+  f.renew = ({ spent }) => answers.length ? answers.pop() : { ...grant, granted: spent + 12_000 };
+  assert.ok(await clock.start());
+  for (let i = 0; i < 1300; i++) {
+    f.time += 10;
+    assert.ok(clock.tick(10, i), 'stopped after ' + i * 10 + ' ms');
+    await flush();
+  }
+  const asked = f.calls.filter(call => call.body.op === 'renew').map(call => call.body.spent);
+  assert.deepEqual(asked, [7000, 7400, 7800]);
+  assert.equal(clock.remaining, 887_000);
+});
+
+test('requests are given up in time also where AbortSignal.timeout is missing', async t => {
+  const original = AbortSignal.timeout;
+  AbortSignal.timeout = undefined;
+  t.after(() => { AbortSignal.timeout = original; });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture(t);
+  assert.ok(await f.clock.start());
+  const [{ signal }] = f.calls;
+  t.mock.timers.tick(6999);
+  assert.equal(signal.aborted, false);
+  t.mock.timers.tick(1);
+  assert.equal(signal.aborted, true);
 });

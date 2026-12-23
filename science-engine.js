@@ -44,6 +44,10 @@ export function scenario(scene, run) {
     b = settings(scene, { ...a, ...challenge.target });
   return { challenge, a, b, changed: scene.controls.filter((c) => a[c.id] !== b[c.id]) };
 }
+// The dials that two measurements are compared by. A mystery may hide the very
+// setting of its reference, so nothing differs and the question names the dial.
+export const comparedDials = (scene, { challenge, changed }) =>
+  challenge.kind === 'mystery' ? scene.controls.filter((c) => c.id in challenge.target) : changed;
 export const prepared = (scene, run) => {
   const { b } = scenario(scene, run);
   return scene.controls.every((c) => b[c.id] === run.params[c.id]);

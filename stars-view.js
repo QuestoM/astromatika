@@ -33,7 +33,7 @@ function starInstrument(state) {
     ? '<img class="as-optic-chart" src="./assets/constellations/'+chart.chart+'.webp" alt="">'
     : '<span class="as-iris" aria-hidden="true"></span>';
 
-  return '<a class="as-telescope" href="'+href+'" aria-label="'+label+'" '+
+  return '<a class="as-telescope" href="'+href+'" '+
     'style="--as-arc:'+angle+'deg"><span class="as-mount" aria-hidden="true"></span>'+
     '<span class="as-optic" aria-hidden="true"><span class="as-graduations"></span>'+
     '<span class="as-measure"></span><span class="as-needle"></span>'+

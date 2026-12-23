@@ -1,3 +1,5 @@
+import { mapMove } from './five-model.js';
+
 // Each recording explains a relationship shared by all seeds in a lab.
 // The prompts below narrow that idea to the step currently on screen.
 const ideas = {
@@ -130,7 +132,7 @@ function graph({g,level,seed}) {
       'מ־'+(n-1)+' עד '+n+' יש צעד אחד. מ־'+n+' עד '+(n+1)+' יש גם צעד אחד, אז '+n+' באמצע.',
       'סוגריים', 'מתחילות בחישוב שבתוך הסוגריים, ורק אז מחלקות.'),
   };
-  const step = level === 0 ? 2 + seed%3 : g.shift[i];
+  const {step} = mapMove({g,level,seed});
   const negative = step < 0, end = n + (negative ? -1 : 1);
   const forward = negative ? '−' : '+', back = negative ? '+' : '−';
   return {

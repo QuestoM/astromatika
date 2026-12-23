@@ -27,37 +27,29 @@ function definitions(key) {
     colors.map((color,i) => '<stop offset="'+(i/(colors.length-1))+'" stop-color="'+color+'"/>').join('')+
     '</linearGradient>';
   return '<defs>'+
-    ramp('sky',['#102c43','#17445a','#226364'])+
     ramp('metal',['#784029','#c77a35','#ffe09a','#faaf50','#9a522e'],true)+
     ramp('pan',['#fff7cc','#ffc366','#b66932','#68362d'])+
-    ramp('gold',['#fff4b3','#ffd166','#ffad34'])+
-    ramp('crate',['#3cd3bc','#16a698','#007a78'])+
+    ramp('steel',['#eef8f6','#c3d9d7','#93b1b3'])+
+    ramp('parcel',['#cf985f','#bb8354','#9d6a40'])+
     '</defs>';
 }
 
-// The bottom of each object sits at y=0. The thick upper and right edges
-// keep adjacent crates distinct even in the six-box arrangement.
-function crate(x, y, value, size, key) {
+// The bottom of each object sits at y=0. Parcels and weights look the same as in
+// the drawing she has just balanced, because they are the same objects.
+function parcel(x, y, value, size, key) {
   return '<g class="fl-scale-box" transform="translate('+x+' '+y+') scale('+size+')">'+
-    '<path d="M-22 -3V-40L-15 -46H21L25 -42V-7L19 -1H-20Z" fill="#095657" stroke="#0c2e40" stroke-width="2.5"/>'+
-    '<path d="M-21 -39L-15 -45H21L16 -39Z" fill="#a6fff4"/>'+
-    '<path d="M17 -37L24 -42V-8L17 -2Z" fill="#117473"/>'+
-    '<rect x="-22" y="-40" width="40" height="39" rx="4" fill="url(#'+key+'crate)" stroke="#84efda" stroke-width="2"/>'+
-    '<rect x="-17" y="-35" width="30" height="29" rx="3" fill="#075c5e"/>'+
-    '<path d="M-18 -36H-13M9 -36H14M-18 -5H-13M9 -5H14" stroke="#abf6dc" stroke-width="2" stroke-linecap="round"/>'+
-    '<text x="-2" y="'+(value==='x'?-12:-10)+'" font-size="'+(value==='x'?33:27)+'" fill="#fffef0">'+esc(value)+'</text></g>';
+    '<rect x="-23" y="-45" width="46" height="44" rx="4" fill="url(#'+key+'parcel)" stroke="#ffdc9e" stroke-width="1.8"/>'+
+    '<path d="M-4 -44H4V-34H-4Z" fill="#eed19c"/><path d="M-21.5 -34H21.5" stroke="#805538" stroke-width="1.6"/>'+
+    '<text y="-9" font-size="27" fill="#182a39">'+esc(value)+'</text></g>';
 }
 
 function weight(units, x, size, key, motion='') {
   return '<g transform="translate('+x+' 0) scale('+size+')">'+
     (motion==='lift' ? '<g class="fl-scale-lift" opacity="0" aria-hidden="true">' :
       '<g class="fl-scale-weight '+motion+'" data-mass="'+esc(units)+'">')+
-    '<path d="M-9 -39V-48A9 9 0 0 1 9 -48V-39" fill="none" stroke="#9a5025" stroke-width="9"/>'+
-    '<path d="M-9 -39V-48A9 9 0 0 1 9 -48V-39" fill="none" stroke="#ffe493" stroke-width="5"/>'+
-    '<path d="M-20 -41Q-19 -44 -14 -44H14Q19 -44 20 -41L29 -7Q30 -1 23 -1H-23Q-30 -1 -29 -7Z" fill="url(#'+key+'gold)" stroke="#713a26" stroke-width="2.5"/>'+
-    '<path d="M-17 -38H17M-25 -8H25" fill="none" stroke="#fff0a0" stroke-width="2.5" stroke-linecap="round"/>'+
-    '<path d="M-26 -5H26" stroke="#bf6c28" stroke-width="3"/>'+
-    '<text y="-13" font-size="29" fill="#452810">'+esc(units)+'</text></g></g>';
+    '<path d="M-9 -39V-48A9 9 0 0 1 9 -48V-39" fill="none" stroke="#d0e5e6" stroke-width="5"/>'+
+    '<path d="M-20 -41Q-19 -44 -14 -44H14Q19 -44 20 -41L29 -7Q30 -1 23 -1H-23Q-30 -1 -29 -7Z" fill="url(#'+key+'steel)" stroke="#f4fbfa" stroke-width="1.8"/>'+
+    '<text y="-12" font-size="28" fill="#193844">'+esc(units)+'</text></g></g>';
 }
 
 function objects(boxes, units, mass, key, action, delta) {
@@ -72,7 +64,7 @@ function objects(boxes, units, mass, key, action, delta) {
   let items = '';
   for (let i=0; i<boxes; i++) {
     const y = -Math.floor(i/columns) * size * 47;
-    items += crate(start + (i%columns + .5) * gap, y, mass, size, key);
+    items += parcel(start + (i%columns + .5) * gap, y, mass, size, key);
   }
   if (action==='remove' && boxes) items = '<g class="fl-scale-slide">'+items+'</g>';
   for (const [i, amount] of weights.entries()) {
@@ -112,6 +104,8 @@ function dial(key, angle) {
     '<circle r="7" fill="#fff0b0" stroke="#674133" stroke-width="3"/></g>';
 }
 
+// The pans keep the two colours that name them in the drawing.
+const leftTint = '#ffcb8f', rightTint = '#9defd1';
 function label(x, text, tint) {
   return '<rect x="'+(x-92)+'" y="5" width="184" height="38" rx="14" fill="#0a2639" stroke="#548288" stroke-width="1.5"/>'+
     '<text x="'+x+'" y="34" font-size="30" fill="'+tint+'">'+esc(text)+'</text>';
@@ -127,14 +121,12 @@ export function scaleView(p, phase, action='start') {
   const symbol = result.substituted ? result.m : phase==='concrete' ? '?' : 'x';
   // During equation selection show the actual inventory only. The written
   // equation appears after the learner has chosen it.
-  const labels = choosing ? label(126,'כף שמאל','#dcf9ee') + label(434,'כף ימין','#dcf9ee')
-    : label(126,left,'#fff9dc') + label(434,right,'#fff9dc') +
+  const labels = choosing ? label(126,'כף שמאל',leftTint) + label(434,'כף ימין',rightTint)
+    : label(126,left,leftTint) + label(434,right,rightTint) +
       '<text x="280" y="39" font-size="45" fill="'+(angle?'#ffaf8e':'#91ffdb')+'">'+esc(op)+'</text>';
   return '<svg class="fl-scale" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 210" width="100%" height="100%" direction="ltr" text-anchor="middle" role="img" '+
     'aria-label="'+esc(description)+'" data-scale-action="'+action+'" data-balanced="'+!angle+'">'+
-    definitions(key)+'<rect width="560" height="210" rx="20" fill="url(#'+key+'sky)"/>'+
-    '<path d="M15 71H545M15 151H545M15 191H545" fill="none" stroke="#aeddd1" opacity=".23" stroke-width="1.5" stroke-dasharray="5 7"/>'+
-    labels+dial(key,angle)+
+    definitions(key)+labels+dial(key,angle)+
     '<g transform="translate(280 153)"><g class="fl-scale-arm" transform="rotate('+angle+')">'+
     '<rect x="-165" y="-8" width="330" height="16" rx="8" fill="url(#'+key+'pan)" stroke="#422a31" stroke-width="3"/>'+
     pan('left',result,action,p.g.leftUnits,key,angle,symbol)+pan('right',result,action,p.g.leftUnits,key,angle,symbol)+'</g>'+

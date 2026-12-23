@@ -29,7 +29,7 @@ export function flightAtlasModel(areas, entries, lastId) {
             active,
             resume: !!s.resume,
             label: s.label,
-            detail: s.journal || s.detail || '',
+            detail: [s.journal, s.detail].find(text => text && text !== s.label) || '',
             href: (s.resume && t.resumeHref?.(saved)) || t.href
           };
         });

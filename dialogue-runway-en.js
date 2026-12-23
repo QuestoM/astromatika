@@ -1,9 +1,6 @@
 export default {
   id: 'runway',
-  title: 'One Little Spin',
   he: 'רק סיבוב קטן',
-  hook: 'כובע ענק, תצוגת אופנה וסיבוב אחד יותר מדי. איפה הכובע ינחת?',
-  skill: 'לבקש ליווי ולהציע להצטרף',
   names: ['מיה', 'זואי'],
   pages: [
     {

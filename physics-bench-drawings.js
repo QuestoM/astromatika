@@ -34,9 +34,9 @@ function ruler(ctx, x, y, width, max, step, unit) {
   for (let n = 0; n <= max; n += step) {
     const tick = x + (width * n) / max;
     line(ctx, tick, y - 4, tick, y + 5, pale);
-    text(ctx, String(n), tick, y + 17, pale, 12);
+    text(ctx, String(n), tick, y + 18, pale, 16);
   }
-  text(ctx, unit, x + width / 2, y + 37, blue, 14);
+  text(ctx, unit, x + width / 2, y + 40, blue, 16);
 }
 function gear(ctx, x, y, teeth, angle, color) {
   const radius = teeth * 2.9,
@@ -89,7 +89,9 @@ export const benchDrawings = {
     coil.push([x, end]);
     path(ctx, coil, mint, 4);
     roundBox(ctx, x - 32, end, 64, 23, 5, gold);
-    dashed(ctx, 426, empty, 547, empty, pale);
+    // The unloaded mark reaches the ruler on both sides of its zero.
+    dashed(ctx, 408, empty, 437, empty, pale);
+    dashed(ctx, 502, empty, 540, empty, pale);
     text(ctx, 'קצה ללא עומס', 624, empty, pale, 22);
     line(ctx, 450, empty, 450, empty + 90, steel);
     for (let n = 0; n <= 15; n++) {
@@ -274,7 +276,8 @@ export const benchDrawings = {
       pale,
       20,
     );
-    text(ctx, fmt(v.elapsed) + ' s', 138, 120, gold, 20);
+    text(ctx, 'משדר', 81, 224, mint, 18);
+    text(ctx, fmt(v.elapsed) + ' שנ׳', 152, 120, gold, 20);
   },
   'refraction-tank'(ctx, p, t, v) {
     ctx.fillStyle = '#244e68';
@@ -299,7 +302,7 @@ export const benchDrawings = {
       );
     }
     text(ctx, 'אוויר', 618, 115, pale, 20);
-    text(ctx, 'חומר שקוף', 618, 218, pale, 20);
+    text(ctx, 'חומר שקוף', 630, 182, pale, 20);
     text(ctx, 'אנך', 390, 23, pale, 20);
     if (t >= 1.5) {
       ctx.beginPath();
@@ -308,8 +311,10 @@ export const benchDrawings = {
       ctx.lineWidth = 3;
       ctx.stroke();
       const middle = v.incident / 2;
-      line(ctx, 390 - 42 * Math.sin(middle), 153 - 42 * Math.cos(middle), 306, 103, gold, 1.5);
-      text(ctx, p.angle + '°', 279, 102, gold, 23);
+      // A shallow ray leaves free space above it, a steep one leaves it at the side.
+      const [labelX, labelY] = p.angle > 50 ? [322, 62] : [279, 102];
+      line(ctx, 390 - 42 * Math.sin(middle), 153 - 42 * Math.cos(middle), labelX + 20, labelY + 6, gold, 1.5);
+      text(ctx, p.angle + '°', labelX, labelY, gold, 23);
     }
     if (t >= 3) {
       ctx.beginPath();
@@ -335,7 +340,8 @@ export const benchDrawings = {
     roundBox(ctx, x - 5, 66, 10, 190, 5, '#80dbdb');
     for (const sign of [-1, 1]) {
       orb(ctx, x + sign * p.focal * s, y, 4, pale);
-      text(ctx, 'F', x + sign * p.focal * s, y + 19, pale, 14);
+      // The rays cross below the axis after the lens, so that label sits above it.
+      text(ctx, 'F', x + sign * (p.focal * s + (sign > 0 ? 12 : 0)), y - sign * 18, pale, 18);
     }
     arrow(ctx, obj, y, obj, y - h, mint, 5);
     if (t >= 0.4) {
@@ -355,13 +361,13 @@ export const benchDrawings = {
       // The vertical screen marks the plane of focus, behind the image arrow.
       roundBox(ctx, img - 5, 76, 10, 181, 4, '#385367', '#c0ccd0');
       arrow(ctx, img, y, img, y + hi, gold, 5);
-      text(ctx, 'מסך', img, 54, pale, 19);
-      text(ctx, 'דמות', img + 33, y + hi + 14, gold, 19);
+      text(ctx, 'מסך', img + 6, 43, pale, 19);
+      text(ctx, 'דמות', img + 42, y + hi + 16, gold, 19);
       line(ctx, x, 281, img, 281, gold, 2);
       for (const end of [x, img]) line(ctx, end, 274, end, 287, gold, 3);
     }
     text(ctx, 'חפץ', obj, y - 65, mint, 17);
-    text(ctx, 'עדשה', x, 43, pale, 18);
+    text(ctx, 'עדשה', x - 20, 43, pale, 19);
   },
   'tuning-beats'(ctx, p, t, v) {
     const x = 100,
@@ -387,8 +393,8 @@ export const benchDrawings = {
     text(ctx, 'השנייה הראשונה', x + width / 4, 31, mint, 21);
     text(ctx, 'מעטפת התנודה', x + (3 * width) / 4, 31, pale, 18);
     for (const [cx, freq, color] of [
-      [48, 440, mint],
-      [749, 440 + p.difference, gold],
+      [52, 440, mint],
+      [745, 440 + p.difference, gold],
     ]) {
       line(ctx, cx, 147, cx, 183, color, 4);
       path(
@@ -404,7 +410,7 @@ export const benchDrawings = {
         color,
         3,
       );
-      text(ctx, freq + ' Hz', cx, 207, color, 14);
+      text(ctx, freq + ' Hz', cx, 207, color, 18);
     }
   },
   'mixing-cups'(ctx, p, t, v) {
@@ -430,9 +436,9 @@ export const benchDrawings = {
       roundBox(ctx, 355, 167, 97, 43, 8, '#263d4a', '#a7c4c7');
       text(ctx, fmt(v.temperature) + '°C', 403, 189, '#ffffff', 24);
     }
-    text(ctx, 'בהתחלה', 162, 41, pale, 16);
+    text(ctx, 'בהתחלה', 168, 41, pale, 16);
     text(ctx, 'בהתחלה', 645, 41, pale, 16);
-    text(ctx, p.hot + ' g · 80°C', 162, 70, gold, 20);
+    text(ctx, p.hot + ' g · 80°C', 168, 70, gold, 20);
     text(ctx, p.cold + ' g · 20°C', 645, 70, blue, 20);
     text(ctx, 'תערובת', 402, 44, pale, 18);
   },
@@ -493,18 +499,18 @@ export const benchDrawings = {
       text(ctx, label, 680, y - 15, pale, 17);
       text(ctx, fmt(reading) + ' A', 680, y + 11, mint, 24);
     }
-    text(ctx, 'זרם הסוללה · ' + fmt(v.total) + ' A', 619, 270, gold, 20);
+    text(ctx, 'זרם הסוללה · ⁦' + fmt(v.total) + ' A⁩', 632, 274, gold, 20);
   },
   'capacitor-charge'(ctx, p, t, v) {
-    const x = 130,
-      y = 244,
-      h = 155,
+    const x = 136,
+      y = 250,
+      h = 152,
       w = 520;
     ruler(ctx, x, y, w, 4, 1, 'שניות');
     line(ctx, x, 70, x, y, pale, 2);
     for (const volts of [0, 3, 6]) {
       const yy = y - (h * volts) / 6;
-      text(ctx, volts + ' V', 91, yy, pale, 21);
+      text(ctx, volts + ' V', 96, yy, pale, 21);
       dashed(ctx, x, yy, x + w, yy, volts === 6 ? blue : steel);
     }
     const trace = [];
@@ -516,6 +522,6 @@ export const benchDrawings = {
     if (t > 0) dashed(ctx, x, py, px, py, gold);
     path(ctx, trace, mint, 4);
     orb(ctx, px, py, 8, gold);
-    text(ctx, 'מתח הסוללה', 589, 63, blue, 19);
+    text(ctx, 'מתח הסוללה', 592, 72, blue, 19);
   },
 };

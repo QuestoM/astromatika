@@ -57,6 +57,17 @@ export async function newSignedInPage(browser, base, options = {}) {
   const context = await browser.newContext({...options, ...(externalState ? {storageState:externalState} : {})});
   const page = await context.newPage();
   page.once('close', () => { context.close().catch(() => {}); });
+  // The page takes in a new window height with the resize event (viewport.js), and a browser
+  // may hold that event for a frame or two. Until then the room keeps its old height. A check
+  // that changes the window goes on once the page has taken it in, so it never measures between.
+  const setViewportSize = page.setViewportSize.bind(page);
+  page.setViewportSize = async viewport => {
+    await setViewportSize(viewport);
+    await page.waitForFunction(height => {
+      const room = document.documentElement.style.getPropertyValue('--visible-height');
+      return innerHeight === height && (!room || room === window.visualViewport.height + 'px');
+    }, viewport.height);
+  };
   if (!isLoopback(hostname)) return page;
   const session = {user:{id:randomUUID(), name:'נועה'}, records:new Map()};
   const token = randomUUID();

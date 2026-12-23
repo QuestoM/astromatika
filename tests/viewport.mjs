@@ -1,8 +1,10 @@
 import { checkScienceTargets } from './science-targets-play.mjs';
 import { checkMarket } from './market-play.mjs';
+import { checkSkills } from './skills-play.mjs';
 import { checkRover } from './rover-play.mjs';
 import { checkComics } from './comic-play.mjs';
-import { checkHomeFeature, checkGameDirectory } from './home-feature-play.mjs';
+import { checkDailyTrail, checkHomeFeature, checkGameDirectory } from './home-feature-play.mjs';
+import { checkParents } from './parents-play.mjs';
 import { checkFlightDesign } from './flight-design-play.mjs';
 import { checkConceptHelp } from './science-concepts-play.mjs';
 import { checkTimesRoom } from './times-play.mjs';
@@ -47,7 +49,7 @@ const types = {
 const server = createServer(withSignedInAccounts(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
   try {
-    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|comic|dialogue\/(?:runway|midnight|scoop|radio|balloon|frame|words)(?:\/(?:it|en))?|vendor\/(?:fflate|ogl|anime))\/)?)?[\w.-]+$/.test(path)) throw Error();
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|comic|dialogue\/(?:runway|midnight|scoop|radio|balloon|frame|words)(?:\/(?:it|en))?|vendor\/(?:fflate|ogl))\/)?)?[\w.-]+$/.test(path)) throw Error();
     const content = await readFile(new URL(path, root));
     res.writeHead(200, { 'Content-Type': types[path.split('.').pop()] || 'text/plain' }).end(content);
   } catch {
@@ -225,7 +227,7 @@ try {
         if (compact) await page.locator('[data-show-topics]').click();
         const groups = page.locator('[data-home-world]:visible');
         assert.deepEqual(await groups.evaluateAll(nodes=>nodes.map(b=>b.dataset.homeWorld)),
-          ['math','arcade','thinking','classroom','skills','english','physics','astronomy','body','knowledge']);
+          ['today','math','arcade','thinking','classroom','skills','english','physics','astronomy','body','knowledge']);
         for(const b of await groups.all()) {
           assert.ok(await b.evaluate(el=>{
             const text=el.querySelector('span:last-of-type').getBoundingClientRect(), box=el.getBoundingClientRect();
@@ -255,10 +257,13 @@ try {
     await page.waitForURL((url) => url.pathname.endsWith('/math.html'));
   }
   await checkGameDirectory(browser,base);
+  await checkDailyTrail(browser,base);
+  await checkParents(browser,base);
   await checkFlightDesign(browser,base);
   await checkConceptHelp(browser, base);
   if (!process.env.ACADEMY_URL) {
     await checkMarket(browser,base);
+    await checkSkills(browser,base);
     await checkScienceTargets(browser,base);
     const pilot = await newSignedInPage(browser,base,{viewport:{width:390,height:844},hasTouch:true});
     try { await checkRover(pilot,base); } finally { await pilot.close(); }

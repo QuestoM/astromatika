@@ -2,39 +2,43 @@
 .voy-brief .voy-dispatch > strong:has(.voy-target) {
   display:flex; align-items:center; justify-content:space-between; gap:7px;
 }
-.voy-brief .voy-target, .sc-app .sc-station-head > a.sc-play-target {
-  flex:none; display:inline-flex; align-items:center; gap:5px; padding:5px 10px;
-  min-height:36px; font-size:clamp(14px,1.2cqw,17px); font-weight:700;
+.voy-brief .voy-target {
+  flex:none; display:inline-flex; align-items:center; gap:5px; padding:5px 12px;
+  min-height:44px; font-size:clamp(14px,1.2cqw,17px); font-weight:700;
   border-radius:32px; letter-spacing:0; text-decoration:none;
   border:1px solid #77d9be; color:#c1fff0; background:#004e50;
 }
 .voy-brief .voy-target span {font-size:1.35em;line-height:1;}
-.voy-brief .voy-target:hover, .sc-app .sc-station-head > a.sc-play-target:hover {background:#08676a;color:#fff;}
+.voy-brief .voy-target:hover {background:#08676a;color:#fff;}
 @container science (max-width:880px) or (max-height:460px) {
-  .sc-app .sc-station-head > a.sc-play-target {display:none;}
-  .voy-brief .voy-target {font-size:13px;min-height:31px;padding:4px 7px;gap:3px;}
+  .voy-brief .voy-target {font-size:14px;padding:4px 9px;gap:3px;}
 }
 
 .tg-game {
-  --brass:#ffda83; --sea:#a7f2d8; --ink:#173644; --body:#15373f; --bright:#24655e;
-  height:100%; display:flex; flex-direction:column; gap:clamp(5px,1.4cqh,18px);
+  --brass:#ffda83; --sea:#a7f2d8; --ink:#173644; --body:#15373f; --bright:#24655e; --pale:#e5f2ee;
+  height:100%; display:flex; flex-direction:column; gap:clamp(5px,1.4cqh,16px);
   min-width:0; color:var(--ink); font-size:clamp(16px,1.45cqw,21px);
 }
-[data-science=astronomy] .tg-game {--body:#262442;--bright:#565287;--ink:#302c4b;}
+[data-science=astronomy] .tg-game {--body:#262442;--bright:#565287;--ink:#302c4b;--pale:#ebe7f6;}
 .tg-game *, .tg-game *::before,.tg-game *::after {box-sizing:border-box;}
 .tg-game [hidden] {display:none;}
 .tg-game :is(h1,h2,p) {margin:0;}
 .tg-game :is(a,button,input) {cursor:pointer;font:inherit;}
 .tg-game :is(a,button,input):focus-visible {outline:3px solid #008ca0;outline-offset:3px;}
 .tg-head {display:flex;flex:none;align-items:center;gap:1em;line-height:1.1;}
-.tg-head h1 {font-size:1.38em;line-height:1.12;}
+.tg-head h1 {font-size:1.38em;line-height:1.12;letter-spacing:-.03em;}
 .tg-back, .tg-actions button {
   text-decoration:none; color:var(--ink); display:inline-flex; align-items:center;
-  justify-content:center; border-radius:14px; background:#fffdf6; font-weight:700;
-  padding:.48em .9em; border:1px solid #cfc9b8; box-shadow:0 2px 0 #29343526;
+  justify-content:center; border-radius:13px; background:#fffdf6; font-weight:650;
+  padding:.48em .9em; border:1px solid #cfc9b8;
 }
-.tg-head .tg-back {white-space:nowrap;min-height:40px;font-size:.92em;}
-.tg-step {margin-inline-start:auto;display:flex;gap:.75em;font-weight:700;white-space:nowrap;}
+.tg-head .tg-back {
+  white-space:nowrap;min-height:44px;font-size:clamp(14px,.92em,18px);
+  background:var(--pale);border-color:transparent;color:var(--ink);
+}
+.tg-step {margin-inline-start:auto;display:flex;gap:.6em;white-space:nowrap;font-size:clamp(14px,.86em,18px);}
+.tg-step span {color:#5b6167;}
+.tg-step b {font-weight:700;}
 .tg-lights {
   display:flex;align-items:center;gap:.47em;padding:.43em .7em;background:var(--body);
   border:1px solid #0b202a;border-radius:4em;box-shadow:inset 0 4px 6px #0004;
@@ -49,20 +53,27 @@
   border-color:#fff3b4;box-shadow:0 0 10px #ffc455a8;
 }
 .tg-deck {
-  min-height:0;flex:1;display:grid;grid-template-columns:minmax(0,1.65fr) minmax(310px,1fr);
-  border-radius:clamp(16px,2cqw,29px);overflow:hidden;
-  background:#fffaf0;box-shadow:0 3px 0 #6b522c3d,0 10px 26px #39290c0b;
-  border:1px solid #ad9d86;
+  min-height:0;flex:1;display:grid;grid-template-columns:minmax(0,1.85fr) minmax(320px,1fr);
+  border-radius:clamp(14px,1.6cqw,22px);overflow:hidden;
+  background:#fffdf8;border:1px solid #d5cbb8;
 }
 .tg-lab {
   display:flex;flex-direction:column;min-height:0;min-width:0;position:relative;
-  color:#fffae9; background:radial-gradient(ellipse at top,#345e6b,transparent 74%), var(--body);
+  color:#fffae9;background:var(--body);
 }
+/* The room behind the instrument, as in the station itself. */
 .tg-view {
-  min-height:0;flex:1;display:flex;align-items:center;justify-content:center;
-  background-image:radial-gradient(#ddffe813 1.5px,transparent 1.5px);background-size:20px 20px;
+  position:relative;min-height:0;flex:1;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(#0a1929ba,#0a192952,#0a1929aa),var(--sc-ambient) center/cover;
 }
-.tg-view canvas {width:100%;height:100%;display:block;object-fit:contain;}
+.tg-view canvas {width:100%;height:100%;display:block;object-fit:contain;touch-action:none;}
+.tg-veil {
+  position:absolute;inset:0;display:grid;place-items:center;
+  background:#1022359c;color:#fff4cc;text-shadow:0 1px 3px black;font-size:1.12em;font-weight:700;
+}
+.tg-game[data-frozen=true] canvas {filter:blur(5px);}
+
+/* One ruler shows the goal, the forecast and the measurement. */
 .tg-gauge {
   flex:none;padding:clamp(12px,2cqh,28px) clamp(18px,2cqw,32px);
   background:linear-gradient(#06162269,#061622bd);border-top:1px solid #e7d49e50;
@@ -76,7 +87,7 @@
 .tg-metrics strong {font-size:1.28em;white-space:nowrap;}
 .tg-mark {font-size:1.3em;line-height:1;}
 .tg-track {
-  margin:.96em .75em .35em; position:relative; height:10px;
+  margin:1.45em .75em .45em; position:relative; height:10px;
   background:repeating-linear-gradient(90deg,#9ebcb572 0 1px,transparent 1px 5%),#050f17;
   border-radius:10px;box-shadow:0 1px 1px #fffbec6b,inset 0 0 3px #0009;
 }
@@ -88,59 +99,90 @@
   background:#945e16aa;border:3px solid #ffcc64;box-shadow:0 0 16px #e6992e73;
   height:1.9em;width:1.9em;
 }
-.tg-zone::after {
-  content:"";position:absolute;top:-.65em;left:calc(50% - .28em);
-  border:.32em solid transparent;border-top-color:#ffd97b;
+.tg-track .tg-zone::after {
+  content:"";position:absolute;background:#ffcf68;top:-.7em;left:calc(50% - .06em);
+  height:.7em;width:.68em;
+  clip-path:polygon(0 0,100% 0,80% 30%,100% 60%,18% 60%,18% 100%,0 100%);
 }
 .tg-track .tg-rider {border:2px solid #e8fff8;background:#32dbba;box-shadow:0 0 14px #63ffde96;}
 .tg-track .tg-last {border:2px dashed #ffa067;opacity:.85;}
 .tg-game[data-miss=true] .tg-rider {background:#ff915e;}
 .tg-game[data-hit=true] .tg-zone {background:#ffe3ad;}
+.tg-game[data-running=true] .tg-rider {transition:none;}
+
 .tg-pilot {
   min-height:0;min-width:0;display:flex;flex-direction:column;justify-content:center;
-  padding:clamp(18px,2.3cqw,40px);gap:clamp(16px,3.5cqh,36px);
-  background:linear-gradient(168deg,#fffdf6,#fffaf0 62%,#f7edd6);border-inline-start:2px solid #c99f55;
+  padding:clamp(18px,2.3cqw,40px);gap:clamp(14px,3cqh,32px);
+  background:radial-gradient(ellipse at 90% 0,var(--pale),transparent 55%),#fffdf8;
 }
-.tg-host {display:flex;align-items:center;gap:.6em;font-weight:750;color:var(--bright);margin-bottom:.7em;}
+.tg-host {display:flex;align-items:center;gap:.6em;font-weight:700;color:var(--bright);margin-bottom:.7em;}
 .tg-host img {
   background:#efdfbc;object-fit:cover;border-radius:50%;width:3.1em;aspect-ratio:1;
   border:2px solid white;box-shadow:0 0 0 1px #c9a671;
 }
-.tg-pilot h2 {font-size:clamp(24px,2.68cqw,44px);line-height:1.08;letter-spacing:-.025em;}
-.tg-pilot .tg-message {margin-top:.6em;line-height:1.36;}
-.tg-pad {border:1px solid #d9d1b9; border-radius:16px;padding:1em;background:#fffefb;}
+.tg-pilot h2 {font-size:clamp(24px,2.6cqw,42px);line-height:1.1;letter-spacing:-.03em;text-wrap:balance;}
+.tg-pilot .tg-message {margin-top:.6em;line-height:1.42;}
+.tg-game[data-miss=true] .tg-message {
+  padding:.4em .75em;border-inline-start:4px solid #c9954a;border-radius:4px 0 0 4px;
+  background:#fbf0da;color:#4b3711;
+}
+.tg-rule {font-size:clamp(14px,.82em,17px);line-height:1.4;color:#55585f;}
+.tg-pilot .tg-recap {
+  padding:.65em 1em;line-height:1.4;border-inline-start:4px solid var(--bright);
+  color:var(--ink);background:#cfece668;font-weight:650;
+}
+.tg-pad {border:1px solid #d9d1b9; border-radius:16px;padding:.8em 1em;background:#fffefb;}
 .tg-dial {display:flex;flex-direction:column;gap:3px;}
 .tg-dial+.tg-dial {margin-top:.5em;}
 .tg-dial>div {display:flex;align-items:baseline;justify-content:space-between;gap:6px;}
-.tg-dial strong {color:var(--bright);text-align:left;}
+.tg-dial strong {color:var(--bright);text-align:left;font-size:1.1em;}
 .tg-pad .tg-fixed {font-size:.9em;color:#4f5a5e;margin-bottom:.52em;}
+.tg-dial > .tg-range {align-items:center;gap:9px;}
+.tg-range input {min-width:0;flex:1;}
 .tg-dial input {
-  appearance:none;-webkit-appearance:none; width:100%; height:40px;margin:0;padding:0;
+  appearance:none;-webkit-appearance:none; width:100%; height:44px;margin:0;padding:0;
   background:linear-gradient(90deg,var(--bright) var(--fill),#ced8d7 var(--fill)) center/100% 8px no-repeat;
 }
 .tg-dial input::-webkit-slider-thumb {
-  appearance:none;-webkit-appearance:none; width:27px; height:27px;
+  appearance:none;-webkit-appearance:none; width:30px; height:30px;
   border:3px solid #fffefa;border-radius:50%;box-shadow:0 0 0 1px var(--bright),0 3px 6px #061b3233;
   background:radial-gradient(circle,#a5ffe5 15%,var(--bright) 19%);
 }
 .tg-dial input::-moz-range-thumb {
-  width:23px; height:23px; border:3px solid white; border-radius:50%;background:var(--bright);
+  width:25px; height:25px; border:3px solid white; border-radius:50%;background:var(--bright);
 }
+.tg-range button {
+  display:grid;place-items:center;line-height:1;flex:none;
+  border-radius:50%;width:44px;height:44px;font-size:22px;font-weight:650;
+  padding:0;color:var(--bright);border:1px solid #a3c6ba;background:#e7f4f1;
+}
+.tg-range button:disabled {opacity:.5;cursor:default;}
+.tg-range button:active {background:#c8e1d8;}
+
 .tg-actions {display:flex;flex:none;align-items:stretch;gap:10px;}
-.tg-actions button {min-height:48px;line-height:1.15;padding:.5em .65em;}
-.tg-actions .tg-go {
-  flex:1;background:linear-gradient(#ffe69c,#ffc662);border:1px solid #cb8838;
-  color:#32230e;font-weight:800;box-shadow:0 3px 0 #b16b2a;
+.tg-actions button {min-height:50px;line-height:1.15;padding:.5em .8em;}
+.tg-actions .tg-go,
+.tg-game[data-example=compared] .tg-return,
+.tg-game[data-example=first] [data-example-at="1"] {
+  background:var(--action,#efbf70);color:var(--action-ink,#142234);border:1px solid #c9954a;
+  box-shadow:0 3px 0 #b07b35;font-weight:760;
 }
-.tg-game[data-hit=true] .tg-go {background:var(--bright);color:white;border-color:var(--ink);box-shadow:0 3px 0 var(--ink);}
-.tg-actions button:hover,.tg-back:hover {filter:brightness(1.05);}
+.tg-actions :is(.tg-go,.tg-return) {flex:1;}
+.tg-actions button:hover,.tg-back:hover {filter:brightness(1.04);}
 .tg-actions button:active {transform:translateY(2px);box-shadow:none;}
 .tg-actions button:disabled {filter:saturate(.5);cursor:wait;}
+.tg-actions .tg-practice {background:var(--pale);border-color:#98bcb6;}
+.tg-actions:has(.tg-practice:not([hidden])) {gap:6px;}
+.tg-actions:has(.tg-practice:not([hidden])) button {
+  padding-inline:.48em; min-width:0; text-wrap:balance;
+}
+.tg-actions:has(.tg-practice:not([hidden])) :is(.tg-help,.tg-practice) {max-width:31%;}
+
 .tg-game button:is(.concept-term,.unit-term) {
   color:var(--bright);background:transparent;display:inline;margin:0;padding:0;
   border:0;border-bottom:1px dotted currentColor;line-height:1.03;font:inherit;
 }
-.tg-game .tg-metrics button.unit-term {color:inherit;}
+.tg-game :is(.tg-metrics,.tg-message) button.unit-term {color:inherit;}
 .tg-game button:is(.concept-term,.unit-term):is(:hover,[aria-describedby],[aria-expanded=true]) {
   background:#dbeeea;color:#124e44;
 }
@@ -152,116 +194,9 @@
 }
 @keyframes tg-light {35%{transform:scale(1.38);box-shadow:0 0 16px #ffe48f;}}
 @keyframes tg-gold {35%{box-shadow:0 0 0 .7em #ffd97455,0 0 0 1.2em #ffdf8722;}}
-
-@container science (max-width:850px) or (max-height:550px) {
-  .tg-game {font-size:16px;}
-  .tg-pilot {padding:13px;gap:14px;}
-  .tg-pilot h2 {font-size:24px;}
-  .tg-host {display:none;}
-  .tg-pad {padding:9px;}
-  .tg-dial input {height:34px;}
-  .tg-actions button {min-height:40px;}
-  .tg-metrics {font-size:14px;}
-  .tg-back {padding:.38em .76em;}
-  .tg-head {gap:.6em;}
-  .tg-head h1 {font-size:1.14em;}
-}
-@container science (max-aspect-ratio:1.12) {
-  .tg-deck {display:flex;flex-direction:column;}
-  .tg-lab {flex:1;}
-  .tg-pilot {border-inline-start:0;border-top:2px solid #c99f55;flex:none;}
-  .tg-head .tg-step span {display:none;}
-  .tg-gauge {padding:11px;}
-  .tg-metrics strong {font-size:1.12em;}
-}
-@container science (max-width:530px) {
-  .tg-head .tg-back {min-height:34px;font-size:14px;}
-  .tg-head h1 {font-size:16px;}
-  .tg-lights {gap:5px;padding:7px 8px;}
-  .tg-lights i {width:12px;height:12px;}
-  .tg-intro h2 {font-size:21px;}
-}
-@container science (max-height:530px) or (max-width:370px) {
-  .tg-game {font-size:14px;gap:4px;}
-  .tg-head {gap:.45em;}
-  .tg-head .tg-back {min-height:31px;font-size:13px;}
-  .tg-head h1 {font-size:15px;}
-  .tg-pilot {padding:8px 10px 10px;gap:6px;}
-  .tg-intro h2 {font-size:18px;line-height:1.06;}
-  .tg-pilot .tg-message {margin-top:4px;line-height:1.18;}
-  .tg-pad {padding:4px 7px;border-radius:10px;line-height:1.1;}
-  .tg-pad .tg-fixed {margin-bottom:4px;}
-  .tg-dial {gap:0;}
-  .tg-dial+.tg-dial {margin-top:0;}
-  .tg-dial input {height:30px;background-size:100% 6px;}
-  .tg-dial input::-webkit-slider-thumb {width:23px;height:23px;}
-  .tg-actions button {min-height:34px;font-size:14px;padding:4px 8px;border-radius:10px;}
-  .tg-metrics {font-size:13px;gap:3px;}
-  .tg-metrics>div {gap:1px 4px;}
-  .tg-gauge {padding:6px 9px 9px;}
-  .tg-track {height:6px;margin:14px .6em 4px;}
-}
-@container science (min-aspect-ratio:1.12) and ((max-height:400px) or (max-width:680px)) {
-  .tg-deck {grid-template-columns:minmax(0,1fr) minmax(225px,45%);}
-  .tg-head h1 {font-size:16px;}
-  .tg-step span {display:none;}
-  .tg-pilot {padding:6px 8px 8px;gap:5px;}
-  .tg-dial input {height:27px;}
-  .tg-gauge {padding:8px 10px 10px;}
-  .tg-actions button {min-height:31px;font-size:13px;}
-}
-
-
-.tg-view {position:relative;}
-.tg-view canvas {touch-action:none;}
-.tg-veil {
-  position:absolute; inset:0;display:grid;place-items:center;
-  background:#1022359c; color:#fff4cc; text-shadow:0 1px 3px black; font-size:1.12em;font-weight:700;
-}
-.tg-game[data-frozen=true] canvas {filter:blur(5px);}
-.tg-dial > .tg-range {align-items:center;gap:9px;}
-.tg-range input {min-width:0;flex:1;}
-.tg-range button {
-  display:grid;place-items:center;line-height:1;flex:none;
-  border-radius:50%;width:36px;height:36px;font-size:20px;font-weight:650;
-  padding:0;color:var(--bright);border:1px solid #a3c6ba;background:#e7f4f1;
-}
-.tg-range button:disabled {opacity:.5;cursor:default;}
-.tg-range button:active {background:#c8e1d8;}
-@container science (max-height:530px) or (max-width:370px) {
-  .tg-range button {width:28px;height:28px;font-size:16px;}
-  .tg-dial > .tg-range {gap:6px;}
-}
-
-.tg-game[data-running=true] .tg-rider {transition:none;}
-.tg-pilot .tg-recap {
-  padding:.65em 1em;line-height:1.4;border-inline-start:4px solid var(--bright);
-  color:var(--ink);background:#cfece668;font-weight:650;
-}
-.tg-track .tg-zone::after {
-  background:#ffcf68; border:0; top:-.7em; left:calc(50% - .06em);
-  height:.7em; width:.68em;
-  clip-path:polygon(0 0,100% 0,80% 30%,100% 60%,18% 60%,18% 100%,0 100%);
-}
-@container science (max-height:430px) {
-  .tg-pilot .tg-recap {display:none;}
-}
-
 /* A practice flag inherits the lights that were already earned. */
 .tg-game[data-practice=true][data-hit=true] .tg-lights i.lit:last-child,
 .tg-game[data-practice=true][data-hit=true] .tg-lights i.lit:not(:has(+ .lit)) {animation:none;}
-.tg-actions .tg-practice {
-  background:#e1f1ec; color:#174d4e; border-color:#98bcb6;
-}
-.tg-actions:has(.tg-practice:not([hidden])) {gap:6px;}
-.tg-actions:has(.tg-practice:not([hidden])) button {
-  padding-inline:.48em; min-width:0; text-wrap:balance;
-}
-.tg-actions:has(.tg-practice:not([hidden])) :is(.tg-help,.tg-practice) {max-width:31%;}
-@container science (max-width:680px) or (max-height:400px) {
-  .tg-actions:has(.tg-practice:not([hidden])) {gap:4px;}
-  .tg-actions:has(.tg-practice:not([hidden])) button {padding-inline:4px;line-height:1.07;}
-}
 
 /* Compare a pair of readings in the same instrument. The gold hairline
    replaces the finish flag, and remains visible behind the green reading. */
@@ -271,13 +206,80 @@
 .tg-game[data-example] .tg-zone::after {display:none;}
 .tg-game[data-example] .tg-rider {background:#32dbba;}
 .tg-game[data-example] .tg-lights {opacity:.55;}
-.tg-example .tg-return {
-  flex:1; background:var(--bright); color:#fff; border-color:var(--ink);
-}
 .tg-example .tg-pad {background:#f1fbf8; border-color:#91beb7;}
-.tg-example .tg-range button:not(:disabled) {background:var(--brass);color:var(--ink);border-color:#dcaa5e}
+
+@container science (max-width:850px) or (max-height:550px) {
+  .tg-game {font-size:16px;}
+  .tg-pilot {padding:13px;gap:12px;}
+  .tg-pilot h2 {font-size:23px;}
+  .tg-host {display:none;}
+  .tg-pad {padding:8px 11px;}
+  .tg-actions button {min-height:46px;}
+  .tg-metrics {font-size:14px;}
+  .tg-head {gap:.6em;}
+  .tg-head h1 {font-size:1.14em;}
+}
+/* Upright, the instrument is on top and the controls lie under her thumbs. */
+@container science (max-aspect-ratio:1.12) {
+  .tg-deck {display:flex;flex-direction:column;}
+  .tg-lab {flex:1;}
+  .tg-pilot {flex:none;}
+  .tg-gauge {padding:11px;}
+  .tg-metrics strong {font-size:1.12em;}
+}
+@container science (max-width:530px) {
+  .tg-head .tg-step span {display:none;}
+  .tg-head .tg-back {font-size:14px;padding-inline:10px;}
+  .tg-head h1 {font-size:16px;}
+  .tg-lights {gap:5px;padding:6px 7px;}
+  .tg-lights i {width:12px;height:12px;}
+}
+@container science (max-width:370px) {
+  .tg-head .tg-step {display:none;}
+}
+@container science (max-height:530px) or (max-width:370px) {
+  .tg-game {font-size:15px;gap:4px;}
+  .tg-head {gap:.45em;}
+  .tg-head h1 {font-size:16px;}
+  .tg-pilot {padding:8px 10px 10px;gap:7px;}
+  .tg-intro h2 {font-size:19px;line-height:1.08;}
+  .tg-pilot .tg-message {margin-top:3px;line-height:1.25;}
+  .tg-game[data-miss=true] .tg-message {padding:3px 9px;}
+  .tg-pad {padding:4px 8px;border-radius:11px;line-height:1.1;}
+  .tg-pad .tg-fixed {margin-bottom:3px;}
+  .tg-dial {gap:0;}
+  .tg-dial+.tg-dial {margin-top:0;}
+  .tg-dial > .tg-range {gap:7px;}
+  .tg-dial input {background-size:100% 6px;}
+  .tg-dial input::-webkit-slider-thumb {width:26px;height:26px;}
+  .tg-actions button {min-height:44px;font-size:15px;padding:4px 9px;border-radius:11px;}
+  .tg-metrics {font-size:14px;gap:3px;}
+  .tg-metrics>div {gap:1px 4px;}
+  .tg-gauge {padding:6px 9px 8px;}
+  .tg-track {height:6px;margin:19px .6em 6px;}
+  .tg-rule {display:none;}
+}
+@container science (min-aspect-ratio:1.12) and ((max-height:400px) or (max-width:680px)) {
+  .tg-deck {grid-template-columns:minmax(0,1fr) minmax(232px,44%);}
+  .tg-step span {display:none;}
+  .tg-pilot {padding:6px 9px 8px;gap:5px;}
+  .tg-gauge {padding:8px 10px 9px;}
+}
 @container science (min-aspect-ratio:1.12) and (max-width:680px) {
   .tg-metrics>div {min-width:0; flex:1;}
   .tg-metrics strong,.tg-metrics button.unit-term {white-space:normal; font-size:1em; max-width:100%;}
   .tg-metrics button.unit-term {text-align:inherit;}
+}
+/* The shortest windows keep the question, the dial and the button. */
+@container science (max-height:300px) {
+  .tg-range button {width:36px;height:36px;font-size:18px;}
+  .tg-dial input {height:36px;}
+  .tg-actions button {min-height:40px;}
+}
+@container science (max-height:430px) {
+  .tg-pilot .tg-recap {display:none;}
+}
+@container science (max-width:680px) or (max-height:400px) {
+  .tg-actions:has(.tg-practice:not([hidden])) {gap:4px;}
+  .tg-actions:has(.tg-practice:not([hidden])) button {padding-inline:4px;line-height:1.07;}
 }

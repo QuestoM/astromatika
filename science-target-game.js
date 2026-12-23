@@ -3,11 +3,12 @@ import { physicsAccess } from './physics-progression.js';
 import { targetRound, practiceRound, roundLength } from './science-targets.js';
 import { comparison, lookFor, observation } from './science-target-guide.js';
 import { targetVoices } from './science-target-voice.js';
-import { markUnitText, writeUnitReading, unitReadingParts } from './science-unit-readings.js';
+import { markUnitText, writeUnitReading, keepPunctuation, unitReadingParts } from './science-unit-readings.js';
 import { scienceUnits } from './science-units.js';
 import { scienceTipNarration } from './science-tip-narration.js';
 import { markConcepts, mountConceptHelp } from './concept-help.js';
 import { scienceConcepts, stationConcepts } from './science-glossary.js';
+import { setDrawingScale } from './space-art.js';
 
 const entries = {
   ...scienceConcepts, ...Object.fromEntries(Object.entries(scienceUnits).map(([id, unit]) => ['unit-' + id, unit])),
@@ -84,11 +85,11 @@ export function mountTarget(root, api, area, scene) {
 
   root.classList.add('sc-host');
   root.dataset.science = area;
-  root.innerHTML = `<section class="tg-game" aria-label="קליעה למטרה">
+  root.innerHTML = `<section class="tg-game" aria-label="קליעה למטרה" style="--sc-ambient:url(./assets/${physics ? 'mechanics-bench' : 'sky-gallery'}.webp)">
     <header class="tg-head">
       <a class="tg-back">→ ${physics ? 'לניסוי' : 'לתצפית'}</a>
       <h1>${scene.title}</h1>
-      <div class="tg-step"><span></span><bdi dir="ltr"></bdi></div>
+      <div class="tg-step" role="img"><span></span><b></b></div>
       <div class="tg-lights" aria-hidden="true">${'<i></i>'.repeat(roundLength)}</div>
     </header>
     <div class="tg-deck">
@@ -119,6 +120,7 @@ export function mountTarget(root, api, area, scene) {
           <button type="button" class="tg-practice" hidden></button>
           <button type="button" class="tg-help">איך זה עובד?</button>
         </div>
+        <p class="tg-rule"></p>
       </section>
       <section class="tg-pilot tg-example" hidden aria-labelledby="tg-example-title">
         <div class="tg-intro">
@@ -219,7 +221,7 @@ export function mountTarget(root, api, area, scene) {
     speak();
   }
   function quantity(n) {
-    if (id === 'seasons') return Math.floor(n/60) + (n%60 ? ' ש׳ ' + (n%60) + ' דק׳' : ' שעות');
+    if (id === 'seasons') return n < 60 ? n + ' דק׳' : Math.floor(n/60) + (n%60 ? ' ש׳ ' + (n%60) + ' דק׳' : ' שעות');
     if (id === 'lever-balance') return n === 0 ? 'איזון' : n < 0 ? 'שמאל למטה' : 'ימין למטה';
     return String(n) + (round.unit ? ' ' + round.unit : '');
   }
@@ -254,7 +256,6 @@ export function mountTarget(root, api, area, scene) {
     glossary.close(false);
     api.stopNarration?.();
     example = {...trial, index, at:0};
-    shell.dataset.example = 'true';
     shell.dataset.frozen = 'false';
     pilot.hidden = true;
     demo.hidden = false;
@@ -287,6 +288,7 @@ export function mountTarget(root, api, area, scene) {
   }
   function showMeasurement(at) {
     example.at = at;
+    shell.dataset.example = at ? 'compared' : 'first';
     const {dial, pair} = example;
     const value = pair[at].params[dial.id];
     const label = controlLabel(dial,value);
@@ -300,6 +302,7 @@ export function mountTarget(root, api, area, scene) {
     observe.textContent = at ? observation(round,dial) : lookFor[id]+' לחצי על הפלוס כדי להשוות.';
     markUnitText(observe);
     markConcepts(observe.parentNode,stationConcepts[id]?.terms || [],scienceConcepts);
+    keepPunctuation(observe.parentNode);
     writeUnitReading($('.tg-reading'), quantity(pair[at].result));
     const first = pair[0].result < pair[1].result ? 12 : 88;
     $('.tg-zone').style.left = first+'%';
@@ -343,9 +346,14 @@ export function mountTarget(root, api, area, scene) {
   },opt);
   function render() {
     shell.dataset.practice = String(!!round.variant);
+    const place = round.variant ? 'תרגול' : 'דגל ' + (round.stage + 1) + ' מתוך ' + roundLength;
+    $('.tg-step').setAttribute('aria-label', 'סבב ' + level(round.number) + ' · ' + place);
     $('.tg-step span').textContent = 'סבב ' + level(round.number);
+    $('.tg-step b').textContent = place;
+    // What a hit is and what the lights count, once at the start of each round.
+    $('.tg-rule').textContent = round.variant ? 'תרגול לא מדליק אור ולא מוחק אור שכבר נדלק.'
+      : round.stage === 0 ? 'בול הוא מדידה ששווה בדיוק ליעד. כל בול מדליק אור, וחמישה אורות משלימים סבב.' : '';
     $('.tg-host span').textContent = round.variant ? 'תרגול נוסף' : 'קליעה למטרה';
-    $('.tg-step bdi').textContent = round.variant ? 'תרגול' : (round.stage + 1) + '/' + roundLength;
     $('.tg-objective').textContent = 'יעד · ' + round.label;
     writeUnitReading($('.tg-goal'), quantity(round.goal));
     $('.tg-zone').style.left = position(round.goal);
@@ -372,7 +380,8 @@ export function mountTarget(root, api, area, scene) {
     if (helped && round.result(settings) === round.goal) return 'כך אפשר להגיע לדגל. הפעילי את המכשיר וראי מה קורה.';
     if (lastShot !== null) {
       const lead = id === 'lever-balance' ? (lastShot < 0 ? 'שמאל ירד.' : 'ימין ירד.') :
-        lastShot < round.goal ? 'עוד לא הגעת לדגל.' : 'עברת את הדגל.';
+        (lastShot < round.goal ? 'עוד לא הגעת לדגל.' : 'עברת את הדגל.') +
+          (round.unit ? ' הפער: ' + quantity(Number(Math.abs(round.goal - lastShot).toFixed(4))) + '.' : '');
       const next = round.adjustable.find(c=>settings[c.id] !== round.solution[c.id]);
       if (!next) return lead;
       if (attempts > 1) return lead + ' בדוגמה שבכפתור ״איך זה עובד?״ אפשר להשוות שתי מדידות.';
@@ -389,6 +398,7 @@ export function mountTarget(root, api, area, scene) {
   }
   function update() {
     $('.tg-pad').hidden = hit;
+    $('.tg-rule').hidden = hit || !$('.tg-rule').textContent;
     const summary = $('.tg-recap');
     summary.hidden = !hit;
     if (hit) {
@@ -423,6 +433,7 @@ export function mountTarget(root, api, area, scene) {
       message.textContent = line;
       markUnitText(message);
       markConcepts(message.parentNode, stationConcepts[id]?.terms || [], scienceConcepts);
+      keepPunctuation(message.parentNode);
     }
     root.querySelectorAll('[data-tg]').forEach((el,i) => {
       const c = round.adjustable[i], v = settings[c.id];
@@ -456,6 +467,7 @@ export function mountTarget(root, api, area, scene) {
     ctx.save();
     ctx.setTransform(k,0,0,k,0,0);
     ctx.clearRect(0,0,800,400);
+    setDrawingScale(ctx, Math.min(canvas.clientWidth / 800, canvas.clientHeight / 400));
     // During the prediction, keep the instrument on its initial conditions.
     // Only launching an attempt reveals the previously hidden outcome.
     const frozen = !round.forecast && !running && !hit && !helped && lastShot === null;

@@ -13,7 +13,7 @@ export async function checkHomeFeature(page, touch) {
     assert.notEqual(await stage.locator('.home-backdrop').getAttribute('src'), initialArtwork);
     await home.locator('[data-home-step="-1"]').tap();
     await home.locator('[data-show-topics]').tap();
-    assert.equal(await home.locator('dialog[open] [data-home-world]:visible').count(),10);
+    assert.equal(await home.locator('dialog[open] [data-home-world]:visible').count(),11);
     await page.keyboard.press('Home');
     await page.keyboard.press('ArrowDown');
     assert.ok(await links.first().evaluate(first => {
@@ -46,6 +46,136 @@ export async function checkHomeFeature(page, touch) {
   assert.equal(await home.getAttribute('data-feature'), initial);
   assert.equal(await stage.locator('.home-backdrop').getAttribute('src'), initialArtwork);
   assert.equal(await home.locator('.home-world[aria-current=true]').count(), 1);
+}
+
+// The trail of the day: replace a stop, choose a level, finish the stops by real
+// progress records, and end calmly. The same journey runs with a mouse and by touch.
+export async function checkDailyTrail(browser, base, options = {viewport:{width:1280,height:720}}) {
+  const page = await newSignedInPage(browser, base, options);
+  const press = locator => options.hasTouch ? locator.tap() : locator.click();
+  const hero = page.locator('#gm-hero'), stops = page.locator('.gm-games [data-game]');
+  const ids = () => stops.evaluateAll(nodes => nodes.map(node => node.dataset.game));
+  const station = () => page.evaluate(() => AstroAccounts.load('astromatika.station.v1'));
+  // A screen reader hears which game is on the screen now.
+  const named = what => page.waitForFunction(() => {
+    const said = document.querySelector('.gm-status').textContent;
+    return said.startsWith('המסלול של היום · ') && said.includes(document.querySelector('#home-scene-title').textContent);
+  }, null, {timeout:5000}).catch(() => assert.fail(what + ' is not announced'));
+  const visit = async () => {
+    await page.goto(base + '#games');
+    await page.locator('.flight-library').waitFor();
+    await page.goto(base + '#home');
+    await page.locator('.st-home-view[data-feature=today]').waitFor();
+  };
+  const fits = async what => assert.deepEqual(await page.evaluate(() => {
+    const content = document.querySelector('.gm-content').getBoundingClientRect();
+    const outside = [...document.querySelectorAll('.st-home-view :is(.gm-copy *,.gm-level,.gm-games button)')].filter(node => {
+      const box = node.getBoundingClientRect();
+      return box.width && (box.left < content.left - 1 || box.right > content.right + 1 || box.bottom > content.bottom + 1 || box.top < content.top - 1);
+    }).map(node => node.className || node.localName);
+    return {scroll:document.scrollingElement.scrollHeight - innerHeight, outside};
+  }), {scroll:0, outside:[]}, what);
+  // A small phone on its side, with the bars of the browser, and a page enlarged three times.
+  const lowWindows = async what => {
+    const usual = page.viewportSize();
+    for (const [width, height] of [[427,240],[568,232],[480,320],[320,420]]) {
+      const size = what + ' at ' + width + 'x' + height;
+      await page.setViewportSize({width, height});
+      await page.waitForFunction(([w, h]) => innerWidth === w && document.querySelector('.academy-shell').clientHeight === h, [width, height]);
+      await fits(size);
+      assert.deepEqual(await page.evaluate(() => {
+        const level = document.querySelector('.gm-level').getBoundingClientRect(), row = [...document.querySelectorAll('.gm-actions :is(a,button)')];
+        const covered = [...document.querySelectorAll('.gm-copy :is(h1,p,.gm-label,.gm-progress)'), ...row].filter(node => {
+          const words = document.createRange();
+          words.selectNodeContents(node);
+          return [...words.getClientRects()].some(box => box.width && box.left < level.right - 1 && box.right > level.left + 1 && box.top < level.bottom - 1 && box.bottom > level.top + 1);
+        });
+        return [...covered, ...row.filter(node => node.scrollWidth > node.clientWidth + 1)].map(node => node.textContent.trim());
+      }), [], size + ': words that the level button covers or a button cuts');
+    }
+    await page.setViewportSize(usual);
+  };
+  try {
+    await page.goto(base + '#home');
+    await page.locator('.st-home-view[data-feature=today]').waitFor();
+    const first = await ids();
+    assert.equal(first.length, 3);
+    assert.equal(await hero.locator('.st-jump').count(), 1);
+    assert.match(await hero.locator('.gm-progress').innerText(), /עוד לא ניסית · שתי חידות/);
+    await fits('first visit');
+    await lowWindows('first visit');
+
+    await press(hero.locator('[data-trail-swap]'));
+    await page.waitForFunction(old => document.querySelector('#gm-hero [data-trail-swap]')?.dataset.trailSwap !== old, first[0]);
+    const swapped = await ids();
+    assert.notEqual(swapped[0], first[0]);
+    assert.deepEqual(swapped.slice(1), first.slice(1));
+    assert.ok(await hero.locator('[data-trail-swap]').evaluate(node => node === document.activeElement), 'another press can follow at once');
+    await named('the game that replaced a stop');
+    await page.reload();
+    await page.locator('.st-home-view[data-feature=today]').waitFor();
+    assert.deepEqual(await ids(), swapped, 'the choice survives a reload');
+
+    await press(hero.locator('[data-trail-level]'));
+    const levels = page.locator('dialog.gm-levels[open]'), usual = page.viewportSize();
+    for (const size of [{width:427, height:240}, {width:568, height:232}, usual]) {
+      await page.setViewportSize(size);
+      await page.waitForFunction(({width}) => innerWidth === width, size);
+      assert.deepEqual(await levels.evaluate(node => { const box = node.getBoundingClientRect(); return {inside:box.top >= 0 && box.bottom <= innerHeight, hidden:Math.max(0, node.scrollHeight - node.clientHeight - 1)}; }),
+        {inside:true, hidden:0}, 'the levels at ' + size.width + 'x' + size.height);
+    }
+    await press(levels.locator('[data-level="3"]'));
+    await page.waitForFunction(() => document.querySelector('#gm-hero [data-trail-level]')?.innerText.includes('3x + 2 = 14'));
+    assert.equal((await station()).level, 3);
+    assert.ok((await ids()).includes('five'), 'a harder level offers algebra');
+    assert.ok(await hero.locator('[data-trail-level]').evaluate(node => node === document.activeElement));
+    await named('the game that came with a new level');
+    await fits('after choosing a level');
+
+    // Finish the stops through the documents that the games themselves write.
+    const plan = ['mind','physics','five'].map(id => ({id, kind:'discover', from:0}));
+    await page.evaluate(stops => {
+      const doc = AstroAccounts.load('astromatika.station.v1');
+      AstroAccounts.save('astromatika.station.v1', {...doc, trail:{...doc.trail, at:doc.trail.at + 1, stops}});
+      AstroAccounts.save('astromatika.mind.v1', {slots:{'fold/1':{seed:1, at:Date.now(), assisted:false, solved:true, proofs:[[1,'a'.repeat(64)]]}}});
+    }, plan);
+    await visit();
+    assert.equal(await hero.locator('.gm-progress').innerText(), 'שתי חידות · 1 / 2', 'in a stop she has begun, the count replaces the reason for the offer');
+    await page.evaluate(() => AstroAccounts.save('astromatika.mind.v1', {slots:{'fold/1':{seed:2, at:Date.now(), assisted:false, solved:true, proofs:[[1,'a'.repeat(64)],[2,'b'.repeat(64)]]}}}));
+    await visit();
+    assert.equal(await page.locator('.gm-games [data-game=mind][data-done]').count(), 1);
+    assert.equal(await page.locator('.gm-trail-seal .is-done').count(), 1);
+    assert.equal(await page.locator('.st-home-view').getAttribute('data-choice'), 'physics', 'the next stop is ready');
+    await press(page.locator('.gm-games [data-game=mind]'));
+    assert.match(await hero.locator('.gm-progress').innerText(), /סיימת את התחנה/);
+    await page.evaluate(() => {
+      AstroAccounts.save('astromatika.physics.v1', {version:1, scenes:{inertia:{attempts:1, discoveries:1, history:[], clean:[]}}});
+      AstroAccounts.save('astromatika.five.v1', {completed:{}, placement:[], transfers:[], slots:{'cups/0/practice':{id:'0000000000000001-trailtrail', at:Date.now(), closed:true}}});
+    });
+    // The welcome asks her to choose a game. It doesn't belong at the end of the trail.
+    const welcomes = [];
+    page.on('request', request => { if (/\/assets\/guides\/home(?:-resume)?\./.test(request.url())) welcomes.push(request.url()); });
+    // The mouse still rests on a stop, which would open its preview.
+    if (!options.hasTouch) await page.mouse.move(2, 2);
+    await visit();
+    await page.locator('.st-home-view[data-choice=rest]').waitFor();
+    await page.waitForTimeout(400);
+    assert.deepEqual(welcomes, [], 'a finished trail is not greeted with the welcome');
+    assert.equal(await page.locator('.gm-games [data-done]').count(), 3);
+    assert.equal(await hero.locator('.st-jump').getAttribute('href'), '#games');
+    assert.equal((await hero.innerText()).match(/ברצף|נקודות|פרס/), null, 'a calm ending without a streak or a prize');
+    await fits('finished trail');
+    await lowWindows('finished trail');
+
+    // The tab was left open overnight. Coming back to it brings the new day. The map asks the
+    // account first, and saves the new trail once the account has answered.
+    await page.clock.setFixedTime(Date.now() + 26 * 3600000);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForFunction(() => document.querySelectorAll('.gm-games [data-game]').length >= 3 && !document.querySelector('.gm-games [data-done]'));
+    await page.waitForFunction(() => AstroAccounts.load('astromatika.station.v1').trail.day === new Date().toLocaleDateString('en-CA'));
+    assert.notEqual((await station()).trail.day, new Date().toLocaleDateString('en-CA'));
+    assert.deepEqual((await station()).trail.stops.map(stop => stop.id), await ids(), 'the saved trail is the one on screen');
+  } finally { await page.close(); }
 }
 
 export async function checkGameDirectory(browser, base) {

@@ -153,7 +153,7 @@ test('every authored scene offers its own alternatives in context mode', async (
 });
 
 test('Pip numbers the published options in the order of the current turn, independent of the right answer', async () => {
-  const { vocabularyChoiceReader } = await import('../vocabulary-narration.js');
+  const { vocabularyChoiceReader } = await import('../vocabulary-choices.js');
   const read = vocabularyChoiceReader(words);
   for (const mode of ['meaning','word','listen','context','type','flash']) {
     const state = vocabularyState();

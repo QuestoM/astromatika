@@ -39,6 +39,13 @@ export function practiceOverview(ids) {
   return {byId,draft,due,mastered};
 }
 
+// The road only mentions that a return is waiting. Which one, and why, belongs
+// to the workshop itself.
+export function practiceDue() {
+  const day = calendarDay();
+  return Object.values(readFivePractice().skills).filter(({last}) => last && last.next <= day).length;
+}
+
 function lesson(skill,last) {
   const intro = !last ? ['demo','guided'] : ['demo','miss','hint'].includes(last.outcome) ? ['guided'] : [];
   return [...intro,'solo'].map(mode => ({skill,mode}));

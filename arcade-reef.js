@@ -79,7 +79,7 @@ export function createGame({random = Math.random, sound = () => {}, reduced = fa
   );
   const initialCount = jellies.length;
   let dash, nextDash = 1.2;
-  let damageReason = '', impact, graceDuration = 1;
+  let damageReason = '', lesson = '', impact, graceDuration = 1;
   let width = 980, height = 500, elapsed = 0, distanceSwum = 0;
   let score = 0, lives = 3, level = 1, streak = 0, chainTime = 0, caught = 0;
   let shield = 0, grace = 0, message = '', messageTime = 0;
@@ -153,12 +153,25 @@ export function createGame({random = Math.random, sound = () => {}, reduced = fa
   function swimSpeed() {
     return (tide.swim+(shield ? 50 : 0)) * (1+Math.min(.25,Math.max(0,elapsed-5)*.008));
   }
+  // Swim straight to a finger on the stage, and slow down on arrival.
+  function follow(px,py) {
+    const dx = (px-turtle.x)*width, dy = (py-turtle.y)*height;
+    const d = Math.hypot(dx,dy), pull = d<14 ? 0 : Math.min(1,d/60);
+    return {
+      left:dx< -22, right:dx>22, up:dy< -22, down:dy>22,
+      heading:{x:dx/(d||1)*pull, y:dy/(d||1)*pull}
+    };
+  }
   function swim(dt, input) {
-    const x = (input.right?1:0) - (input.left?1:0);
-    const y = (input.down?1:0) - (input.up?1:0);
-    const speed = swimSpeed() / (Math.hypot(x,y) || 1);
+    let x = (input.right?1:0) - (input.left?1:0);
+    let y = (input.down?1:0) - (input.up?1:0);
+    let speed = swimSpeed() / (Math.hypot(x,y) || 1);
+    if (input.heading) {
+      ({x,y} = input.heading);
+      speed = swimSpeed();
+    }
     const ease = 1-Math.exp(-dt*18);
-    if (x) turtle.face = x;
+    if (Math.abs(x)>.15) turtle.face = Math.sign(x);
     turtle.dx += (x*speed - turtle.dx)*ease;
     turtle.dy += (y*speed - turtle.dy)*ease;
     turtle.tilt += (y*.5 - turtle.tilt)*ease;
@@ -266,6 +279,7 @@ export function createGame({random = Math.random, sound = () => {}, reduced = fa
 
       const contact = jellyContact((turtle.x-j.x)*width,(turtle.y-j.y)*height,j.phase,turtle,shield>0);
       if (!contact) continue;
+      const dashing = j===dash?.jelly && elapsed>=dash.go;
       if (j===dash?.jelly) dash = null;
       if (grace && !shield) {
         // A recovering player should never be trapped inside the pursuer
@@ -284,6 +298,11 @@ export function createGame({random = Math.random, sound = () => {}, reduced = fa
       } else {
         lives--;
         damageReason = contact==='arm' ? 'זרוע של מדוזה פגעה בצב בלי מגן.' : 'הצב נגע במדוזה בלי מגן.';
+        // Advice for this very touch. Empty when Roni's general advice to
+        // look for the star fits, because a star is waiting on the reef.
+        lesson = dashing ? 'המדוזה זינקה לאורך הקו הוורוד. כשהוא מופיע, זוזי ממנו הצידה.'
+          : contact==='arm' ? 'הזרועות מגיעות רחוק מתחת למדוזה. בטוח יותר לעקוף אותה מלמעלה.'
+          : star || i ? '' : 'אחת המדוזות תמיד שוחה אחרייך. המשיכי לזוז כדי להתרחק ממנה.';
         impact = {jelly:j,x:turtle.x,y:turtle.y,below:j.y<turtle.y,time:elapsed};
         if (lives) protect(tide.recovery);
         streak = 0;
@@ -364,7 +383,8 @@ export function createGame({random = Math.random, sound = () => {}, reduced = fa
     ctx.restore();
   }
   return {
-    draw,update,demoInput,
+    draw,update,demoInput,follow,
+    get lesson() {return lesson;},
     get damageReason() {return damageReason;},
     get speedLabel() {return '×'+pace().toFixed(1);},
     get score() {return score;},
@@ -405,10 +425,18 @@ function paint(c,path,fill,stroke,line=1) {
     c.stroke(path);
   }
 }
-function oval(c,x,y,rx,ry,fill,stroke,line,angle=0) {
-  const path=new Path2D();
-  path.ellipse(x,y,rx,ry,angle,0,TAU);
-  paint(c,path,fill,stroke,line);
+function oval(c,x,y,rx,ry,fill,stroke,line=1,angle=0) {
+  c.beginPath();
+  c.ellipse(x,y,rx,ry,angle,0,TAU);
+  if (fill) {
+    c.fillStyle=fill;
+    c.fill();
+  }
+  if (stroke) {
+    c.strokeStyle=stroke;
+    c.lineWidth=line;
+    c.stroke();
+  }
 }
 function tint(gradient,colours) {
   colours.forEach((colour,i)=>gradient.addColorStop(i/(colours.length-1),colour));
@@ -635,7 +663,11 @@ function currents(c,w,h,t) {
     const y = h-((i*.379*h+t*speed*2.5)%h);
     const a = .28+.17*Math.sin(i+t);
     if (i%5===0) bubble(c,x,y,speed*1.28,a);
-    else oval(c,x,y,speed*.36,speed*.36,`rgba(200,255,246,${a})`);
+    else {
+      c.globalAlpha = a;
+      oval(c,x,y,speed*.36,speed*.36,'#c8fff6');
+      c.globalAlpha = 1;
+    }
   }
   for (let i=0; i<12; i++) {
     const x = (i%2?w*.08:w*.91)+Math.sin(i+t*1.6)*12;

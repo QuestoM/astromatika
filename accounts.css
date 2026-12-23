@@ -108,18 +108,26 @@
   cursor: pointer;
 }
 .aa-dialog .aa-primary {
-  background: #ffbb87;
-  border-color: #e7a276;
-  color: #352838;
+  background: var(--action, #efbf70);
+  border-color: #cf9f50;
+  color: var(--action-ink, #142234);
 }
 .aa-dialog .aa-danger {
   background: #fae4dc;
   border-color: #ca8275;
 }
 .aa-dialog header button,
-.aa-management button {
-  font-size: 12px;
-  padding: 5px 8px;
+.aa-management :is(a, button) {
+  font-size: 13px;
+  padding: 6px 9px;
+}
+.aa-management a {
+  border: 1px solid #d8d1df;
+  border-radius: 8px;
+  color: #504259;
+  background: #fff;
+  font-weight: 560;
+  text-decoration: none;
 }
 .aa-dialog .aa-message:empty,
 .aa-dialog [hidden] {
@@ -226,7 +234,7 @@
   flex: none;
   max-height: calc(var(--aa-vh) - 4px);
   padding: 3px 9px;
-  background: #ffbb87;
+  background: var(--action, #efbf70);
 }
 
 .aa-dialog .aa-phone {
@@ -237,16 +245,25 @@
   gap: 5px 12px;
   min-height: 44px;
   padding: 8px 14px;
-  border: 1px solid #e7a276;
+  border: 1px solid #cf9f50;
   border-radius: 10px;
-  background: #ffbb87;
-  color: #352838;
+  background: var(--action, #efbf70);
+  color: var(--action-ink, #142234);
   font-weight: 650;
   text-decoration: none;
 }
 .aa-phone bdi { font-size: 1.25em; font-variant-numeric: tabular-nums; }
 .aa-phone:hover bdi { text-decoration: underline; text-underline-offset: 3px; }
-.aa-dialog [data-aa='recovery'] {
+.aa-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; margin-inline: -11px; }
+.aa-about { margin: 0; display: grid; gap: 2px; font-size: 15px; line-height: 1.45; }
+.aa-about dt { font-weight: 650; }
+.aa-about dd { margin: 0 0 8px; color: #44414f; }
+.aa-dialog:has(.aa-about) { width: min(560px, calc(100vw - 14px)); }
+@media (max-height: 470px) {
+  .aa-about { grid-template-columns: max-content minmax(0,1fr); gap: 4px 12px; font-size: 14px; line-height: 1.32; }
+  .aa-about dd { margin: 0; }
+}
+.aa-dialog :is([data-aa='recovery'], [data-aa='about']) {
   justify-self: start;
   color: #574077;
   text-decoration: underline;

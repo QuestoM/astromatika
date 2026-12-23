@@ -31,9 +31,11 @@ const link=(x,y,cx,cy,r)=>dash(`M${x} ${y}L${cx} ${cy}`,'#b5e2e8',2)+circle(x,y,
 const cell=(x,y,deg=0,s=1)=>at(x,y,oval(0,0,16,11,'url(#bm-blood)','#ffaba0',1.6)+
   oval(0,0,9,5,'#962339','#ff886d',1.4)+line('M-12 -4Q-6 -10 4 -8','#ffe1bd',2),deg,s);
 const pipe=(d,c,w=12)=>line(d,'#092034',w+5)+line(d,c,w)+line(d,'#ffffff40',w*.45);
+// Three descriptions follow the picture through its beginning, middle and end.
 function frame(key,f) {
   return (t=0,step=0)=>{
-    const [title,desc,scene]=f(Math.max(0,Math.min(1,t)),step);
+    const [title,words,scene]=f(Math.max(0,Math.min(1,t)),step);
+    const desc=Array.isArray(words)?words[t<.3?0:t<.7?1:2]:words;
     return `<svg class="ba-motion" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 290" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${title}. ${desc}" stroke-linecap="round" stroke-linejoin="round">
       <title>${title}</title><desc>${desc}</desc>
       <defs>${paint}</defs>${scene}</svg>`.replaceAll('bm-',`bm-${key}-${step}-${Math.round(t*1e6)}-`);
@@ -73,14 +75,17 @@ function chest(t,step,hic=false) {
         path(`M0 -58 Q36 -57 48 17Q45 63 ${gap} 51L0 -58Z`,bone,'#fff6da',2))).join('')+
       arrow(330,135,0)+arrow(472,135,180)+
       (gap<2 ? line('M381 24L389 40M409 17L406 38M435 27L425 43',gold,5)+circle(401,133,93+18*ease(t,.63,1),'none',gold+'80',2) : bead(401,154,air,6));
-    return ['איך נוצר שיהוק',gap<2?'מיתרי הקול נסגרו בפתאומיות.':'הסרעפת שמתחת לריאות עומדת להתכווץ. מרווח האוויר בין מיתרי הקול פתוח.',scene];
+    return ['איך נוצר שיהוק',gap<2?'מיתרי הקול נסגרו בפתאומיות.':(effort>.5?'הסרעפת התכווצה ואוויר נכנס.':'הסרעפת שמתחת לריאות רפויה.')+' מרווח האוויר בין מיתרי הקול פתוח.',scene];
   }
   scene+=link(209,150,404,145,91)+
     pipe('M330 94Q356 109 381 143','#8ec3be',17)+
     at(402,150,seq(8,i=>at(0,0,circle(36,0,23,'url(#bm-volume)',mint,2),45*i))+
       circle(0,0,26,'#1e8397')+seq(10,i=>circle(27*Math.cos(.62*i),27*Math.sin(.62*i),4,air)),0,.76+.45*effort)+
     arrow(365,125,46,air,.9)+focus(143,base+20,24,step===1);
-  return ['השאיפה בריאות','הסרעפת בטורקיז יורדת ומשתטחת. הריאות מתרחבות והאוויר נע דרך הסמפונות אל שקיקי האוויר המוגדלים.',scene];
+  return ['השאיפה בריאות',[
+    'לפני השאיפה הסרעפת בטורקיז מקומרת מתחת לריאות.',
+    'הסרעפת מתכווצת ויורדת. הריאות מתרחבות ואוויר נכנס.',
+    'הסרעפת ירדה והשתטחה. האוויר הגיע דרך הסמפונות אל שקיקי האוויר המוגדלים.'],scene];
 }
 
 
@@ -211,7 +216,10 @@ function digestion(t,step) {
     seq(4,i=>cell(351+30*i,179+10*Math.sin(i),i*20,.52))+
     seq(4,i=>sugar(349+i*29,mix(83+12*Math.sin(i),179+9*Math.sin(i),ease(absorb,0,.6+i*.13)),5))+
     arrow(402,153,90,gold,.84);
-  return ['מהפה אל המעי הדק','המזון נלעס, נבלע דרך הוושט ומתערבב בקיבה. בהגדלה רואים חלק מחומרי המזון עוברים דרך דופן המעי הדק אל הדם.',
+  return ['מהפה אל המעי הדק',[
+    'המזון נלעס בפה ונבלע אל הוושט.',
+    'המזון הגיע לקיבה ומתערבב בה.',
+    'המזון במעי הדק. בהגדלה רואים חלק מחומרי המזון עוברים דרך דופן המעי אל הדם.'],
     head+group('translate(0 0)',food,1-ease(absorb,.71,1))+zoom+(step===0?focus(78,48+jaw/2,26,true):focus(169,137,56,step===1))];
 }
 function hunger(t,step) {
@@ -228,7 +236,10 @@ function hunger(t,step) {
     })+brain(407,104,1.22)+arrow(286,82,-20,gold,.82)+
     arrow(x-89,148,180,mint,.62+fullness*.5)+arrow(x+115,132,0,mint,.62+fullness*.5)+
     focus(405,104,87,step===2);
-  return ['הקיבה שולחת אותות למוח','כשהקיבה מתמלאת, הדופן נמתחת. בין הקיבה למוח עוברים אותות. תחושת השובע תלויה גם במידע נוסף.',scene];
+  return ['הקיבה שולחת אותות למוח',[
+    'הקיבה כמעט ריקה. בינה לבין המוח עוברים אותות.',
+    'אוכל נכנס לקיבה והדופן שלה נמתחת.',
+    'הקיבה התמלאה. אותות מהדופן המתוחה עוברים אל המוח. תחושת השובע תלויה גם במידע נוסף.'],scene];
 }
 
 
@@ -272,7 +283,10 @@ function elbow(t,step) {
     arrow(106,99-34*k,0,mint)+arrow(190-31*k,99-34*k,180,mint)+
     arrow(103,260,180,air,.75)+arrow(197,260,0,air,.75)+
     focus(dotX,dotY,7,step===0)+focus(253,194,24,step===2);
-  return ['כיפוף המרפק','השריר שבקדמת הזרוע מתקצר ומושך את האמה. השריר האחורי מתארך. זווית המרפק קטנה והכוס מתרוממת.',group('translate(42 35) scale(.89)',scene)];
+  return ['כיפוף המרפק',[
+    'היד ישרה והכוס למטה. השריר שבקדמת הזרוע ארוך.',
+    'השריר שבקדמת הזרוע מתקצר ומושך את האמה. השריר האחורי מתארך.',
+    'היד כפופה והכוס התרוממה. השריר הקדמי קצר ועבה יותר, והאחורי ארוך יותר.'],group('translate(42 35) scale(.89)',scene)];
 }
 const sugar=(x,y,r=7)=>at(x,y,path('M-9 0L-4.5 -8H4.5L9 0 4.5 8H-4.5Z',gold,'#fff2af',1.5),0,r/9);
 const energy=(x,y,scale=1)=>at(x,y,path('M2 -18L-12 3H-3L-6 18L12 -5H4L9 -18Z',gold,white,1.3),0,scale);
@@ -297,7 +311,10 @@ function effort(t,step){
     mitochondrion+sugar(336,89,10)+bead(375,75,air,8)+arrow(351,114,56,white,.67)+
     seq(4,i=>energy(347+i*29,195-12*Math.sin(Math.PI*i/3),.5+.65*ease(t,(i-1)/4,i/4)))+
     focus(390,146,97,step===2);
-  return ['איך שריר מקבל אנרגיה','כשהשריר עובד מגיע אליו יותר דם עם חמצן וגלוקוז. בהגדלה נראה חלק מתא השריר שמסייע להפיק אנרגיה זמינה.',scene];
+  return ['איך שריר מקבל אנרגיה',[
+    'במנוחה הדם מביא לשריר חמצן וגלוקוז. בהגדלה נראה חלק מתא השריר שמסייע להפיק אנרגיה זמינה.',
+    'המאמץ גובר. כלי הדם מתרחב ומגיע יותר דם עם חמצן וגלוקוז.',
+    'השריר התקצר. בתא מופקת עוד אנרגיה זמינה, שמסומנת בברקים.'],scene];
 }
 
 
@@ -325,7 +342,10 @@ function joint(t,step) {
     path('M299 155Q392 178 483 154L479 181Q389 205 303 181Z',volume,mint,2)+texture+
     seq(7,i=>bead(313+((i/7+t*.68)%1)*150,144+10*Math.sin((i/7+t*.68)%1*Math.PI),air,3))+
     arrow(389,95,0,gold,1.17)+arrow(389,211,180,gold,1.17);
-  return ['מה מחליק בברך','השוק מתכופפת. בקצות העצמות שכבות סחוס חלקות בצבע טורקיז. נוזל המפרק מסייע לשכבות להחליק זו מול זו.',
+  return ['מה מחליק בברך',[
+    'הברך ישרה. את קצות העצמות מכסות שכבות סחוס חלקות בצבע טורקיז.',
+    'השוק מתכופפת. שכבות הסחוס מחליקות זו מול זו.',
+    'הברך כפופה. נוזל המפרק מסייע לשכבות הסחוס להחליק זו מול זו.'],
     circle(154,124,59,'#29b7b225','#62dfc766',2)+tibia+femur+
     at(154,124,path('M-33 29Q-25 36 -14 41L-36 43Z M36 27Q25 39 12 41L35 42Z',air,mint,1),angle)+
     tendon+magnified+focus(390,153,67,step===2)];
@@ -353,7 +373,10 @@ function reflex(t,step) {
     arrow(126,53,180,air,.66)+arrow(112,76,0,air,.66)+
     (t<.48 ? bead(223-183*response,53+44*(1-ease(response,0,.21))**2,mint,6) : '')+
     (t>.44?bead(40+149*command,76+22*ease(command,.78,1),gold,6):'');
-  return ['רפלקס הברך','הרופאה מקישה בעדינות על הגיד שמתחת לפיקה. אות נע מהשריר אל חוט השדרה וחוזר אל השריר. השריר מתכווץ והשוק מתיישרת.',
+  return ['רפלקס הברך',[
+    'הרופאה מקישה בעדינות על הגיד שמתחת לפיקה.',
+    'אות נע מהשריר אל חוט השדרה, ומשם חוזרת פקודה אל השריר.',
+    'השריר בקדמת הירך מתכווץ והברך מתיישרת.'],
     cord+thigh+shin+tendon+bundle(102+14*extend,101,245-12*extend+10*tap,99,23+13*extend-4*tap)+hammer+signal+
     (tap>.66?line('M311 174l3 10M318 165l9 7M315 139l11 -7',gold,4):'')+
     focus(40,64,29,step===1)+arrow(403,216,-41,mint,1.17)];
@@ -389,7 +412,8 @@ function touch(t,step) {
   const nerve='M'+points.map(v=>v.join(' ')).join('L');
   const impulse=line(nerve,'#7f5838',9)+line(nerve,gold,5)+
     (k>.86?bead(x,y,mint,8):'')+arrow(226,189,0,gold,.8);
-  return ['לחץ קל הופך לאות','העור שוקע מעט והקולטן מגיב ללחץ. אות עצבי נע לאורך המסלול הצהוב לכיוון המוח.',
+  return ['לחץ קל הופך לאות',t<.12?'מטבע מתקרב אל העור. מתחת לפני העור נמצא קולטן מגע.':
+    t<.7?'העור שוקע מעט והקולטן מגיב ללחץ. אות עצבי יוצא לדרך.':'האות נע לאורך המסלול הצהוב ומגיע אל המוח.',
     skinBed(dip)+press+sensor+brain(414,134,1.06)+impulse+
     arrow(82,57,90,mint,.93)+focus(142,142+dip,37,step===1)+
     at(403,111,seq(8,i=>at(0,0,line('M0 -21V-31',gold,4),i*45)),0,1,ease(t,.83,1))];
@@ -417,7 +441,10 @@ function cut(t,step) {
     at(142,119,seq(7,i=>oval(-13+4*i,-3*Math.sin(i),5,4,gold,'#ffedb2',1)),0,1,plug)+
     at(142,113,line('M-17 -6L13 3L-4 8L-12 -9M4 -6L-9 4L18 5',white,2),0,1,clot)+
     circle(142,113,30,'none',white,2)+dash('M171 104L301 71M169 126L292 197',air);
-  return ['סגירת שריטה קטנה','טסיות דם קטנות בצבע זהב מצטברות באזור הפגיעה. סיבים בהירים של פיברין יוצרים רשת שמחזקת את הפקק.',
+  return ['סגירת שריטה קטנה',[
+    'שריטה קטנה פתחה כלי דם זעיר בעור.',
+    'טסיות דם קטנות בצבע זהב מצטברות באזור הפגיעה.',
+    'סיבים בהירים של פיברין יוצרים רשת שמחזקת את הפקק.'],
     skinScene+lensScene+platelets+fibrin+focus(393,123,49,step===2)];
 }
 export const motion = {

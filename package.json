@@ -6,10 +6,12 @@
     "test": "node --test tests/*.test.mjs",
     "test:viewport": "node tests/viewport.mjs",
     "test:mobile": "node tests/mobile-compat.mjs",
+    "test:release": "node tests/release-smoke.mjs",
     "test:accounts": "node tests/account-play.mjs",
     "test:account-mobile": "node tests/account-mobile.mjs && node tests/entry-gate.mjs && node tests/account-navigation.mjs && node tests/arcade-play.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "playwright": "1.65.1"
   }
 }

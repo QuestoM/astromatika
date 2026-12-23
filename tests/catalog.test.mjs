@@ -25,8 +25,15 @@ test('shipped raster artwork is encoded as WebP or JPEG', () => {
   const assets = readdirSync(new URL('assets/', root), { recursive: true }).map(path => 'assets/' + path);
   const entries = readdirSync(root).filter(name => /\.(?:html|js|css)$/i.test(name));
 
+  // Not artwork on a page: iOS reads this one file by itself when the academy
+  // is added to the home screen, and Apple documents PNG as its format.
+  const homeScreenIcon = 'assets/app/apple-touch-icon.png';
   function checkRaster(format, bytes, name) {
-    if (format === 'webp') {
+    if (name === homeScreenIcon) {
+      assert.equal(bytes.toString('latin1', 1, 4), 'PNG', name);
+      assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [180, 180], name);
+      assert.ok(![4, 6].includes(bytes[25]), 'iOS paints transparent corners black');
+    } else if (format === 'webp') {
       assert.equal(bytes.toString('ascii', 0, 4), 'RIFF', name);
       assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', name);
     } else {

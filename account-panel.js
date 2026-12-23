@@ -1,3 +1,4 @@
+import { assetUrl } from './asset-url.js';
 const api = window.AstroAccounts;
 const e = (s) =>
   String(s ?? '').replace(
@@ -34,6 +35,8 @@ const button = (key, text, primary = false) =>
   '>' +
   e(text) +
   '</button>';
+const forgotten = 'שכחתי שם משתמש או סיסמה';
+const entryLinks = () => '<div class="aa-links">' + button('recovery', forgotten) + button('about', 'מה זה משחוק?') + '</div>';
 function beaconInvite() {
   return '<button type="button" class="eb-invite" data-aa="beacon"><img alt="" src="'+new URL('./assets/crew-gestures/roni.webp',import.meta.url).href+'">' +
     '<span class="eb-invite-copy"><strong>חלון השידור של רוני</strong><span>מסר מהירח מחכה לפענוח</span></span>' +
@@ -58,30 +61,44 @@ function leaveSideView(restore = false) {
     compact();
   }
 }
-function openRecoveryContact(opener) {
+function openSideView(opener, title, body, narration) {
   const previous = dialog.querySelector('.aa-inner');
   const hadBeacon = dialog.hasAttribute('data-has-beacon');
-  const phone = '052-231-3366';
-  const tel = '+972' + phone.slice(1).replaceAll('-', '');
-  const contact = document.createElement('section');
-  contact.className = 'aa-inner';
-  contact.dataset.aaRecovery = '';
-  contact.innerHTML = '<header><h2 id="aa-recovery-title" tabindex="-1">שחזור חשבון במשחוק</h2><academy-voice></academy-voice></header>' +
-    '<p>לעזרה בשם המשתמש או בסיסמה, אפשר להתקשר עם הורה לצוות משחוק.</p>' +
-    '<a class="aa-phone" href="tel:' + tel + '"><span>חיוג למשחוק</span><bdi dir="ltr">' + phone + '</bdi></a>' +
-    '<div class="aa-buttons">' + button('recovery-back', 'בחזרה לכניסה') + '</div>';
+  const view = document.createElement('section');
+  view.className = 'aa-inner';
+  view.innerHTML = '<header><h2 id="aa-side-title" tabindex="-1">' + title + '</h2>' + (narration ? '<academy-voice></academy-voice>' : '') + '</header>' +
+    body + '<div class="aa-buttons">' + button('side-back', 'בחזרה לכניסה') + '</div>';
   // Keep the original form and its live input values for the return trip.
-  previous.replaceWith(contact);
+  previous.replaceWith(view);
   dialog.removeAttribute('data-has-beacon');
-  dialog.setAttribute('aria-labelledby', 'aa-recovery-title');
+  dialog.setAttribute('aria-labelledby', 'aa-side-title');
   sideView = { opener, dispose() {
-    contact.replaceWith(previous);
+    view.replaceWith(previous);
     dialog.toggleAttribute('data-has-beacon', hadBeacon);
     dialog.setAttribute('aria-labelledby', 'aa-title');
   }};
-  window.AstroVoice?.setNarration({id:'account-recovery', speaker:'roni'}, dialog);
-  contact.querySelector('h2').focus({preventScroll:true});
+  if (narration) window.AstroVoice?.setNarration({id:narration, speaker:'roni'}, dialog);
+  else window.AstroVoice?.stop();
+  view.querySelector('h2').focus({preventScroll:true});
   compact();
+  return view;
+}
+function openRecoveryContact(opener) {
+  const phone = '052-231-3366';
+  const tel = '+972' + phone.slice(1).replaceAll('-', '');
+  openSideView(opener, 'שחזור חשבון במשחוק',
+    '<p>לעזרה בשם המשתמש או בסיסמה, אפשר להתקשר עם הורה לצוות משחוק.</p>' +
+    '<a class="aa-phone" href="tel:' + tel + '"><span>חיוג למשחוק</span><bdi dir="ltr">' + phone + '</bdi></a>', 'account-recovery')
+    .dataset.aaRecovery = '';
+}
+// Written for the adult who was asked to approve one more account.
+function openAbout(opener) {
+  openSideView(opener, 'מה זה משחוק?',
+    '<p>אקדמיה של משחקים לבנות: חידות, מתמטיקה, מדעים, שפות, תכנות וסיפורים.</p><dl class="aa-about">' +
+    '<dt>איך משחקים?</dt><dd>בכל יום מחכה מסלול קצר של שלוש תחנות. אפשר גם לבחור כל משחק מהמפה, לעצור ולהמשיך אחר כך.</dd>' +
+    '<dt>מה צריך כדי להתחיל?</dt><dd>כינוי וסיסמה. לא מבקשים שם מלא, טלפון או דואר אלקטרוני, ואין פרסומות.</dd>' +
+    '<dt>ומה עם ההורים?</dt><dd>אחרי הכניסה יש דף להורים. רואים בו מה הבת שלכם כבר עושה לבד ועל מה אפשר לדבר איתה.</dd></dl>')
+    .dataset.aaAbout = '';
 }
 let stylesheet;
 function style() {
@@ -89,7 +106,7 @@ function style() {
   stylesheet = new Promise((resolve, reject) => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('./accounts.css?v=4', import.meta.url);
+    link.href = assetUrl('accounts.css');
     link.dataset.accountCss = '';
     link.onload = resolve;
     link.onerror = () => {
@@ -158,7 +175,7 @@ function paint(focus = false) {
       '<div class="aa-buttons">' +
       (hasSave ? button('with-guest', 'המשך עם ההתקדמות', true) : '') +
       button('no-guest', hasSave ? 'המשך בלי להעביר' : 'לכניסה או להרשמה', !hasSave) + '</div>' +
-      button('recovery', 'שכחתי שם משתמש או סיסמה');
+      entryLinks();
   } else if (mode === 'expired') {
     title = 'החיבור לחשבון פג';
     body =
@@ -211,7 +228,7 @@ function paint(focus = false) {
       (s.user
         ? button('expired', 'חזרה')
         : button(register ? 'login' : 'register', register ? 'יש לי חשבון' : 'יצירת חשבון חדש')) +
-      '</div>' + (!register ? button('recovery', 'שכחתי שם משתמש או סיסמה') : '') + '</form>';
+      '</div>' + (s.user ? button('recovery', forgotten) : register ? '' : entryLinks()) + '</form>';
   } else if (mode === 'delete') {
     title = 'מחיקת החשבון';
     body =
@@ -240,6 +257,7 @@ function paint(focus = false) {
       button('sync', 'סנכרון עכשיו', true) +
       button('logout', 'יציאה מהחשבון') +
       '</div><div class="aa-management">' +
+      '<a href="./#parents">דף להורים</a>' +
       button('import', 'צירוף התקדמות מקומית') +
       button('delete', 'מחיקת חשבון') +
       '</div>';
@@ -351,13 +369,18 @@ export async function openAccountPanel({ required = false } = {}) {
       if (from?.isConnected && from.getClientRects().length) from.focus?.({ preventScroll: true });
     });
     dialog.addEventListener('click', (ev) => {
+      if (ev.target.closest('.aa-management a')) close();
       const key = ev.target.closest('[data-aa]')?.dataset.aa;
       if (!key || busy) return;
       if (key === 'recovery') {
         if (!sideView) openRecoveryContact(ev.target.closest('[data-aa=recovery]'));
         return;
       }
-      if (key === 'recovery-back') {
+      if (key === 'about') {
+        if (!sideView) openAbout(ev.target.closest('[data-aa=about]'));
+        return;
+      }
+      if (key === 'side-back') {
         leaveSideView(true);
         return;
       }

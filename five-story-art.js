@@ -12,9 +12,16 @@ function rect(c,x,y,w,h,color,r=4) {
 function dot(c,x,y,r,color) {
   c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.fillStyle=color; c.fill();
 }
+// The drawing shrinks with the screen, but its words stay readable and whole.
+let smallest=0, edges=[0,400];
+const font=size=>'600 '+Math.max(size,smallest)+'px Rubik, system-ui, sans-serif';
 function label(c,text,x,y,color=ink,size=14) {
-  c.save(); c.font='600 '+size+'px system-ui, sans-serif'; c.fillStyle=color; c.textAlign='center';
-  c.direction=/[א-ת]/.test(text)?'rtl':'ltr'; c.fillText(String(text),x,y); c.restore();
+  // Isolated, a negative number keeps its sign on the left inside Hebrew.
+  text=String(text).replace(/[-−](\d+(?:\.\d+)?)/g,'\u2066−$1\u2069');
+  c.save(); c.font=font(size); c.fillStyle=color; c.textAlign='center';
+  c.direction=/[א-ת]/.test(text)?'rtl':'ltr';
+  const half=c.measureText(text).width/2+2;
+  c.fillText(text,Math.max(edges[0]+half,Math.min(edges[1]-half,x)),y); c.restore();
 }
 function runner(c,x,y,i,phase) {
   c.save();c.translate(x,y);
@@ -48,9 +55,8 @@ function track(c,s) {
     runner(c,now,y-1,i,s.n*.78+i*.48);
     label(c,s.readings[i].label+' · '+Number(positions[i].toFixed(1))+' מ׳',Math.max(62,Math.min(335,now)),y-47,color,15);
   }
-  if(positions[0]===positions[1]){
-    const at=x(positions[0]);path(c,[[at,88],[at,98]],ink,2,[2,4]);
-  }
+  // Where the two meet, both lanes carry the same white mark.
+  if(positions[0]===positions[1]) for(const y of [81,161]) dot(c,x(positions[0]),y,3.6,ink);
   for(let n=0;n<=s.limit;n+=4) {
     path(c,[[x(n),170],[x(n),175]],muted,1.5);label(c,n,x(n),192,muted,12);
   }
@@ -88,7 +94,7 @@ function everyday(c,s) {
     c.strokeStyle=teal;c.lineWidth=2;c.stroke();
     const x=198,y=101;dot(c,x-9,y-9,6,teal);dot(c,x+9,y-9,6,teal);
     path(c,[[x-9,y-9],[x-3,y-19],[x+3,y-9],[x+9,y-9],[x+4,y-23]],gold,2);
-    label(c,n+' סיבובים',198,73,ink,16);
+    label(c,n===1?'סיבוב אחד':n+' סיבובים',198,73,ink,16);
   } else if(s.kind==='prints') {
     for(let i=0;i<4;i++) {
       const x=82+i*62;
@@ -146,7 +152,8 @@ function balance(c,s) {
     const y=(i?yB:yA)+58;
     path(c,[[x-62,y],[x,y-56],[x+62,y]],'#96aeb0',2);
     rect(c,x-64,y,128,6,palette[i]);
-    const groups=s.groups[i], count=groups+(s.loose[i]?1:0), unit=Math.min(26,100/count);
+    const groups=s.groups[i], count=groups+(s.loose[i]?1:0);
+    const unit=Math.min(Math.max(s.n,s.loose[i])>99?34:26,100/count);
     for(let j=0;j<count;j++) {
       const bx=x+(j-count/2)*unit;
       const group=j<groups;
@@ -164,7 +171,8 @@ function lift(c,s) {
   for(let n=4;n>=-6;n--) {
     path(c,[[133,y(n)],[166,y(n)]],n===0?gold:muted,n===0?2.5:1);
     path(c,[[223,y(n)],[260,y(n)]],n===0?gold:muted,n===0?2.5:1);
-    label(c,n,113,y(n)+4,n===0?gold:muted,11);
+    // Small glass has room for every second floor number.
+    if(smallest<=13 || n%2===0) label(c,n,113,y(n)+4,n===0?gold:muted,11);
     if(n===0) label(c,'כניסה',294,y(n)+4,gold,13);
   }
   path(c,[[194,y(4)-7],[194,y(current)-6]],muted,1.5);
@@ -194,12 +202,24 @@ function axis(c,s) {
   path(c,[[25,base],[378,base],[371,base-5]],muted,2);
   for(let n=min;n<=max;n++) {
     const x=pos(n);path(c,[[x,base-5],[x,base+5]],n===0?gold:muted,n===0?3:1);
-    if(n%2===0 || n===max || n===min)label(c,n,x,base+22,n===0?gold:muted,13);
+    // The pin that hangs below the line writes its own number instead.
+    if(n%2===0 && !s.pins.some((pin,i)=>i%2 && Math.abs(pin-n)<.5)) label(c,n,x,base+22,n===0?gold:muted,13);
+  }
+  const signs=s.pins.map((n,i)=>s.captions[i]+' · '+n), at=s.pins.map(n=>Math.max(48,Math.min(352,pos(n))));
+  if(signs.length>2) {
+    // The first and the last sign share a row. Over neighbouring pins they step aside.
+    c.save();c.font=font(14);
+    const overlap=(c.measureText(signs[0]).width+c.measureText(signs[2]).width)/2+9-Math.abs(at[2]-at[0]);
+    c.restore();
+    if(overlap>0) {
+      const way=at[2]<at[0]?-1:1;
+      at[0]-=way*overlap/2;at[2]+=way*overlap/2;
+    }
   }
   s.pins.forEach((n,i)=>{
     const x=pos(n), y=i%2===0?70:146;
     path(c,[[x,base],[x,y]],palette[i],2);dot(c,x,base,5,palette[i]);
-    label(c,s.captions[i]+' · '+n,Math.max(48,Math.min(352,x)),i%2===0?y-10:y+17,palette[i],14);
+    label(c,signs[i],at[i],i%2===0?y-10:y+17,palette[i],14);
   });
   const a=pos(s.pins[0]), b=pos(s.pins.at(-1));
   if(a!==b) {
@@ -275,17 +295,31 @@ function growing(c,s) {
   }
   label(c,'בסך הכול '+total,200,182,ink);
 }
+// The part of the 400 × 200 drawing space that each scene uses, over every value
+// of its dial. Fitting that part to the glass makes good use of any shape.
+const everydayFrame=[24,22,344,166];
+const frames={
+  race:[18,8,366,188], books:everydayFrame, laps:everydayFrame, prints:everydayFrame, map:everydayFrame,
+  accounts:[70,28,260,126], seedling:[86,20,214,126], balance:[12,40,376,142], towers:[54,8,294,164],
+  axis:[0,38,400,138], lift:[92,8,234,194], tables:[52,38,296,156], chain:[52,38,296,156],
+  square:[104,6,202,166], chance:[2,14,396,186],
+  width:[34,4,308,172], border:[54,4,274,172], fence:[22,4,334,172], area:[68,4,242,172],
+  ring:[100,4,178,172], extension:[100,4,178,172], poster:[60,4,258,172],
+};
 export function paintStory(canvas,lab,n) {
   const c=canvas.getContext('2d');if(!c) return;
   const {width,height}=canvas.getBoundingClientRect();if(!width||!height) return;
   const density=Math.min(2,window.devicePixelRatio||1);
   const pixelWidth=Math.round(width*density), pixelHeight=Math.round(height*density);
   if(canvas.width!==pixelWidth || canvas.height!==pixelHeight) {canvas.width=pixelWidth;canvas.height=pixelHeight;}
-  const scale=Math.min(pixelWidth/400,pixelHeight/200);
+  const s=lab.scene(n), [left,top,w,h]=frames[s.kind==='rectangle'?s.mode:s.kind];
+  const scale=Math.min(pixelWidth/w,pixelHeight/h);
   c.resetTransform();c.clearRect(0,0,pixelWidth,pixelHeight);
-  c.setTransform(scale,0,0,scale,(pixelWidth-400*scale)/2,(pixelHeight-200*scale)/2);
+  c.setTransform(scale,0,0,scale,(pixelWidth-w*scale)/2-left*scale,(pixelHeight-h*scale)/2-top*scale);
   c.lineCap='round'; c.lineJoin='round';
-  const s=lab.scene(n);
+  smallest=Math.min(17,12*density/scale);
+  const margin=(pixelWidth/scale-w)/2;
+  edges=[left-margin,left+w+margin];
   if(s.kind==='balance') balance(c,s);
   else if(s.kind==='axis') axis(c,s);
   else if(s.kind==='lift') lift(c,s);

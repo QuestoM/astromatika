@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { filesIn } from './cloud-guide-audio.mjs';
+import { filesIn, room } from './cloud-guide-audio.mjs';
 
 const run = promisify(execFile);
 const width = 384;
@@ -59,6 +59,6 @@ export async function fitPagesArtwork(out, limit = 2 ** 30) {
   }
   const bytes = (await filesIn(out)).reduce((sum, file) => sum + file.bytes, 0);
   if (bytes >= limit) throw new Error('Pages build is ' + bytes + ' bytes. Budget is below ' + limit + '.');
-  console.log('Pages site: ' + bytes + ' bytes (' + saved + ' bytes saved on comic previews).');
+  console.log('Pages site: ' + bytes + ' bytes (' + saved + ' bytes saved on comic previews), ' + room(limit - bytes) + ' below its limit.');
   return { bytes, saved };
 }

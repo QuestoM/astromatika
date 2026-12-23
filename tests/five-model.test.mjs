@@ -52,6 +52,40 @@ for(const game of fiveGames){
     assert.equal(new Set(seeds.map(s=>problemSignature(makeFiveProblem(game.id,level,s)))).size,3);
   });
 }
+test('a flight opens with its lightest task, whatever order the numbers were drawn in',()=>{
+  // A negative address counts for more than a positive one of the same size.
+  const size=p=>Object.values(p.solution).reduce((sum,n)=>sum+Math.abs(n)+(n<0?3:0),0);
+  let lighter=0;
+  for(const game of fiveGames)for(let level=0;level<3;level++)for(let start=0;start<60;start++){
+    const drawn=[],source=[start*7919+3,start*104729+11,start*1299709+29,start*15485863+31,start*32452843+37,start*49979687+41];
+    const seeds=seedsForFlight(game.id,level,()=>{const n=source[drawn.length%source.length];drawn.push(n);return n;});
+    const tasks=seeds.map(seed=>makeFiveProblem(game.id,level,seed));
+    const order=tasks.map(size);
+    assert.deepEqual(order,[...order].sort((a,b)=>a-b),game.id+' '+level+': '+order);
+    if(order[0]<order[2])lighter++;
+    // The same three numbers in another order make the same flight.
+    const again=[...seeds].reverse();let i=0;
+    assert.deepEqual(seedsForFlight(game.id,level,()=>again[i]-i++).map(seed=>size(makeFiveProblem(game.id,level,seed))),order);
+  }
+  assert.ok(lighter>900,'most flights really climb: '+lighter);
+});
+test('the three equations of a flight ask for three different numbers and never repeat a check',()=>{
+  let state=20261;const draw=()=>{state=Math.imul(state^state>>>15,2246822519)+1013904223>>>0;return state;};
+  for(const game of fiveGames)for(let level=0;level<3;level++)for(let flight=0;flight<200;flight++){
+    const tasks=seedsForFlight(game.id,level,draw).map(seed=>fiveAlgebra(makeFiveProblem(game.id,level,seed)));
+    assert.equal(new Set(tasks.map(task=>task.target)).size,3,game.id+' '+level);
+    assert.equal(new Set(tasks.map(task=>task.verify)).size,3,game.id+' '+level);
+  }
+});
+test('a side of length x is written without brackets, and a longer one keeps them',()=>{
+  const forms={};
+  for(let seed=0;seed<400;seed++){
+    const p=makeFiveProblem('growth',1,seed),{equations}=fiveAlgebra(p);
+    forms[p.g.offset]=equations.map(equation=>equation.replace(/= \d+$/,'='));
+  }
+  assert.deepEqual(forms[0],['x + (x − 1) =','2·x =','x² =']);
+  assert.deepEqual(forms[2],['(x + 2) + (x + 2 − 1) =','2·(x + 2) =','(x + 2)² =']);
+});
 test('head-start pursuit includes the canonical equation and equal positions',()=>{
   const p=Array.from({length:2400},(_,s)=>makeFiveProblem('linear',1,s)).find(item=>
     item.g.rate===4&&item.g.otherRate===2&&item.g.otherBase===6);

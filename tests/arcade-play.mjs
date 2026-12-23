@@ -2,9 +2,16 @@
 // clock and the number of seconds already played before the last round are seeded.
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
 import {chromium, webkit} from 'playwright';
 import {localAccountSite} from './account-local-fixture.mjs';
 import {localTls} from './account-tls-fixture.mjs';
+
+// One lost run shows only one of the explanations. The longest text in any of
+// the games stands for all the others.
+const sources = await Promise.all(['sky','cat','reef'].map(id=>readFile(new URL('../arcade-'+id+'.js',import.meta.url),'utf8')));
+const [longestTip] = [...sources.join('\n').matchAll(/(['"])([^'"\n]*[א-ת]{2}[^'"\n]*)\1/g)]
+  .map(([,,text])=>text).sort((a,b)=>b.length-a.length);
 
 // A tap can leave the pointer hovering over the newly selected pace.
 async function checkPaceContrast(button) {
@@ -71,11 +78,14 @@ async function play(engine) {
       await state('ready');
       const mode = value => p.locator(`[data-mode="${value}"]`);
       const speed=async()=>Number((await p.locator('.ar-pace bdi').innerText()).slice(1));
-      assert.equal(await mode('normal').getAttribute('aria-pressed'),'true');
-      const normal=await speed();
-      await mode('easy').tap();
+      // Someone without a record begins at the calm pace.
+      assert.equal(await mode('easy').getAttribute('aria-pressed'),'true');
       await checkPaceContrast(mode('easy'));
-      assert.ok(await speed()<normal);
+      const calm=await speed();
+      await mode('normal').tap();
+      await checkPaceContrast(mode('normal'));
+      const normal=await speed();
+      assert.ok(calm<normal);
       await fits();
       await mode('hard').focus();
       await p.keyboard.press('Space');
@@ -103,6 +113,18 @@ async function play(engine) {
       if(game==='reef') await p.locator('.ar-showing').waitFor({state:'detached'});
       if(game==='sky') {
         assert.equal(await time(),'15:00');
+        // The count before a run is not play time, and pausing it leads back.
+        await Promise.all([settled(),(async()=>{
+          await p.locator('.ar-start').tap();
+          await state('waiting');
+          await p.waitForFunction(()=>document.querySelector('.ar-count').textContent==='2');
+          assert.equal(await time(),'15:00');
+          await fits();
+          await p.locator('.ar-pause').tap();
+        })()]);
+        await state('ready');
+        assert.equal(row().used,0);
+        assert.equal(await time(),'15:00');
         await p.keyboard.down('ArrowRight');
         await state('running');
         await p.locator('[data-pad=right].pressed').waitFor();
@@ -121,6 +143,15 @@ async function play(engine) {
         return c.toDataURL()!==frame;
       });
       assert.ok(await changed);
+      if(game!=='cat') {
+        // A finger on the stage steers, and the matching arrow shows it.
+        const field=await p.locator('.ar-canvas').boundingBox();
+        await p.mouse.move(field.x+field.width*.03,field.y+field.height*.5);
+        await p.mouse.down();
+        await p.waitForFunction(()=>document.querySelector('[data-pad=left].pressed') && !document.querySelector('[data-pad=right].pressed'));
+        await p.mouse.up();
+        await p.waitForFunction(()=>!document.querySelector('.ar-pad .pressed'));
+      }
       const paused=settled();
       if(game==='cat') await p.evaluate(()=>window.dispatchEvent(new Event('blur')));
       else await p.keyboard.press('Escape');
@@ -136,7 +167,12 @@ async function play(engine) {
       await p.locator('.ar-start').tap();
       await state('running');
       await fits();
-      await Promise.all([settled(),p.locator('.ar-pause').tap()]);
+      if(game==='reef') {
+        // Turning the phone moves every control, so the round waits.
+        await Promise.all([settled(),p.setViewportSize({width:320,height:480})]);
+        await state('paused');
+        await fits();
+      } else await Promise.all([settled(),p.locator('.ar-pause').tap()]);
       await p.locator('.ar-back').tap();
       await p.locator(`#gm-hero .st-jump[href="#arcade/${game}"]`).waitFor();
       await p.setViewportSize({width:320,height:480});
@@ -153,15 +189,42 @@ async function play(engine) {
     assert.equal(await p.locator('.ar-lives .spent').count(),1);
     await Promise.all([settled(),state('end')]);
     assert.match(await p.locator('.ar-sheet p').textContent(),/נפלה בין הגגות.*הלב האחרון/);
+    // What to try next, and the whole scene with the place where it happened.
+    assert.match(await p.locator('.ar-tip').innerText(),/לקפוץ כשהחתולה מגיעה לקצה המואר/);
+    const last = await p.locator('.ar-canvas').boundingBox(), sheet = await p.locator('.ar-sheet').boundingBox();
+    assert.ok(last.height>100 && last.y+last.height<=sheet.y+1);
     assert.equal(await p.locator('.ar-lives .spent').count(),3);
     await fits();
-    await p.setViewportSize({width:480,height:320});
+    await p.evaluate(tip=>{
+      const words={h1:'שיא אישי חדש!',p:'זרוע של מדוזה פגעה בצב בלי מגן. זה היה הלב האחרון.',
+        '.ar-tip span':tip,'.ar-total b':'12800','.ar-total span':'נקודות בשלב 12'};
+      for (const [part,text] of Object.entries(words)) document.querySelector('.ar-sheet '+part).textContent=text;
+      document.querySelector('.ar-total').hidden=false;
+    },longestTip);
+    for (const size of [{width:320,height:480},{width:844,height:390},{width:480,height:320}]) {
+      await p.setViewportSize(size);
+      await fits();
+    }
     await p.locator('[data-mode=easy]').tap();
     await fits();
     await p.locator('.ar-start').tap();
     await state('running');
     assert.equal(await p.locator('.ar-lives .spent').count(),0);
     assert.equal(await p.locator('.ar-pace bdi').innerText(),'×1.0');
+    // The service stops answering in the middle of a round. The round is kept,
+    // another game is one tap away, and play is offered again with no action
+    // of hers once the service is back.
+    await p.route('**/api/academy/arcade',route=>route.abort());
+    await state('offline');
+    await fits();
+    assert.equal(await p.locator('.ar-acts a:visible').getAttribute('href'),'#mind');
+    assert.ok(await p.locator('.ar-wait').isVisible());
+    const score = await p.locator('.ar-score bdi').innerText();
+    await p.unroute('**/api/academy/arcade');
+    await state('paused');
+    assert.equal(await p.locator('.ar-score bdi').innerText(),score);
+    await p.locator('.ar-start').tap();
+    await state('running');
     await Promise.all([settled(),p.locator('.ar-pause').tap()]);
     await p.setViewportSize({width:320,height:480});
     await site.memory.transaction([['update',{...row(),used:899200},'Replace',{etag:row().etag}]]);
@@ -180,6 +243,7 @@ async function play(engine) {
       assert.equal(await time(),'00:00');
       assert.ok(await p.locator('.ar-start').isHidden());
       assert.ok(await p.locator('.ar-modes').isHidden());
+      assert.equal(await p.locator('.ar-acts a:visible').getAttribute('href'),'#home');
     }
     await p.goto(tls.base+'/#market');
     await p.locator('.mk').waitFor();
@@ -188,7 +252,7 @@ async function play(engine) {
     await state('ready');
     assert.equal(await time(),'15:00');
     assert.deepEqual(errors,[]);
-    console.log(engine.name(),'arcade input, rotation, pause, shared cap, market and new day verified');
+    console.log(engine.name(),'arcade count, input, rotation, pause, lost connection, shared cap, market and new day verified');
   } finally {
     await browser?.close();
     await tls?.close();

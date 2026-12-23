@@ -195,6 +195,40 @@ export async function checkScienceJourneys(browser, base, device = {}) {
       await page.goBack();
       await visibleLaunch();
     }
+    // The long road shows one stop in focus, its invitation and a way to the
+    // next one. No sign covers a stop, an arrow or the way in.
+    const usual = page.viewportSize();
+    for (const [width, height] of device.hasTouch ? [[390, 844], [320, 568], [844, 390], [568, 320]] : [[1440, 900], [1280, 650]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(base + '#physics/map');
+      await page.goto(base + '#physics/map/trail');
+      const trail = page.locator('.tr-map');
+      const place = trail.locator('.tr-steps bdi');
+      await trail.locator('.tr-cta [data-journey-launch]').waitFor();
+      const covered = () => trail.evaluate((map) => {
+        const road = map.querySelector('.tr-window').getBoundingClientRect();
+        return [...map.querySelectorAll('.tr-pin, .tr-steps button, .tr-cta > *, .tr-home, .tr-chapters button')].filter((el) => {
+          const r = el.getBoundingClientRect();
+          if (!r.width || el.matches('.tr-pin') && (r.left < road.left || r.right > road.right)) return false;
+          return [[.5, .5], [.15, .5], [.85, .5], [.5, .12], [.5, .88]].some(([x, y]) =>
+            !el.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)));
+        }).map((el) => el.className + ' ' + el.textContent.trim());
+      });
+      await afterLayout();
+      assert.deepEqual(await covered(), [], width + 'x' + height);
+      assert.equal(await place.innerText(), '1 / 30');
+      const forward = trail.locator('[data-stop-shift="1"]');
+      for (let stop = 2; stop <= physicsLevels[0].ids.length + 1; stop++) await follow(forward);
+      const closed = physicsLevels[1].ids[0];
+      await trail.locator('[data-stop="' + closed + '"][aria-pressed=true]').waitFor();
+      await afterLayout();
+      assert.deepEqual(await covered(), [], width + 'x' + height + ' a locked stop');
+      assert.equal(await trail.locator('[data-journey-launch]').count(), 0, 'a locked stop offers no way in');
+      await follow(trail.locator('.tr-cta [data-go-home]'));
+      await trail.locator('.tr-cta [data-journey-launch][data-station-id="' + science.physics.first + '"]').waitFor();
+      assert.equal(await place.innerText(), '1 / 30');
+    }
+    await page.setViewportSize(usual);
     // Exercise the same hash router, keyboard/touch controls and map layout a larger release uses.
     await openMap('physics');
     await page.evaluate(async () => {

@@ -1,0 +1,59 @@
+/* A calm reading page for a parent, on the same paper as the journal. */
+.pr-page {display:grid;grid-template-rows:auto minmax(0,1fr);gap:clamp(8px,1.6vh,16px);color:#183241}
+.pr-page>.st-map {height:auto;min-height:0}
+.pr-head {display:flex;align-items:center;justify-content:space-between;gap:10px 24px;padding:clamp(10px,2vh,20px) clamp(14px,2.2vw,28px);border-radius:18px;background:#142936;border:1px solid #9e8761}
+.pr-head h1 {margin:0;color:#fff4d7;font-size:clamp(21px,2.7vw,34px);line-height:1.15;overflow-wrap:anywhere}
+.pr-head p {margin:5px 0 0;color:#dbe7e6;font-size:clamp(14px,1.25vw,17px);line-height:1.4}
+.pr-head nav {display:flex;gap:7px;flex-shrink:0}
+.pr-head nav :is(a,button) {display:inline-flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;padding:6px 15px;border-radius:12px;border:1px solid #87a3a8;background:transparent;color:#fff8e6;font:650 15px/1.15 inherit;font-family:inherit;text-decoration:none;cursor:pointer;text-align:center}
+.pr-head nav a[aria-current] {background:var(--action);border-color:var(--action);color:var(--action-ink)}
+.pr-head nav :is(a,button):hover:not([aria-current]) {background:#27505a}
+.pr-page .st-grid>.st-card {box-shadow:0 2px 0 #c9bfa6,0 7px 16px #1a3a4512;border:1px solid #d5cab1;border-radius:15px;background:#fffdf6;color:#183241;overflow:clip;transform:none;min-width:0;min-height:0}
+.pr-page .st-grid>.st-card[hidden] {display:none}
+.pr-page .st-grid[data-measuring] {grid-template-rows:none;grid-auto-rows:max-content}
+.pr-game {display:grid;grid-template-columns:clamp(70px,24%,132px) minmax(0,1fr)}
+.pr-game>img {width:100%;height:100%;min-height:0;object-fit:cover}
+.pr-game>div,.pr-fact {padding:clamp(9px,1.5vh,16px) clamp(11px,1.1vw,18px);min-width:0}
+.pr-game>div {display:flex;flex-direction:column;justify-content:center;gap:7px}
+.pr-page h3 {margin:0;font-size:clamp(17px,1.35vw,21px);line-height:1.2;color:#163645}
+.pr-page dl {margin:0;display:grid;gap:5px}
+.pr-page dl>div {display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:7px;font-size:clamp(14px,1.12vw,16px);line-height:1.38}
+.pr-page dt {font-weight:750;color:#1f6862}
+.pr-page dd {margin:0}
+.pr-now dt {color:#85510d}
+.pr-ask dt {color:#6b478c}
+.pr-ask dd {font-weight:560}
+.pr-fact {display:flex;flex-direction:column;justify-content:center;gap:7px}
+.pr-page .pr-fact p {margin:0;color:#33464f;font-size:clamp(14px,1.2vw,17px);line-height:1.5}
+.pr-fact a:not(.st-jump) {color:#1c5a72;font-weight:700}
+.pr-empty {align-items:center;text-align:center;gap:13px}
+.pr-empty .st-jump {background:var(--action);color:var(--action-ink);border-radius:12px;padding:11px 24px;font-weight:750;text-decoration:none}
+@media (max-width:700px) and (min-height:481px) {
+  .pr-head {flex-direction:column;align-items:stretch;padding:10px 12px;border-radius:14px}
+  .pr-head nav>* {flex:1;padding-inline:6px!important}
+}
+@media (max-height:480px) {
+  .pr-page {gap:5px}
+  .pr-head {padding:6px 12px}
+  .pr-head h1 {font-size:18px}
+  .pr-head p {font-size:13px;margin-top:1px}
+  .pr-head nav {gap:5px}
+  .pr-head nav :is(a,button) {min-height:38px;font-size:14px;padding-inline:10px}
+  .pr-page .st-heading h2 {font-size:15px}
+  .pr-page dl>div {font-size:13px;line-height:1.28}
+  .pr-page h3 {font-size:16px}
+  .pr-game>div {gap:4px;padding-block:5px}
+}
+@media (max-width:350px) {
+  .pr-game {grid-template-columns:58px minmax(0,1fr)}
+}
+@media print {
+  @page {margin:14mm}
+  html,body,#content,.pr-page,.pr-page .st-map {display:block!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;background:#fff!important;position:static!important}
+  academy-header,.station-footer,.skip-link,.pr-head nav,.st-pager,.pr-game>img,.st-heading {display:none!important}
+  .pr-head {background:none;border:0;border-block-end:2px solid #183241;border-radius:0;padding:0 0 8px;margin-block-end:12px}
+  .pr-head h1,.pr-head p {color:#000}
+  .pr-page .st-grid {display:block!important;height:auto!important}
+  .pr-page .st-grid>.st-card,.pr-page .st-grid>.st-card[hidden] {display:block!important;break-inside:avoid;box-shadow:none;border:0;border-block-end:1px solid #bbb;border-radius:0;padding:8px 0;background:none}
+  .pr-game>div {padding:0}
+}

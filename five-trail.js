@@ -88,7 +88,29 @@ function gameLink({game, art, href, stops}, current) {
     '</small></a>';
 }
 
-export function mountFiveTrail(root, chapters, requested, setNarration) {
+// What a station offers now. A finished one leads on to its stories, and
+// playing it again waits beside them.
+export function stationOffer(stop) {
+  const {mode, resume, done, locked, stories} = stop;
+  if (mode === 'workshop') return {name:'מגרש האימונים', state:'כל התחנות הושלמו', action:'להתאמן', href:stop.href,
+    question:'כמה חידות קצרות בכל פעם שומרות על מה שלמדת לאורך השביל.'};
+  if (mode === 'free') return {name:'התנסות חופשית', state:'יש שמירה', action:'להמשיך', href:stop.href, cue:'free',
+    question:'אפשר לשנות את הנתונים ולראות מה משתנה בדגם שלך.'};
+  if (mode === 'transfer' && resume) return {name:'חידה מהחיים', state:'יש שמירה', action:'להמשיך', href:stop.href, cue:'transfer',
+    question:'חזרי לחידה השמורה וחפשי את המשוואה שמספרת את הסיפור.'};
+  const offer = {name:stop.title, cue:stop.game.id + '-' + stop.level,
+    question:questions[stop.game.id]?.[stop.level] || stop.game.description};
+  if (locked) return {...offer, href:stop.href, state:resume ? 'אתגר שמור' : 'אחרי תחנה ' + (stop.number - 1),
+    action:resume ? 'להמשך הקפיצה' : 'לאתגר קפיצה'};
+  if (resume) return {...offer, href:stop.href, state:'יש שמירה', action:'להמשיך'};
+  if (!done) return {...offer, href:stop.href, state:'פתוחה', action:'לשחק'};
+  const again = {href:stop.play, action:'לשחק שוב'};
+  if (!stories.length) return {...offer, ...again, state:'הושלמה עם החידות'};
+  return {...offer, href:stop.storyHref, action:'לחידות מהחיים', again,
+    state:stories.length === 1 ? 'נשארה חידה אחת' : 'מחכות שתי חידות'};
+}
+
+export function mountFiveTrail(root, chapters, requested, setNarration, due = 0) {
   const stops = chapters.flatMap(chapter => chapter.stops);
   const home = stops.find(stop => stop.recommended);
   const completed = stops.filter(stop => stop.done).length;
@@ -98,14 +120,15 @@ export function mountFiveTrail(root, chapters, requested, setNarration) {
     '<header class="ft-title"><h1 tabindex="-1">הדרך ל־5 יחידות</h1>' +
     '<span class="ft-proof"><progress max="' + stops.length + '" value="' + completed +
     '" aria-label="תחנות שהושלמו"></progress><b>' + completed + ' מתוך ' + stops.length + '</b> תחנות הושלמו</span>' +
-    '<a class="pr-entry" href="#five/practice"><span aria-hidden="true">✦</span> מגרש האימונים</a></header>' +
+    '<a class="pr-entry" href="#five/practice"' + (due ? ' aria-label="מגרש האימונים, נושאים לחזרה: ' + due + '"' : '') +
+    '><span aria-hidden="true">✦</span> מגרש האימונים' + (due ? '<b class="pr-due" aria-hidden="true">↻ ' + due + '</b>' : '') + '</a></header>' +
     '<section class="ft-atlas" aria-label="שביל התחנות">' +
     '<div class="ft-view"><div class="ft-scroll" id="ft-route">' + trailArt(chapters) + '</div>' +
     '<button type="button" class="ft-turn" data-ft-shift="-1" aria-controls="ft-route" aria-label="למשחק הקודם">›</button>' +
     '<button type="button" class="ft-turn" data-ft-shift="1" aria-controls="ft-route" aria-label="למשחק הבא">‹</button></div>' +
     '<section class="ft-info" aria-label="התחנה שבחרת"><img class="ft-preview" alt="">' +
     '<div class="ft-brief" aria-live="polite" aria-atomic="true"></div>' +
-    '<a class="fr-play ft-start" data-fr-play></a></section></section>' +
+    '<div class="ft-actions"><a class="ft-start" data-fr-play></a><a class="ft-again" hidden></a></div></section></section>' +
     '<nav class="ft-doors" aria-label="מעבר למשחק ולבחירת שלב"><div class="ft-index">' +
     '<h2>לפי משחק</h2><button type="button" data-fr-page aria-controls="fr-list"></button></div>' +
     '<div id="fr-list"></div></nav>' +
@@ -124,6 +147,7 @@ export function mountFiveTrail(root, chapters, requested, setNarration) {
   const preview = road.querySelector('.ft-preview');
   const briefing = road.querySelector('.ft-brief');
   const play = road.querySelector('[data-fr-play]');
+  const replay = road.querySelector('.ft-again');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const abort = new AbortController();
   const options = {signal:abort.signal};
@@ -152,24 +176,22 @@ export function mountFiveTrail(root, chapters, requested, setNarration) {
       pin.setAttribute('aria-pressed', String(active));
     }
     for (const arrow of arrows) arrow.disabled = !chapters[index + Number(arrow.dataset.ftShift)];
-    const name = stop.mode === 'free' ? 'התנסות חופשית' : stop.mode === 'transfer' ? 'חידה מהחיים' : stop.title;
-    const state = stop.locked ? stop.resume ? 'אתגר שמור' : 'אחרי תחנה ' + (stop.number - 1)
-      : stop.resume ? 'יש שמירה' : stop.done ? 'הושלמה' : 'פתוחה';
-    const question = stop.mode === 'free' ? 'אפשר לשנות את הנתונים ולראות מה משתנה בדגם שלך.' :
-      stop.mode === 'transfer' ? 'חזרי לחידה השמורה וחפשי את המשוואה שמספרת את הסיפור.' :
-      questions[stop.game.id]?.[stop.level] || stop.game.description;
-    const action = stop.locked ? stop.resume ? 'להמשך הקפיצה' : 'לאתגר קפיצה' :
-      stop.resume ? 'להמשיך' : stop.done ? 'לשחק שוב' : 'לשחק';
+    const {name, state, question, action, href, again, cue} = stationOffer(stop);
     preview.src = chapters[index].art;
-    briefing.innerHTML = '<small>תחנה ' + stop.number + ' · ' + stop.game.title + ' · ' + state +
+    briefing.innerHTML = '<small>' + (stop.mode === 'workshop' ? '' :
+      'תחנה ' + stop.number + ' · <span>' + stop.game.title + ' · </span>') + state +
       '</small><h2>' + name + '</h2><p>' + question + '</p>';
-    play.href = stop.href;
+    play.href = href;
     play.setAttribute('aria-label', action + ' · ' + name + (stop.locked ? ' · לפתיחת תחנה ' + stop.number : ''));
     play.innerHTML = '<i aria-hidden="true" class="fr-play-icon"></i>' + action;
-    if (changedStop && road.isConnected && !document.querySelector('dialog[open]')) {
-      const cue = stop.mode === 'free' || stop.mode === 'transfer' ? stop.mode : stop.game.id + '-' + stop.level;
-      setNarration?.({id:'five-pin-' + cue, speaker:'kepler', text:question});
+    replay.hidden = !again;
+    if (again) {
+      replay.href = again.href;
+      replay.textContent = again.action;
+      replay.setAttribute('aria-label', again.action + ' · ' + name);
     }
+    if (cue && changedStop && road.isConnected && !document.querySelector('dialog[open]'))
+      setNarration?.({id:'five-pin-' + cue, speaker:'kepler', text:question});
   }
   // Off-screen buttons must never receive keyboard focus. Arrow navigation
   // reveals the next chapter before focusing its selected stop.

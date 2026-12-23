@@ -1,9 +1,4 @@
-import frameTimes from './dialogue-frame-times.js';
-import frameWords from './dialogue-frame-words.js';
-import timings from './dialogue-times.js';
-import vocabulary from './dialogue-words.js';
-import moreTimes from './dialogue-mixed-times.js';
-import moreWords from './dialogue-mixed-words.js';
+import { books, timings, words } from './dialogue-stories.js';
 
 export const clip = (lang,id,page,slot) => './assets/dialogue/'+id+'/'+lang+'/'+String(page).padStart(2,'0')+'-'+slot+'.mp3';
 
@@ -11,8 +6,7 @@ export const clip = (lang,id,page,slot) => './assets/dialogue/'+id+'/'+lang+'/'+
 // closing a sheet, muting or hiding the tab cancels the entire performance.
 export function dialogueTrack({lang, id, page, slots, role, pace, stage, complete}) {
   return (audio, done, blocked) => {
-    const key = lang + '-' + id;
-    const beats = (timings[key] || moreTimes[key] || frameTimes[key])[page - 1];
+    const beats = timings[lang + '-' + id][page - 1];
     let frame, pause, watchdog, cancelled = false;
     let index = 0;
     function fail(err) {
@@ -91,9 +85,41 @@ export function dialogueTrack({lang, id, page, slots, role, pace, stage, complet
   };
 }
 
+// The same performance with the sound off. Every line stays lit for as long as
+// its recording lasts, or for as long as it takes to read, word after word.
+export function silentTrack({lang, id, page, slots, role, pace, stage, done}) {
+  const {lines} = books[lang][id].pages[page - 1];
+  const beats = timings[lang + '-' + id][page - 1];
+  let timers = [], index = 0;
+  const later = (seconds, action) => timers.push(setTimeout(action, 1000 * seconds / pace));
+  function advance() {
+    timers.forEach(clearTimeout);
+    timers = [];
+    if (index === slots.length) {
+      stage(-1);
+      return done();
+    }
+    const slot = slots[index++];
+    if (slot === role) return stage(slot, -1, advance);
+    stage(slot, -1);
+    beats[slot].forEach(([start], word) => later(start, () => stage(slot, word)));
+    const length = Math.max(beats[slot].at(-1)?.[1] || 0, lines[slot][0].length * .06) + .5;
+    later(length, () => {
+      if (index === slots.length) return advance();
+      stage(id === 'frame' ? -2 : -1);
+      later(id === 'frame' ? .9 : .36, advance);
+    });
+  }
+  advance();
+  return () => {
+    timers.forEach(clearTimeout);
+    stage(-1);
+  };
+}
+
 export function segment(lang, word) {
   const key = word.toLowerCase().replaceAll('’',"'");
-  const [pack, start, end] = vocabulary[lang][key] || moreWords[lang][key] || frameWords[lang][key];
+  const [pack, start, end] = words[lang][key];
   return ['./assets/dialogue/words/' + pack + '.mp3', start, end];
 }
 export function pronounce(lang, word) {

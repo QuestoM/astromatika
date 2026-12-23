@@ -39,7 +39,25 @@ export async function checkRover(page, base) {
   await tap('run');
   await wait('retry');
   assert.match(await page.locator('.rv-copy p').innerText(),/מחוץ לתחנה/);
+  // The repair is hers: the next command is lit only after she asks.
   await tap('F');
+  assert.equal(await page.locator('.rv-point').count(),0);
+  assert.equal(await button('demo').count(),0);
+  // Two more steps and the planned route leaves the board. The plan says so,
+  // and a hint she asks for now is answered with the step to take.
+  await tap('F');
+  await tap('F');
+  const status = page.locator('.rv-status');
+  assert.match(await status.innerText(),/הדרך חסומה בפקודה 4/);
+  assert.equal(await page.locator('.rv-point').count(),0);
+  await tap('hint');
+  assert.equal(await page.locator('.rv-point').getAttribute('data-rv'),'slot3');
+  assert.match(await status.innerText(),/לחצי על פקודה 4 כדי למחוק אותה/);
+  assert.equal(await button('hint').count(),0);
+  await tap('slot3');
+  assert.equal(await page.locator('.rv-point').getAttribute('data-rv'),'run');
+  await tap('slot2');
+  assert.equal(await page.locator('.rv-point').getAttribute('data-rv'),'F');
   await tap('F');
   await tap('run');
   await wait('won');
@@ -89,6 +107,33 @@ export async function checkRover(page, base) {
   }
   await page.locator('.rv-go[href="#rover/2"]').tap();
   await wait('edit');
+  // A command can be replaced where it stands. Each removal opens one place;
+  // once it is filled, or she chooses the end, planning continues from the end.
+  const written = () => page.locator('.rv-strip [data-op]').evaluateAll(all=>all.map(el=>el.dataset.op).join(''));
+  const stored = () => page.evaluate(()=>AstroAccounts.load('astromatika.rover.v1').slots[2]);
+  await solve(2,1);
+  await tap('next');
+  for(const cmd of 'FLF') await tap(cmd);
+  await tap('slot1');
+  assert.equal(await page.locator('.rv-caret').getAttribute('data-index'),'1');
+  assert.match(await page.locator('.rv-status').innerText(),/לפני פקודה 2/);
+  await tap('R');
+  assert.equal(await written(),'FRF');
+  assert.deepEqual((await stored()).draft,[1,0,2,0]);
+  assert.equal(await page.locator('.rv-caret').count(),0);
+  await tap('L');
+  assert.equal(await written(),'FRFL');
+  await tap('slot1');
+  await tap('slot1');
+  await tap('L');
+  assert.equal(await page.locator('.rv-caret').getAttribute('data-index'),'2','two removals leave two places');
+  await tap('end');
+  assert.equal(await page.locator('.rv-caret').count(),0);
+  await tap('R');
+  assert.equal(await written(),'FLLR');
+  await page.keyboard.press('Backspace');
+  assert.equal(await written(),'FLL');
+  assert.equal((await stored()).assisted,false);
   await tap('levels');
   assert.equal(await page.locator('.rv-level-list > *').count(),12);
   await page.locator('.rv-level-list a[href="#rover/4"]').tap();

@@ -1,4 +1,5 @@
 // Short, opt-in practice takes. The microphone is released before resampling.
+import { assetUrl } from './asset-url.js';
 const seconds = 8;
 const outputRate = 16000;
 const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
@@ -118,7 +119,7 @@ export function startCapture({onStart, onFinish, onFailure, onLevel}) {
     deadline(35000, () => fail('permission'));
     await Promise.all([
       context.resume(),
-      context.audioWorklet.addModule(new URL('./dialogue-mic-worklet.js?v=2', import.meta.url)),
+      context.audioWorklet.addModule(assetUrl('dialogue-mic-worklet.js')),
       devices.getUserMedia({
         audio:{channelCount:{ideal:1}, echoCancellation:true, noiseSuppression:true, autoGainControl:true},
         video:false,

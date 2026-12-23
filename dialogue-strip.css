@@ -27,7 +27,6 @@
 .df-page [data-slot="1"]:before,.df-page [data-slot="1"]:after{left:calc(3px - var(--tail));right:auto;scale:-1 1}
 .df-page [data-slot="1"]:after{transform-origin:center;transform:translateX(-20%) scale(.73,.68)}
 .df-page .dt-speaker{margin:0 0 .2em .5em}
-.df-unit{white-space:nowrap}
 .df-page .dt-words{font-size:clamp(18px,min(2.48cqw,5.4cqh),36px);font-weight:800;line-height:1.17;letter-spacing:-.016em;text-wrap:balance}
 .df-talk{align-self:end;justify-self:start;width:calc(var(--margin) - 1.2cqw);margin-bottom:5cqh;display:grid;gap:2cqh}
 .df-talk .dt-hint{font-size:clamp(14px,1.35cqw,19px);text-wrap:balance}
@@ -58,17 +57,8 @@
 @container strip (max-width:960px) or (max-height:430px){
   .df-page .dt-bubble{border-radius:23px;padding:8px 10px}
   .df-page [data-slot="1"].dt-bubble{border-radius:23px}
-  .df-page .dt-speaker{min-height:24px;font-size:14px;padding:2px 6px!important}
+  .df-page .dt-speaker{min-height:30px;font-size:14px}
   .df-talk .dt-hint{display:none}
-}
-@container strip (min-aspect-ratio:6/5) and (max-width:720px), strip (max-height:260px){
-  .df-page>*{--side:min(98cqh,47cqw)}
-  .df-page .dt-bubble{font-size:14px;padding:5px 8px;border-radius:17px;border-width:2px}
-  .df-page .dt-words{font-size:16px}
-  .df-page .dt-speaker{font-size:12px;min-height:21px}
-  .df-talk{margin-bottom:1.5cqh}
-  .df-trail{display:none}
-  .df-lettering{font-size:min(6cqw,13cqh)}
 }
 /* On a phone the balloons read vertically, leaving the whole page visible. */
 @container strip (aspect-ratio < 6/5) and (height > 260px){
@@ -83,15 +73,39 @@
   .df-page .dt-bubble:after{transform:translate(3px,-1px) scale(.7,.7);transform-origin:top left}
   .df-page .dt-bubble[data-slot="1"]:before,.df-page .dt-bubble[data-slot="1"]:after{top:auto;bottom:calc(100% - 2px);left:74%;scale:-1 -1}
   .df-page .dt-bubble[data-slot="1"]:after{bottom:calc(100% - 6px);transform-origin:center;transform:scale(.7,.7)}
-  .df-page .dt-words{font-size:clamp(16px,min(5.3cqw,3.2cqh),28px);line-height:1.14}
+  .df-page .dt-words{font-size:clamp(16px,min(6.2cqw,3.9cqh),32px);line-height:1.16}
   .df-lettering{left:calc(50% - 49cqmin);top:calc(50% - 17cqmin);font-size:9cqmin;transform:translateY(-50%) rotate(-8deg) skew(-10deg)}
   .df-talk,.df-trail{display:none}
 }
 @container strip (aspect-ratio < 6/5) and (height > 565px){
   .df-page{gap:clamp(10px,2cqh,24px)}
-  .df-page .dt-bubble,.df-page .dt-bubble[data-slot="1"]{padding:9px 14px}
+  .df-page .dt-bubble,.df-page .dt-bubble[data-slot="1"]{padding:10px 14px}
+  .df-page .dt-speaker{min-height:38px;font-size:max(15px,.95em)}
 }
 @container strip (aspect-ratio < 6/5) and (max-height:400px){
   .df-page{gap:6px}
   .df-page .dt-bubble,.df-page .dt-bubble[data-slot="1"]{padding:4px 7px;width:100%;box-shadow:0 2px var(--navy)}
+}
+/* A short wide window reads like the other stories: the page at full height,
+   with the balloons and the controls beside it. */
+@container story (min-aspect-ratio:1/1) and (max-height:620px){
+  .dt-reader[data-book=frame]{--art:min(calc(100cqh - 2*var(--pad) - 6px),57cqw);column-gap:clamp(18px,2.6cqw,34px);
+    grid-template:"head art" auto "one art" minmax(0,1fr) "two art" minmax(0,1fr) "rail art" auto/minmax(0,1fr) var(--art)}
+  .df-paper,.df-page{display:contents}
+  .df-page>.df-print{grid-area:art;width:var(--art);height:var(--art)}
+  .df-page>.dt-bubble,.df-page>.dt-bubble[data-slot="1"]{grid-area:one;align-self:end;justify-self:start;width:97%;max-width:none;margin:0;
+    --tail:clamp(16px,2.2cqw,28px);padding:clamp(6px,2.4cqh,14px) clamp(10px,1.6cqw,20px);border-width:clamp(2px,.5cqh,3px);border-radius:clamp(17px,4cqh,26px);direction:rtl}
+  .df-page>.dt-bubble[data-slot="1"]{grid-area:two;align-self:start;justify-self:end}
+  .df-page .dt-bubble:before,.df-page .dt-bubble:after{left:calc(2px - var(--tail));right:auto;scale:-1 1}
+  .df-page .dt-bubble:after{transform-origin:center;transform:translateX(-18%) scale(.73,.68)}
+  .df-page .dt-words{font-size:var(--speech);line-height:1.2}
+  .df-page .dt-speaker{min-height:clamp(32px,7.4cqh,42px);font-size:max(14px,.94em)}
+  .df-talk{grid-area:one;align-self:start;justify-self:stretch;width:auto;margin:0;direction:rtl}
+  .df-trail{display:none}
+  .df-lettering{left:2%;top:33.3%;font-size:calc(var(--art)*.1);transform:translateY(-50%) rotate(-8deg) skew(-10deg)}
+}
+@container story (min-aspect-ratio:1/1) and (max-height:275px){
+  .df-page .dt-speaker{min-height:28px}
+  .df-page>.dt-bubble,.df-page>.dt-bubble[data-slot="1"]{padding:3px 7px}
+  .df-talk{display:none}
 }

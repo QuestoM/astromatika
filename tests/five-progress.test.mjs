@@ -206,3 +206,15 @@ test('an unacknowledged instrument edit survives reload and respects owner, atte
     else delete navigator.locks;
   }
 });
+
+test('a typed answer comes back after a refresh in every form the field accepts, and nothing else does', async () => {
+  device();
+  const attempt = newFiveAttempt();
+  const saved = async answerText => {
+    await saveFiveDraft('scale',1,'transfer',attempt,{index:0,step:'equation'});
+    await saveFiveDraft('scale',1,'transfer',attempt,{index:0,step:'answer',answerText});
+    return readFive().drafts['scale/1/transfer'].answerText;
+  };
+  for (const typed of ['7','-12','−12','–12','+3','1,200','1٬200','1 200','25%','25 %','٣٤','۳۴']) assert.equal(await saved(typed),typed);
+  for (const typed of ['','x','12a','<b>','123456789012345']) assert.equal(await saved(typed),undefined);
+});

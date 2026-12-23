@@ -36,13 +36,14 @@ async function inspectTable(table) {
     }
     return {
       hasDrawing: box.width > 100 && box.height > 55,
+      ownGround: getComputedStyle(svg).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(svg).borderInlineStartWidth === '0px',
       inTable: box.left >= parent.left - 1 && box.right <= parent.right + 1 &&
         box.top >= parent.top - 1 && box.bottom <= parent.bottom + 1,
       inView: box.left >= -1 && box.right <= innerWidth + 1 && box.top >= -1 && box.bottom <= innerHeight + 1,
       blockers,
     };
   });
-  assert.deepEqual(geometry, {hasDrawing:true, inTable:true, inView:true, blockers:[]});
+  assert.deepEqual(geometry, {hasDrawing:true, ownGround:true, inTable:true, inView:true, blockers:[]});
 }
 
 // Sample the production animations on their own timeline. Compare the projected

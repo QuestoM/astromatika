@@ -53,8 +53,8 @@ export function collisionValues(p, t) {
 }
 function cart(ctx, x, y, c, m) {
   roundBox(ctx, x - 27, y - 23, 54, 24, 6, c, '#f2d9a9');
-  roundBox(ctx, x - 17, y - 41, 34, 18, 4, '#253c50', c);
-  text(ctx, fmt(m) + ' kg', x, y - 32, white, 12);
+  // The load on the cart is as tall as its mass. Its value is on the name above.
+  roundBox(ctx, x - 17, y - 25 - 14 * Math.sqrt(m), 34, 14 * Math.sqrt(m) + 2, 4, '#253c50', c);
   for (const dx of [-18, 18]) {
     orb(ctx, x + dx, y + 3, 6, '#15202b');
     orb(ctx, x + dx, y + 3, 2, gold);
@@ -91,14 +91,15 @@ const collide = {
     cart(ctx, a.centerA, 228, mint, 1);
     cart(ctx, a.centerB, 228, gold, p.mass);
     for (const [x, v, col, y] of [
-      [a.centerA, a.va, mint, 146],
-      [a.centerB, a.vb, gold, 119],
+      [a.centerA, a.va, mint, 158],
+      [a.centerB, a.vb, gold, 104],
     ])
       if (Math.abs(v) > 0.01) arrow(ctx, x, y, x + v * 53, y, col, 4);
       else orb(ctx, x, y, 4, col);
-    text(ctx, 'עגלת הטורקיז', a.centerA, 114, mint, 20);
-    text(ctx, 'עגלת הזהב', a.centerB, 80, gold, 20);
-    text(ctx, t < contactTime ? 'לפני המפגש' : 'אחרי המפגש', 139, 45, white, 23);
+    const within = x => Math.max(128, Math.min(672, x));
+    text(ctx, 'עגלת הטורקיז · 1 ק״ג', within(a.centerA), 130, mint, 20);
+    text(ctx, 'עגלת הזהב · ' + fmt(p.mass) + ' ק״ג', within(a.centerB), 76, gold, 20);
+    text(ctx, t < contactTime ? 'לפני המפגש' : 'אחרי המפגש', 172, 36, white, 23);
     text(ctx, 'תנע כולל ' + fmt(a.momentum, 2) + ' ק״ג·מ׳/ש׳', 400, 334, white, 21);
     text(ctx, 'אנרגיית תנועה כוללת ' + fmt(a.kinetic, 3) + ' ג׳ול', 400, 364, mint, 18);
     text(ctx, 'מטרים על המסילה', 400, 302, '#a9c5bd', 16);
@@ -225,8 +226,13 @@ const buoyancy = {
     line(ctx, 194, surface, 607, surface, '#a1eee0', 3);
     if (f.sub > 0) arrow(ctx, 454, b - h / 2, 454, b - h / 2 - 1.55 * f.buoyant, mint, 4);
     arrow(ctx, 343, b - h / 2, 343, b - h / 2 + 1.55 * f.weight, gold, 4);
-    text(ctx, 'משקל', 139, b - h / 2 + 15, gold, 18);
-    text(ctx, 'כוח ציפה', 528, Math.max(54, b - h / 2 - 16), mint, 18);
+    // Each force is named beside its arrow. The plate keeps the word clear of the water.
+    const forceName = (name, x, width, y, color) => {
+      roundBox(ctx, x - width / 2, y - 15, width, 30, 9, '#12303ce0');
+      text(ctx, name, x, y + 1, color, 19);
+    };
+    forceName('משקל', 289, 80, b - h / 2 + 17, gold);
+    if (f.sub > 0) forceName('כוח ציפה', 521, 104, Math.max(54, b - h / 2 - 18), mint);
     // A magnified face is easier to read than subpixel stripes on a phone.
     // Only the submerged part is tinted, using the same displacement as the tank.
     roundBox(ctx, 627, 81, 149, 184, 12, '#203e46', '#80a8a8');

@@ -3,7 +3,7 @@ import { mergeWorkshop, workshops } from './workshop-progress.js';
 // snapshot, never just the last local read. This module has no storage or network side effects.
 import { progressObject as obj, progressKeys as keys, copyProgress as copy, progressSignature as signature } from './progress-snapshot.js';
 import { reviewDue, wordCounts } from './vocabulary-engine.js';
-import { mergeComicProgress } from './comic-progress.js?v=2';
+import { mergeComicProgress } from './comic-progress.js';
 import { mergeDialogueProgress } from './dialogue-progress.js';
 import { mergeMind } from './mind-progress.js';
 import { mergeBody } from './body-progress.js';
@@ -13,7 +13,7 @@ import { mergeKnowledge } from './knowledge-progress.js';
 import { foundIds } from './secret-progress.js';
 import { bestCorrect } from './research-score.js';
 import { foundationPhases } from './morse-intro.js';
-import { lessonPhases } from './science-engine.js?v=7';
+import { lessonPhases } from './science-engine.js';
 
 const domainNames = ['progress', 'morse', 'typing', 'research', 'physics', 'astronomy', 'vocabulary', 'station', 'secrets', 'knowledge', 'five', 'times', 'comics', 'dialogue', 'mind', 'body', 'market', 'rover'];
 export const PROGRESS_KEYS = Object.freeze(domainNames.map((name) => 'astromatika.' + name + '.v1'));
@@ -573,6 +573,30 @@ function mergeScience(b, l, r, guest) {
   return out;
 }
 
+// One trail belongs to one calendar day. Its three stops travel together, so
+// two devices can never end up with a mixed list or bring yesterday back.
+// One whole trail survives. A later day replaces the day before. On the same day a trail
+// that she changed or played in beats one that a device only suggested. Of two suggestions
+// the first stays, and of two trails she changed, the later change.
+function mergeStation(b, l, r, guest) {
+  const rest = ({ trail, ...others }) => others;
+  const out = fields(rest(b), rest(l), rest(r), guest);
+  const rank = (plan) => [String(plan.day || ''), Number(plan.kept === true), plan.kept === true ? n(plan.at) : -n(plan.at)];
+  const trail = preferred(l.trail, r.trail, rank) ?? b.trail;
+  if (trail) out.trail = joinFinished(trail, trail === l.trail ? r.trail : l.trail);
+  return out;
+}
+// What she finished today stays finished on both devices. A stop that both trails hold takes
+// the mark. A finished stop that only the other trail holds takes the place of one she has not finished.
+function joinFinished(trail, other) {
+  if (!other || other.day !== trail.day || !Array.isArray(trail.stops) || !Array.isArray(other.stops)) return trail;
+  const finished = other.stops.filter((stop) => stop?.done === true);
+  const stops = trail.stops.map((stop) => (!stop.done && finished.some((mark) => mark.id === stop.id) ? { ...stop, done: true } : stop));
+  const others = finished.filter((mark) => !stops.some((stop) => stop.id === mark.id));
+  for (let i = stops.length - 1; i >= 0 && others.length; i--) if (!stops[i].done) stops[i] = others.pop();
+  return same(stops, trail.stops) ? trail : { ...trail, kept: true, stops };
+}
+
 function mergeVocabularyList(b = {}, l = b, r = b, guest) {
   if (same(l, r)) return l;
   const updated = max(b.updated, l.updated, r.updated);
@@ -740,7 +764,7 @@ const mergers = {
   vocabulary: mergeVocabulary,
   physics: mergeScience,
   astronomy: mergeScience,
-  station: fields,
+  station: mergeStation,
   knowledge: (b, l, r) => mergeKnowledge(b, l, r),
   five: (b, l, r) => mergeFive(b, l, r),
   secrets: (b, l, r) => ({ found: foundIds(b, l, r) }),

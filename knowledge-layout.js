@@ -13,6 +13,10 @@ export function createKnowledgeLayout() {
       remeasureFont = false;
     });
   }
+  function split(on) {
+    pager.hidden = !on;
+    room.toggleAttribute('data-paged', on);
+  }
   function fontChanged() { remeasureFont = true; schedule(); }
   function dimensions() {
     return [room.clientWidth, room.clientHeight, windowBox.clientWidth, windowBox.clientHeight,
@@ -41,24 +45,53 @@ export function createKnowledgeLayout() {
     const restore = passage.contains(active) ? { action:active.dataset.kn, n:active.dataset.n, heading:active.matches('h1') } : null;
     const wasPaged = !pager.hidden;
     if (wasPaged) passage.replaceChildren(...source.map(block => block.cloneNode(true)));
+    split(false);
+    room.removeAttribute('data-bare');
     const paper = windowBox.parentElement;
     const specimen = paper.querySelector('.kn-specimen');
     if (specimen) specimen.hidden = true;
     const style = getComputedStyle(paper);
     const gap = parseFloat(style.rowGap) || 0;
-    const siblings = [...paper.children].filter(child => child !== windowBox && child !== pager && child.getClientRects().length);
-    const available = paper.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) -
-      siblings.reduce((sum, child) => sum + child.getBoundingClientRect().height + gap, 0);
-    if (passage.getBoundingClientRect().height > available - 1) {
-      pager.hidden = false;
+    const edges = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((sum, side) => sum + parseFloat(style[side]), 0);
+    // A control beside the text takes nothing from its height.
+    const beside = child => {
+      const a = child.getBoundingClientRect(), b = windowBox.getBoundingClientRect();
+      return a.left > b.right - 1 || a.right < b.left + 1;
+    };
+    // What the sheet has left for its words. Feedback and buttons that share a line count once.
+    function space() {
+      const lines = [];
+      for (const child of paper.children) {
+        if (child === windowBox || child === pager || !child.getClientRects().length || beside(child)) continue;
+        const box = child.getBoundingClientRect(), own = getComputedStyle(child);
+        const top = box.top - parseFloat(own.marginTop), bottom = box.bottom + parseFloat(own.marginBottom);
+        const line = lines.find(other => top < other.bottom - 1 && bottom > other.top + 1);
+        if (line) Object.assign(line, { top: Math.min(line.top, top), bottom: Math.max(line.bottom, bottom) });
+        else lines.push({ top, bottom });
+      }
+      return paper.getBoundingClientRect().height - edges -
+        lines.reduce((sum, line) => sum + line.bottom - line.top + gap, 0);
+    }
+    let available = space();
+    // A sheet that grows with its words measures exactly as tall as they are.
+    const crowdedOut = () => passage.getBoundingClientRect().height > available + .5;
+    // A picture that only sets the mood leaves before the words are broken into pages.
+    if (crowdedOut()) {
+      room.setAttribute('data-bare', '');
+      available = space();
+    }
+    if (crowdedOut()) {
+      split(true);
       const measure = document.createElement('div');
       measure.className = 'kn-passage kn-measure';
       measure.setAttribute('aria-hidden','true');
       measure.inert = true;
-      measure.style.height = Math.max(1, Math.floor(available - pager.getBoundingClientRect().height - gap - 1)) + 'px';
+      measure.style.height = Math.max(1, Math.floor(space() - pager.getBoundingClientRect().height - gap - 1)) + 'px';
       windowBox.append(measure);
       const blocks = [];
       const items = [...source];
+      // The discovery gets a page of its own, and the question stays with its answers.
+      const found = passage.querySelector('.kn-found')?.getClientRects().length ? items.splice(items.findIndex(item => item.matches('.kn-found')), 1) : [];
       // Keep the story's paragraph semantics on every sheet, including a
       // partial first paragraph below its title.
       if (items[0]?.matches('h1') && items[1]?.matches('p')) {
@@ -96,20 +129,27 @@ export function createKnowledgeLayout() {
         }
         blocks.push(block);
       }
-      pages = paginateBlocks(measure, blocks);
+      pages = [...paginateBlocks(measure, found), ...paginateBlocks(measure, blocks)];
       measure.remove();
       index = Math.min(index, pages.length - 1);
       paint();
     } else {
-      pager.hidden = true;
       index = 0;
       pages = [];
-      if (specimen && room.clientWidth <= 650 && window.innerHeight >= 610) {
-        const space = available - passage.getBoundingClientRect().height - gap - 3;
+      // Where the exhibit has no panel of its own, the evidence joins the question if
+      // the sheet has room for both. Its picture is the first thing to go, and when
+      // the evidence itself does not fit, a button in the bar opens it.
+      if (specimen && !room.querySelector('.kn-trail')?.getClientRects().length) {
+        const spare = available - passage.getBoundingClientRect().height - gap - 3;
         specimen.hidden = false;
-        if (specimen.getBoundingClientRect().height > space) specimen.hidden = true;
+        const margin = parseFloat(getComputedStyle(specimen).marginBottom) || 0;
+        const crowded = () => specimen.getBoundingClientRect().height + margin > spare;
+        specimen.removeAttribute('data-plain');
+        if (crowded()) specimen.setAttribute('data-plain', '');
+        if (crowded()) specimen.hidden = true;
       }
     }
+    room.toggleAttribute('data-evidence-near', Boolean(specimen && !specimen.hidden));
     geometry = dimensions();
     if (restore && !active.isConnected) {
       const target = restore.heading ? passage.querySelector('h1') :
@@ -140,6 +180,14 @@ export function createKnowledgeLayout() {
     observer.observe(windowBox);
     observer.observe(passage);
   }
+  // Open at the sheet that holds one block, such as the story she came back from.
+  function show(selector) {
+    const at = pages.findIndex(blocks => blocks.some(block => block.matches(selector) || block.querySelector(selector)));
+    if (at < 1) return;
+    index = at;
+    paint();
+    geometry = dimensions();
+  }
   document.fonts?.addEventListener('loadingdone', fontChanged);
   function destroy() {
     observer.disconnect();
@@ -147,5 +195,5 @@ export function createKnowledgeLayout() {
     document.fonts?.removeEventListener('loadingdone', fontChanged);
     windowBox = null;
   }
-  return { attach, destroy };
+  return { attach, show, destroy };
 }

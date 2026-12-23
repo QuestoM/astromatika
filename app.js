@@ -1,5 +1,9 @@
 import { watchPostcards, resultPostcard, openPostcard } from './passport-cue.js';
 import './viewport.js';
+import { assetUrl } from './asset-url.js';
+import { loadingScreen } from './loading-screen.js';
+import { recoverModule } from './module-recovery.js';
+import { warmLater, warmOnIntent } from './warm-up.js';
 import { mapSelection, rememberReading } from './game-map.js';
 import './middot-context.js';
 import { areas, tracks, catalogRoute } from './catalog.js';
@@ -9,9 +13,18 @@ import { knowledgeKey } from './knowledge-progress.js';
 import { fiveKey } from './five-progress.js';
 import { timesKey } from './times-progress.js';
 import { secretKey } from './secret-progress.js';
+import { rememberTrack } from './trail-store.js';
+import { localDay } from './daily-trail.js';
+import { library as dialogueStories } from './dialogue-catalog.js';
 import { home, areaView, library, journalEntries, logbook, passportView, gamePath, lastKey, fitDeck } from './views.js';
 
 let welcomedScope;
+let mapDay = '';
+const arcadeCards = {
+  sky:{title:'מרוץ העננים', art:'arcade-sky.webp'},
+  cat:{title:'חתולה על הגגות', art:'arcade-cat.webp'},
+  reef:{title:'סודות השונית', art:'arcade-reef.webp'},
+};
 const main = document.querySelector('#content');
 const styles = new Map();
 let current = '',
@@ -59,8 +72,7 @@ function styleFor(id) {
       };
     });
     link.rel = 'stylesheet';
-    const version = {arcade:11, market:10, rover:11, body:13, dialogue:15, comic:11, research:12, mind:10, science:25, times:9, vocabulary:12, knowledge:15, 'five-road':17, typing:9, morse:9}[id] || 8;
-    link.href = './' + id + '.css?v=' + version;
+    link.href = assetUrl(id + '.css');
     styles.set(id, ready);
     document.head.append(link);
   }
@@ -100,13 +112,13 @@ async function render() {
     return;
   }
   main.dataset.view = arcade ? 'arcade' : track ? 'game' : 'map';
-  document.body.classList.toggle('flight-deck', ['home', 'map', 'content', 'games', 'area', 'log'].includes(id));
+  document.body.classList.toggle('flight-deck', ['home', 'map', 'content', 'games', 'area', 'log', 'parents', 'passport'].includes(id));
   main.classList.toggle('fr-main', id === 'five');
   main.classList.toggle('kn-main', id === 'knowledge');
   main.classList.toggle('sc-main', track?.style === 'science');
   document.body.classList.toggle('playing', !!track || arcade);
   const atlasRoute = id === 'log' && hash.split('/')[1] === 'atlas';
-  const title = atlasRoute ? 'אטלס המסעות שלי' : track?.title || area?.node.title || (id === 'passport' ? 'דרכון התגליות' : id === 'log' ? 'יומן הטיסה' : id === 'games' ? 'חיפוש משחק' : 'מפת האקדמיה');
+  const title = atlasRoute ? 'אטלס המסעות שלי' : track?.title || area?.node.title || (id === 'passport' ? 'דרכון התגליות' : id === 'log' ? 'יומן הטיסה' : id === 'parents' ? 'דף להורים' : id === 'games' ? 'חיפוש משחק' : 'מפת האקדמיה');
   document.title = 'משחוק · ' + title;
   const headerContext = area ? hash.split('/')[1] : id;
   const lastTrack = load(lastKey).track;
@@ -127,10 +139,15 @@ async function render() {
   const map = ['home', 'map', 'content'].includes(id) ? mapSelection(hash.split('/').slice(1,3)) : null;
   // On a return to the map, describe the visible game. The original welcome
   // is useful just once per player, and never overrides a direct preview.
+  // It invites her to choose a game, so the end of the daily trail has its own line.
   const scope = window.AstroAccounts?.scope();
   const preview = map && (hash.includes('/') || (scope && welcomedScope === scope));
-  const entranceVoice = preview ? map.game.cue : map?.game.resumeHref ? 'home-resume' : 'home';
-  if (map) welcomedScope = scope;
+  const entranceVoice = preview || map?.game.id === 'rest' ? map.game.cue : map?.game.resumeHref ? 'home-resume' : 'home';
+  if (map) {
+    mapDay = localDay();
+    welcomedScope = scope;
+    map.refresh = focus => { render(); main.querySelector(focus)?.focus({ preventScroll: true }); };
+  }
   const lobbyVoices = {home:entranceVoice, map:entranceVoice, content:entranceVoice, games:'find-game'};
   const guideId = arcade ? 'arcade-' + game : atlasRoute ? 'flight-orbital-atlas' : areaId ? 'area-' + areaId : lobbyVoices[id] || id;
   const voice = window.AstroVoice;
@@ -141,7 +158,7 @@ async function render() {
     speaker: guide?.speaker || voice.speakerFor(areaId),
     guideId,
     text: area?.subject ? [area.node.title, area.node.description].filter(Boolean).join('. ') : guide?.text,
-    auto: !track && !reading && !arcade,
+    auto: !track && !reading && !arcade && id !== 'parents',
   });
   main.removeAttribute('aria-busy');
   if (track && window.AstroAccounts?.status().restoring) {
@@ -150,15 +167,18 @@ async function render() {
   }
   if (reading || track || arcade) rememberReading(hash);
   if (track) {
-    if (!(id === 'knowledge' && hash.split('/')[1] === 'middot')) save(lastKey, { track: id });
+    if (!(id === 'knowledge' && hash.split('/')[1] === 'middot')) rememberTrack(id);
     main.innerHTML = gamePath(id);
     const panel = document.createElement('div');
     panel.className = 'station-module';
+    // A room inside a track names itself, so the wait shows what she chose and not its building.
+    panel.innerHTML = loadingScreen(track.opening?.(hash) || track);
     main.append(panel);
     main.setAttribute('aria-busy', 'true');
     try {
-      const [mount] = await Promise.all([track.loader(), styleFor(track.style || id)]);
+      const [mount] = await Promise.all([track.loader(), styleFor(track.style || id), window.AstroVoiceGrace]);
       if (serial !== generation) return;
+      panel.replaceChildren();
       const owner = window.AstroAccounts?.scope();
       const region = track.area || 'skills';
       const saveActivity = watchPostcards(region, track.storage);
@@ -198,7 +218,7 @@ async function render() {
         },
       });
     } catch (e) {
-      if (serial !== generation) return;
+      if (serial !== generation || await recoverModule() || serial !== generation) return;
       console.error('Station module failed to load', e);
       panel.innerHTML =
         '<div class="st-loading"><h2>המשחק לא נטען</h2><p>בדקי את החיבור ונסי שוב.</p><button type="button" data-retry>טעינה מחדש</button></div>';
@@ -206,30 +226,37 @@ async function render() {
     main.removeAttribute('aria-busy');
   } else if (arcade) {
     main.setAttribute('aria-busy','true');
-    main.replaceChildren();
+    main.innerHTML = loadingScreen(arcadeCards[game]);
     try {
-      const [room] = await Promise.all([import('./arcade-room.js'),styleFor('arcade')]);
+      const [room] = await Promise.all([import('./arcade-room.js'),styleFor('arcade'),window.AstroVoiceGrace]);
       if (serial !== generation) return;
       const {createGame} = await room.games[game].load();
       if (serial !== generation) return;
       document.title = 'משחוק · ' + room.games[game].title;
       dispose = room.mountArcade(main,game,createGame);
     } catch (error) {
-      if (serial !== generation) return;
+      if (serial !== generation || await recoverModule() || serial !== generation) return;
       console.error('Arcade failed to load',error);
       main.innerHTML = '<div class="st-loading"><h1>המשחק לא נטען</h1><button type="button" data-retry>ניסיון נוסף</button><a href="#home/arcade">למפת המשחקים</a></div>';
     }
     main.removeAttribute('aria-busy');
   } else if (reading) {
     main.setAttribute('aria-busy','true');
+    const [, language, chosen] = hash.split('/'), story = id === 'dialogue' && dialogueStories.find(book => book.id === chosen);
+    main.innerHTML = loadingScreen(id === 'comics' ? {title:'ספריית הקומיקס', art:'comic/kepler-1.webp'}
+      : story ? {title:story.he, art:'dialogue/' + story.id + '/' + String(story.cover).padStart(2, '0') + '.webp'}
+      : chosen === 'express' ? {title:'דואר הקומיקס', art:'crew-pip.webp'}
+      : language === 'it' ? {title:'הקומיקס באיטלקית', art:'dialogue/runway/03.webp'}
+      : {title:'הקומיקס באנגלית', art:'dialogue/frame/03.webp'});
     try {
       const [{ mountComics }] = await Promise.all(id === 'dialogue'
-        ? [import('./dialogue-room.js'),styleFor('dialogue')]
-        : [import('./comic-room.js'),styleFor('comic'),styleFor('comic-lab')]);
+        ? [import('./dialogue-room.js'),styleFor('dialogue'),window.AstroVoiceGrace]
+        : [import('./comic-room.js'),styleFor('comic'),styleFor('comic-lab'),window.AstroVoiceGrace]);
       if (serial !== generation) return;
+      main.replaceChildren();
       dispose = mountComics(main, hash.split('/').slice(1));
     } catch (error) {
-      if (serial !== generation) return;
+      if (serial !== generation || await recoverModule() || serial !== generation) return;
       console.error('Could not load comics', error);
       main.innerHTML = '<div class="st-loading"><h1>הספרייה לא נטענה</h1><button data-retry>לנסות שוב</button><a href="#home">למפה</a></div>';
     }
@@ -241,15 +268,33 @@ async function render() {
       if (serial !== generation) return;
       main.innerHTML = flightAtlas(areas, journalEntries(), lastTrack);
     } catch {
-      if (serial !== generation) return;
+      if (serial !== generation || await recoverModule() || serial !== generation) return;
       main.innerHTML = '<div class="st-loading"><h1>האטלס לא נטען</h1><button type="button" data-retry>לטעון שוב</button><a href="#log">ליומן הטיסה</a></div>';
+    }
+    main.removeAttribute('aria-busy');
+  } else if (id === 'parents') {
+    main.setAttribute('aria-busy', 'true');
+    try {
+      const [{ parentsView, mountParents, parentsNarration }] = await Promise.all([import('./parents-page.js'), styleFor('parents')]);
+      if (serial !== generation) return;
+      main.innerHTML = parentsView(hash.split('/')[1]);
+      mountParents(main);
+      // Written for an adult and never read out on its own. The listen button offers the device's voice
+      // a fixed description of the page, without her name or her record.
+      voice.setNarration({ id, speaker: 'kepler', auto: false, text: parentsNarration(hash.split('/')[1]) });
+    } catch {
+      if (serial !== generation || await recoverModule() || serial !== generation) return;
+      main.innerHTML = '<div class="st-loading"><h1>הדף לא נטען</h1><button type="button" data-retry>ניסיון נוסף</button><a href="#home">למפה</a></div>';
     }
     main.removeAttribute('aria-busy');
   } else if (id === 'log') main.innerHTML = logbook(...hash.split('/').slice(1));
   else if (id === 'passport') main.innerHTML = passportView(hash.split('/').slice(1));
   else if (id === 'games') main.innerHTML = library(...hash.split('/').slice(1,3));
   else if (area) main.innerHTML = areaView(area);
-  else if (map) main.innerHTML = home(map);
+  else if (map) {
+    main.innerHTML = home(map);
+    warmLater(map.game.resumeHref || map.game.href);
+  }
   else
     main.innerHTML =
       '<div class="st-empty"><h1>הכתובת הזאת לא נמצאה במפה</h1><a href="#home">בחזרה למפת האקדמיה</a></div>';
@@ -282,14 +327,19 @@ document.addEventListener('click', (e) => {
   }
   if (a?.dataset.track==='math' && !e.ctrlKey && !e.metaKey) rememberReading('math');
   if (a?.dataset.track && !/^#knowledge\/middot(?:\/|$)/.test(a.hash) && window.AstroAccounts?.readyToPlay() && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey))
-    save(lastKey, { track: a.dataset.track });
+    rememberTrack(a.dataset.track);
   if (e.target.closest('[data-retry]')) location.reload();
 });
+warmOnIntent(main);
 main.addEventListener('change', (event) => {
   if (event.target.matches('[data-star-destination]')) location.hash = event.target.value;
 });
 window.addEventListener('academy-access-changed', render);
 window.addEventListener('hashchange', render);
+// A tab can stay open overnight. The map she returns to belongs to the new day.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && /^(?:home|map|content)(?:\/|$)/.test(current) && mapDay !== localDay()) render();
+});
 window.addEventListener('stationstorageerror', updateNote);
 function refreshOverview() {
   if (current.startsWith('arcade/')) return;
@@ -321,6 +371,11 @@ window.addEventListener('academy-account-changing', () => clearMounted());
 window.addEventListener('academy-account-changed', () => {
   updateNote();
 });
+// A game may bring a style sheet of its own. Without it a screen would open bare, with its
+// hint and its solution in plain sight, so a sheet that is gone is treated like a missing screen.
+window.addEventListener('error', ({ target }) => {
+  if (target instanceof HTMLLinkElement && target.rel === 'stylesheet') recoverModule();
+}, true);
 window.addEventListener('academy-account-checkpoint', () => {
   if (Object.hasOwn(tracks, current.split('/')[0])) {
     clearMounted();

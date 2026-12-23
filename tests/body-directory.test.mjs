@@ -44,3 +44,33 @@ test('each lesson has a labelled, changing illustration at each stop and a disti
     assert.equal(new Set(frames).size,3,t.id);
   }
 });
+
+const words=svg=>/<desc>(.*?)<\/desc>/.exec(svg)[1];
+
+test('the ear drawing bends the hairs towards the fluid that stays behind',()=>{
+  // Each hair is drawn from its root to its tip, on the lower wall of the canal.
+  const look=t=>{
+    const svg=senses.balance(t,1);
+    const hairs=[...svg.matchAll(/d="M([-\d.]+) [-\d.]+Q[-\d.]+ [-\d.]+ ([-\d.]+) [-\d.]+"[^>]*stroke-width="2.6"/g)];
+    assert.equal(hairs.length,20);
+    return {turn:Number(/rotate\(([-\d.]+) 143 163\)/.exec(svg)[1]),lean:hairs.map(([,root,tip])=>tip-root)};
+  };
+  const still=look(0);
+  assert.equal(still.turn,0);
+  assert.ok(still.lean.every(x=>x===0));
+  let before=still;
+  for(const t of [.4,.7,1]){
+    const now=look(t);
+    // Clockwise on the page carries the lower wall to the left.
+    assert.ok(now.turn>before.turn);
+    now.lean.forEach((x,i)=>assert.ok(x>before.lean[i],`${t}`));
+    before=now;
+  }
+});
+
+test('the hiccup is told in the order it is drawn',()=>{
+  const told=[0,.45,1].map(t=>words(motion.hiccup(t,1)));
+  assert.match(told[0],/הסרעפת.*רפויה.*פתוח/);
+  assert.match(told[1],/הסרעפת התכווצה.*פתוח/);
+  assert.match(told[2],/נסגרו/);
+});

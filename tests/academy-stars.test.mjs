@@ -81,6 +81,17 @@ test('independent, duplicate and conflicting offline evidence merges symmetrical
   assert.equal(knowledgeSummary(merge(base,merged,cleared)).resume,null);
 });
 
+test('the shelf starts with the discovery she saved last, on whichever device', () => {
+  let phone = advanceKnowledge({}, 'fact-c', {favorite:true}, 10);
+  const laptop = advanceKnowledge(phone, 'fact-b', {favorite:true}, 30);
+  phone = advanceKnowledge(phone, 'fact-d', {favorite:true}, 20);
+  const shelf = knowledgeSummary(merge({}, phone, laptop)).favorites;
+  assert.deepEqual(shelf, ['fact-b', 'fact-d', 'fact-c']);
+  assert.deepEqual(knowledgeSummary(merge({}, laptop, phone)).favorites, shelf);
+  const again = advanceKnowledge(advanceKnowledge(laptop, 'fact-c', {favorite:false}, 40), 'fact-c', {favorite:true}, 41);
+  assert.deepEqual(knowledgeSummary(again).favorites, ['fact-c', 'fact-b'], 'a discovery put back is the newest one');
+});
+
 test('recording an activity reports only its fresh stars and scope switches isolate profiles', async () => {
   const records = new Map();
   let scope = 'guest';

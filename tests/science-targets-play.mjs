@@ -47,10 +47,14 @@ export async function checkScienceTargets(browser, base, device = {}) {
     if (!await page.evaluate(()=>window.__astroLocalAccounts === true)) return;
     await page.locator('.voy-target').click();
     await go.waitFor();
+    assert.match(await game.locator('.tg-rule').textContent(),/ששווה בדיוק ליעד.*חמישה אורות/,'the first flag explains a hit and a finished round');
     await go.click();
     await page.locator('.tg-game[data-miss=true]').waitFor();
     assert.equal((await attempt()).target.best,0);
     const scene = (await science.physics.load()).find(s=>s.id === 'inertia');
+    const shot = (await attempt()).target.lastShot, gap = Math.abs(targetRound(scene,0).goal-shot);
+    const missed = (await game.locator('.tg-message[role=status]').textContent()).replace(/[\u2066-\u2069]/g,'');
+    assert.ok(missed.includes('הפער: '+Number(gap.toFixed(4))+' מ׳'),'a miss says how far it landed: '+missed);
     for (let n = 0; n < roundLength; n++) {
       const r = targetRound(scene,n);
       const c = r.adjustable[0];
@@ -79,6 +83,7 @@ export async function checkScienceTargets(browser, base, device = {}) {
         const earned=(await attempt()).target;
         await practice.click();
         await page.locator('.tg-game[data-practice=true][data-hit=false]').waitFor();
+        assert.match(await game.locator('.tg-rule').textContent(),/תרגול לא מדליק אור/);
         await layout();
         await go.click();
         await page.locator('.tg-game[data-miss=true]').waitFor();

@@ -1,5 +1,6 @@
 import { smallExample } from './practice-steps.js';
 import { practiceLab } from './practice-lab.js';
+import { signed } from './five-frame.js';
 import { tracks, skills, ids, byId, instructions, spokenMath } from './practice-content.js';
 import { practiceOverview, startPractice, practiceAction } from './practice-memory.js';
 
@@ -52,14 +53,21 @@ export function changeAnswer(value, key) {
   const next = (/^-?0$/.test(value)?value.slice(0,-1):value)+key;
   return /^-?\d{1,5}(?:\.\d{0,2})?$/.test(next)?next:value;
 }
+// A percent sign belongs to its number, and a column number is the answer's name
+// rather than its unit. Every other unit is a word that follows the number.
+export function mistake({unit,answer},wrote) {
+  const amount = n => `<bdi dir="ltr">${signed(n)}${unit==='%'?'%':''}</bdi>`;
+  return `כתבת ${amount(wrote)} · `+(unit.startsWith('מספר ') ? `${unit} הוא ${amount(answer)}`
+    : `הפתרון הוא ${amount(answer)}${unit==='%'?'':' '+escape(unit)}`);
+}
 function solution(q,r,demo,hasLab=false,earned=false) {
-  const heading = demo?'כך פותרים':r.correct?'נכון!':'נבדוק מה השתנה';
+  const heading = demo?'כך פותרים':r.correct?'נכון!':'הפעם זה לא התאים';
   const trap = !r.correct && r.answer===q.trap?.value && q.trap.why;
   return `<div class="pr-explain" data-right="${demo||r.correct}">
     <div class="pr-method"><h3>${heading}</h3>
     ${earned?'<span class="pr-earned" role="status">★ ★ שני כוכבים!</span>':''}
     ${hasLab?action('lab','מה יקרה אם…?','pr-test'):''}</div>
-    ${demo||r.correct?'':`<div class="pr-mistake">כתבת <bdi>${r.answer}</bdi> · הפתרון הוא <bdi>${q.answer}</bdi> ${escape(q.unit)}</div>`}
+    ${demo||r.correct?'':`<div class="pr-mistake">${mistake(q,r.answer)}</div>`}
     ${trap?`<p class="pr-trap">${escape(trap)}</p>`:''}
     <p>${escape(q.work)}</p>
     <bdi class="pr-equation" dir="ltr">${escape(q.equation)}</bdi>
@@ -178,7 +186,7 @@ export function mountPractice(root,api) {
     atGoal=current.ok;
     if (current.ok && !solvedLab && eventFromPlayer) {
       solvedLab=true;
-      say('even-'+draft.items[draft.index].skill);
+      say(lab.cue || 'even-'+draft.items[draft.index].skill);
     } else if (!current.ok && wasAtGoal && solvedLab) {
       api.stopNarration?.();
     }
@@ -198,6 +206,18 @@ export function mountPractice(root,api) {
           ${frameIndex?action('back-step','לצעד הקודם','pr-link'):''}</div>
         </div>
       </div></section>`;
+  }
+  // The drawing board is wide, and a small example uses only part of it. Zoom
+  // to what all the steps draw together, so nothing jumps between them.
+  function enlarge(){
+    const svg=node('.pr-scene-art svg'), shown=svg?.innerHTML;
+    if (!svg) return;
+    svg.innerHTML=mini.steps.map(s=>s.art).join('');
+    const {x,y,width,height}=svg.getBBox();
+    svg.innerHTML=shown;
+    if (!width || !height) return;
+    const wide=Math.max(width+16,150), tall=Math.max(height+16,54);
+    svg.setAttribute('viewBox',[x+width/2-wide/2,y+height/2-tall/2,wide,tall].map(n=>n.toFixed(1)).join(' '));
   }
   function closeSteps(){
     detail='';render('[data-pr=steps]',false,false,true);
@@ -265,6 +285,7 @@ export function mountPractice(root,api) {
     if (!page) return;
     const before=page.dataset.compact;
     delete page.dataset.compact;
+    page.removeAttribute('data-recall');
     node('.pr-toggle')?.remove();
     const tooTall=()=>['.pr-problem','.pr-answer'].some(s=>{
       const panel=node(s), bounds=panel.getBoundingClientRect();
@@ -279,6 +300,11 @@ export function mountPractice(root,api) {
     if (!smallPad && !tooTall()) return;
     if (mode==='demo'&&!result) {page.dataset.compact='example';return;}
     page.dataset.compact=before && ['question','input','feedback'].includes(before)?before:result?'feedback':'question';
+    const recall=()=>{
+      page.toggleAttribute('data-recall',page.dataset.compact!=='question');
+      if (page.dataset.compact!=='question' && tooTall()) page.removeAttribute('data-recall');
+    };
+    recall();
     const toggle=document.createElement('button');
     toggle.type='button'; toggle.className='pr-toggle';
     const update=()=>{
@@ -288,7 +314,7 @@ export function mountPractice(root,api) {
     update();
     toggle.onclick=()=>{
       page.dataset.compact=page.dataset.compact==='question'?(result?'feedback':'input'):'question';
-      update();
+      recall();update();
     };
     node('.pr-bar').append(toggle);
   }
@@ -297,6 +323,7 @@ export function mountPractice(root,api) {
     root.innerHTML=`<div class="pr-room">${detail?sheet():!playing?home():draft.index<draft.items.length?task():summary()}</div>`;
     syncInput();
     if(detail==='lab') adjust();
+    if(detail==='steps') enlarge();
     fit();
     node(focus)?.focus({preventScroll:true});
     if (!quiet) talk(intro,returning);

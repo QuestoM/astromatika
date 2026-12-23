@@ -175,7 +175,7 @@ function cargo(ctx, project, x, mass, angle, fixed) {
 
 function level(ctx, angle, released) {
   const cx=400, y=37;
-  roundBox(ctx,cx-80,7,160,80,16,'rgba(22,41,46,.89)','#94a49b');
+  roundBox(ctx,cx-116,7,232,80,16,'rgba(22,41,46,.89)','#94a49b');
   ctx.save();
   ctx.translate(cx,y);
   ctx.rotate(angle);
@@ -198,7 +198,7 @@ function dimensions(ctx, project, arm) {
     const color=side<0?'#e6c7fa':'#b5f1d6', y=347;
     line(ctx,pivot.x+side*4,y,edge.x,y,color,2);
     for(const x of [pivot.x,edge.x]) line(ctx,x,y-5,x,y+5,color,2);
-    const labelX=pivot.x + side*Math.max(80,Math.abs(edge.x-pivot.x)/2);
+    const labelX=pivot.x + side*Math.max(90,Math.abs(edge.x-pivot.x)/2);
     text(ctx,(side<0?'שמאל':'ימין')+' · '+at+' ס״מ',labelX,373,color,20);
   }
 }
@@ -241,7 +241,7 @@ export function drawLeverYard(ctx, params, t, sample, view, showState = true) {
   dimensions(ctx,project,params.arm);
   if(showState) {
     const state=t<=0?'הקורה מוחזקת':sample.balanced?'מאוזנת':angle>0?'ימין למטה':'שמאל למטה';
-    roundBox(ctx,599,17,154,34,13,'rgba(22,41,46,.89)','#94a49b');
+    roundBox(ctx,590,17,172,36,13,'rgba(22,41,46,.89)','#94a49b');
     text(ctx,state,676,34,'#edf5e7',19);
   }
   ctx.restore();

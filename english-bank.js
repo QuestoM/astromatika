@@ -18,6 +18,7 @@ const cargo = {
       choices: ['לסמן מקום בספר', 'להחזיר ספר למדף', 'לבחור שם לספר', 'לקרוא עשרה ספרים'],
       answer: 0,
       explanation: 'שתי המילים מתחברות למילה חדשה, bookmark. סימנייה שומרת לנו מקום בספר.',
+      hint: 'חברי את שתי המשמעויות, ספר וסימן, למילה אחת. לאיזו פעולה היא מתאימה?',
     },
   },
   tools: {
@@ -107,7 +108,7 @@ const messages = {
       ['who', 'מי', 'Who has the key?', 'מבקשים לזהות את מי שמחזיק במפתח', 'Who drew this map? We want to thank them.', 'למצוא את שם מי שצייר את המפה'],
       ['why', 'למה', 'Why did we stop?', 'מבקשים את הסיבה לעצירה', 'Why is the light off? Tell us the reason.', 'להסביר מדוע האור כבוי'],
       ['how many', 'כמה פריטים', 'How many cups are on the table?', 'מבקשים את מספר הספלים', 'How many boats came back? Count them for the log.', 'לספור סירות ולמסור מספר'],
-      ['which', 'איזה מבין האפשרויות', 'Which box is yours, the red one or the blue one?', 'מבקשים לבחור בין הקופסה האדומה לכחולה', 'Which path did you take, the short one or the long one?', 'לציין איזה משני השבילים נבחר'],
+      ['which', 'איזו מבין האפשרויות', 'Which box is yours, the red one or the blue one?', 'מבקשים לבחור בין הקופסה האדומה לכחולה', 'Which path did you take, the short one or the long one?', 'לציין איזה משני השבילים נבחר'],
     ],
   },
   position: {
@@ -131,17 +132,30 @@ function bank(groups, make) {
     for (const [i, row] of rows.entries()) {
       for (const level of [1, 2, 3]) {
         const task = make(row, level);
-        const choices = [0, 1, 3, 5].map(offset => make(rows[(i + offset) % rows.length], level).solution);
+        const offered = [0, 1, 3, 5].map(offset => rows[(i + offset) % rows.length]);
+        const choices = offered.map(other => make(other, level).solution);
+        // A wrong pick still teaches the word or the message it belongs to.
+        const vocabulary = row.length === 3;
+        const teach = (other, step) => vocabulary
+          ? (step === 1 ? 'המילה באנגלית ל״' + other[1] + '״ היא ' + other[0] + '.' : other[0] + ' פירושו ' + other[1] + '.')
+          : step === 1 ? 'המילה באנגלית ל״' + other[1] + '״ היא ' + other[0] + '.'
+            : 'זה מתאים להודעה אחרת: ' + other[2 * (step - 1)];
+        const reasons = step => offered.map((other, j) => j ? teach(other, step) : '');
         const item = { id: row[0] + '-' + level, scene: row[0], family, level, ...task, choices,
           lesson: { title: guide.title, example: row[0] + ' — ' + row[1],
             explanation: row.length === 6 ? guide.explanation : row[2] },
+          choiceHints: reasons(level),
+          // Only single words have a pronunciation clip.
+          ...((vocabulary || level === 1) && row[0] !== 'how many' && { say: row[0] }),
           answer: 0, explanation: task.explanation || (row[0] + ' פירושו ' + row[1] + '.') };
         items.push(item);
         if (level === 1) {
-          const vocabulary = row.length === 3;
           items.push({ ...item, id: row[0] + '-message', transfer: true,
+            choiceHints: reasons(vocabulary ? 1 : 2),
+            say: vocabulary ? row[0] : undefined,
+            hint: vocabulary ? item.hint : make(row, 2).hint,
             context: vocabulary ? 'Find the ' + row[0] + '.' : row[2],
-            prompt: vocabulary ? 'איזה פריט מבקשים שתמצאי?' : 'מה פירוש ההודעה מגשר הפיקוד?',
+            prompt: vocabulary ? (family === 'places' ? 'איזה מקום מבקשים שתמצאי?' : 'איזה פריט מבקשים שתמצאי?') : 'מה פירוש ההודעה מגשר הפיקוד?',
             choices: choices.map((meaning, j) => vocabulary ? meaning : rows[(i + [0, 1, 3, 5][j]) % rows.length][3]),
             explanation: vocabulary ? 'פיפ ביקש למצוא ' + row[1] + '.' : row[2] + ' — ' + row[3] + '.',
           });
@@ -153,16 +167,16 @@ function bank(groups, make) {
 }
 export const words = bank(cargo, ([word, meaning, clue], level) => {
   if (level === 1) return { context: 'על התווית כתוב ' + word + '.', prompt: 'מה מסמנת התווית?',
-    solution: meaning, hint: 'אמרי את המילה בקול וחשבי על הציוד מהמשפחה הזאת.' };
+    solution: meaning, hint: 'המילה מתאימה לסיפור הזה: ' + clue };
   if (level === 2) return { context: 'ברשימה בעברית מופיעה המילה ״' + meaning + '״.',
-    prompt: 'איזו תווית באנגלית מתאימה?', solution: word, hint: 'דמייני את הפריט וחפשי את שמו באנגלית.' };
+    prompt: 'איזו תווית באנגלית מתאימה?', solution: word, hint: 'המילה באנגלית מתחילה באות ' + word[0] + '.' };
   return { context: clue, prompt: 'איזו מילה באנגלית מתאימה לתיאור?', solution: word,
-    hint: 'תני לפריט שם בעברית לפני שתבחרי את התווית.' };
+    hint: 'בעברית זה ' + meaning + '. איך אומרים את זה באנגלית?' };
 });
 export const radio = bank(messages, (row, level) => ({
   context: row[2 * (level - 1)], solution: row[2 * level - 1],
   prompt: level === 1 ? 'מה פירוש המילה שקלטנו?' : 'מה מבקשים מאיתנו בהודעה?',
-  hint: level === 1 ? 'היעזרי בדוגמה מהמשפחה של המילה.' : 'קראי שוב וחפשי מילה שאת כבר מכירה מתוך ההודעה.',
+  hint: level === 1 ? 'הנה המילה בתוך משפט: ' + row[2] : 'חפשי בהודעה את ' + row[0] + '. הפירוש הוא ״' + row[1] + '״.',
   explanation: row[2 * (level - 1)] + ' — ' + row[2 * level - 1] + '.',
 }));
 
@@ -178,11 +192,12 @@ radio.guides.conversation = {
     choices: ['איך קוראים לחברה', 'שהמקום כבר תפוס', 'מתי מתחיל השיעור', 'שהכיסא נשבר'],
     answer: 1,
     explanation: 'המילה seat פירושה מקום ישיבה. כשאומרים על כיסא שהוא taken, מישהו כבר תפס אותו.',
+    hint: 'התשובה מתחילה ב־Sorry. מה זה אומר על הבקשה לשבת?',
   },
 };
 const conversations = [
   {
-    id:'lend', clue:'בקשה לשאול חפץ לזמן קצר', hint:'חשבי אם החברה מבקשת מידע או צריכה שתיתני לה משהו.',
+    id:'lend', clue:'בקשה לשאול חפץ לזמן קצר', when:'כשמבקשים לשאול חפץ', hint:'חשבי אם החברה מבקשת מידע או צריכה שתיתני לה משהו.',
     turns:[
       ['Can I borrow a pen?', 'Sure, here you go.', 'היא רוצה לשאול עט. הנה, קחי, היא תשובה שמלווה מסירה.'],
       ['Could you lend me your ruler?', 'Yes, give it back after class.', 'ביקשו ממך להשאיל סרגל. את מסכימה ומבקשת אותו בחזרה אחרי השיעור.'],
@@ -190,7 +205,7 @@ const conversations = [
     ],
   },
   {
-    id:'directions', clue:'חיפוש מקום', hint:'דמייני חברה שעומדת במסדרון ומנסה למצוא משהו.',
+    id:'directions', clue:'חיפוש מקום', when:'כשמחפשים מקום', hint:'דמייני חברה שעומדת במסדרון ומנסה למצוא משהו.',
     turns:[
       ['Where is the library?', 'Next to the office.', 'שאלו איפה הספרייה. היא ליד המזכירות.'],
       ['How do I get to the gym?', 'Go straight and turn left.', 'החברה מחפשת דרך לאולם הספורט. המשיכי ישר ופני שמאלה.'],
@@ -198,7 +213,7 @@ const conversations = [
     ],
   },
   {
-    id:'time', clue:'בירור שעה', hint:'בדקי אם התשובה תעזור לחברה לדעת מתי להגיע.',
+    id:'time', clue:'בירור שעה', when:'כששואלים מתי', hint:'בדקי אם התשובה תעזור לחברה לדעת מתי להגיע.',
     turns:[
       ['What time is lunch?', 'At twelve.', 'שאלו באיזו שעה אוכלים. התשובה היא בשתים עשרה.'],
       ['When does practice start?', 'At half past four.', 'מתי מתחיל האימון? חצי שעה אחרי ארבע, כלומר בארבע וחצי.'],
@@ -206,7 +221,7 @@ const conversations = [
     ],
   },
   {
-    id:'choose', clue:'בחירה בין שתי אפשרויות', hint:'חפשי שתי אפשרויות ובדקי איזו מהן מופיעה בתשובה.',
+    id:'choose', clue:'בחירה בין שתי אפשרויות', when:'כשבוחרים בין שתי אפשרויות', hint:'חפשי שתי אפשרויות ובדקי איזו מהן מופיעה בתשובה.',
     turns:[
       ['Tea or water?', 'Water, please.', 'הציעו שתי אפשרויות לשתייה. בחרת במים והוספת בבקשה.'],
       ['Would you like an apple or a pear?', 'An apple sounds good.', 'הציעו תפוח או אגס. הביטוי sounds good מראה שתפוח מוצא חן בעינייך.'],
@@ -214,7 +229,7 @@ const conversations = [
     ],
   },
   {
-    id:'count', clue:'בירור כמות', hint:'בדקי אם ביקשו ממך לספור.',
+    id:'count', clue:'בירור כמות', when:'כששואלים כמה', hint:'בדקי אם ביקשו ממך לספור.',
     turns:[
       ['How many sisters do you have?', 'Two sisters.', 'שאלו כמה אחיות יש לך. התשובה היא שתי אחיות.'],
       ['How many tickets do we need?', 'Three, one for each of us.', 'ביקשו את מספר הכרטיסים הדרוש. שלושה כרטיסים, אחד לכל אחת.'],
@@ -222,7 +237,7 @@ const conversations = [
     ],
   },
   {
-    id:'reason', clue:'בקשה להסבר', hint:'חפשי בתשובה סיבה למשהו שקרה.',
+    id:'reason', clue:'בקשה להסבר', when:'כשמבקשים סיבה', hint:'חפשי בתשובה סיבה למשהו שקרה.',
     turns:[
       ['Why are you wet?', 'Because it’s raining.', 'שאלו למה את רטובה. כי יורד גשם.'],
       ['Why are we whispering?', 'The baby is asleep.', 'שאלו למה לוחשות. התינוק ישן. אפשר לתת סיבה גם בלי המילה because.'],
@@ -232,12 +247,13 @@ const conversations = [
 ];
 for (const [index, scene] of conversations.entries()) {
   for (const [step, [context, reply, explanation]] of scene.turns.entries()) {
-    const choices = [0, 1, 2, 4].map(offset =>
-      conversations[(index + offset) % conversations.length].turns[step][1]);
+    const offered = [0, 1, 2, 4].map(offset => conversations[(index + offset) % conversations.length]);
+    const choices = offered.map(other => other.turns[step][1]);
     radio.items.push({
       id:'dialog-' + scene.id + '-' + (step + 1), scene:'dialog-' + scene.id,
       family:'conversation', level:step + 1, context, prompt:'איזו תשובה מתאימה לשיחה?',
       choices, answer:choices.indexOf(reply), explanation, hint:scene.hint,
+      choiceHints: offered.map(other => other === scene ? '' : 'התשובה הזאת מתאימה ' + other.when + '. בדקי מה שאלו כאן.'),
       lesson:{...radio.guides.conversation, title:scene.clue},
     });
   }
@@ -271,9 +287,11 @@ for (const [i, [scene, actionA, labelA, actionB, labelB]] of commandPairs.entrie
       'המילה before מציינת מה צריך לקרות לפני הפעולה שמופיעה אחריה.',
       'הביטוי only after אומר שמותר לבצע את הפעולה הראשונה במשפט רק אחרי הפעולה שבסופו.'][level - 1];
     const answer = Number(reverse);
+    const choiceHints = plans.map((_, j) => j === answer ? '' : j < 2
+      ? 'אלה הפעולות הנכונות. בדקי איזו מהן קורית קודם.' : 'בהודעה יש שתי פעולות. כאן יש רק אחת.');
     radio.items.push({
       id: 'sequence-' + scene + '-' + level, family: 'sequence', scene: 'sequence-' + scene, level,
-      context, prompt: 'איזו תוכנית מבצעת את כל ההודעה לפי הסדר?', choices: plans, answer,
+      context, prompt: 'איזו תוכנית מבצעת את כל ההודעה לפי הסדר?', choices: plans, answer, choiceHints,
       hint: pattern, explanation: pattern + ' לכן הסדר כאן הוא ' + plans[answer] + '.',
     });
   }
@@ -284,22 +302,26 @@ words.guides.places.inquiry = {
   prompt: 'לפי איזה פתק פיפ צריך להביא את הספר אל הספרייה?',
   choices: ['לפי הפתק הראשון', 'לפי הפתק השני', 'לפי שני הפתקים', 'לפי אף פתק'], answer: 0,
   explanation: 'בשני הפתקים מופיעה library. המילה to מכוונת אל הספרייה, ו־from אומרת שהספר יוצא ממנה.',
+  hint: 'השווי בין שני הפתקים. רק מילה אחת בהם שונה.',
 };
 words.guides.stargazing.inquiry = {
   context: 'בלילה פיפ מבקש Bring the tripod for the telescope. מבין שתי המילים החדשות, telescope הוא הטלסקופ ו־tripod היא החצובה.',
   prompt: 'מה בדיוק מבקש פיפ להביא?',
   choices: ['את הטלסקופ בשביל החצובה', 'את החצובה בשביל הטלסקופ', 'רק את העינית', 'את כל ציוד התצפית'], answer: 1,
   explanation: 'אחרי Bring מופיע הפריט המבוקש, the tripod. ההמשך for the telescope מסביר בשביל מה צריך אותו.',
+  hint: 'בדקי איזו מילה מופיעה מיד אחרי Bring the בהודעה.',
 };
 radio.guides.questions.inquiry = {
   context: 'פיפ ענה At noon, כלומר בצהריים. שתי שאלות נקלטו בקשר, אבל רק אחת ביקשה זמן.',
   prompt: 'לאיזו שאלה מתאימה התשובה שלו?',
   choices: ['Who opened the door?', 'Where is the door?', 'When did the door open?', 'Why is the door open?'], answer: 2,
   explanation: 'When מבקשת זמן, ולכן ״בצהריים״ עונה עליה. על שאלה שמתחילה ב־Where עונים בתיאור מקום.',
+  hint: 'המילה ״בצהריים״ אומרת מתי זה קרה. איזו מילת שאלה באנגלית שואלת על זמן?',
 };
 radio.guides.sequence.inquiry = {
   context: 'לומה אמרה Before you draw the moon, count the stars. פיפ טוען שהציור קודם כי המילה draw מופיעה קודם.',
   prompt: 'איזו הוראה שומרת על הסדר של לומה?',
   choices: ['First draw, then count.', 'Draw and count at the same time.', 'Only draw the moon.', 'First count, then draw.'], answer: 3,
   explanation: 'המשפט מתחיל ב־Before you draw, כלומר לפני הציור. הפעולה שצריך לבצע לפניו היא הספירה.',
+  hint: 'המילה Before פירושה לפני. מה לומה מבקשת לעשות לפני הציור?',
 };

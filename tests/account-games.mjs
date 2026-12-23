@@ -106,6 +106,9 @@ async function play(page) {
     const choices = page.locator('[data-rq=choices]');
     if (await choices.isVisible()) await choices.click();
     await page.locator('[data-choice]:visible').first().click();
+    // A wrong answer leaves the question open for a second try.
+    await page.locator('[data-rq=next],[data-rq=reveal]').first().waitFor();
+    if (await page.locator('[data-rq=reveal]').isVisible()) await page.locator('[data-rq=reveal]').click();
     await page.locator('[data-rq=next]').waitFor();
     const run = (await read(page, researchKey)).runs[mode];
     assert.equal(run.results.length, 1, mode);

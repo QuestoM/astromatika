@@ -81,11 +81,13 @@ function cogs(level,n) {
     group(0,0,box(-7,-teeth*4-6,14,11,ice,'none',2),angle+i*360/teeth))+
     circle(0,0,teeth*4,ice)+circle(0,0,teeth*4-5,'#35436b')+body);
   const center=230+(left-right)*2;
+  // Two small gears with no numbers beside them may fill the board.
+  const pair=body=>`<g transform="translate(230 95) scale(${ratio?1:1.9}) translate(-230 -95)">${body}</g>`;
   return {
     rule:ratio?'ספרי כמה שיניים עוברות בנקודת המגע. לשני הגלגלים עוברת אותה כמות.':'כשהשיניים דוחפות זו את זו, הגלגלים מסתובבים בכיוונים הפוכים.',
     ask:ratio?'כמה סיבובים ישלים הגלגל השמאלי?':'לאיזה כיוון יסתובב הגלגל השמאלי?',
-    art:solved=>gear(center-left*4-2,left,ratio?text(0,0,left,26):solved?mark(arc(!cw,mint)):text(0,0,'?',34),0)+
-      gear(center+right*4+2,right,ratio?text(0,0,right,26):arc(cw),180/right)+
+    art:solved=>pair(gear(center-left*4-2,left,ratio?text(0,0,left,26):solved?mark(arc(!cw,mint)):text(0,0,'?',34),0)+
+      gear(center+right*4+2,right,ratio?text(0,0,right,26):arc(cw),180/right))+
       (ratio?group(392,94,arc(cw)+text(0,48,'×'+start,25,gold))+number(65,95,turns,solved):''),
     alt:ratio?`מימין ${right} שיניים ו־${start} סיבובים. משמאל ${left} שיניים.`:'הגלגל הימני מסתובב '+(cw?'עם':'נגד')+' כיוון השעון.',
     right:ratio?turns:(cw?'נגד כיוון השעון':'עם כיוון השעון'),
@@ -169,7 +171,7 @@ function safe(level,n) {
     )).join('')+number(80,95,hits,solved),
     alt:'מימין לשמאל. למעלה '+list(code)+'. למטה '+list(trial)+'.',
     right:hits,other:hits===1?length:1,
-    why:hits?'רק '+glyphs[trial[n%length]]+' נשאר באותו טור. לכן יש התאמה אחת.':'בכל טור מופיעים סמלים שונים. אין אפילו התאמה אחת.',
+    why:hits?'רק הסמל '+glyphs[trial[n%length]]+' נשאר באותו טור. לכן יש התאמה אחת.':'בכל טור מופיעים סמלים שונים. אין אפילו התאמה אחת.',
     retry:'כסי את שאר הטורים. האם שני הסמלים בטור שבחרת זהים? עברי לטור הבא.'
   };
 }

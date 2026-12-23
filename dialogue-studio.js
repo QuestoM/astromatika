@@ -1,5 +1,5 @@
-import { phraseSlot, tokens, speakerAt } from './dialogue-books.js';
-import { icon } from './dialogue-view.js';
+import { phraseSlot, tokens, speakerAt, wordsFor } from './dialogue-stories.js';
+import { icon, mixed } from './dialogue-markup.js';
 import { segment, clip } from './dialogue-player.js';
 import { compareVoice } from './dialogue-signal.js';
 import { wordCheck, packSize } from './dialogue-word-check.js';
@@ -29,10 +29,17 @@ async function example([src,start=0,end],signal) {
 
 // Never pass a learner's recording or transcript to the page reader, the DOM,
 // storage or analytics. The transport only receives play/stop callbacks.
-export function practice(sheet,{book,lang,id,page},word,quiet,change,selectedSlot) {
+// The caller may hand over a player it opened inside the tap.
+export function practice(sheet,{book,lang,id,page},{word,quiet,change,slot:selectedSlot,player}) {
   const scene = book.pages[page-1];
   const slot = selectedSlot ?? phraseSlot(scene);
-  const target = word || (book.mixed ? scene.targets[slot][0] : scene.lines[slot][0]);
+  const line = book.mixed ? [scene.targets[slot][0],'',scene.targets[slot][2]] : scene.lines[slot];
+  const target = word ? word.word : line[0];
+  const parts = word ? [word] : wordsFor(line);
+  // How to say it, in vowelled Hebrew, and what she is about to say.
+  let spoken = 0;
+  const sounds = target.replace(tokens,() => parts[spoken++].sound);
+  const meaning = parts.length===1 ? parts[0].meaning : line[1];
   const other = 1-slot;
   const next = word ? slot : other;
   const actor = book.names[speakerAt(scene,slot)];
@@ -44,7 +51,7 @@ export function practice(sheet,{book,lang,id,page},word,quiet,change,selectedSlo
   const {signal} = ctrl;
   const body = sheet.querySelector('section');
   const $ = selector => body.querySelector(selector);
-  let reference, attempt, recorder, player, status, acoustic, error;
+  let reference, attempt, recorder, status, acoustic, error;
   const checker = wordCheck(lang,target,progress => progress ? updateMeter() : render(),signal);
   const check = checker.state;
   const eligible = () => acoustic?.quality === 'ok' ? attempt : null;
@@ -55,14 +62,14 @@ export function practice(sheet,{book,lang,id,page},word,quiet,change,selectedSlo
   };
   function feedback() {
     if (error) return messages[error];
-    if (voice.muted) return 'כדי לשמוע ולדבר, הפעילי קול למעלה.';
     if (!reference) return 'מכינים את הדוגמה…';
     if (status==='request') return 'אשרי גישה למיקרופון וחכי לסימן האדום.';
     if (status==='recording') return 'עכשיו דברי! נעצור לבד כשתסיימי.';
     if (status==='finishing') return 'משווים את הקצב…';
     if (check.phase==='checking') return 'בודקים את המילים במכשיר שלך…';
     if (check.phase==='loading') return check.cached ? 'מכינים את בדיקת המילים…' : 'ההורדה מתבצעת כאן. אין צורך לפתוח קובץ.';
-    if (!attempt) return 'הקשיבי לדוגמה. לחצי על המיקרופון וחזרי בקול.';
+    if (!attempt) return voice.muted ? 'הקול כבוי. אפשר להקליט גם ככה, או להפעיל קול כדי לשמוע דוגמה.' :
+      'הקשיבי לדוגמה. לחצי על המיקרופון וחזרי בקול.';
     if (!eligible()) return messages[acoustic.quality];
     const result = check.result;
     if (result?.status==='some') return 'בירוק המילים שהמכשיר זיהה. אולי פספס חלק. נסי שוב אחרי הדוגמה האיטית.';
@@ -86,41 +93,42 @@ export function practice(sheet,{book,lang,id,page},word,quiet,change,selectedSlo
     const failure = check.phase==='failed';
     const title = failure ? 'לנסות שוב את הבדיקה' : check.enabled ? '✓ בדיקת מילים פעילה' :
       check.cached ? 'להפעיל בדיקת מילים' : 'להוריד בדיקת מילים';
-    const hint = failure ? 'אפשר להמשיך בלי בדיקה. נסי שוב כשהחיבור יציב.' :
-      check.enabled ? (check.cached?'מוכנה במכשיר לשתי השפות.':'פעילה עד סגירת החלון. אין מקום לשמירה קבועה.') :
-      check.cached ? 'החבילה כבר במכשיר.' : 'לא חובה · כ־'+packSize+' מ״ב לשתי השפות, פעם אחת';
+    const hint = failure ? 'אפשר להמשיך גם בלי הבדיקה.' :
+      check.enabled ? (check.cached?'':'פעילה עד סגירת החלון.') :
+      check.cached ? 'החבילה כבר במכשיר.' : 'לא חובה · כ־'+packSize+' מ״ב<span> לשתי השפות, פעם אחת</span>';
     return `<div class="dt-pack">
       <button data-act="check" data-install="${!check.cached}" aria-pressed="${check.enabled}">${title}</button>
-      <small>${hint}</small></div>`;
+      ${hint?`<small>${hint}</small>`:''}</div>`;
   }
   function render(focus) {
     if (signal.aborted) return;
     const live = status==='recording';
-    const disabled = voice.muted || !reference;
+    const silent = voice.muted || !reference;
     const from = document.activeElement?.dataset.act;
     const matched = check.result?.status === 'all';
+    const good = matched || (!check.result && !!eligible() && acoustic.speed==='similar');
     body.dataset.phase = status || check.phase;
     body.dataset.result = check.result?.status || '';
-    body.dataset.success = String(matched || (!check.result && !!eligible() && acoustic.speed==='similar'));
+    body.dataset.success = String(good);
     body.innerHTML = `<div class="dt-prompt">
       <div class="dt-part"><strong>${word?'מילה אחת':book.mixed?'הביטוי של '+actor:'בתפקיד '+actor}</strong>
         ${canSwitch&&!status&&!busy()?`<button data-act="switch">${nextLabel} ${icon('left')}</button>`:''}</div>
       <div class="dt-studio-line" lang="${lang}" dir="ltr">${quote()}</div>
+      <p class="dt-aloud"><b>${sounds}</b>${meaning?`<span>${mixed(lang,meaning)}</span>`:''}</p>
       ${!status?`<div class="dt-replay">
-        <button data-act="model" ${disabled?'disabled':''}>${icon('speaker')} דוגמה</button>
-        <button data-act="slow" ${disabled?'disabled':''}>${icon('play')} לאט</button>
-        ${attempt?`<button data-act="take" ${disabled?'disabled':''}>${icon('voice')} הקול שלי</button>`:''}
-      </div>`:''}
-      <p role="status">${feedback()}</p></div>
-      <div class="dt-turn">${status?`
+        <button data-act="model" ${silent?'disabled':''}>${icon('speaker')} דוגמה</button>
+        <button data-act="slow" ${silent?'disabled':''}>${icon('play')} לאט</button>
+        ${attempt?`<button data-act="take" ${silent?'disabled':''}>${icon('voice')} הקול שלי</button>`:''}
+      </div>`:''}</div>
+      <div class="dt-turn"><p role="status">${feedback()}</p>${status?`
         ${live?'<div class="dt-meter-live" aria-hidden="true">'+Array.from({length:15},()=>'<i></i>').join('')+'</div><button class="dt-action" data-act="finish">'+icon('stop')+' סיום</button>':''}
         <button data-act="cancel">ביטול</button>`:
         `${busy()?'':error==='example'?'<button class="dt-action" data-act="reload">לטעון את הדוגמה שוב</button>':
-          `<div class="dt-go"><button data-act="record" class="dt-action" ${disabled?'disabled':''}>${icon('mic')} ${attempt?'לנסות שוב':'לחצי ודברי'}</button>
-          ${attempt?'<button data-close class="dt-action">לסיפור '+icon('left')+'</button>':''}</div>`}
-        <small>ההקלטה נשארת במכשיר ונמחקת בסגירה.</small>
+          `<div class="dt-go"><button data-act="record" class="dt-action${good?' dt-second':''}" ${reference?'':'disabled'}>${icon('mic')} ${attempt?'לנסות שוב':'לחצי ודברי'}</button>
+          ${attempt?`<button data-close class="dt-action${good?'':' dt-second'}">לסיפור ${icon('left')}</button>`:''}</div>`}
+        ${attempt?'':'<small>ההקלטה נשארת במכשיר ונמחקת בסגירה.</small>'}
         ${verification()}
-        <button data-act="quiet">בלי דיבור בביקור הזה</button>`}</div>`;
+        ${attempt?'':'<button data-act="quiet">בלי דיבור בביקור הזה</button>'}`}</div>`;
     updateMeter();
     const restore = focus || from;
     if (restore) $('[data-act="'+restore+'"]')?.focus({preventScroll:true});
@@ -129,10 +137,12 @@ export function practice(sheet,{book,lang,id,page},word,quiet,change,selectedSlo
     recorder?.cancel();
     recorder = null;
     attempt?.fill(0);
-    attempt = error = acoustic = status = check.result = null;
+    attempt = acoustic = status = check.result = null;
+    // Without its example the sheet has nothing to offer but loading it again.
+    if (error !== 'example') error = null;
   }
   function record() {
-    if (voice.muted || !reference || busy() || recorder) return;
+    if (!reference || busy() || recorder) return;
     voice.stop();
     clearAttempt();
     status = 'request';
@@ -251,7 +261,8 @@ export function practice(sheet,{book,lang,id,page},word,quiet,change,selectedSlo
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden) suspend();},{signal});
   window.addEventListener('pagehide',suspend,{signal});
-  window.addEventListener('academy-audio-mute',()=>voice.muted?suspend():render(),{signal});
+  // Muting silences the examples. Her own take needs no sound and stays.
+  window.addEventListener('academy-audio-mute',()=>{ if (!status) render(); },{signal});
   function load() {
     error = null;
     render();

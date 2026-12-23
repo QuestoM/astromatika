@@ -1,4 +1,5 @@
 import { icon } from './icons.js';
+import { scienceLessons } from './science-lessons.js';
 import { stationMapCue, voyagePrompts } from './science-voyage-prompts.js';
 
 export const trailVoices = {
@@ -57,7 +58,7 @@ export function trailView({area, chapters, stops, home, selected, starred, escap
       '<span><small></small><strong></strong></span>' + arrow('leg-shift',1,'לפרק הבא') + '</nav>' +
     '<button type="button" class="tr-home" aria-label="בחזרה לתחנה שלי"><span aria-hidden="true">★</span> התחנה שלי</button>' +
     '<div class="tr-dock">' +
-      '<div class="tr-text" aria-live="polite" aria-atomic="true"><small></small><h2></h2><p></p></div>' +
+      '<div class="tr-text" aria-live="polite" aria-atomic="true"><small></small><h2></h2><p></p><p class="tr-short"></p></div>' +
       '<nav class="tr-steps" aria-label="מעבר בין תחנות">' + arrow('stop-shift',-1,'לתחנה הקודמת') +
       '<bdi dir="ltr"></bdi>' + arrow('stop-shift',1,'לתחנה הבאה') + '</nav>' +
       '<div class="tr-cta"></div></div>' +
@@ -174,9 +175,12 @@ function attach(map, byId, previous) {
     const scene = byId.get(stop.stop), cue = stationMapCue(area, scene);
     q('.tr-text h2').textContent=scene.title;
     q('.tr-text small').textContent=stop.play ? stop.state || (next===home ? 'התחנה שלי' : 'תחנה פתוחה') : 'פרק נעול · ' + stop.state;
-    q('.tr-text p').textContent=stop.play
+    const story=q('.tr-text p'), short=q('.tr-short');
+    story.textContent=stop.play
       ? voyagePrompts[scene.id] || scene.intro
       : 'כדי לקבל חותם, נבאי בעצמך שתי תוצאות שונות באותו ניסוי פתוח.';
+    // The lowest windows show the question alone, as the chapter map does.
+    short.textContent=stop.play && scienceLessons[scene.id]?.question || story.textContent;
     const action = document.createElement(stop.play ? 'a' : 'button');
     action.className='voy-launch';
     if (stop.play) {

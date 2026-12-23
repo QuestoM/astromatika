@@ -29,7 +29,7 @@ test('sound and echoes accumulate travel and freeze the observed time at recepti
   assert.ok(drawing('sound-medium', 6, {medium: 2}).labels.includes('מקלט'));
   const echo = drawing('echo-ranging', 4);
   assert.ok(echo.labels.includes('ההד נקלט'));
-  assert.ok(echo.labels.includes('0.59 s'));
+  assert.ok(echo.labels.includes('0.59 שנ׳'));
 });
 
 test('the wave bracket lands on two actual crests as the wave moves', () => {

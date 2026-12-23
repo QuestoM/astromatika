@@ -6,6 +6,8 @@ import {
   settings,
   snap,
   scenario,
+  comparedDials,
+  controlLabel,
   prepared,
   beginMission,
   commitPrediction,
@@ -174,6 +176,23 @@ test('all 114 mystery settings remain hidden until the learner commits and survi
       assert.deepEqual(rec.clean, [r.index]);
     }
   }
+});
+
+test('the measurement table always names the reference setting, even when the mystery repeats it', () => {
+  let repeats = 0;
+  for (const s of scenes) for (const [index, c] of s.challenges.entries()) {
+    const model = scenario(s, { index });
+    const dials = comparedDials(s, model);
+    assert.ok(dials.length, s.id + ' ' + index + ' · a table without a setting cannot be solved');
+    assert.ok(model.changed.every(control => dials.includes(control)), s.id);
+    if (c.kind !== 'mystery') { assert.deepEqual(dials, model.changed); continue; }
+    if (!model.changed.length) repeats++;
+    assert.equal(dials.length, 1, s.id);
+    const words = value => controlLabel(dials[0], value[dials[0].id]).replace(/\s/g, '');
+    assert.equal(words(model.a), c.referenceLabel.split(' · ').at(-1).replace(/\s/g, ''), s.id);
+    assert.equal(words(model.b), c.choices[c.answer].replace(/\s/g, ''), s.id);
+  }
+  assert.equal(repeats, scenes.length, 'every station has one mystery that repeats its reference');
 });
 
 test('every beginner tour changes exactly one reachable setting and keeps earlier work', async () => {

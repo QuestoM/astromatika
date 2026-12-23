@@ -1,5 +1,6 @@
 import { subjects } from '../game-directory.js';
-import { checkHomeFeature } from './home-feature-play.mjs';
+import { checkDailyTrail, checkHomeFeature } from './home-feature-play.mjs';
+import { checkParents } from './parents-play.mjs';
 import { checkMind } from './mind-play.mjs';
 import { checkBody } from './body-play.mjs';
 import { checkDialogue } from './dialogue-play.mjs';
@@ -41,7 +42,7 @@ const fileTypes = {
 async function serve() {
   const server = createServer(withSignedInAccounts(async (req, res) => {
     const name = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html';
-    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|comic|dialogue\/(?:runway|midnight|scoop|radio|balloon|frame|words)(?:\/(?:it|en))?|vendor\/(?:fflate|ogl|anime|whisper))\/)?)?[\w.-]+$/.test(name)) {
+    if (!/^(?:assets\/(?:(?:voices|knowledge|guides|sounds|journeys|english-town|passport|field-atlas|constellations|crew-gestures|comic|dialogue\/(?:runway|midnight|scoop|radio|balloon|frame|words)(?:\/(?:it|en))?|vendor\/(?:fflate|ogl|whisper))\/)?)?[\w.-]+$/.test(name)) {
       res.writeHead(404).end();
       return;
     }
@@ -165,15 +166,15 @@ async function inspectHome(page, base) {
   const primary = page.locator('.st-home-view .home-stage .st-jump');
   assert.equal(await primary.count(), 1, 'one starting suggestion');
   assert.equal(await page.locator('.learning-desk').count(), 0, 'no separate game desk');
-  if (!await page.evaluate(() => window.AstroAccounts.load('astromatika.station.v1').track))
-    assert.equal(await primary.getAttribute('href'), '#market');
+  assert.equal(await page.locator('.st-home-view').getAttribute('data-feature'), 'today');
+  assert.equal(await page.locator('.gm-games [data-game]:visible').count(), 3, 'three stops for today');
   await checkHomeFeature(page, true);
   await page.locator('academy-header [data-nav=games][href="#games"]').waitFor();
   await page.locator('.gm-stars[href="#log/stars"]:visible').waitFor();
   await tap(page, '[data-show-topics]');
   await fits(page, 'topic chooser', 'dialog.gm-dialog[open]');
   assert.deepEqual(await page.locator('.home-worlds button:visible')
-    .evaluateAll(buttons => buttons.map(b => b.dataset.homeWorld)), subjects.map(t => t.id));
+    .evaluateAll(buttons => buttons.map(b => b.dataset.homeWorld)), ['today', ...subjects.map(t => t.id)]);
   await tap(page, '[data-hide-topics]');
   async function chooseTopic(id) {
     await tap(page, '[data-show-topics]');
@@ -207,7 +208,7 @@ async function inspectHome(page, base) {
     await fits(page, area + ' map');
   }
   await page.goto(base + '#home');
-  await typingLaunch.waitFor();
+  await page.locator('.st-home-view[data-feature="today"]').waitFor();
   await page.goto(base + '#log');
   await page.locator('.st-journal-links [href="#passport"]').waitFor();
   await fits(page, 'flight journal');
@@ -368,6 +369,12 @@ async function research(page, base, portrait, landscape, rounds = ['analogies/me
       assert.ok(direction, 'the first Hebrew phrase must stay on the right');
     }
     await last.tap();
+    // A wrong answer leaves the question open for a second try.
+    await page.locator('[data-rq="next"],[data-rq="reveal"]').first().waitFor();
+    if (await page.locator('[data-rq="reveal"]').isVisible()) {
+      await fits(page, mode + ' second try');
+      await tap(page, '[data-rq="reveal"]');
+    }
     await page.locator('[data-rq="next"]').waitFor();
     const feedback = await page.locator('.rq-document h2').innerText();
     await fits(page, mode + ' feedback');
@@ -563,6 +570,10 @@ async function runProfile(engine, label, descriptor, portrait, landscape, base) 
     const flows = {
       home: () => inspectHome(page, base),
       ...(process.env.ACADEMY_URL ? {} : {
+        trail: () => checkDailyTrail(browser, base, { ...descriptor, viewport: portrait, screen: portrait }),
+        parents: async () => {
+          for (const size of [portrait, landscape]) await checkParents(browser, base, { ...descriptor, viewport: size, screen: size });
+        },
         mind: () => checkMind(page, base),
         body: () => checkBody(page, base, landscape, fits),
       }),
@@ -614,25 +625,16 @@ const base = (process.env.ACADEMY_URL || 'http://127.0.0.1:' + server.address().
   '/',
 );
 if (server) registerSignedInSite(base);
+// Both phones by default. Name one of them to run it alone: npm run test:mobile -- android
+const phones = {
+  iphone: [webkit, 'iPhone SE / WebKit', devices['iPhone SE'], { width: 320, height: 568 }, { width: 568, height: 320 }],
+  android: [chromium, 'small Android / Chromium', devices['Pixel 5'], { width: 360, height: 640 }, { width: 640, height: 360 }],
+};
+const wanted = process.argv.slice(2).filter(name => !name.startsWith('-'));
+for (const name of wanted) assert.ok(phones[name], 'Unknown phone: ' + name);
 try {
-  const attempts = await Promise.allSettled([
-    runProfile(
-      webkit,
-      'iPhone SE / WebKit',
-      devices['iPhone SE'],
-      { width: 320, height: 568 },
-      { width: 568, height: 320 },
-      base,
-    ),
-    runProfile(
-      chromium,
-      'small Android / Chromium',
-      devices['Pixel 5'],
-      { width: 360, height: 640 },
-      { width: 640, height: 360 },
-      base,
-    ),
-  ]);
+  const attempts = await Promise.allSettled((wanted.length ? wanted : Object.keys(phones))
+    .map(name => runProfile(...phones[name], base)));
   const failures = attempts.filter((a) => a.status === 'rejected').map((a) => a.reason);
   if (failures.length)
     throw new AggregateError(failures, failures.map((e) => e.message).join('\n'));

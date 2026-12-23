@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { areas, gamesIn, gameHref, recentMathMission, tracks } from '../catalog.js';
 import { library as stories } from '../dialogue-catalog.js';
 import { dialogueKey } from '../dialogue-progress.js';
+import { fiveGames } from '../five-curriculum.js';
 import { browseHref, directory, parentOf, playModes, searchEntries } from '../game-directory.js';
 import { mapSelection, rememberReading } from '../game-map.js';
+import { homeFeatureVoiceLines } from '../home-worlds.js';
 
 function snapshot(docs = {}) {
   const read = key => docs[key] || {};
@@ -58,25 +62,41 @@ test('free play has its own search mode and no saved learning track', () => {
   }
 });
 
-test('the map remembers free play only in the current learner’s tab', t => {
+test('the map opens on today’s trail and leads back to a story left halfway only in the same learner’s tab', t => {
   let user = 'a';
-  const tab = new Map();
-  globalThis.window = {AstroAccounts:{scope:()=>user,load:()=>({})}};
+  const tab = new Map(), records = {a:{}, b:{}};
+  globalThis.window = {AstroAccounts:{scope:()=>user,load:key=>records[user][key] || {},save:(key,value)=>{records[user][key]=value;},
+    confirmedProgress:key=>records[user][key]}};
   globalThis.history = {state:null};
   globalThis.sessionStorage = {
     setItem:(key,value)=>tab.set(key,value), getItem:key=>tab.get(key), removeItem:key=>tab.delete(key),
   };
   t.after(() => { delete globalThis.window; delete globalThis.history; delete globalThis.sessionStorage; });
-  assert.equal(mapSelection([]).game.id, 'market');
+  const first = mapSelection([]);
+  assert.equal(first.topic.id, 'today');
+  assert.equal(first.game, first.topic.games[0]);
+  assert.equal(first.topic.games.length, 3);
+  assert.deepEqual(mapSelection([]).topic.games.map(game => game.id), first.topic.games.map(game => game.id), 'the plan is stored once a day');
+  // When the three stops are behind her, the narrator says what the screen says and not the welcome.
+  const station = records.a['astromatika.station.v1'], finish = stop => ({...stop, done:true});
+  records.a['astromatika.station.v1'] = {...station, trail:{...station.trail, stops:station.trail.stops.map(finish)}};
+  const rest = mapSelection([]).game, line = homeFeatureVoiceLines.find(cue => cue.id === rest.cue);
+  assert.equal(line?.text, rest.title + '. ' + rest.description);
+  records.a['astromatika.station.v1'] = station;
+  // Free play has no unfinished mission. It stays one press away in its own subject.
   rememberReading('arcade/reef');
-  assert.equal(mapSelection([]).game.id, 'reef');
+  assert.equal(mapSelection([]).topic.id, 'today');
+  assert.equal(mapSelection(['arcade']).game.id, 'reef');
   assert.equal(mapSelection(['arcade','cat']).game.id, 'cat');
+  records.a['astromatika.comics.v1'] = {choices:{}, bookmarks:{kepler:7}, lastBook:'kepler'};
+  rememberReading('comics/kepler/7');
+  const back = mapSelection([]);
+  assert.equal(back.game.id, 'comics');
+  assert.equal(back.game.resumeHref, '#comics/kepler/7');
+  assert.equal(back.topic.games.length, 4, 'the three stops stay beside the open story');
   user = 'b';
-  assert.equal(mapSelection([]).game.id, 'market');
-  user = 'a';
-  assert.equal(mapSelection([]).game.id, 'reef');
-  rememberReading('market');
-  assert.equal(mapSelection([]).game.id, 'market');
+  assert.equal(mapSelection([]).topic.games.length, 3);
+  assert.equal(mapSelection(['skills']).game.id, 'rover');
 });
 
 test('search across all subjects retains every destination and expands the math map to its four planets once', () => {
@@ -88,7 +108,7 @@ test('search across all subjects retains every destination and expands the math 
   assert.deepEqual(resumable(results), []);
   for (const lang of ['it','en']) {
     const game = results.find(game => game.id === lang);
-    for (const story of stories) assert.ok(game.keywords.includes(story.he), story.id);
+    for (const story of stories) assert.ok(game.stories.includes(story.he), story.id);
   }
   assert.equal(browseHref(), '#games');
   assert.equal(browseHref('', 'practice'), '#games/all/practice');
@@ -161,11 +181,46 @@ test('a comic resumes the last book, its actual chapter art and page from both e
       assert.equal(tile.href, '#comics');
       assert.equal(tile.resumeHref, '#comics/'+id+'/49');
       assert.equal(tile.note, book.title+' · עמוד 49');
-      assert.ok(tile.keywords.includes(book.title));
+      assert.ok(tile.stories.includes(book.title));
       assert.equal(tile.cover, 'comic/'+id+'-10.webp');
       assert.ok(existsSync(new URL('../assets/'+tile.cover, import.meta.url)));
     }
   }
   for (const [id,page] of [['kepler',51],['made-up',2],['nitza','4']])
     assert.equal(snapshot({[comicKey]:{lastBook:id,bookmarks:{[id]:page}}}).card('comics').resumeHref, '');
+});
+
+test('a game is found by the name of whoever opens it', async () => {
+  const window = {};
+  runInNewContext(await readFile(new URL('../voice-lines.js', import.meta.url), 'utf8'), {window});
+  const names = {kepler:'קפלר', roni:'רוני', nitza:'ניצה', lyra:'לירה', luma:'לומה', pip:'פיפ'};
+  const { results } = snapshot();
+  for (const game of results) {
+    const speaker = window.AstroVoiceLines[game.cue]?.speaker;
+    assert.ok(names[speaker], game.id + ' is opened by a member of the crew');
+    const found = Object.values(names).filter(name => game.keywords.split(' ').includes(name));
+    assert.deepEqual(found, [names[speaker]], game.id + ' is opened by ' + speaker);
+  }
+});
+
+test('names on the screen are search words, and a shared word does not outrank what a game is about', () => {
+  const { results, card } = snapshot();
+  const game = id => results.find(item => item.id === id);
+  for (const room of fiveGames) assert.ok(game('five').stories.includes(room.title), room.title);
+  assert.ok(game('morse').keywords.includes('תחנת הקשר') && game('typing').keywords.includes('תא הטייס'));
+  // A planet keeps its name on the tile. The search reads the name without the word all four share.
+  for (const planet of ['sequences', 'operators', 'machines', 'routes']) {
+    assert.match(game(planet).title, /^כוכב /);
+    assert.equal('כוכב ' + game(planet).searchTitle, game(planet).title);
+    assert.ok(game(planet).stories.split(' ').includes('כוכב'));
+    assert.ok((game(planet).keywords + ' ' + game(planet).stories).includes('חשבון'), planet + ' is found by חשבון');
+  }
+  assert.equal(card('math').searchTitle, undefined, 'the home card of the maths map is not a search entry');
+  // The foreign comics are found by "סיפורים" and "עברית" after the Hebrew stories.
+  for (const id of ['en', 'it']) {
+    assert.ok(!game(id).keywords.includes('סיפור') && game(id).stories.includes('סיפורים') && game(id).stories.includes('עברית'));
+    for (const story of stories) assert.ok(game(id).stories.includes(story.he));
+  }
+  assert.ok(game('comics').keywords.includes('סיפורים') && game('comics').keywords.includes('לקרוא'));
+  assert.ok(!game('class-clock').keywords.split(' ').includes('לקרוא') && game('class-clock').stories.includes('לקרוא'));
 });

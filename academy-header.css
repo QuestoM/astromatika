@@ -1,4 +1,4 @@
-@import url('./crew-motion.css?v=2');
+@import url('./crew-motion.css');
 /* Geometry belongs to the header. Page layout and game styles do not set its dimensions. */
 academy-header {
   --ac-height: 54px;
@@ -368,6 +368,16 @@ academy-voice .av-mute { width: 32px; height: 32px; }
 .av-mute svg { display: block; width: 18px; height: 18px; }
 .av-mute[aria-pressed=true] { background: #efe7f8; color: #683e8f; }
 academy-voice button:is(:focus-visible,:hover) { outline: 2px solid #9369bd; outline-offset: 1px; }
+/* Small pictures, a full finger's room: the touch area of a control reaches 44px high, and in
+   the bar it takes the bar's whole height. The pictures and the layout stay as they are. */
+academy-voice .av-mute, .ac-bar :is(.ac-brand, .ac-nav a, .ac-account, .ac-trigger), .ac-postcard { position: relative; }
+academy-voice :is(.av-play, .av-mute)::before, .ac-postcard::before,
+.ac-bar :is(.ac-brand, .ac-nav a, .ac-account, .ac-trigger)::before {
+  content: ''; position: absolute; inset-inline: -1.5px; inset-block: min(0px, calc((100% - 44px) / 2));
+}
+.ac-bar :is(.ac-brand, .ac-nav a, .av-play, .av-mute, .ac-account, .ac-trigger)::before {
+  inset-block: min(0px, calc((100% - var(--ac-height, 44px)) / 2));
+}
 .av-notice {
   position: fixed; inset: auto; margin: 0; z-index: 10;
   width: max-content; max-width: min(65vw, 310px); max-height: 35dvh; overflow: auto;

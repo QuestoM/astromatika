@@ -1,8 +1,8 @@
 import { secretSlot } from './secrets-catalog.js';
 import { scienceVoice } from './science-narration.js';
 import { replyBefore } from './answer-voices.js';
-import { diagramLabels } from './space-art.js';
-import { writeUnitReading, markUnitText, unitReadingParts, diagramReadingsVoice } from './science-unit-readings.js';
+import { diagramLabels, setDrawingScale } from './space-art.js';
+import { isolateAmounts, writeUnitReading, markUnitText, keepPunctuation, unitReadingParts, diagramReadingsVoice } from './science-unit-readings.js';
 import { scienceUnits } from './science-units.js';
 import { scienceTipNarration } from './science-tip-narration.js';
 import { markConcepts, mountConceptHelp } from './concept-help.js';
@@ -26,6 +26,7 @@ import {
   settings,
   snap,
   scenario,
+  comparedDials,
   prepared,
   beginMission,
   commitPrediction,
@@ -38,6 +39,8 @@ import { paginateBlocks } from './page-fragments.js';
 import { load } from './storage.js';
 import { everydayScience, everydayNarration, everydayPair } from './science-everyday.js';
 import { extraDiscoveries } from './science-discoveries.js';
+import { measures, dialName } from './science-measures.js';
+import { icon } from './icons.js';
 
 const glossaryEntries = {
   ...scienceConcepts,
@@ -103,13 +106,11 @@ const launchLabels = {
   'solar-atlas': 'מדדי את הרוחב',
 };
 const p = (content) => '<p>' + esc(content) + '</p>';
-const measured = (text) =>
-  String(text).replace(/[-−+]?\d+(?:[.,:/]\d+)*(?:\s*°C|%|°)?/g, (n) => '\u2066' + n + '\u2069');
 // The visible order can be shuffled. Quote the saved, canonical choice only
 // after answering, and distinguish it from the conclusion and its evidence.
 const responseLine = (label, choice, missed = false) =>
   '<p class="sc-response ' + (missed ? 'sc-chosen' : 'sc-confirmed') + '"><strong>' +
-  esc(label) + '</strong> <bdi>״' + esc(measured(choice)) + '״</bdi></p>';
+  esc(label) + '</strong> <bdi>״' + esc(isolateAmounts(choice)) + '״</bdi></p>';
 // An older cached recording list may have only the explanation. Never trade
 // it for a verdict on its own, or preface a requested hint with "try again".
 function withVerdict(cue, verdict) {
@@ -141,13 +142,16 @@ export function mountScience(root, api, area, scenes) {
     drawingRows = [],
     mapPage = 0,
     mapVoice = null,
-    observedPaper = null,
+    observedPaper = [],
     bookIndex = 0,
     noteView = book ? 'case' : 'fact',
     caseChoice = null,
     trialIndex = 0,
     readPage = 0,
     taskReading = false,
+    dialsApart = '',
+    toldAt = '',
+    told = [],
     side = 'b',
     large = false;
   let rec = sceneRecord(scene && store.scenes[scene.id]);
@@ -296,19 +300,15 @@ export function mountScience(root, api, area, scenes) {
   function indicateThrust() {
     const id = scene.holdControl,
       v = freeParams[id];
-    const input = $('[data-param="' + id + '"]'),
-      out = $('[data-value="' + id + '"]');
+    const input = $('.sc-visible [data-param="' + id + '"]'),
+      out = $('.sc-visible [data-value="' + id + '"]');
     const display = labelValue(
       scene.controls.find((c) => c.id === id),
       v,
     );
-    if (input) {
-      input.value = v;
-      input.setAttribute('aria-valuetext', display);
-    }
-    writeUnitReading(out, display);
-    const compare = $('[data-sc="compare-free"]');
-    if (compare) compare.disabled = !canCompareFree();
+    if (input) syncControl(scene.controls.find((c) => c.id === id), v);
+    else writeUnitReading(out, display);
+    syncBoard();
   }
   function releaseHand(key) {
     if (!hand || hand.key !== key) return;
@@ -391,6 +391,7 @@ export function mountScience(root, api, area, scenes) {
     ctx.translate((w - worldWidth * k) / 2, (h - worldHeight * k) / 2);
     ctx.scale(k, k);
     ctx.translate(-viewX, -viewY);
+    setDrawingScale(ctx, k / dpr);
     ctx.beginPath();
     ctx.rect(viewX, viewY, worldWidth, worldHeight);
     ctx.clip();
@@ -465,7 +466,7 @@ export function mountScience(root, api, area, scenes) {
         }
       }
       syncTrialNote();
-      const reading = measured(instrumentReading(vals, at));
+      const reading = isolateAmounts(instrumentReading(vals, at));
       const out = $('.sc-reading');
       writeUnitReading(out, reading);
       let looking = '';
@@ -473,7 +474,10 @@ export function mountScience(root, api, area, scenes) {
       if (teaching() && rec.lesson.phase === 'landmark') looking = fieldNote.object + '. ' + fieldNote.landmark + ' ';
       c.setAttribute('aria-label', scene.title + '. ' + looking + reading);
       const scrub = $('[data-scrub]');
-      if (scrub) scrub.value = String(Math.round((at / scene.duration) * 100));
+      if (scrub) {
+        scrub.value = String(Math.round((at / scene.duration) * 100));
+        scrub.style.setProperty('--at', at / scene.duration);
+      }
     }
   }
   function receiverCue(before, after) {
@@ -539,9 +543,12 @@ export function mountScience(root, api, area, scenes) {
   function ended() {
     stop();
     if (exploring()) {
+      const pausing = document.activeElement?.dataset.sc === 'play';
       rec.lesson.viewed = true;
       persist();
       syncFirstLook();
+      // Nothing is left to pause. The next step comes under the same finger.
+      if (pausing) $('[data-sc="lesson-review"]')?.focus({ preventScroll: true });
       return;
     }
     if (teaching()) {
@@ -624,71 +631,54 @@ export function mountScience(root, api, area, scenes) {
     $('[data-sc="play"]')?.focus({ preventScroll: true });
     frame = requestAnimationFrame(tick);
   }
+  // Settings with a shared unit print it once, beside the chosen value.
+  function optionFaces(c) {
+    const parts = c.options.map(o => /^([\d.,]+)(?:\s+(.+))?$/u.exec(o.label));
+    const shared = parts.every(Boolean) && new Set(parts.map(part => part[2])).size === 1;
+    return { shared, faces: c.options.map((o, i) => shared ? parts[i][1] : o.label) };
+  }
+  const dialPosition = (c, value) => (value - c.min) / (c.max - c.min);
+  // A few settings are all in sight and one tap away. A continuous one is a dial.
   function controlMarkup(c, value, target) {
     const goal = target === undefined ? '' : '<small class="sc-target" id="sc-goal-' + c.id + '" data-target="' + target +
-      '" data-reached="' + (value === target) + '">יעד · ' + esc(measured(labelValue(c, target))) + '</small>';
-    const label = '<span class="sc-param-label"><label for="sc-param-' + c.id + '">' + esc(c.label) + '</label>' + goal + '</span>';
+      '" data-reached="' + (value === target) + '">יעד · ' + esc(isolateAmounts(labelValue(c, target))) + '</small>';
     const described = goal ? ' aria-describedby="sc-goal-' + c.id + '"' : '';
-    if (c.options)
-      return (
-        '<div class="sc-control sc-select" data-keep-together>' +
-        label +
-        '<select id="sc-param-' +
-        c.id +
-        '" data-param="' +
-        c.id +
-        '"' + described + '>' +
-        c.options
-          .map(
-            (o) =>
-              '<option value="' +
-              o.value +
-              '" ' +
-              (o.value === value ? 'selected' : '') +
-              '>' +
-              esc(o.label) +
-              '</option>',
-          )
-          .join('') +
-        '</select></div>'
-      );
-    return (
-      '<div class="sc-control" data-keep-together><div>' +
-      label +
-      '<output aria-live="off" data-value="' +
-      c.id +
-      '" for="sc-param-' +
-      c.id +
-      '">' +
-      esc(measured(labelValue(c, value))) +
-      '</output></div>' +
-      (goal ? '<span class="sc-dial" style="--sc-stop:' + 100 * (target - c.min) / (c.max - c.min) + '%">' : '') +
-      '<input id="sc-param-' +
-      c.id +
-      '" type="range" dir="ltr"' + described + ' aria-valuetext="' +
-      esc(labelValue(c, value)) +
-      '" data-param="' +
-      c.id +
-      '" min="' +
-      c.min +
-      '" max="' +
-      c.max +
-      '" step="' +
-      (mission || teaching() ? c.missionStep || c.step : c.step) +
-      '" value="' +
-      value +
-      '">' + (goal ? '<span class="sc-stop" aria-hidden="true"></span></span>' : '') + '</div>'
-    );
+    const { shared, faces } = c.options ? optionFaces(c) : { shared: true };
+    const name = '<span id="sc-name-' + c.id + '">' + esc(c.label) + '</span>';
+    const head = '<div class="sc-control-head"><span class="sc-param-label">' +
+      (c.options ? name : '<label for="sc-param-' + c.id + '">' + esc(c.label) + '</label>') + goal + '</span>' +
+      (shared ? '<output aria-live="off" data-value="' + c.id + '">' + esc(isolateAmounts(labelValue(c, value))) + '</output>' : '') +
+      '</div>';
+    const open = '<div class="sc-control" data-keep-together' + (goal ? ' data-goal' : '') + ' aria-label="' + esc(c.label) + '">';
+    if (c.options) return open + head +
+      '<div class="sc-options" data-count="' + c.options.length + '" role="radiogroup" aria-labelledby="sc-name-' + c.id + '"' + described +
+      ' style="--face:' + Math.max(...faces.map(face => face.length)) + '">' +
+      c.options.map((o, i) => '<label' + (o.value === target ? ' data-aim' : '') + '><input type="radio" name="sc-param-' + c.id +
+        '" data-param="' + c.id + '" value="' + o.value + '"' + (o.value === value ? ' checked' : '') +
+        ' aria-label="' + esc(o.label) + '"><span aria-hidden="true">' + esc(isolateAmounts(faces[i])) + '</span></label>').join('') +
+      '</div></div>';
+    return open + head +
+      '<span class="sc-dial" style="--at:' + dialPosition(c, value) + (goal ? ';--sc-stop:' + dialPosition(c, target) : '') + '">' +
+      '<input id="sc-param-' + c.id + '" type="range" dir="ltr"' + described + ' aria-valuetext="' + esc(labelValue(c, value)) +
+      '" data-param="' + c.id + '" min="' + c.min + '" max="' + c.max + '" step="' +
+      (mission || teaching() ? c.missionStep || c.step : c.step) + '" value="' + value + '">' +
+      (goal ? '<span class="sc-stop" aria-hidden="true"></span>' : '') + '</span></div>';
   }
   function syncControl(c, value) {
-    const input = $('[data-param="' + c.id + '"]');
-    if (!input) return;
+    // Only one group of radio buttons may own the checked setting.
+    const inputs = root.querySelectorAll('.sc-visible [data-param="' + c.id + '"]');
+    if (!inputs.length) return;
     const display = labelValue(c, value);
-    input.value = String(value);
-    input.setAttribute('aria-valuetext', display);
-    const control = input.closest('.sc-control');
-    const output = control.querySelector('output');
-    writeUnitReading(output, display);
+    for (const input of inputs) {
+      if (input.type === 'radio') input.checked = Number(input.value) === value;
+      else {
+        input.value = String(value);
+        input.setAttribute('aria-valuetext', display);
+        input.parentElement.style.setProperty('--at', dialPosition(c, value));
+      }
+    }
+    const control = inputs[0].closest('.sc-control');
+    writeUnitReading(control.querySelector('output'), display);
     const goal = control.querySelector('[data-target]');
     if (goal) {
       const reached = String(value === Number(goal.dataset.target));
@@ -723,8 +713,7 @@ export function mountScience(root, api, area, scenes) {
       next.textContent = label;
       next.classList.toggle('sc-primary', ready);
     }
-    const compare = $('[data-sc="compare-free"]');
-    if (compare) compare.disabled = !canCompareFree();
+    syncBoard();
     paint(true);
     deferSave();
   }
@@ -736,24 +725,21 @@ export function mountScience(root, api, area, scenes) {
   function mapLayout(pageDelta = 0) {
     mapPage = paintScienceMap(root, mapPage, pageDelta, byId);
   }
-  const pages = () =>
-    '<div class="sc-paper"><div class="sc-sheet sc-visible"></div><div class="sc-sheet sc-measure" aria-hidden="true" inert></div></div>' +
-    '<div class="sc-pages" hidden>' +
-    btn('read-prev', '→ הקודם') +
-    '<span aria-live="polite"></span>' +
-    btn('read-next', 'הבא ←') +
-    '</div>';
   // Keep live range inputs mounted when a late font, caption or viewport
   // resize remeasures the same logical page. Replacing one during a drag
   // loses pointer capture and can also lose keyboard focus.
   function showBlocks(sheet, blocks) {
     const old = [...sheet.children];
     const nodes = blocks.map(block => {
-      const key = [block.dataset.block, block.dataset.word ?? '', block.hasAttribute('data-keep-together') ? 'control' : block.textContent.length].join('/');
+      // A dial is the same dial wherever the page puts it.
+      const key = block.querySelector('[data-param]')?.dataset.param ||
+        [block.dataset.block, block.dataset.word ?? '', block.hasAttribute('data-keep-together') ? 'whole' : block.textContent.length].join('/');
       const existing = old.find(node => node.dataset.pageItem === key);
       if (existing) return existing;
       const node = block.cloneNode(true);
       node.dataset.pageItem = key;
+      // A checked copy in the measuring sheet would clear a group of the same name.
+      for (const option of node.querySelectorAll('input[type=radio]')) option.name += '-live';
       return node;
     });
     for (const node of [...sheet.childNodes]) if (!nodes.includes(node)) node.remove();
@@ -761,207 +747,292 @@ export function mountScience(root, api, area, scenes) {
       if (node !== sheet.children[index]) sheet.insertBefore(node, sheet.children[index] || null);
     });
   }
+  // Pages are measured against all the height the panel could give them. The
+  // chosen page then takes only the room it needs, so its action follows it.
   function fitPanel(move = '') {
-    const m = $('.sc-measure'),
-      v = $('.sc-visible'),
-      n = $('.sc-pages'),
-      tpl = $('template[data-content]');
-    if (!m || !m.clientWidth || !tpl) return;
-    const selectedControl = !move && (v.contains(document.activeElement) && document.activeElement.dataset.param ||
-      v.dataset.selectedControl);
-    const activeControl = selectedControl || (!move && v.querySelector('[data-param]')?.dataset.param);
-    const bench = m.closest('.sc-bench');
-    const compact = bench && !large && root.clientWidth <= 560 && root.clientHeight <= 560 &&
-      root.clientWidth <= 1.29 * root.clientHeight;
-    const panel = v.closest('.sc-panel');
-    // The final comparison has several live measurements and unit links.
-    // Reserve the full reading area above its action: during rotation, line
-    // wrapping can change before a measured group height is recalculated.
-    const group = !panel.closest('[data-phase=lesson-explain]') && panel.matches('.sc-prediction-panel, .sc-guidance');
-    if (group) panel.style.removeProperty('--sc-evidence-height');
-    const choices = panel.querySelector('.sc-actions [data-choice]');
-    const shortLandscapeQuiz = bench && !large && choices && root.clientWidth <= 760 && root.clientHeight <= 380 &&
-      root.clientWidth >= 1.3 * root.clientHeight;
-    if (!compact && !shortLandscapeQuiz) taskReading = false;
-    bench?.classList.remove('sc-quiz-preview', 'sc-quiz-sheet');
-    bench?.classList.toggle('sc-task-reading', taskReading);
-    if (!taskReading) bench?.classList.remove('sc-task-only');
-    delete n.dataset.expand;
-    const previous = n.firstElementChild, next = n.lastElementChild, status = n.querySelector('span');
-    previous.hidden = false;
-    next.hidden = false;
-    status.hidden = false;
-    next.textContent = 'הבא ←';
-    n.hidden = !taskReading;
-    if ((compact || shortLandscapeQuiz) && choices) {
-      // The drawing keeps its native shape. If there is not enough room for
-      // the complete question and its choices, give answering a separate sheet.
-      if (taskReading) bench.classList.add('sc-task-only', 'sc-quiz-sheet');
-      const blocks = [...tpl.content.children].map((source, index) => {
-        const block = source.cloneNode(true);
-        block.dataset.block = index;
-        return block;
-      });
-      m.replaceChildren(...blocks);
-      const actions = choices.parentElement;
-      const actionLimit = panel.getBoundingClientRect().bottom - 1;
-      const fits = [...actions.children].every(button => button.getBoundingClientRect().bottom <= actionLimit) &&
-        m.scrollHeight <= m.clientHeight + 1;
-      if (!taskReading && !fits) {
-        bench.classList.add('sc-quiz-preview');
-        n.hidden = false;
-        n.dataset.expand = '';
-        previous.hidden = status.hidden = true;
-        next.disabled = false;
-        next.textContent = 'לבחירת תשובה ←';
-        // Show the question or specific clue under the instrument. A paragraph
-        // that cannot fit in full is always available on the answer sheet.
-        while (m.lastElementChild && m.scrollHeight > m.clientHeight + 1) m.lastElementChild.remove();
-        showBlocks(v, [...m.children]);
-        m.replaceChildren();
-        return;
+    const panel = $('.sc-panel');
+    if (!panel?.clientWidth || !$('template[data-content]')) return;
+    const bench = panel.closest('.sc-bench');
+    const frames = [panel, panel.parentElement];
+    const place = [currentPanelKey, root.clientWidth, root.clientHeight].join('|');
+    const measure = () => {
+      for (const frame of frames) frame.classList.add('sc-measuring');
+      fitPages(panel, bench, move, place);
+      for (const frame of frames) frame.classList.remove('sc-measuring');
+    };
+    const glass = bench && !large && $('.sc-view');
+    const lower = height => glass?.offsetWidth && glass.offsetHeight < height;
+    measure();
+    // Before an upright drawing shrinks to a strip, the dials move to a page of
+    // their own, and then the table keeps only the measurement in the drawing.
+    if (upright() && lower(88) && $('template[data-content]').content.querySelector('.sc-control')) {
+      if (dialsApart !== place) {
+        dialsApart = place;
+        measure();
       }
-      m.replaceChildren();
-      const sheets = taskReading ? paginateBlocks(m, blocks) : [blocks];
-      readPage = clampPage(readPage, sheets.length);
-      showBlocks(v, sheets[readPage] || []);
-      if (taskReading) {
-        previous.disabled = false;
-        previous.textContent = readPage ? '→ הקודם' : '↩ חזרה לניסוי';
-        next.hidden = status.hidden = sheets.length <= 1;
-        next.disabled = readPage >= sheets.length - 1;
-        status.textContent = readPage + 1 + ' / ' + sheets.length;
-      }
-      return;
+      if (lower(88)) bench.classList.add('sc-one-row');
     }
-    let list = paginateBlocks(m, tpl.content.children);
-    if (list.length > 1) {
-      n.hidden = false;
-      list = paginateBlocks(m, tpl.content.children);
-    }
-    let oversized = false;
-    if (compact) {
-      for (const control of tpl.content.querySelectorAll('[data-keep-together]')) {
-        m.replaceChildren(control.cloneNode(true));
-        if (m.scrollHeight > m.clientHeight + 1) oversized = true;
-      }
-      m.replaceChildren();
-    }
-    if (taskReading && oversized && !bench.classList.contains('sc-task-only')) {
-      // The learner explicitly asked to adjust a control. On unusually short
-      // screens give the task panel the room needed for an intact instrument.
-      bench.classList.add('sc-task-only');
-      list = paginateBlocks(m, tpl.content.children);
-    }
-    const condensed = compact && !taskReading && (oversized || (m.clientHeight < 60 && list.length > 2));
-    if (condensed && selectedControl) {
-      taskReading = true;
-      fitPanel();
-      return;
-    }
-    if (condensed) {
-      readPage = 0;
-      n.hidden = false;
-      n.dataset.expand = '';
-      previous.hidden = true;
-      status.hidden = true;
-      next.textContent = tpl.content.querySelector('.sc-result-pair') ? 'להסבר ולהשוואה ←' :
-        tpl.content.querySelector('[data-param]') ? 'להנחיות ולכיוון ←' : 'לכל ההנחיות ←';
-    } else if (move === 'trial-result') {
-      // A phone in landscape can put the result on the next sheet. Bring it
-      // into view immediately after the learner changes the setting.
-      readPage = list.findIndex(page => page.some(block => block.matches('.sc-field-result')));
-    } else if (activeControl || move === 'expand') {
-      const anchor = activeControl || tpl.content.querySelector('[data-param]')?.dataset.param;
-      const samePage = anchor && list.findIndex(page => page.some(block => block.querySelector('[data-param]')?.dataset.param === anchor));
-      if (Number.isInteger(samePage) && samePage >= 0) readPage = samePage;
-    }
-    readPage = clampPage(readPage, list.length);
-    const shown = list[readPage] || [];
-    if (condensed && tpl.content.querySelector('[data-param]') && shown[0]?.dataset.word !== undefined) {
-      // A single stranded word is not an instruction. Keep the full sentence
-      // on the dial sheet and use this short line for its destination.
-      const goal = tpl.content.querySelector('.sc-target');
-      v.textContent = goal && m.clientHeight >= 20 ? goal.textContent : '';
-    } else if (condensed && oversized && shown.some(block => block.hasAttribute('data-keep-together'))) {
-      const control = shown.find(block => block.hasAttribute('data-keep-together'));
-      v.textContent = control.getAttribute('aria-label') || control.querySelector('label')?.textContent || control.textContent;
-    } else {
-      showBlocks(v, shown);
-    }
-    if (move) {
-      v.dataset.selectedControl = move === 'summary' ? '' : v.querySelector('[data-param]')?.dataset.param || '';
-    }
-    if (group && n.hidden && (panel.matches('.sc-prediction-panel') ? root.clientWidth > 700 : root.clientHeight > 560)) {
-      const last = v.lastElementChild;
-      const used = last ? last.getBoundingClientRect().bottom - v.getBoundingClientRect().top + 5 : 0;
-      panel.style.setProperty('--sc-evidence-height', Math.ceil(used) + 'px');
-    }
-    previous.textContent = taskReading && !readPage ? '↩ לתקציר' : '→ הקודם';
-    status.textContent = readPage + 1 + ' / ' + list.length;
-    previous.disabled = !taskReading && readPage === 0;
-    next.disabled = !condensed && readPage >= list.length - 1;
-    if (!condensed && !next.disabled) {
-      const upcoming = list[readPage + 1][0];
-      if (upcoming?.matches('.sc-reason')) next.textContent = 'למה? ←';
-      if (upcoming?.matches('.sc-result-pair')) next.textContent = 'למדידות ←';
-      if (upcoming?.matches('.sc-confirmed')) next.textContent = 'מה קרה? ←';
-    }
+    // A sliver of a drawing shows nothing. The table can use its height.
+    if (lower(48)) bench.classList.add('sc-no-glass');
     if (scene && !overlay && !book) {
       const values = teaching() ? rec.lesson.params : mission ? rec.run.params : freeParams;
       for (const c of scene.controls) syncControl(c, values[c.id]);
+    }
+  }
+  // The instrument stands above its page and not beside it.
+  const upright = () => root.clientWidth <= 760 && root.clientWidth <= 1.29 * root.clientHeight;
+  function fitPages(panel, bench, move, place) {
+    const m = $('.sc-measure'),
+      v = $('.sc-visible'),
+      n = $('.sc-pages'),
+      foot = $('.sc-foot'),
+      tpl = $('template[data-content]');
+    const [previous, status, next] = n.children;
+    const dialOn = page => page.some(block => block.querySelector('[data-param]'));
+    const selectedControl = !move && (v.contains(document.activeElement) && document.activeElement.dataset.param ||
+      v.dataset.selectedControl);
+    const activeControl = selectedControl || (!move && v.querySelector('[data-param]')?.dataset.param);
+    const dials = [...tpl.content.querySelectorAll('.sc-control')];
+    const { clientWidth: width, clientHeight: height } = root;
+    const stacked = bench && !large && upright();
+    const compact = stacked && width <= 560 && height <= 640;
+    // A phone held sideways has width to give a page, but hardly any height.
+    const sideways = bench && !large && !stacked && height <= 430;
+    const answers = panel.querySelector('.sc-actions [data-choice]');
+    const quiz = answers && overlay !== 'hint' &&
+      (stacked || bench && !large && width <= 760 && height <= 380 && width >= 1.3 * height);
+    // On a phone the page can open over the drawing. Dials only do so when they
+    // would shrink the drawing to a strip or be scattered over several pages.
+    const unfolds = quiz || stacked && (compact || dialsApart === place || !dials.length) || sideways && !dials.length;
+    if (!unfolds) taskReading = false;
+    const arrange = (...states) => {
+      for (const state of ['quiz-preview', 'task-reading', 'open-sheet', 'glass-only', 'task-only', 'clue-only', 'clue-alone', 'no-extras', 'short-reference', 'lean', 'brief', 'one-row', 'no-glass'])
+        bench?.classList.toggle('sc-' + state, states.includes(state));
+    };
+    arrange(taskReading && dials.length ? 'task-reading' : '');
+    delete n.dataset.expand;
+    n.hidden = !taskReading;
+    for (const part of n.children) part.hidden = false;
+    next.textContent = 'הבא ←';
+    const blocks = [...tpl.content.children].map((source, index) => {
+      const block = source.cloneNode(true);
+      block.dataset.block = index;
+      return block;
+    });
+    const show = nodes => {
+      showBlocks(v, nodes);
+      m.style.bottom = '';
+      m.replaceChildren();
+    };
+    m.replaceChildren(...blocks);
+    // How much of the title, the text and the buttons would be cut off. A phone's
+    // drawing can give up part of its height before anything is divided.
+    const missing = () => Math.max(0, m.scrollHeight - m.clientHeight) +
+      Math.max(0, foot.getBoundingClientRect().bottom - panel.getBoundingClientRect().bottom + parseFloat(getComputedStyle(panel).paddingBottom));
+    const spare = () => {
+      const glass = stacked && $('.sc-view');
+      return 1 + (glass ? Math.max(0, glass.offsetHeight - Math.max(92, glass.offsetWidth * (dials.length ? .34 : .27))) : 0);
+    };
+    // What a crowded page gives up, in this order. A photographed measurement
+    // keeps its setting and leaves the rest to the comparison. An explanation comes
+    // before invitations elsewhere. A clue sends her back to the measurements, so
+    // the answers step aside and then the question. A dial matters more than its
+    // heading and the small print.
+    const view = bench && !large && $('.sc-view');
+    const flattened = () => view.offsetWidth && view.offsetHeight < Math.max(120, view.offsetWidth * .27);
+    const without = [];
+    if (view && !teaching() && !active() && rec.reference && (flattened() || missing() > spare())) {
+      without.push('short-reference');
+      arrange(...without, taskReading && dials.length ? 'task-reading' : '');
+    }
+    for (const [state, possible] of [
+      ['no-extras', panel.querySelector('.sc-extra')],
+      ['clue-only', answers && overlay === 'hint'], ['clue-alone', answers && overlay === 'hint'],
+      ['lean', (sideways || stacked) && dials.length],
+    ]) {
+      if (!possible || missing() <= spare()) continue;
+      without.push(state);
+      arrange(...without, taskReading && dials.length ? 'task-reading' : '');
+    }
+    // Upright the heading only makes way when that keeps every dial on one page.
+    if (stacked && without.at(-1) === 'lean' && missing() > spare()) {
+      without.pop();
+      arrange(...without, taskReading && dials.length ? 'task-reading' : '');
+    }
+    if (!taskReading && missing() <= spare()) {
+      show(blocks);
+      return;
+    }
+    if (unfolds && !taskReading && dials.length && selectedControl) {
+      // Her hand is on a dial that no longer fits, for example after a rotation.
+      taskReading = true;
+      fitPages(panel, bench, '', place);
+      return;
+    }
+    if (unfolds && !taskReading) {
+      // The instrument stays first. One tap opens the whole page.
+      arrange(...without, quiz ? 'quiz-preview' : '');
+      readPage = 0;
+      n.hidden = false;
+      n.dataset.expand = '';
+      previous.hidden = status.hidden = true;
+      next.disabled = false;
+      next.textContent = quiz ? 'לבחירת תשובה ←' : dials.length ? 'לכוון את המכשיר ←'
+        : overlay === 'model' ? 'מה המודל מניח? ←' : listing() ? 'לכל הקריאות ←' : tpl.content.querySelector('.sc-response') ? 'להסבר ←' : 'לכל ההנחיות ←';
+      m.replaceChildren(...blocks.filter(block => !dialOn([block])));
+      while (m.lastElementChild && missing() > spare()) m.lastElementChild.remove();
+      const goal = !m.lastElementChild && tpl.content.querySelector('.sc-target');
+      if (goal) {
+        const line = document.createElement('p');
+        line.textContent = goal.textContent;
+        m.append(line);
+        if (missing() > spare()) line.remove();
+      }
+      told = [...m.children].map(block => block.dataset.block);
+      toldAt = place;
+      show([...m.children]);
+      if (move) v.dataset.selectedControl = '';
+      return;
+    }
+    // Instructions she has just read beside the drawing leave their room to the dials.
+    const pending = taskReading && dials.length && toldAt === place
+      ? blocks.filter(block => !told.includes(block.dataset.block)) : blocks;
+    let list = [pending];
+    if (taskReading) {
+      // Give up as little of the experiment as the page allows: a dial keeps the
+      // drawing and the live number, answers keep the table of measurements even
+      // at the cost of its tools and the small print. Without room for the table
+      // at least the drawing she is asked about stays above them.
+      const steps = dials.length ? [[], ['open-sheet'], ['open-sheet', 'one-row'], ['open-sheet', 'task-only']].map(step => ['task-reading', ...step])
+        : [['open-sheet'], ['open-sheet', 'brief'], ...(stacked ? [['open-sheet', 'glass-only']] : []), ['open-sheet', 'task-only']];
+      for (const step of steps) {
+        arrange(...without, ...step);
+        next.hidden = status.hidden = true;
+        m.style.bottom = '';
+        m.replaceChildren(...pending);
+        const room = spare();
+        if (missing() <= room) break;
+        next.hidden = status.hidden = false;
+        m.style.bottom = 1 - room + 'px';
+        const whole = dials.every(control => {
+          m.replaceChildren(control.cloneNode(true));
+          return m.scrollHeight <= m.clientHeight + 1;
+        });
+        if (step === steps.at(-1) || dials.length && whole) {
+          list = paginateBlocks(m, pending);
+          break;
+        }
+      }
+    } else {
+      n.hidden = false;
+      // Two dials belong on one page, so a page may also use the drawing's spare height.
+      m.style.bottom = 1 - spare() + 'px';
+      list = paginateBlocks(m, blocks);
+      if (stacked && dials.length && list.length > 1) {
+        // Rather than one dial here and one there, they get a page of their own.
+        dialsApart = place;
+        fitPages(panel, bench, move, place);
+        return;
+      }
+    }
+    if (move === 'trial-result') {
+      // A phone in landscape can put the result on the next sheet. Bring it
+      // into view immediately after the learner changes the setting.
+      readPage = list.findIndex(page => page.some(block => block.matches('.sc-field-result')));
+    } else if (dials.length && (activeControl || move === 'expand')) {
+      const anchor = activeControl || dials[0].querySelector('[data-param]').dataset.param;
+      const samePage = list.findIndex(page => page.some(block => block.querySelector('[data-param]')?.dataset.param === anchor));
+      if (samePage >= 0) readPage = samePage;
+    }
+    readPage = clampPage(readPage, list.length);
+    show(list[readPage] || []);
+    if (move) v.dataset.selectedControl = v.querySelector('[data-param]')?.dataset.param || '';
+    previous.textContent = taskReading && !readPage ? '↩ חזרה לניסוי' : '→ הקודם';
+    previous.disabled = !taskReading && readPage === 0;
+    status.textContent = readPage + 1 + ' / ' + list.length;
+    next.disabled = readPage >= list.length - 1;
+    if (!next.disabled) {
+      const upcoming = list[readPage + 1][0];
+      if (upcoming?.matches('.sc-reason')) next.textContent = 'למה? ←';
+      if (upcoming?.matches('.sc-seal')) next.textContent = 'לחותם ←';
+      if (upcoming?.matches('.sc-confirmed')) next.textContent = 'מה קרה? ←';
     }
   }
   function clampPage(i, len) {
     return Math.max(0, Math.min(i, len - 1));
   }
   function panel(title, content, action = '', prediction = false) {
+    const quiz = prediction || !overlay && ['reading', 'check'].includes(teaching() && rec.lesson.phase);
+    const guide = teaching() && !overlay && !book;
     return (
-      (prediction
-        ? '<section class="sc-panel sc-prediction-panel"><h2 class="sc-prediction-prompt" id="sc-prediction-prompt" tabindex="-1">'
-        : '<section class="sc-panel' + (!overlay && !book && (teaching() || active()?.phase === 'tune') ? ' sc-guidance' : '') + '"><h2 tabindex="-1">') +
-      (teaching() && !overlay
+      '<section class="sc-panel' + (prediction ? ' sc-prediction-panel' : '') + (quiz ? ' sc-quiz' : '') + (guide ? ' sc-guidance' : '') + '">' +
+      (prediction ? '<h2 class="sc-prediction-prompt" id="sc-prediction-prompt" tabindex="-1">' : '<h2 tabindex="-1">') +
+      (guide
         ? '<img class="sc-guide-face" data-voice-speaker="' + (area === 'physics' ? 'nitza' : 'lyra') + '" alt="" src="./assets/crew-' + (area === 'physics' ? 'nitza' : 'lyra') + '.webp">'
         : '') + esc(title) +
       '</h2>' +
-      pages() +
+      '<div class="sc-paper"><div class="sc-sheet sc-visible"></div><div class="sc-sheet sc-measure" aria-hidden="true" inert></div></div>' +
       '<template data-content>' +
       content +
-      '</template><div class="sc-actions"' +
+      '</template><div class="sc-foot"><div class="sc-pages" hidden>' +
+      btn('read-prev', '→ הקודם') +
+      '<span aria-live="polite"></span>' +
+      btn('read-next', 'הבא ←') +
+      '</div><div class="sc-actions"' +
       (prediction ? ' role="group" aria-labelledby="sc-prediction-prompt"' : '') + '>' +
       action +
-      '</div></section>'
+      '</div></div></section>'
     );
   }
+  // Where she is in the visit, in the same place on the tour and on a mission.
+  function progress() {
+    const lesson = teaching() && rec.lesson.phase, run = active();
+    if (!lesson && !run) return '';
+    const mystery = run && scene.challenges[run.index].kind === 'mystery';
+    const steps = lesson ? ['מכירות את המכשיר', 'מודדות פעם אחת', 'משנות ומודדות', 'משוות תוצאות']
+      : mystery ? ['מודדות את א׳', 'מפענחות', 'בודקות'] : ['מודדות את א׳', 'משנות', 'חוזות', 'בודקות'];
+    const at = lesson ? { intro:1, landmark:1, observe:2, reading:2, readback:2, change:3, repeat:3, check:4, explain:4 }[lesson]
+      : { observe:1, tune:2, predict: mystery ? 2 : 3 }[run.phase] || steps.length;
+    return '<span class="sc-steps" role="img" aria-label="שלב ' + at + ' מתוך ' + steps.length + ' · ' + steps[at - 1] + '">' +
+      steps.map((_, i) => '<i' + (i + 1 === at ? ' data-now' : i + 1 < at ? ' data-past' : '') + '></i>').join('') +
+      '<span class="sc-step-name">' + steps[at - 1] + '</span></span>' + (run ? sealMeter() : '');
+  }
+  // A seal needs two independent predictions in different experiments.
+  const sealRow = (earned, all) => Array.from({length: all}, (_, i) => '<i' + (i < earned ? ' data-earned' : '') + '>✦</i>').join('');
+  const sealSlots = () => sealRow(rec.mastered ? 2 : rec.clean.length, 2);
+  function sealMeter() {
+    const count = Math.min(2, rec.clean.length);
+    const words = rec.mastered ? 'החותם הושג' : count + ' מתוך 2 לחותם';
+    return '<span class="sc-seal-meter" role="img" aria-label="' + (rec.mastered ? 'חותם התחנה הושג'
+      : 'תחזיות עצמאיות לחותם התחנה: ' + count + ' מתוך 2') + '">' + sealSlots() + '<span>' + words + '</span></span>';
+  }
   function stationHead(name) {
-    const tourPart = teaching() && {intro:1, landmark:1, observe:2, reading:2, readback:2, change:3, repeat:3, check:4, explain:4}[rec.lesson.phase];
-    const partNames = ['מכירות את המכשיר', 'מודדות פעם אחת', 'משנות ומודדות', 'משוות תוצאות'];
+    const working = scene && !book && (!overlay || overlay === 'hint');
     return (
-      '<header class="sc-station-head"><a href="' +
+      '<header class="sc-station-head"><a class="sc-back" href="' +
       route(book ? 'map/' + (chapterGroups.findIndex(group => group.ids.includes(orderedStations[bookIndex])) + 1)
         : stationChapter < 0 ? 'map' : 'map/' + (stationChapter + 1)) +
-      '" aria-label="חזרה למפת המסע">⌁ <span>למפה</span></a><h1>' +
+      '" aria-label="חזרה למפת המסע">' + icon('right') + '<span>למפה</span></a><h1>' +
       esc(name) +
       '</h1>' +
-      (scene && !mission && !overlay && !book && !neutralHelpOnly() ?
-        '<a class="sc-play-target" href="' + route(scene.id) + '/target">◎ קליעה למטרה</a>' : '') +
-      (teaching() && !overlay ? '<span class="sc-phase sc-tour-part" aria-label="שלב ' + tourPart +
-        ' מתוך ארבעה בסיור · ' + partNames[tourPart - 1] + '"><bdi dir="ltr">' + tourPart + '/4</bdi>' +
-        '<span class="sc-step-name">' + partNames[tourPart - 1] + '</span></span>' + btn('lesson-skip', 'דילוג על ההדרכה') :
-        scene && !overlay ? '<span class="sc-phase">' + (mission ? 'משימת חקר' : 'חקירה חופשית') + '</span>' +
-          btn('lesson-replay', 'סיור עם ' + meta.host) : '') +
+      (working ? '<div class="sc-station-tools">' + progress() +
+        // The game asks for a skill she meets on the tour, so it waits until then.
+        (!mission && !teaching() ? '<a class="sc-play-target" href="' + route(scene.id) + '/target">◎ <span>קליעה למטרה</span></a>' : '') +
+        (teaching() ? btn('lesson-skip', 'דילוג', false, 'aria-label="דילוג על ההדרכה"')
+          : overlay ? '' : btn('lesson-replay', 'סיור עם ' + meta.host)) + '</div>' : '') +
       '</header>'
     );
   }
   function canCompareFree() {
     return rec.reference && scene.controls.some((c) => rec.reference[c.id] !== freeParams[c.id]);
   }
+  const compareLabel = () => canCompareFree() ? 'השווי למצולם' : 'כווני אחרת והשווי';
   function rememberReference() {
     stop();
     rec.reference = { ...freeParams };
     persist();
     render();
-    $('[data-param]')?.focus({ preventScroll: true });
+    ($('.sc-visible [data-param]') || $('[data-sc="pin"]'))?.focus({ preventScroll: true });
   }
   function stopCompare() {
     cancelAnimationFrame(compareFrame);
@@ -982,6 +1053,11 @@ export function mountScience(root, api, area, scenes) {
     $('[data-compare-time]')?.focus({ preventScroll: true });
   }
   const reviewing = () => overlay === 'first-reading' || overlay === 'compare';
+  // The list of readings repeats one moment in words, so the drawing keeps still.
+  const listing = () => overlay === 'diagram-readings';
+  // A hint, the account of the model and that list open beside the instrument.
+  // Only the readings of a comparison need a page of their own.
+  const inRoom = () => !overlay || overlay === 'hint' || overlay === 'model' || listing() && !drawingReturn;
   function reviewPlayLabel() {
     if (comparePlaying) return 'השהיה';
     if (overlay === 'first-reading') return reduced.matches ? 'צעד בזמן' : 'הרצה חוזרת';
@@ -1009,7 +1085,8 @@ export function mountScience(root, api, area, scenes) {
   }
   function comparison() {
     const firstOnly = overlay === 'first-reading';
-    const changes = firstOnly ? scene.controls : scene.controls.filter(c => comparePair[0][c.id] !== comparePair[1][c.id]);
+    const changes = firstOnly ? scene.controls : teaching() || mission ? experiment().controls
+      : scene.controls.filter(c => comparePair[0][c.id] !== comparePair[1][c.id]);
     const cards = comparePair
       .map((values, i) => {
         return (
@@ -1048,7 +1125,7 @@ export function mountScience(root, api, area, scenes) {
     const canvases = [...root.querySelectorAll('[data-duet]')];
     for (const c of canvases) {
       const i = Number(c.dataset.duet),
-        reading = measured(instrumentReading(comparePair[i], compareT));
+        reading = isolateAmounts(instrumentReading(comparePair[i], compareT));
       c.setAttribute('aria-label', reading);
       writeUnitReading($('[data-duet-value="' + i + '"]'), reading);
     }
@@ -1063,6 +1140,7 @@ export function mountScience(root, api, area, scenes) {
     if (slider) {
       const percent = Math.round((compareT / scene.duration) * 100);
       slider.value = percent;
+      slider.style.setProperty('--at', compareT / scene.duration);
       slider.setAttribute('aria-valuetext', percent + ' אחוזים ממהלך המדידה');
     }
   }
@@ -1136,47 +1214,123 @@ export function mountScience(root, api, area, scenes) {
       marker.style.top = (view.offsetTop + y) + 'px';
     }
   }
+  const letters = { a: 'א׳', b: 'ב׳' };
+  // Each setting has a line of its own in the table.
+  const settingWords = (params, controls) => controls.map(c => labelValue(c, params[c.id])).join('\n');
+  // The whole experiment on one table: the setting that changes, the reading it
+  // gives and what is still unknown. The live row belongs to the run in the
+  // drawing, so the same frame writes both.
+  function experiment() {
+    const run = active(), lesson = teaching() && rec.lesson.phase;
+    if (!run && !lesson) return { controls: scene.controls, live: 'now', now: freeParams, a: rec.reference && settings(scene, rec.reference) };
+    const model = lesson ? demonstration : scenario(scene, run);
+    const { a, b, challenge } = model;
+    const phase = lesson || run.phase;
+    const pick = ['check', 'explain', 'result'].includes(phase);
+    return {
+      controls: comparedDials(scene, model), a, pick, phase, challenge,
+      mystery: challenge.kind === 'mystery',
+      b: phase === 'change' ? rec.lesson.params : phase === 'tune' ? run.params : b,
+      live: pick ? side : ['change', 'repeat', 'reveal'].includes(phase) ? 'b' : 'a',
+    };
+  }
+  // A reading grows and shrinks while time runs. Its longest form holds the
+  // place, so the question beside a running experiment stays still.
+  const longestReading = params => unitReadingParts([0, .25, .5, .75, 1]
+    .map(at => instrumentReading(params, at * scene.duration))
+    .reduce((longest, text) => text.length > longest.length ? text : longest))
+    .map((part, i, parts) => parts[i + 1]?.id ? part.text.replace(/ $/, '\u00a0') : part.text).join('');
+  function boardRow(key, plan) {
+    const live = plan.live === key, asked = plan.phase === 'predict' && key === 'b';
+    // Until the mystery is solved its setting is the question and its reading the evidence.
+    const hidden = plan.mystery && key === 'b' && !['reveal', 'result'].includes(plan.phase);
+    const params = plan[key];
+    const badge = key === 'now' ? '<b class="sc-badge">עכשיו</b>' : plan.pick && !listing()
+      ? btn('side-' + key, letters[key], false, 'class="sc-badge" aria-label="להציג במכשיר את מדידה ' + letters[key] +
+        (teaching() ? key === 'a' ? ', לפני השינוי' : ', אחרי השינוי' : '') + '" aria-pressed="' + (side === key) + '"')
+      : '<b class="sc-badge">' + letters[key] + '</b>';
+    const setting = hidden ? '?' : params ? settingWords(params, plan.controls) : '';
+    const before = teaching() ? '<span class="sc-sr">' + (key === 'a' ? 'לפני השינוי' : 'אחרי השינוי') + ' · </span>' : '';
+    let reading;
+    if (live) {
+      const output = '<span class="sc-live" data-longest="' + esc(longestReading(params)) +
+        '"><output class="sc-reading" aria-live="off"></output></span>';
+      reading = plan.phase === 'reading' && observation
+        ? btn('reading-caption', 'המדידה במילים', false, 'aria-controls="sc-measurement-words" aria-expanded="' + readingCaptionOpen + '"') +
+          '<span id="sc-measurement-words"' + (readingCaptionOpen ? '' : ' hidden') + '>' + output + '</span>'
+        : before + output;
+    } else if (key === 'a' && !params) {
+      reading = '<span class="sc-pending">מקום למדידה שתרצי להשוות אליה</span>';
+    } else if (key === 'a' || plan.pick) {
+      reading = before + '<span class="sc-past" data-past="' + key + '"></span>';
+    } else if (hidden && asked) {
+      reading = '<strong>המדידה המסתורית</strong> · <span class="sc-past" data-past="mystery"></span>';
+    } else {
+      reading = '<span class="sc-pending">' + (hidden ? 'מדידה מסתורית. תופיע אחרי מדידה א׳'
+        : asked && plan.challenge.kind !== 'transfer' ? '<b>?</b> זו התחזית שלך' : 'עוד לא מדדנו') + '</span>';
+    }
+    const later = !live && (!params || key === 'b' && ['intro', 'landmark', 'observe', 'reading', 'readback'].includes(plan.phase));
+    return '<div class="sc-row" data-row="' + key + '"' + (live ? ' data-live' : '') + (asked ? ' data-asked' : '') + (later ? ' data-later' : '') +
+      '>' + badge + '<span class="sc-set" data-set="' + key + '"' + (hidden ? ' data-hidden' : '') + '>' + esc(isolateAmounts(setting)) + '</span>' +
+      '<div class="sc-measured">' + reading + '</div></div>';
+  }
+  function board() {
+    const plan = experiment(), free = plan.live === 'now';
+    const tools = listing() ? '' : [
+      plan.pick ? btn('compare', 'שתיהן יחד', false, 'aria-label="השוואת שתי ההרצות יחד"') : '',
+      canReviewFirst() ? btn('review-first', 'שוב את א׳', false, 'aria-label="עיון במדידה א׳"') : '',
+      free && !large ? rec.reference
+        ? btn('compare-free', compareLabel(), false, canCompareFree() ? '' : 'disabled') +
+          btn('pin', '↻', false, 'aria-label="צילום מצב א׳ מחדש"')
+        : btn('pin', 'צלמי מצב א׳') : '',
+      scene.audition && !neutralHelpOnly() && (window.AudioContext || window.webkitAudioContext)
+        ? btn('instrument-sample', scene.audition.label, false, 'aria-pressed="false"') : '',
+      conceptMarker(),
+    ].join('');
+    const keys = free ? ['now', 'a'] : ['a', 'b'];
+    const words = Math.max(...keys.map(key => plan[key] ? longestReading(plan[key]).length : 0));
+    return '<div class="sc-board' + (plan.pick ? ' sc-sides" role="group" aria-label="בחרי איזו מדידה להציג במכשיר"' : '"') + (free ? ' data-free' : '') +
+      ' style="--words:' + words + '"><p class="sc-board-head"><span></span>' +
+      '<span><b>' + (free ? 'מכוונות' : plan.mystery ? 'מחפשות' : 'משנות') + ':</b> ' +
+      esc(plan.controls.map(c => dialName(scene.id, c)).join('\u00a0· ')) + '</span>' +
+      '<span><b>' + (plan.mystery ? 'מדדו' : 'מודדות') + ':</b> ' + esc(measures[scene.id]) + '</span></p>' +
+      keys.map(key => boardRow(key, plan)).join('') + (tools ? '<div class="sc-tools">' + tools + '</div>' : '') + '</div>';
+  }
+  // Finished readings change only with the run. Settings follow the dial.
+  function syncBoard() {
+    const table = $('.sc-board');
+    if (!table) return;
+    const plan = experiment();
+    for (const cell of table.querySelectorAll('[data-set]:not([data-hidden])')) {
+      const params = plan[cell.dataset.set];
+      if (params) writeUnitReading(cell, isolateAmounts(settingWords(params, plan.controls)));
+    }
+    for (const cell of table.querySelectorAll('[data-past]')) {
+      const key = cell.dataset.past;
+      writeUnitReading(cell, isolateAmounts(key === 'mystery' ? plan.challenge.observation
+        : instrumentReading(plan[key], scene.duration)));
+    }
+    table.querySelector('.sc-live').dataset.longest = longestReading(plan[plan.live]);
+    const compare = table.querySelector('[data-sc="compare-free"]');
+    if (compare) {
+      compare.disabled = !canCompareFree();
+      compare.textContent = compareLabel();
+    }
+  }
   function instrument() {
     const r = active(),
       playable = teaching() ? ['observe','repeat'].includes(rec.lesson.phase) : !r || ['observe', 'reveal'].includes(r.phase),
       free = !r && !teaching();
-    const readingQuestion = observation && rec.lesson?.phase === 'reading';
-    const measurement = '<output class="sc-reading" aria-live="off"></output>' +
-      (scene.audition && !neutralHelpOnly() && (window.AudioContext || window.webkitAudioContext) ?
-        btn('instrument-sample', scene.audition.label, false, 'class="sc-review-first" aria-pressed="false"') : '') +
-      (canReviewFirst() ? btn('review-first', 'עיון במדידה א׳', false, 'class="sc-review-first"') : '');
-    const sensor = teaching() ? ({
-      intro: 'לפני ההפעלה',
-      landmark: 'לפני ההפעלה',
-      observe: 'מדידה ראשונה',
-      reading: 'סוף המדידה הראשונה',
-      readback: 'סוף המדידה הראשונה',
-      change: 'תצוגה מקדימה',
-      repeat: 'מדידה ב׳',
-      explain: 'מדידה ב׳',
-    }[rec.lesson.phase] || 'מדידה א׳') : r
-      ? r.phase === 'result'
-        ? side === 'a'
-          ? 'מדידה א׳'
-          : 'מדידה ב׳'
-        : r.phase === 'reveal'
-          ? 'מדידה ב׳'
-          : r.phase === 'predict' ? 'מדידה א׳ · לפני השינוי' : 'מדידה א׳'
-      : 'קריאה מהמכשיר';
     return (
       '<div class="sc-display"><div class="sc-view"><canvas class="sc-instrument" role="img" aria-label="' +
       esc(scene.title) +
       '"></canvas>' +
-      (teaching() && rec.lesson.phase === 'intro'
+      (teaching() && !overlay && rec.lesson.phase === 'intro'
         ? '<button type="button" class="sc-object-marker" data-sc="lesson-object" aria-label="' +
           esc('מה רואים במסגרת? ' + fieldNote.object) + '"><span aria-hidden="true">?</span></button>' : '') +
       (!mission && scene.curiosity
         ? '<span class="sc-etching" data-etching="' + scene.curiosity.id + '">' +
           '<span class="ss-etch" aria-hidden="true"></span>' + secretSlot(scene.curiosity.id, true) + '</span>'
-        : '') +
-      (free && instrumentView?.rotate ? '<button type="button" class="sc-rotate" data-sc="rotate-view" aria-label="' + esc(instrumentView.cameraLabel || 'סיבוב תא החלקיקים לזווית אחרת') + '"><span aria-hidden="true">↻</span><span class="sc-rotate-label">' + esc(instrumentView.cameraLabel || 'סיבוב התא') + '</span></button>' : '') +
-      (free && scene.holdControl
-        ? '<button type="button" class="sc-thrust" data-hand aria-label="החזיקי לדחיפה בעכבר או במקש הרווח, ושחררי לגלישה" aria-pressed="false">החזיקי לדחיפה</button>'
         : '') +
       (readingInstrument() && readingWindow[2] < 755 && !large
         ? btn('reading-zoom', magnifiedReading ? '↙' : '⌕', false, 'class="sc-enlarge" aria-pressed="' + magnifiedReading +
@@ -1184,29 +1338,17 @@ export function mountScience(root, api, area, scenes) {
         : '<button type="button" class="sc-enlarge" data-sc="enlarge" aria-label="' +
         (large ? 'חזרה למכשירים' : 'הגדלת התצוגה') + '">' +
         (large && teaching() ? '↙ חזרה לסיור' : large ? '↙' : '⛶') + '</button>') +
+      (large ? '<p class="sc-turn">סובבי את הטלפון לרוחב, והציור יגדל.</p>' : '') +
       '</div>' +
-      '<div class="sc-sensor"><div class="sc-sensor-body">' + (teaching() && ['check','explain'].includes(rec.lesson.phase)
-        ? '<div class="sc-sides" role="group" aria-label="בחרי איזו מדידה להציג במכשיר">' +
-          btn('side-a', 'לפני השינוי', false, 'aria-pressed="' + (side === 'a') + '"') +
-          btn('side-b', 'אחרי השינוי', false, 'aria-pressed="' + (side === 'b') + '"') +
-          btn('compare', 'שתיהן יחד', false, 'aria-label="השוואת שתי ההרצות יחד"') + '</div>'
-        : '<b>' + sensor + '</b>') + (readingQuestion
-          ? btn('reading-caption', 'המדידה במילים', false, 'class="sc-review-first" aria-controls="sc-measurement-words" aria-expanded="' + readingCaptionOpen + '"') +
-            '<span id="sc-measurement-words"' + (readingCaptionOpen ? '' : ' hidden') + '>' + measurement + '</span>'
-          : measurement) + '</div>' + conceptMarker() + '</div>' +
-      (exploring()
-        ? '<label class="sc-scrub sc-rewind"><span>חזרה בזמן</span><input dir="ltr" type="range" data-scrub min="0" max="100" step="1" value="0" aria-label="חזרה לכל רגע במדידה באחוזים"></label>'
-        : free
-        ? '<label class="sc-scrub"><span>מהלך ההדמיה</span><input dir="ltr" type="range" data-scrub min="0" max="100" step="1" value="0" aria-label="מהלך ההדמיה באחוזים"></label>'
-        : '') +
-      (free && !large
-        ? '<div class="sc-capture">' +
-          (rec.reference
-            ? btn('compare-free', 'השווי למצולם', false, canCompareFree() ? '' : 'disabled') +
-              btn('pin', '↻', false, 'aria-label="צילום מצב א׳ מחדש"')
-            : btn('pin', 'צלמי מצב א׳')) +
-          '</div>'
-        : '') +
+      ((exploring() || free) && !listing()
+        // The instrument's own handle sits under the glass, clear of the drawing.
+        ? '<div class="sc-scrub' + (free ? '' : ' sc-rewind') + '">' +
+          (free && scene.holdControl ? '<button type="button" class="sc-thrust" data-hand aria-label="החזיקי לדחיפה בעכבר או במקש הרווח, ושחררי לגלישה" aria-pressed="false">החזיקי לדחיפה</button>' : '') +
+          (free && instrumentView?.rotate ? '<button type="button" class="sc-rotate" data-sc="rotate-view" aria-label="' + esc(instrumentView.cameraLabel || 'סיבוב תא החלקיקים לזווית אחרת') + '"><span aria-hidden="true">↻</span><span class="sc-rotate-label">' + esc(instrumentView.cameraLabel || 'סיבוב התא') + '</span></button>' : '') +
+          '<label><span>' + (free ? 'זמן' : 'חזרה בזמן') +
+          '</span><input dir="ltr" type="range" data-scrub min="0" max="100" step="1" value="0" aria-label="' +
+          (free ? 'מהלך ההדמיה באחוזים' : 'חזרה לכל רגע במדידה באחוזים') + '"></label></div>' : '') +
+      board() +
       (large && playable ? btn('play', free ? freePlayLabel() : playing ? 'השהיה' : 'הפעלה', true) : '') +
       '</div>'
     );
@@ -1247,7 +1389,7 @@ export function mountScience(root, api, area, scenes) {
   }
   function lessonPanel() {
     const { question, intro, look, change, explain } = scienceLessons[scene.id];
-    const { a, b, changed } = demonstration;
+    const { b, changed } = demonstration;
     const phase = rec.lesson.phase;
     if (phase === 'intro')
       return panel(question, p(intro),
@@ -1265,7 +1407,7 @@ export function mountScience(root, api, area, scenes) {
       const help = rec.lesson.readingClue ? '<p class="sc-field-clue" role="status">' + esc(observation.clue) + '</p>'
         : btn('reading-clue', 'איפה להסתכל?', false, 'class="sc-reading-help"');
       return panel(Number.isInteger(rec.lesson.readingMiss) ? 'עוד לא, בדקי שוב' : 'קוראות את המכשיר', p(observation.prompt) + help,
-        (observation.displayChoices || observation.choices).map((choice, index) => btn('reading-answer', measured(choice), false,
+        (observation.displayChoices || observation.choices).map((choice, index) => btn('reading-answer', isolateAmounts(choice), false,
           'data-choice="' + index + '"' + (observation.displayChoices ? ' aria-label="' + esc(observation.choices[index]) + '"' : '') +
           (index === rec.lesson.readingMiss ? ' disabled data-missed' : ''))).join(''));
     }
@@ -1281,55 +1423,56 @@ export function mountScience(root, api, area, scenes) {
       const revisit = rec.lesson.revisit;
       return panel(fieldNote.question,
         revisit ? '<p class="sc-field-clue" role="status"><strong>עוד לא. </strong>' + esc(fieldNote.clue) + '</p>'
-          : p('השווי במכשיר בין ״לפני השינוי״ ל״אחרי השינוי״. בחרי מה ראית.'),
+          : '<p class="sc-howto">בחרי בלוח בין א׳ לב׳ כדי לראות כל מדידה במכשיר, ואז עני.</p>',
         fieldNote.choices.map((choice, index) => btn('lesson-answer', choice, false, 'data-choice="' + index + '"' +
           (revisit && fieldNote.choices.length === 2 && index !== fieldNote.answer ? ' data-missed' : ''))).join(''));
     }
-    return panel('השווית נכון!', responseLine('זיהית', fieldNote.choices[fieldNote.answer]) + p(explain) +
-      p('לפני השינוי · ' + measured(scene.readout(a, scene.duration))) +
-      p('אחרי השינוי · ' + measured(scene.readout(b, scene.duration))),
+    return panel('השווית נכון!', responseLine('זיהית', fieldNote.choices[fieldNote.answer]) + p(explain),
       btn('lesson-finish', rec.run && !rec.run.scored ? 'בחזרה לחקירה שלי' : 'למשימת חקר', true));
+  }
+  function answerButtons(c) {
+    return scienceChoiceOrder(c).map(i => btn('answer', isolateAmounts(c.choices[i]), false, 'data-choice="' + i + '"')).join('');
+  }
+  const clue = (text, coach = true) => '<p class="sc-field-clue" role="status">' +
+    (coach ? '<strong>רמז מ' + meta.host + '. </strong>' : '') + esc(text) + '</p>';
+  // A clue joins the question. The drawing, the table and the answers stay put.
+  function hintPanel() {
+    const run = rec.run, c = scenario(scene, run).challenge;
+    const answering = run.phase === 'predict';
+    return panel(c.predict, clue(c.hint) + '<p class="sc-quiet">החקירה הזאת תיחשב לתרגול. בבאה תוכלי לחזות לבד.</p>',
+      (answering ? answerButtons(c) : '') + btn('close', answering ? 'סגירת הרמז' : 'חזרה לכיוון', !answering), true);
   }
   function missionPanel() {
     const r = rec.run,
-      { challenge: c, a, b, changed } = scenario(scene, r);
+      { challenge: c, b, changed } = scenario(scene, r);
+    const mystery = c.kind === 'mystery';
+    const practice = r.guided || r.helped;
     if (r.phase === 'observe')
       return panel(
-        r.guided ? 'ניסוי עם ' + meta.host : c.kind === 'mystery' ? 'איך כיוונו את המכשיר?' : 'מה ננסה לחזות?',
-        p(c.kind === 'mystery' ? c.task : c.predict) +
-          p('במדידה הראשונה · ' + (c.kind === 'mystery' ? measured(c.referenceLabel)
-            : changed.map(v => v.label + ' ' + labelValue(v, a[v.id])).join(' · '))),
+        mystery ? 'איך כיוונו את המכשיר?' : 'מה ננסה לחזות?',
+        (mystery ? p('קודם נמדוד בעצמנו עם כיוון ידוע. אחר כך תגיע מדידה שמישהי אחרת עשתה באותו מכשיר, ותגלי לפיה איך הוא כוון.')
+          : '<p class="sc-ask">' + esc(isolateAmounts(c.predict)) + '</p>' +
+            p('מתחילות במדידה א׳. אחריה משנות רק את ' + changed.map(v => '״' + dialName(scene.id, v) + '״').join(' ואת ') + ' ועונות לפני שמודדות שוב.')) +
+          (r.guided ? '<p class="sc-quiet">' + meta.host + ' מלווה אותך בחקירה הזאת, והיא נחשבת לתרגול.</p>' : ''),
         btn('play', playing ? 'השהיה' : r.t > 0 ? 'המשך המדידה' : 'הפעילי מדידה א׳', true),
       );
     if (r.phase === 'tune')
       return panel(
         'מכינות את מדידה ב׳',
-        p(c.task) + p('עד שנבדוק את התחזית שלך, המכשיר יראה את מדידה א׳.') +
-          changed.map((v) => controlMarkup(v, r.params[v.id], b[v.id])).join(''),
+        p(c.task) + changed.map((v) => controlMarkup(v, r.params[v.id], b[v.id])).join('') +
+          '<p class="sc-quiet">המכשיר ממשיך להראות את א׳ עד שתבחרי תחזית.</p>',
         tuningButton(r),
       );
-    if (r.phase === 'predict') {
-      const settingValue = (control, value) => {
-        const label = labelValue(control, value);
-        const dir = /[א-ת]/u.test(label) ? 'rtl' : 'ltr';
-        return '<bdi class="sc-setting-value" dir="' + dir + '">' + esc(measured(label)) + '</bdi>';
-      };
-      // Keep the question and all of its answers together. The reference is
-      // evidence; the learner can request coaching separately if she wants it.
-      const context = c.kind === 'mystery'
-        ? '<p class="sc-evidence"><strong>המדידה המסתורית</strong> · ' + esc(measured(c.observation)) + '</p>' + p('להשוואה, במדידה א׳ · ' + measured(c.referenceLabel))
-        : c.kind === 'transfer' ? '' : changed.map(control =>
-            '<p class="sc-prediction-setting"><strong>' + esc(control.label) + '</strong> · ' +
-            'א׳ ' + settingValue(control, a[control.id]) + ' · ב׳ ' + settingValue(control, b[control.id]) + '</p>').join('');
-      const answers = scienceChoiceOrder(c).map(i =>
-        btn('answer', measured(c.choices[i]), false, 'data-choice="' + i + '"')).join('');
-      return panel(c.predict, context, answers +
-        btn('prediction-hint', 'רמז מ' + meta.host, false, 'class="sc-question-hint"'), true);
-    }
+    if (r.phase === 'predict')
+      // The table already holds the evidence, so the panel keeps to the question.
+      return panel(c.predict,
+        (c.kind === 'transfer' ? '<p class="sc-quiet"><strong>מקרה חדש.</strong> אותו רעיון שמדדת עובד גם כאן.</p>' : '') +
+        (r.guided ? clue(c.hint) : ''),
+        answerButtons(c) + (r.guided ? '' : btn('prediction-hint', 'רמז מ' + meta.host + (practice ? '' : ' · יהפוך לתרגול'), false, 'class="sc-question-hint"')), true);
     if (r.phase === 'reveal')
       return panel(
         'נבדוק מה קורה',
-        p(c.predict) + p('הבחירה שלך · ' + measured(c.choices[r.answer])),
+        '<p class="sc-ask">' + esc(isolateAmounts(c.predict)) + '</p>' + responseLine('בחרת', c.choices[r.answer]).replace('sc-confirmed', 'sc-guess'),
         btn('play', playing ? 'השהיה' : 'הפעילי מדידה ב׳', true),
       );
     const correct = r.answer === c.answer;
@@ -1338,43 +1481,41 @@ export function mountScience(root, api, area, scenes) {
     const openedIndex = physicsLevels.indexOf(newlyOpened);
     const openedName = newlyOpened && (scienceVoyages.physics[openedIndex]?.name || newlyOpened.title);
     const unlockReceipt = newlyOpened && access.seals >= newlyOpened.seals ?
-      '<a href="' + route('map/' + (openedIndex + 1)) + '" class="sc-unlock-receipt"' +
+      '<a href="' + route('map/' + (openedIndex + 1)) + '" class="sc-link sc-primary sc-unlock-receipt"' +
       (celebrateChapter === newlyOpened.seals ? ' data-new-unlock aria-live="polite"' : '') +
       '><span aria-hidden="true">✦</span> פרק ' + (openedIndex + 1) + ' נפתח · ' + esc(openedName) + ' ←</a>' : '';
     const position = orderedStations.indexOf(scene.id);
     const nextStation = rec.mastered && (newlyOpened?.ids.find(id => byId.has(id) && !store.scenes[id]?.mastered) ||
       [...orderedStations.slice(position + 1), ...orderedStations.slice(0, position)]
         .find((id) => allowed(id) && !store.scenes[id]?.mastered));
-    const verdict = correct ? (c.kind === 'mystery' ? 'פענחת את המדידה!' : 'התחזית התאימה!')
-      : c.kind === 'mystery' ? 'הפענוח לא התאים' : 'התחזית לא התאימה';
-    const guidance = rec.needsCoach
-      ? 'בחקירה הבאה ' + meta.host + ' תלווה אותך.' + (rec.clean.length && !rec.mastered ? ' ההצלחה העצמאית שלך נשמרה.' : '')
-      : rec.clean.length ? 'הצלחה עצמאית אחת כבר נרשמה. עוד אחת בחקירה שונה ותזכי בחותם.'
-        : 'עכשיו נסי לחזות בעצמך. שתי הצלחות עצמאיות בחקירות שונות יזכו אותך בחותם.';
+    const verdict = correct ? (mystery ? 'פענחת את המדידה!' : 'התחזית התאימה!')
+      : mystery ? 'הפענוח לא התאים' : 'התחזית לא התאימה';
+    // A learner with the seal is offered the next instrument first.
+    const onward = nextStation && !unlockReceipt
+      ? link(route(nextStation, true), 'לתחנה הבאה · ' + byId.get(nextStation).title, !rec.needsCoach) : '';
     return panel(
       verdict,
       (correct ? '' : responseLine('בחרת', c.choices[r.answer], true)) +
       responseLine(correct ? 'זיהית נכון' : 'לפי המדידה', c.choices[c.answer]) +
       '<p class="sc-reason">' + esc(c.why) + '</p>' +
-      '<div class="sc-result-pair" role="group" aria-label="מדידה א׳ לפני השינוי ומדידה ב׳ אחריו" data-keep-together>' +
-      '<div class="sc-compare">' +
-        btn('side-a', 'א׳', false, 'aria-label="להציג מדידה א" aria-pressed="' + (side === 'a') + '"') +
-        '<span>' +
-        esc(measured(instrumentReading(a, scene.duration))) +
-        '</span></div>' +
-        '<div class="sc-compare">' +
-        btn('side-b', 'ב׳', false, 'aria-label="להציג מדידה ב" aria-pressed="' + (side === 'b') + '"') +
-        '<span>' +
-        esc(measured(instrumentReading(b, scene.duration))) +
-        '</span></div></div>' +
-        btn('compare', 'השוואה בתנועה') +
-        (rec.mastered ? '<p class="sc-earned">✦ חותם חקר הושג בתחנה</p>' : '') +
-        (!rec.mastered || rec.needsCoach ? p(guidance) : '') +
-        (invitation?.outerHTML || '') +
-        (nextStation && !unlockReceipt ? link(route(nextStation, true), 'לתחנה הבאה · ' + byId.get(nextStation).title) : ''),
-      unlockReceipt + btn('next', rec.needsCoach ? 'לתרגול עם ' + meta.host : 'לחקירה עצמאית', !unlockReceipt) + btn('fact', 'תגלית מהעולם') +
-        (correct ? '<middot-invitation data-mid-slot="' + area + '" data-mid-context="' + (r.guided ? 'after-help' : 'after-round') + '" data-mid-return="#' + area + '/notebook"></middot-invitation>' : ''),
+      '<div class="sc-seal"' + (rec.mastered ? ' data-earned' : '') + ' data-keep-together><span aria-hidden="true">' + sealSlots() + '</span><p>' +
+        esc(sealNews(r, correct)) + '</p></div>' +
+        (invitation?.outerHTML || ''),
+      unlockReceipt + onward + btn('next', rec.needsCoach ? 'לתרגול עם ' + meta.host : 'לחקירה עצמאית', !unlockReceipt && (!onward || rec.needsCoach)) +
+        btn('fact', 'תגלית מהעולם', false, 'class="sc-extra"') +
+        (correct ? '<middot-invitation class="sc-extra" data-mid-slot="' + area + '" data-mid-context="' + (r.guided ? 'after-help' : 'after-round') + '" data-mid-return="#' + area + '/notebook"></middot-invitation>' : ''),
     );
+  }
+  // Say what this run added to the seal, and why a helped run did not.
+  function sealNews(run, correct) {
+    const saved = rec.clean.length && !rec.mastered ? ' התחזית העצמאית שכבר הצלחת נשמרה.' : '';
+    const goal = 'שתי תחזיות עצמאיות נכונות, בחקירות שונות, מזכות בחותם.';
+    if (!correct) return 'בחקירה הבאה ' + meta.host + ' תלווה אותך.' + (rec.mastered ? ' החותם שלך נשמר.' : saved || ' ' + goal);
+    if (run.guided) return 'זה היה תרגול עם ' + meta.host + '. עכשיו תורך לחזות לבד. ' + (rec.mastered ? 'החותם שלך נשמר.' : goal);
+    if (run.helped) return 'נעזרת בדרך, לכן זה נרשם כתרגול. נתרגל יחד עוד פעם ואז תחזי לבד.' + (rec.mastered ? ' החותם שלך נשמר.' : saved);
+    if (!rec.mastered) return 'תחזית עצמאית אחת נרשמה. עוד אחת בחקירה שונה, והחותם שלך.';
+    return rec.clean.length === 2 && rec.clean.includes(run.index)
+      ? 'חותם חקר הושג! חזית לבד בשתי חקירות שונות.' : 'חותם החקר של התחנה כבר שלך.';
   }
   function trialCue() {
     return scene.freeTrial.feedback(freeParams, t >= .3);
@@ -1393,6 +1534,7 @@ export function mountScience(root, api, area, scenes) {
     source.textContent = cue.text;
     const entry = stationGlossary();
     if (entry) markConcepts(template.content, entry.terms, scienceConcepts);
+    keepPunctuation(template.content);
     for (const note of root.querySelectorAll('[data-free-trial]')) {
       note.dataset.freeTrial = cue.id;
       note.replaceChildren(...Array.from(source.childNodes, node => node.cloneNode(true)));
@@ -1400,8 +1542,12 @@ export function mountScience(root, api, area, scenes) {
     publishVoice();
     scheduleLayout();
   }
+  function modelPanel() {
+    return panel('איך פועל הדגם?', p(ideas[scene.id]) +
+      '<div class="sc-assumptions"><h3>מה המודל מניח?</h3>' + p(scene.modelNote) + '</div>', btn('close', 'חזרה לניסוי', true));
+  }
   function bench() {
-    const body = teaching() ? lessonPanel() : mission
+    const body = listing() ? readingsPanel() : overlay === 'model' ? modelPanel() : overlay === 'hint' ? hintPanel() : teaching() ? lessonPanel() : mission
       ? missionPanel()
       : panel(
           scene.freeTrial?.title || 'נסי בעצמך',
@@ -1431,13 +1577,19 @@ export function mountScience(root, api, area, scenes) {
       const reading = instrumentReading(params, at);
       const labels = diagramLabels(ctx => scene.draw(ctx, params, at, instrumentView))
         .filter(text => unitReadingParts(text, true).some(part => part.id));
-      return (paired ? '<h3>' + (i ? 'מדידה ב׳' : 'מדידה א׳') + '</h3>' : '') +
-        p(reading) + labels.filter(text => !reading.includes(text)).map(text =>
-          '<p data-drawing-row>' + esc(text) + '</p>').join('');
+      const signs = labels.filter(text => !reading.includes(text));
+      return (paired ? '<h3>' + (i ? 'מדידה ב׳' : 'מדידה א׳') + '</h3>' : '') + p(reading) +
+        (signs.length ? '<ul class="sc-signs">' + signs.map(text => '<li data-drawing-row>' + esc(text) + '</li>').join('') + '</ul>' : '');
     });
     overlay = 'diagram-readings';
+    large = false;
     readPage = 0;
     render(true);
+  }
+  function readingsPanel() {
+    const units = drawingRows.some(row => row.includes('data-drawing-row') || unitReadingParts(row).some(part => part.id));
+    return panel('הקריאות שבאיור', drawingRows.join('') +
+      (units ? '<p class="sc-quiet">אפשר לבחור יחידת מידה כדי לשמוע איך קוראים אותה.</p>' : ''), btn('close', 'חזרה למדידה', true));
   }
   function noteScene() {
     return book || overlay === 'book' ? byId.get(orderedStations[bookIndex]) : scene;
@@ -1457,7 +1609,7 @@ export function mountScience(root, api, area, scenes) {
     const { prompt, control, trials } = everydayPair(which);
     const detail = scienceFieldNotes[which.id];
     const buttons = trials.map((params, index) =>
-      btn('case-switch', labelValue(control, params[control.id]), false,
+      btn('case-switch', isolateAmounts(labelValue(control, params[control.id])), false,
         'data-index="' + index + '" aria-pressed="' + (index === trialIndex) + '"')).join('');
     return '<p class="sc-field-question">' + esc(prompt) + '</p>' +
       '<div class="sc-field-dials" data-keep-together role="group" aria-label="' + esc(control.label) + '">' +
@@ -1465,7 +1617,7 @@ export function mountScience(root, api, area, scenes) {
       esc(which.readout(trials[trialIndex], which.duration)) + '</p>' +
       '<p class="sc-field-landmark"><strong>' + esc(detail.object) + '.</strong> ' + esc(detail.landmark) + '</p>';
   }
-  function journalFigures(which, record, journal) {
+  function journalFigures(which, record, journal, main) {
     const open = allowed(which.id);
     const unlock = open ? '' : sealGoal(physicsLevelFor(which.id).seals - access.seals);
     const status = !open ? 'עוד ' + unlock + ' לפתיחת הניסוי' :
@@ -1481,7 +1633,7 @@ export function mountScience(root, api, area, scenes) {
       '<header><strong>' + esc(which.title) + '</strong>' +
       (status ? '<small>' + esc(status) + '</small>' : '') + '</header>' +
       '<canvas aria-hidden="true" data-note-preview></canvas>' +
-      link(launch.href, launch.label + ' ←', true) + '</section>';
+      link(launch.href, launch.label + ' ←', main) + '</section>';
   }
   function everydayNote(which, record, journal) {
     const item = everydayScience[which.id];
@@ -1495,7 +1647,8 @@ export function mountScience(root, api, area, scenes) {
     } else if (facts) {
       content = p(ideas[which.id]) + '<p class="sc-fact-text">' + esc(which.fact.text) + '</p>';
       const extra = extraDiscoveries[which.id];
-      if (record.mastered && extra) content += '<h3>' + esc(extra.title) + '</h3>' + p(extra.text);
+      // One block, so that a page never ends with the title of the next one.
+      if (record.mastered && extra) content += '<div class="sc-sidebar"><h3>' + esc(extra.title) + '</h3>' + p(extra.text) + '</div>';
       content += relatedExperiment(which.id);
     } else if (answered) {
       const correct = caseChoice === item.answer;
@@ -1508,8 +1661,11 @@ export function mountScience(root, api, area, scenes) {
         item.choices.map((choice, index) =>
           btn('case-answer', choice, false, 'data-keep-together data-index="' + index + '"')).join('');
     }
-    const compare = answered && allowed(which.id)
-      ? btn(trial ? 'case-return' : 'case-try', trial ? 'בחזרה לתשובה' : 'בדקי במכשיר', !trial) : '';
+    // One button leads on. During the everyday case it belongs to the case,
+    // and beside an open experiment it is the way back to that experiment.
+    const canTry = answered && allowed(which.id);
+    const compare = canTry
+      ? btn(trial ? 'case-return' : 'case-try', trial ? 'בחזרה לתשובה' : 'בדקי במכשיר', journal && !trial) : '';
     const toggle = compare + btn(facts ? 'case-show' : 'case-fact', facts ? 'לחידה מהחיים' : 'להסבר המדעי');
     const invitation = '<middot-invitation data-mid-slot="' + area + '" data-mid-context="explore" data-mid-return="#' +
       area + '/notebook"></middot-invitation>';
@@ -1521,26 +1677,15 @@ export function mountScience(root, api, area, scenes) {
       '<span>תחנה ' + (bookIndex + 1) + ' מתוך ' + orderedStations.length + '</span>' +
       btn('note-next','הבאה ←',false,bookIndex === orderedStations.length - 1 ? 'disabled' : '') + '</nav>' : '';
     const heading = stationHead(journal ? 'יומן התגליות' : 'מחברת המעבדה');
-    const preview = journalFigures(which, record, journal);
+    const preview = journalFigures(which, record, journal, journal && (facts || trial || answered && !canTry));
     return '<div class="sc-notebook-head">' + heading + nav + '</div>' +
-      '<div class="sc-notes sc-fieldbook">' + preview + panel(name, content, actions) + '</div>';
+      '<div class="sc-notes sc-fieldbook" data-view="' + (facts ? 'fact' : trial ? 'trial' : answered ? 'answer' : 'case') + '">' +
+      preview + panel(name, content, actions) + '</div>';
   }
   function note() {
-    if (overlay === 'diagram-readings')
-      return stationHead(scene.title) + '<div class="sc-gate">' +
-        panel('הקריאות שבאיור', drawingRows.join(''), btn('close', 'חזרה למדידה', true)) + '</div>';
+    if (listing()) return stationHead(scene.title) + '<div class="sc-gate">' + readingsPanel() + '</div>';
     const which = noteScene();
-    if (book || overlay === 'book' || overlay === 'fact') {
-      return everydayNote(which, currentRecord(which.id), book || overlay === 'book');
-    }
-    const hint = overlay === 'hint';
-    const title = hint ? 'רמז לחקירה' : 'איך פועל הדגם?';
-    const content = hint ? p(scenario(scene, rec.run).challenge.hint) :
-      p(ideas[which.id]) + '<h3>מה המודל מניח?</h3>' + p(which.modelNote);
-    return stationHead('מחברת המעבדה') +
-      '<div class="sc-notes" style="--sc-art:url(./assets/' + meta.art +
-      ')"><div class="sc-note-image"></div>' +
-      panel(title, content, btn('close', 'חזרה לניסוי', true)) + '</div>';
+    return everydayNote(which, currentRecord(which.id), book || overlay === 'book');
   }
   function headerActions() {
     const actions = [];
@@ -1615,7 +1760,7 @@ export function mountScience(root, api, area, scenes) {
     noteView = view;
     caseChoice = null;
     stop();
-    if (overlay === 'diagram-readings' && !which) {
+    if (listing() && !which) {
       overlay = drawingReturn;
       drawingRows = [];
       readPage = 0;
@@ -1652,7 +1797,7 @@ export function mountScience(root, api, area, scenes) {
       api.setNarration?.({ ...withVerdict(everydayNarration(id, caseChoice !== null), verdict), auto:true });
       return;
     }
-    if (overlay === 'diagram-readings') {
+    if (listing()) {
       api.setNarration?.({...diagramReadingsVoice, exactOnly:true});
       return;
     }
@@ -1690,7 +1835,7 @@ export function mountScience(root, api, area, scenes) {
     glossary.close(false);
     const locked = requestedScene && !scene;
     const phase = locked ? 'locked' : teaching() ? 'lesson-' + rec.lesson.phase : active()?.phase || 'free';
-    const key = [scene?.id, phase, teaching() && rec.lesson.revisit, overlay, bookIndex, noteView, caseChoice].join('|');
+    const key = [scene?.id, phase, overlay, bookIndex, noteView, caseChoice].join('|');
     if (key !== currentPanelKey) {
       readPage = 0;
       taskReading = false;
@@ -1698,26 +1843,27 @@ export function mountScience(root, api, area, scenes) {
     }
     let body;
     if (reviewing()) body = comparison();
+    else if (scene && !book && inRoom()) body = bench();
     else if (book || overlay) body = note();
-    else if (scene) body = bench();
     else if (locked) {
       const level = physicsLevelFor(requestedScene.id);
       const chapterName = scienceVoyages.physics[level.number - 1]?.name || level.title;
       const suggested = orderedStations.find(id => allowed(id) && !store.scenes[id]?.mastered) || meta.first;
       body = stationHead(requestedScene.title) +
-        '<div class="sc-gate">' + panel('פרק ' + level.number + ' נעול · ' + chapterName,
+        '<div class="sc-gate sc-locked-door">' + panel('פרק ' + level.number + ' נעול · ' + chapterName,
+          '<p class="sc-door-seals" aria-hidden="true">' + sealRow(access.seals, level.seals) + '</p>' +
           p('המכשיר ייפתח כשתאספי ' + sealGoal(level.seals) + '. עד עכשיו אספת ' + access.seals + '.') +
           p('כדי לקבל חותם, פענחי בעצמך שתי תחזיות שונות באותה תחנה. אפשר להתחיל עם ניצה.'),
           link(route(suggested, true), 'לניסוי פתוח · ' + byId.get(suggested).title, true)) + '</div>';
     }
     else if (path[0] && path[0] !== 'map' && path[0] !== 'topics')
       body =
-        stationHead(meta.title) +
-        panel('המכשיר לא נמצא', p('בחרי תחנה מהמפה.'), link(route('map'), 'למפה', true));
+        stationHead(meta.title) + '<div class="sc-gate">' +
+        panel('המכשיר לא נמצא', p('בחרי תחנה מהמפה.'), link(route('map'), 'למפה', true)) + '</div>';
     else body = atlas();
     root.innerHTML =
       '<section class="sc-app" data-phase="' +
-      phase +
+      phase + (scene && !book && overlay && inRoom() ? '" data-help="' + overlay : '') +
       '" data-world="' +
       area +
       '" style="--sc-ambient:url(./assets/' +
@@ -1726,6 +1872,7 @@ export function mountScience(root, api, area, scenes) {
       body +
       '</section>';
     if ($('[data-new-unlock]')) celebrateChapter = 0;
+    syncBoard();
     const glossaryEntry = stationGlossary();
     const instructions = $('template[data-content]');
     if (instructions) markUnitText(instructions.content);
@@ -1733,10 +1880,11 @@ export function mountScience(root, api, area, scenes) {
     if (question) markUnitText(question);
     for (const caption of root.querySelectorAll('.sc-duet-card figcaption')) markUnitText(caption);
     if (glossaryEntry && instructions) markConcepts(instructions.content, glossaryEntry.terms, scienceConcepts);
-    if (observedPaper) observer.unobserve(observedPaper);
-    // A guide portrait or a wrapping title can resize the reading area without resizing the app.
-    observedPaper = $('.voy-rows, .sc-paper');
-    if (observedPaper) observer.observe(observedPaper);
+    if (instructions) keepPunctuation(instructions.content);
+    for (const part of observedPaper) observer.unobserve(part);
+    // A growing table of measurements or a wrapping title takes room from the page without resizing the app.
+    observedPaper = [...root.querySelectorAll('.voy-rows, .sc-panel, .sc-panel > h2, .sc-foot')];
+    for (const part of observedPaper) observer.observe(part);
     const crew = $('.sc-crew');
     if (crew) api.showCrew?.(crew, 'welcome', area + '-entry');
     headerActions();
@@ -1893,7 +2041,9 @@ export function mountScience(root, api, area, scenes) {
             rec.lesson.phase = 'explain';
             delete rec.lesson.revisit;
           } else {
+            // The clue replaces the instruction on the page she answered from.
             rec.lesson.revisit = true;
+            readPage = 0;
           }
           persist();
           render(true);
@@ -1938,8 +2088,8 @@ export function mountScience(root, api, area, scenes) {
           }
           fitPanel(move);
           paint(true);
-          if (move === 'expand' && $('.sc-quiz-sheet')) $('.sc-panel h2')?.focus({preventScroll:true});
-          if (move === 'summary' && $('.sc-quiz-preview')) $('[data-sc="read-next"]')?.focus({preventScroll:true});
+          if (move === 'expand' && $('.sc-open-sheet')) $('.sc-panel h2')?.focus({preventScroll:true});
+          if (move === 'summary' && $('.sc-pages[data-expand]')) $('[data-sc="read-next"]')?.focus({preventScroll:true});
           break;
         }
         case 'enlarge':

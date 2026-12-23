@@ -176,3 +176,34 @@ test('a star picked up during recovery repels immediately without costing anothe
   assert.equal(game.lives,2);
   assert.equal(game.damageReason,reason);
 });
+
+test('the turtle swims straight to a finger, slows down there and stays', () => {
+  const {game,hold} = replay(false,'easy');
+  const swim = (frames,x,y) => {for (let i=0; i<frames; i++) game.update(1/60,game.follow(x,y));};
+  const start = game.follow(.5,.5).heading;
+  assert.ok(start.x>.9 && Math.abs(start.y)<.2);
+  swim(100,.6,.5);
+  assert.equal(game.streak,3,'the pearls on the way are collected');
+  const near = game.follow(.6,.5);
+  assert.deepEqual(near.heading,{x:0,y:0});
+  assert.deepEqual([near.left,near.right,near.up,near.down],[false,false,false,false]);
+  const up = game.follow(.6,.1);
+  assert.deepEqual([up.up,up.down,up.left,up.right],[true,false,false,false]);
+  // The arrows still work after the finger is lifted.
+  hold(20,'left');
+  assert.ok(game.follow(.6,.5).heading.x>.3);
+});
+
+test('a touch leads to advice about that very jelly', () => {
+  const touch = (difficulty,direction,lives=2) => {
+    const {game,hold} = replay(false,difficulty);
+    assert.equal(game.lesson,'');
+    while (game.lives>lives) hold(1,direction);
+    return game.lesson;
+  };
+  // Waiting without a shield while a star is out: Roni's recorded advice fits.
+  assert.equal(touch('easy'),'');
+  assert.match(touch('easy','down'),/מתחת למדוזה/);
+  assert.match(touch('easy','up'),/תמיד שוחה אחרייך/);
+  assert.match(touch('hard','up',1),/הקו הוורוד/);
+});

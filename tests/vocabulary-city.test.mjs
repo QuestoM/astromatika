@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateDoc } from '../api/src/protocol.js';
 import { mergeProgressKey } from '../progress-merge.js';
-import { cityStops, cityScore, cityPhrases, districts, districtStops, nextCityStop, prepareVisit } from '../vocabulary-city.js';
+import { cityStops, cityScore, districts, districtStops, nextCityStop } from '../vocabulary-map.js';
+import { cityPhrases, prepareVisit } from '../vocabulary-phrases.js';
 import { vocabulary } from '../vocabulary-data.js';
 import { vocabularyState, advanceRound, answerTurn, beginRound, contextSentence } from '../vocabulary-engine.js';
 
@@ -111,7 +112,7 @@ test('hinted or mistaken spelling must be retrieved again before the city awards
 });
 
 test('each city encounter reads its alternatives without announcing the correct translation or revealing a missing word', async () => {
-  const { vocabularyChoiceReader } = await import('../vocabulary-narration.js');
+  const { vocabularyChoiceReader } = await import('../vocabulary-choices.js');
   const read = vocabularyChoiceReader(vocabulary);
   for (const stop of cityStops) {
     const state = vocabularyState();

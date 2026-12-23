@@ -1,5 +1,6 @@
 // Only explicitly marked pauses are eligible. The tab stores one anonymous
 // impression flag; the persistent device setting contains a single on/off bit.
+import { assetUrl } from './asset-url.js';
 const prefKey = 'astro.middot.invitations.enabled.v1';
 const shownKey = 'astro.middot.invitation.shown.v1';
 const returnKey = 'astro.middot.invitation.return.v1';
@@ -59,7 +60,7 @@ function style() {
     css.onload=resolve;
     css.onerror=() => { sheet=undefined;css.remove();reject(new Error('Invitation styles did not load')); };
   });
-  css.rel='stylesheet';css.href=new URL('./middot-context.css?v=2',import.meta.url);css.dataset.mdiStyle='';
+  css.rel='stylesheet';css.href=assetUrl('middot-context.css');css.dataset.mdiStyle='';
   document.head.append(css);
   return sheet;
 }

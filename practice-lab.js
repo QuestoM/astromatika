@@ -32,7 +32,7 @@ export function practiceLab({skill,context,variant},q) {
         return {ok:a===b, amount:t===1?one[q.unit]:t+' '+q.unit,
           art:lane(35,a,honey,lead)+lane(80,b,mint,0)+(a===b?line(left+a*scale,43,left+b*scale,72,pale,2):'')+
             text(140,17,lead+' + '+slow+'x',honey)+text(140,109,fast+'x',mint)+
-            text(279,15,top,honey,13)+text(279,109,bottom,mint,13),
+            text(279,15,top,honey,14)+text(279,109,bottom,mint,14),
           equation:`${lead} + ${slow} × ${t} ${a===b?'=':a>b?'>':'<'} ${fast} × ${t}`,
           note:a===b?`נחסיר \u2066${slow}x\u2069 משני הצדדים. נשאר \u2066${lead} = ${fast-slow}x\u2069.`:a>b?'הכתום עדיין מוביל.':'הירוק כבר עבר את הכתום.'};
       }};
@@ -42,7 +42,8 @@ export function practiceLab({skill,context,variant},q) {
     const width=context===5?base*2:base, half=width+height;
     const meters=context>=1 && context<=3, unitName=meters?'מ׳':'ס״מ', areaName=meters?'מ״ר':'סמ״ר';
     const name=context===2?'מסביב לגינה, כולל הפתח':'היקף קבוע';
-    return {title:'אותו היקף, שטח אחר',task:'שני את אורך הצלע. מתי ייכנסו למסגרת הכי הרבה משבצות?',label:'אורך',min:1,max:half-1,start:width,
+    // The closing sentence names the unit, so each unit has a line of its own.
+    return {cue:meters?'even-s-rectangle-m':'even-s-rectangle',title:'אותו היקף, שטח אחר',task:'שני את אורך הצלע. מתי ייכנסו למסגרת הכי הרבה משבצות?',label:'אורך',min:1,max:half-1,start:width,
       legend:`${name} · ${2*half} ${unitName}`,
       at(w){
         const h=half-w;

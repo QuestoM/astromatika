@@ -1,9 +1,6 @@
 export default {
   id: 'midnight',
-  title: "Dov'è finita la luna?",
   he: 'לאן נעלם הירח?',
-  hook: 'הירח נעלם, ועל האף של מישו נוחת רמז זוהר.',
-  skill: 'לשאול איך מגיעים ולהסביר את הדרך',
   names: ['נור', 'מישו'],
   pages: [
     {

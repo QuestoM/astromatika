@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { newSignedInPage } from './signed-in-fixture.mjs';
 import { middotCards, middotInvitations } from '../middot-cards.js';
-import { duoSpeech, radioLine } from '../middot-duo-content.js';
+import { duoSpeech, oddShapes, openings, radioLine, twists } from '../middot-duo-content.js';
 import { PROGRESS_KEYS } from '../progress-merge.js';
 import { academyStars } from '../academy-stars.js';
 
@@ -40,6 +40,19 @@ async function reachable(control) {
     if (result.ok) return;
   }
   assert.fail('action is clipped or covered: '+JSON.stringify(result));
+}
+
+// The one main action of a screen has the same colour in every game.
+async function looksLikeMain(control) {
+  const [colour,main]=await control.evaluate(el=>{
+    const probe=el.ownerDocument.createElement('i');
+    probe.style.background='var(--action, #efbf70)';
+    el.append(probe);
+    const result=[el,probe].map(node=>getComputedStyle(node).backgroundColor);
+    probe.remove();
+    return result;
+  });
+  assert.equal(colour,main);
 }
 
 async function accountState(page) {
@@ -118,6 +131,7 @@ async function findInStory(room, target, click) {
 async function readBoth(page,room,action,click,landscape,portrait) {
   const story=middotCards.find(c=>c.id===markerStory);
   const choice=i=>room.locator('[data-mdt-choice="'+i+'"]');
+  assert.equal(await room.locator('.mdt-primary').count(),0,'going on without a choice is offered quietly');
   await listenTo(page,page.locator('academy-header .av-play:visible').first(),markerStory+'-scene',click);
   for (const i of [0,1]) {
     await click(await findInStory(room,choice(i),click));
@@ -131,12 +145,18 @@ async function readBoth(page,room,action,click,landscape,portrait) {
     }
     await expectNoAudio(page);
   }
+  await looksLikeMain(await findInStory(room,action('ask'),click));
   await click(await findInStory(room,action('compare'),click));
   await room.locator('[data-mdt-action=compare]').waitFor({state:'hidden'});
   assert.equal(await room.getAttribute('data-mdt-both'),'true');
   for (const i of [0,1]) {
     const effect=await findInStory(room,room.locator('.mdt-pair[data-mdt-path="'+i+'"] p'),click);
     assert.equal(await effect.innerText(),story.choices[i].response);
+    // Each version is heard from its own card, also when the sound was off.
+    await page.evaluate(()=>document.querySelector('academy-header .av-mute').click());
+    assert.equal(await page.evaluate(()=>AstroVoice.muted),true);
+    await listenTo(page,await findInStory(room,action(i?'hear-b':'hear-a'),click),markerStory+(i?'-b':'-a'),click,
+      page.locator('academy-header .av-play:visible').first());
   }
   await click(await findInStory(room,action('ask'),click));
   await page.locator('[data-mdt-stage=ask]').waitFor();
@@ -148,7 +168,14 @@ async function readBoth(page,room,action,click,landscape,portrait) {
   assert.equal(await (await findInStory(room,room.locator('h1'),click)).innerText(),story.reflection);
   assert.equal(await (await findInStory(room,room.locator('.mdt-practice'),click)).innerText(),story.tryIt);
   await listenTo(page,page.locator('academy-header .av-play:visible').first(),markerStory+'-try',click);
-  await click(action('pass').first());
+  assert.equal(await action('pass').count(),1,'the end of a story has one way on');
+  assert.equal(await action('pass').innerText(),'לסיפור הבא');
+  await looksLikeMain(action('pass'));
+  if (landscape) {
+    await rotate(page,landscape);
+    await reachable(await findInStory(room,action('pass'),click));
+  }
+  await click(await findInStory(room,action('pass'),click));
   await page.locator('[data-mdt-stage=scene]').waitFor();
   assert.notEqual(await room.getAttribute('data-kn-id'),markerStory,'voluntary skip offers a new fictional scene');
   if (landscape) await rotate(page,portrait);
@@ -174,10 +201,10 @@ async function withDelayedReaderCSS(page,enter,inspectLoading) {
   }
 }
 
-async function openColdShelf(page,door,click) {
+async function openColdShelf(page,enter) {
   // On a slow connection the old layout paginated unstyled Hebrew into 242
   // sheets and briefly put the word "מה" alone on the child's first screen.
-  await withDelayedReaderCSS(page,()=>click(door),async()=>{
+  await withDelayedReaderCSS(page,enter,async()=>{
     assert.equal(await page.locator('[data-mdt-stage=library] .kn-passage:visible').count(),0,
       'a cold start never presents unstyled pages as the story library');
     assert.equal(await page.locator('.st-loading [data-mdt-action=exit]').getAttribute('href'),'#knowledge',
@@ -200,7 +227,7 @@ async function checkConsent(page,base,room,click) {
   assert.deepEqual(await accountState(page),before,'consent and leaving a story are never scored');
 }
 
-async function checkTogether(page,base,click,landscape) {
+async function checkTogether(page,base,click,landscape,touch) {
   await page.goto(base+hub+'/together');
   const mapLink=page.locator('a[href="'+hub+'/together/map"]');
   if(landscape)await rotate(page,landscape);
@@ -245,6 +272,29 @@ async function checkTogether(page,base,click,landscape) {
 
   await page.goto(base+hub+'/together/odd');
   const pick=i=>page.locator('[data-duo-pick="'+i+'"]');
+  if (!touch) {
+    // The pointer still lies where the first player pressed. The same drawer
+    // opens under it for the second player, who must not learn which one it was.
+    const box=await pick(2).boundingBox(), x=box.x+box.width/2, y=box.y+box.height/2;
+    // Buttons change colour over a moment, so look once that has ended.
+    const looks=async()=>{
+      await page.waitForTimeout(350);
+      return page.locator('[data-duo-pick]').evaluateAll(els=>new Set(els.map(el=>{
+        const style=getComputedStyle(el);
+        return [style.borderTopColor,style.boxShadow,style.backgroundColor,style.outlineStyle].join();
+      })).size);
+    };
+    await page.mouse.move(x,y);
+    assert.equal(await looks(),2,'a stamp answers to the pointer');
+    await page.mouse.click(x,y);
+    await page.locator('[data-duo-cue=odd-second]').waitFor();
+    assert.equal(await looks(),1,'nothing on the second turn marks the first choice');
+    await page.mouse.move(x+12,y);
+    assert.equal(await looks(),2,'the pointer works as usual once it moves');
+    await page.goto(base+hub+'/together');
+    await page.goto(base+hub+'/together/odd');
+    await page.locator('[data-duo-cue=odd-first]').waitFor();
+  }
   for (const [a,b,cue] of [[1,1,'odd-look-same'],[1,3,'odd-look']]) {
     await click(pick(a));await click(pick(b));
     assert.equal(await page.locator('[data-duo-cue]').getAttribute('data-duo-cue'),cue);
@@ -265,7 +315,132 @@ async function checkTogether(page,base,click,landscape) {
   assert.deepEqual(await page.locator('.duo-script strong').allInnerTexts(),[radioLine(1).text,expected.text]);
   await listenTo(page,page.locator('[data-duo=read][data-line="1"]'),expected.id,click,
     page.locator('academy-header .av-play:visible').first());
+  // The bulletin goes on air whole: the opening, and then the twist.
+  const lit=line=>page.locator('[data-duo-line="'+line+'"][data-on-air]');
+  const recordings=await page.evaluate(ids=>ids.map(id=>new URL(AstroVoiceLines[id].src,location.href).pathname),
+    [radioLine(1).id,expected.id]);
+  await looksLikeMain(step('air'));
+  await click(step('air'));
+  await lit(0).waitFor();
+  await page.waitForFunction(()=>window.middotAudio.currentTime>0 && window.middotAudio.duration>0);
+  await page.evaluate(()=>{window.middotAudio.currentTime=window.middotAudio.duration-.1;});
+  await lit(1).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.middotPlayAttempts),recordings);
+  await click(page.locator('academy-header .av-play:visible').first());
+  await page.waitForFunction(()=>window.middotAudio.paused && !document.querySelector('[data-on-air]'));
+  // With the sound off, the light alone moves over the lines for reading aloud.
+  await page.evaluate(()=>{document.querySelector('academy-header .av-mute').click();window.middotPlayAttempts=[];});
+  await click(step('air'));
+  await lit(0).waitFor();
+  await lit(1).waitFor();
+  assert.deepEqual(await page.evaluate(()=>[AstroVoice.muted,window.middotPlayAttempts]),[true,[]]);
+  await page.evaluate(()=>AstroVoice.enableSound());
   assert.deepEqual(await accountState(page),before,'co-writing a story and choosing shapes do not award points');
+}
+
+// Two players may share a small phone, an upright tablet or a wide screen.
+// Every stage has to lie whole on its table, with the longest words there are.
+async function checkTables(browser,base) {
+  const windows=[[390,844],[390,664],[360,640],[320,568],[768,1024],[1024,1366],[1280,650],[1920,1080],[844,390],[568,320]];
+  const page=await newSignedInPage(browser,base,{viewport:{width:390,height:664},hasTouch:true,reducedMotion:'reduce'});
+  const lies=async stage=>{
+    await page.locator('[data-duo-stage="'+stage+'"]').waitFor();
+    for (const [width,height] of windows) {
+      await page.setViewportSize({width,height});
+      const problems=await page.evaluate(async()=>{
+        for (let i=0;i<3;i++) await new Promise(requestAnimationFrame);
+        const box=el=>el?.getBoundingClientRect(), found=[], name=el=>el.getAttribute('class')||el.tagName;
+        const table=document.querySelector('.duo-play'), paper=document.querySelector('.duo-paper');
+        const inside=(el,frame)=>{
+          const a=box(el), b=box(frame);
+          return !a.width || a.left>=b.left-1 && a.right<=b.right+1 && a.top>=b.top-1 && a.bottom<=b.bottom+1;
+        };
+        for (const el of table.querySelectorAll('div,figure,button,b,strong,small,figcaption')) if (!inside(el,table)) found.push('off the table '+name(el));
+        const around=[...document.querySelectorAll('.duo-paper>header>*,.duo-actions>*')];
+        for (const el of around) if (!inside(el,paper)) found.push('off the page '+name(el));
+        const boxes=[table,...around].map(box).filter(r=>r.width);
+        boxes.forEach((a,i)=>boxes.slice(i+1).forEach(b=>{
+          if (Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1) found.push('parts overlap');
+        }));
+        const root=document.documentElement;
+        if (root.scrollWidth>innerWidth+1 || root.scrollHeight>innerHeight+1) found.push('the page scrolls');
+        return found;
+      });
+      assert.deepEqual(problems,[],stage+' at '+width+'x'+height);
+    }
+    await page.setViewportSize({width:390,height:664});
+  };
+  const longest=(items,words=line=>line)=>items.map((_,i)=>i).sort((a,b)=>words(items[b]).length-words(items[a]).length)[0];
+  const tap=selector=>page.locator(selector).tap();
+  try {
+    await page.goto(base+hub+'/together');
+    await lies('hall');
+    await page.goto(base+hub+'/together/map');
+    await lies('show');
+    await tap('[data-duo=pass]');
+    await tap('[data-duo-cell="0"]');
+    await lies('place');
+    await tap('[data-duo-cell="3"]');
+    await tap('[data-duo=compare]');
+    await lies('look');
+    await page.goto(base+hub+'/together/odd');
+    const wordy=longest(oddShapes,shape=>shape.why);
+    await tap('[data-duo-pick="'+wordy+'"]');
+    await lies('second');
+    await tap('[data-duo-pick="'+wordy+'"]');
+    await tap('[data-duo=ideas]');
+    await lies('look');
+    await page.goto(base+hub+'/together/radio');
+    await lies('first');
+    const opening=longest(openings);
+    await tap('[data-duo-pick="'+opening+'"]');
+    await lies('second');
+    await tap('[data-duo-pick="'+longest(twists[opening])+'"]');
+    await lies('look');
+  } finally {await page.close();}
+}
+
+// The picture of a story keeps her company for as long as it fits with the words.
+// It leaves before they are broken into pages, and no line is ever cut.
+async function checkPicture(browser,base) {
+  const page=await newSignedInPage(browser,base,{viewport:{width:390,height:844},locale:'he-IL',reducedMotion:'reduce'});
+  const words=story=>(story.scene+story.question+story.choices.map(c=>c.label+c.response).join('')).length;
+  const room=page.locator('.mdt-room'), click=interactions(false);
+  const lies=async(story,stage)=>{
+    for (const [width,height] of [[320,480],[320,568],[375,667],[844,390],[1280,650],[390,844]]) {
+      await page.setViewportSize({width,height});
+      const sheet=await page.evaluate(async()=>{
+        for (let i=0;i<6;i++) await new Promise(requestAnimationFrame);
+        const box=document.querySelector('.kn-window').getBoundingClientRect();
+        return {
+          paged:!document.querySelector('.kn-page-nav').hidden,
+          picture:document.querySelector('.mdt-art').getBoundingClientRect().height,
+          cut:[...document.querySelectorAll('.kn-passage :is(h1,h2,p,button)')].filter(el=>{
+            const own=el.getBoundingClientRect();
+            return own.height && (own.top<box.top-2 || own.bottom>box.bottom+2);
+          }).map(el=>el.textContent.slice(0,24)),
+        };
+      });
+      const where=story.id+' '+stage+' at '+width+'×'+height;
+      assert.deepEqual(sheet.cut,[],'every line of '+where+' is whole');
+      if (width<height) assert.ok(!sheet.paged || !sheet.picture,'the words of '+where+' come before the picture');
+      assert.ok(!sheet.picture || sheet.picture>80,'the picture of '+where+' is a picture and not a strip');
+      if (height===650 || height===844) assert.ok(sheet.picture,'the picture stays with '+where);
+    }
+  };
+  try {
+    await page.goto(base+hub);
+    for (const story of [middotCards.find(card=>card.id===markerStory),middotCards.reduce((a,b)=>words(a)>=words(b)?a:b)]) {
+      await page.goto(base+hub+'/'+story.id);
+      await page.locator('.mdt-room[data-kn-id="'+story.id+'"][data-mdt-stage=scene]').waitFor();
+      await lies(story,'scene');
+      for (const [target,stage] of [['[data-mdt-choice="0"]','compare'],['[data-mdt-action=compare]','both'],
+        ['.mdt-forward [data-mdt-action=ask]','ask'],['[data-mdt-action=practice]','practice']]) {
+        await click(await findInStory(room,room.locator(target),click));
+        await lies(story,stage);
+      }
+    }
+  } finally {await page.close();}
 }
 
 async function openNotebook(page,base,area) {
@@ -404,7 +579,15 @@ async function checkInvites(main,base,pref,touch) {
     const back=fresh.locator('[data-mdt-stage=scene] [data-mdt-action=exit]');
     await back.waitFor();
     assert.equal(await back.getAttribute('href'),'#astronomy/notebook');
-    await inFresh(back);
+    // At the end of a break, the way back to her own game is the main one.
+    const freshRoom=fresh.locator('.mdt-room');
+    await inFresh(await findInStory(freshRoom,freshRoom.locator('[data-mdt-action=ask]'),inFresh));
+    await inFresh(await findInStory(freshRoom,freshRoom.locator('[data-mdt-action=practice]'),inFresh));
+    const home=fresh.locator('[data-mdt-stage=practice] [data-mdt-action=exit]');
+    assert.equal(await home.getAttribute('href'),'#astronomy/notebook');
+    await looksLikeMain(home);
+    assert.equal(await freshRoom.locator('.mdt-primary').count(),1);
+    await inFresh(home);
     await fresh.waitForURL('**/#astronomy/notebook');
     await openNotebook(fresh,base,'astronomy');
     assert.deepEqual(errors,[]);
@@ -424,11 +607,15 @@ export async function checkMiddot(browser, base, device = {}, landscape) {
   const action = name => room.locator('[data-mdt-action="'+name+'"]');
   const pref = page.locator('input[data-mid-preference]');
   try {
-    await page.goto(base+'#knowledge');
-    const door=page.locator('a[href="'+hub+'"]');
-    if (landscape) await rotate(page,landscape);
-    await reachable(door);
-    await openColdShelf(page,door,click);
+    // The hall may ask for the room before she does, so its stylesheet is held
+    // back from the start.
+    await openColdShelf(page,async()=>{
+      await page.goto(base+'#knowledge');
+      const door=page.locator('a[href="'+hub+'"]');
+      if (landscape) await rotate(page,landscape);
+      await reachable(door);
+      await click(door);
+    });
     if (landscape) await rotate(page,portrait);
     await stage('library').waitFor();
     assert.equal(await room.getAttribute('dir'),'rtl');
@@ -439,7 +626,16 @@ export async function checkMiddot(browser, base, device = {}, landscape) {
     await shelf.selectOption('school');
     const storyLink=await findInStory(room,room.locator('[data-mdt-card="'+markerStory+'"]'),click);
     assert.equal(await storyLink.getAttribute('href'),hub+'/'+markerStory);
+    await click(storyLink);
+    await stage('scene').waitFor();
+    await click(action('exit'));
+    await stage('library').waitFor();
+    assert.equal(await shelf.inputValue(),'school','a story leads back to the shelf it came from');
+    assert.ok(await room.locator('[data-mdt-card="'+markerStory+'"]').isVisible(),'and to its place on that shelf');
     await shelf.selectOption('all');
+    // A first visit has one clear thing to do, on every size of screen.
+    await looksLikeMain(action('today'));
+    await reachable(action('today'));
     if (landscape) {
       await rotate(page,landscape);
       await reachable(room.locator('[data-mdt-action=together]'));
@@ -450,6 +646,8 @@ export async function checkMiddot(browser, base, device = {}, landscape) {
     await page.goto(base+hub+'/'+markerStory);
     await stage('scene').waitFor();
     const baseline = await accountState(page);
+    // Switching the sound off and on again leaves this setting as it is here.
+    await page.evaluate(()=>AstroVoice.enableSound());
     await rememberStorage(page);
     assert.equal(await page.evaluate(()=>AstroVoice.follow),true);
     await page.evaluate(()=>{window.middotPlayAttempts=[];});
@@ -462,7 +660,11 @@ export async function checkMiddot(browser, base, device = {}, landscape) {
     assert.equal(finished.stars,baseline.stars);
     assert.deepEqual(finished.docs,baseline.docs,'all learning records stay independent of perspective or pass');
     await checkConsent(page,base,room,click);
-    await checkTogether(page,base,click,landscape);
+    await checkTogether(page,base,click,landscape,device.hasTouch);
+    if (!landscape) {
+      await checkTables(browser,base);
+      await checkPicture(browser,base);
+    }
     await checkInvites(page,base,pref,device.hasTouch);
     assert.deepEqual(errors,[]);
     console.log('Verified voluntary middot perspectives, quiet prompts, sign-in scope and unchanged learning evidence');

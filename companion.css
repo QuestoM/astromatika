@@ -5,6 +5,8 @@
   border-radius:4px; font:inherit; line-height:inherit; cursor:pointer;
 }
 .pal-name::after { content:'◌'; font:700 .93em/1 system-ui,sans-serif; }
+/* A name inside a caption is one short word. Its touch area is a finger high. */
+.pal-name::before, [data-companion-area] > .pal-chip::before { content:''; position:absolute; inset-inline:-5px; inset-block:min(0px, calc((100% - 44px) / 2)); }
 html[data-crew-quiet=false] .crew-appearance :is(.crew-face,.crew-home-face) { pointer-events:auto; cursor:pointer; }
 :is(.pal-name,.pal-orbit,.pal-chip,.pal-picture,.pal-kepler):focus-visible, .pal-dialog :is(button,a):focus-visible {
   outline:3px solid #ffb948; outline-offset:1px; box-shadow:0 0 0 4px #29394f;
@@ -33,7 +35,7 @@ button.pal-kepler.kepler-window { pointer-events:auto; cursor:pointer; padding:0
 }
 [data-companion-area] > .pal-chip {
   display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:2px 8px;
-  min-height:36px; font:650 .85rem/1.2 Rubik,Arial,sans-serif; color:#332b48;
+  position:relative; min-height:36px; font:650 .85rem/1.2 Rubik,Arial,sans-serif; color:#332b48;
   border:1px solid #c2bacd; background:#fff9e9; border-radius:20px; cursor:pointer;
 }
 .pal-chip img { width:28px; height:28px; object-fit:contain; }

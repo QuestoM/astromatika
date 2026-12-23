@@ -1,31 +1,86 @@
-@import url("./knowledge-mail.css?v=1");
-@import url("./knowledge-tag-art.css?v=1");
-@import url("./knowledge-evidence-art.css?v=1");
-@import url("./knowledge-trail-art.css?v=1");
+@import url("./knowledge-mail.css");
+@import url("./knowledge-tag-art.css");
+@import url("./knowledge-evidence-art.css");
+@import url("./knowledge-trail-art.css");
 #content.kn-main {grid-template-rows:minmax(0,1fr);padding-block:clamp(3px,1.5vh,18px)}
-.kn-room {--kn-ink:#172e35;--kn-green:#165b50;--kn-muted:#445963;--kn-paper:#fffaf0; height:100%;min-height:0;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(5px,1.2vh,14px);color:var(--kn-ink);font-family:inherit}
+
+/* ---- The room: a bar, one exhibit and a footer, within the window ---- */
+.kn-room {
+  --kn-ink:#172e35;--kn-green:#165b50;--kn-muted:#445963;--kn-paper:#fffaf0;--kn-touch:44px;
+  height:100%;min-height:0;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  gap:clamp(5px,1.2vh,14px);color:var(--kn-ink);font-family:inherit;
+}
 .kn-room *, .kn-room *::before, .kn-room *::after {box-sizing:border-box}
 .kn-room :is(button,select) {font:inherit;color:inherit}
 .kn-room button,.kn-room select {cursor:pointer}
 .kn-room button:focus-visible,.kn-room a:focus-visible,.kn-room select:focus-visible {outline:3px solid #b46417;outline-offset:2px}
 .kn-room h1:focus {outline:none}
-/* The cover is the playing entry; the two rooms each hold a pair of smaller games. */
+/* The sheet clips what leaves it, so a ring around an answer is drawn inside its edge. */
+.kn-window button:focus-visible {outline-offset:-3px}
+/* A closing gershayim stays beside the word it closes, in every room of the house. */
+.kn-whole {white-space:nowrap}
+/* The stories' waiting screen continues the academy's own, with a way out of it. */
+.mdt-waiting {display:grid;justify-items:center;align-content:center;gap:12px}
+.mdt-waiting .st-opening {min-height:0;animation:none}
+.mdt-waiting>a {display:inline-flex;align-items:center;min-height:44px;padding:5px 16px;border:1px solid #c5b5bf;border-radius:11px;background:#fff;color:#463150;font-weight:650;text-decoration:none}
+
+/* ---- The reading sheet, shared with the stories: it turns a page only when it must ---- */
+.kn-paper {min-height:0;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:clamp(12px,3.3vw,46px);gap:clamp(4px,1.1vh,12px)}
+.kn-window {position:relative;flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:column;justify-content:center;overflow:clip}
+.kn-passage {flex:none;display:flow-root;min-width:0}
+.kn-window .kn-measure {position:absolute;inset:0 0 auto;visibility:hidden;pointer-events:none;overflow:hidden}
+.kn-paper > :is(.kn-controls,.kn-feedback,.kn-page-nav) {flex:none}
+.kn-page-nav {display:flex;align-items:center;justify-content:space-between;gap:5px}
+.kn-page-nav[hidden] {display:none}
+.kn-room .kn-page-nav button {min-height:var(--kn-touch);padding:3px clamp(8px,2.6vw,14px);border:1px solid #aaaf9d;border-radius:10px;background:#fffdf4;font-weight:650;line-height:1.2;white-space:nowrap}
+.kn-room .kn-page-nav button:disabled {opacity:.46;cursor:default}
+.kn-page-nav small {font-variant-numeric:tabular-nums;white-space:nowrap}
+.kn-paper h1 {font-size:clamp(1.4rem,min(3vw,5vh),3rem);letter-spacing:-.034em;line-height:1.11;margin:0}
+.kn-passage p,.kn-empty p {font-size:clamp(1.05rem,min(1.6vw,3vh),1.45rem);line-height:1.52;margin:.55em 0}
+/* No line is left with a single word. */
+.kn-room :is(h1,.kn-answer) {text-wrap:balance}
+.kn-room .kn-paper p {text-wrap:pretty}
+.kn-options {display:grid;gap:clamp(6px,1.1vh,12px);margin:.65em 0 0}
+.kn-passage > .kn-answer + .kn-answer {margin-top:5px}
+
+/* ---- Controls. One main action on a sheet, and quiet ones around it ---- */
+.kn-bar,.kn-footer,.kn-controls {display:flex;align-items:center;gap:6px 10px}
+.kn-bar,.kn-footer {justify-content:space-between}
+.kn-controls {flex-wrap:wrap}
+.kn-room :is(.kn-back,.kn-quiet,.kn-next,.kn-heart,.kn-primary),.kn-select select,.kn-room .kn-link {
+  display:inline-flex;align-items:center;justify-content:center;min-height:var(--kn-touch);padding:.3em .9em;
+  border:1px solid #b5b8aa;border-radius:11px;background:#fffdf8;font-weight:650;line-height:1.15;
+}
+.kn-room .kn-primary {padding-inline:1.35em;background:var(--action,#efbf70);border-color:#c9954a;color:var(--action-ink,#142234);font-weight:750}
+.kn-room .kn-controls {margin-top:clamp(2px,1.2vh,14px)}
+.kn-room .kn-controls > button {min-height:max(var(--kn-touch),clamp(44px,6.2vh,54px));font-size:clamp(1.02rem,1.3vw,1.2rem)}
+.kn-room .kn-controls .mdi-trigger {min-height:var(--kn-touch)}
+.kn-room .kn-next {flex:none;background:transparent;border-color:#bacbc9;color:#3b5859;white-space:nowrap}
+.kn-room .kn-link {gap:.4em;background:#eaf2ec;border-color:#aebfb2;color:#265c54;text-decoration:none}
+.kn-room .kn-link::before {content:"★";color:#936118}
+.kn-select {display:flex;align-items:center;gap:.4em;font-weight:600}
+.kn-room .kn-select select {max-width:38vw;font-weight:600}
+.kn-room .kn-heart {color:#7a3551}
+.kn-host {display:inline-flex;min-width:0}
+.kn-demo-caption {color:var(--kn-muted);font-weight:650}
+.kn-replay {margin-inline-end:auto}
+
+/* ---- The hall: today's discovery on the cover, and two rooms of games ---- */
 .kn-hall {grid-row:1/-1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:clamp(8px,1.8vmin,24px);padding:clamp(8px,1.5vmin,20px);border-radius:18px;background:#faf5e7;border:1px solid #c8bd9e}
 .kn-house-head {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .kn-house-head h1 {margin:0;color:#24483b;line-height:1.12;font-size:clamp(1.5rem,4vmin,3rem)}
-.kn-house-head .kn-shelf {border:1px solid #bfbaa7;border-radius:40px;min-height:38px;padding:4px 12px;background:#fffdf4;font-weight:650;white-space:nowrap}
+.kn-house-head .kn-shelf {border:1px solid #bfbaa7;border-radius:40px;min-height:var(--kn-touch);padding:4px 16px;background:#fffdf4;font-weight:650;white-space:nowrap}
 .kn-cover {position:relative;isolation:isolate;overflow:hidden;min-height:0;border-radius:15px 6px 6px 15px;background:#203b37;color:#fff8e8;box-shadow:inset -7px 0 #1b3024,0 2px 1px #9c8d64;display:flex;align-items:flex-end}
 .kn-cover-art,.kn-cover::after {position:absolute;inset:0;width:100%;height:100%;z-index:-1}
-.kn-cover-art {object-fit:cover;z-index:-2}
+.kn-cover-art {object-fit:cover;object-position:50% 44%;z-index:-2}
 .kn-cover::after {content:"";background:linear-gradient(0deg,#102d29 0%,#122f2fe6 30%,#1534311a 78%)}
 .kn-cover-copy {width:100%;padding:clamp(12px,3.7vmin,48px)}
-.kn-bookmark {font-size:clamp(.8rem,1.6vmin,1.05rem);font-weight:650;color:#ffe4a2}
+.kn-bookmark {font-size:clamp(.88rem,1.6vmin,1.05rem);font-weight:650;color:#ffe4a2}
 .kn-cover h2 {max-width:21ch;margin:.18em 0 .46em;font-size:clamp(1.45rem,5vmin,4.25rem);line-height:1.08;letter-spacing:-.032em;text-wrap:balance}
-.kn-cover-actions {display:flex;align-items:center;gap:6px 15px;flex-wrap:wrap}
-.kn-cover-actions button {min-height:42px;padding:.5em .85em;font-weight:750;line-height:1.1}
-.kn-cover .kn-cover-open {background:#ffe5a6;color:#183e33;border:1px solid #f7d48b;border-radius:9px;box-shadow:0 3px 0 #866d3d}
-.kn-cover .kn-cover-other {background:#15322edb;color:white;border:1px solid #a4b5a9;border-radius:9px}
-.kn-host {display:inline-flex;min-width:0}
+.kn-cover-actions {display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.kn-room .kn-cover-actions button {min-height:max(var(--kn-touch),clamp(44px,6.4vmin,56px));padding:.4em 1.3em;border:1px solid;border-radius:12px;font-size:clamp(1rem,2vmin,1.25rem);font-weight:750;line-height:1.1}
+.kn-room .kn-cover .kn-cover-open {background:var(--action,#efbf70);color:var(--action-ink,#142234);border-color:#c9954a}
+.kn-room .kn-cover .kn-cover-other {background:#15322edb;color:white;border-color:#a4b5a9;font-weight:650}
 .kn-cover>.kn-host {position:absolute;top:clamp(6px,1.5vmin,18px);inset-inline-end:clamp(6px,1.5vmin,18px)}
 .kn-wings {display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:clamp(7px,1.7vmin,22px);min-height:0}
 .kn-wing {display:grid;grid-template-rows:auto minmax(0,1fr);gap:clamp(4px,.9vmin,12px);min-height:0}
@@ -34,280 +89,328 @@
 .kn-doors {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(5px,1.2vmin,14px);min-height:0}
 .kn-gate {display:grid;grid-template-rows:minmax(0,1fr) auto;text-align:start;border:1px solid #adc6b7;border-radius:11px;background:#ebf4ea;color:inherit;text-decoration:none;overflow:hidden;padding:0}
 .kn-stories .kn-gate {border-color:#d4bebf;background:#f8eae5}
-.kn-gate:hover,.kn-gate:focus-visible {border-color:#447c65}
 .kn-gate img {width:100%;height:100%;min-height:0;object-fit:cover}
 .kn-gate span {display:grid;gap:3px;align-content:center;padding:clamp(5px,1.5vmin,18px)}
-.kn-gate strong {font-size:clamp(.98rem,2.2vmin,1.55rem);line-height:1.12}
-.kn-gate small {font-size:clamp(.77rem,1.65vmin,1rem);color:#42534f;line-height:1.18}
-.kn-controls,.kn-bar,.kn-footer {display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
-.kn-link {color:#265c54;text-underline-offset:.2em;font-weight:600}
-.kn-back,.kn-quiet,.kn-next,.kn-heart,.kn-primary,.kn-select select {border:1px solid #abafa2;border-radius:.65em;padding:.53em .8em;background:#fffdf8;font-weight:650;line-height:1.12;min-height:41px}
-.kn-room .kn-primary {background:var(--kn-green);color:white;border-color:var(--kn-green)}
-.kn-room .kn-next {background:#fee4ab;color:#42351d;border-color:#c4a673}
-.kn-bar {justify-content:space-between}
-.kn-select {display:flex;align-items:center;gap:.4em;font-weight:600}
-.kn-select select {font-weight:550;max-width:38vw}
-.kn-heart {color:#7a3551}
-.kn-footer {justify-content:space-between}
-.kn-exhibit {display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);min-height:0;border:1px solid #c3b79c;border-radius:18px;background:var(--kn-paper);overflow:hidden}
+.kn-gate strong {font-size:clamp(1.02rem,2.2vmin,1.55rem);line-height:1.12}
+.kn-gate small {font-size:clamp(.84rem,1.65vmin,1rem);color:#42534f;line-height:1.18}
+
+/* ---- My shelf: every discovery she marked with a heart ---- */
+.kn-saved {grid-row:2/-1;border:1px solid #c3b79c;border-radius:18px;background:var(--kn-paper);padding:clamp(10px,2vw,30px)}
+.kn-saved .kn-window {justify-content:flex-start}
+.kn-saved .kn-passage {padding-bottom:2px;display:grid;grid-template-columns:repeat(auto-fill,minmax(max(220px,30%),1fr));grid-auto-rows:max-content;gap:clamp(6px,1.3vh,14px) clamp(7px,1vw,16px)}
+.kn-saved .kn-passage > :is(h1,p) {grid-column:1/-1;margin:0}
+.kn-saved .kn-passage > p {margin-bottom:.35em;font-size:clamp(1rem,1.3vw,1.2rem);line-height:1.4}
+/* A full shelf gives the greeting's lines to more books. */
+[data-bare] .kn-saved .kn-passage > p {display:none}
+.kn-room .kn-book {
+  --pic:clamp(76px,8.5vw,128px);position:relative;display:flex;align-items:center;min-height:clamp(66px,10vh,104px);
+  padding:4px 12px;padding-inline-start:calc(var(--pic) + 12px);overflow:hidden;
+  border:1px solid #adc6b7;border-radius:12px;background:#fff;text-align:start;line-height:1.22;
+}
+.kn-book img {position:absolute;inset-block:0;inset-inline-start:0;width:var(--pic);height:100%;object-fit:cover}
+.kn-book :is(small,strong) {display:block}
+.kn-book small {margin-bottom:2px;color:#42534f;font-size:.92rem}
+.kn-book small b {margin-inline-start:.3em;color:#17604f;white-space:nowrap}
+.kn-book strong {font-size:clamp(1rem,1.25vw,1.2rem);font-weight:700}
+/* A few books stand with their covers to the room. */
+@media (min-width:651px) and (min-height:501px) {
+  [data-few] .kn-book {--pic:clamp(64px,calc(37vh - 144px),260px);align-items:flex-start;min-height:0;padding:calc(var(--pic) + 9px) 14px 12px}
+  [data-few] .kn-book img {inset:0 0 auto;width:100%;height:var(--pic)}
+  [data-few="2"] .kn-saved .kn-passage {grid-template-columns:repeat(2,minmax(0,1fr))}
+  [data-few="2"] .kn-book {--pic:clamp(110px,calc(60vh - 200px),420px)}
+}
+
+/* ---- An exhibit: what there is to see, and the sheet beside it ---- */
+.kn-exhibit {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);min-height:0;border:1px solid #c3b79c;border-radius:18px;background:var(--kn-paper);overflow:hidden}
+.kn-empty {grid-row:2/-1}
 .kn-plate {position:relative;overflow:hidden;min-height:0;isolation:isolate;display:flex;align-items:end;justify-content:space-between;gap:5px;color:#fff8df;background:#263c3c;padding:clamp(8px,2vw,28px)}
 .kn-plate>img {position:absolute;z-index:-2;inset:0;height:100%;width:100%;object-fit:cover}
-.kn-plate::after {content:'';position:absolute;z-index:-1;inset:0;background:linear-gradient(to top,#112928eb,transparent 65%)}
-.kn-plate>div {display:grid;gap:3px}
+.kn-plate::after {content:'';position:absolute;z-index:-1;inset:0;background:linear-gradient(to top,#112928eb,transparent 55%)}
+.kn-empty .kn-plate::after {display:none}
+.kn-plate>div:not(.kn-found) {display:grid;gap:3px}
 .kn-plate>div span {font-size:clamp(1rem,1.8vw,1.7rem);font-weight:700}
-.kn-plate small {font-size:.84rem}
-.kn-paper {min-height:0;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:clamp(12px,3.3vw,46px);gap:clamp(4px,1.1vh,12px)}
-.kn-window {position:relative;flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:column;justify-content:center;overflow:clip}
-.kn-passage {flex:none;display:flow-root;min-width:0}
-.kn-window .kn-measure {position:absolute;inset:0 0 auto;visibility:hidden;pointer-events:none;overflow:hidden}
-.kn-paper > :is(.kn-controls,.kn-feedback,.kn-page-nav) {flex:none}
-.kn-page-nav {display:flex;align-items:center;justify-content:space-between;gap:5px}
-.kn-page-nav[hidden] {display:none}
-.kn-page-nav button {border:1px solid #aaaf9d;border-radius:7px;background:#fffdf4;min-height:32px;padding:3px 8px;font-size:.9rem;line-height:1.2}
-.kn-page-nav button:disabled {opacity:.46;cursor:default}
-.kn-page-nav small {font-variant-numeric:tabular-nums;white-space:nowrap}
-.kn-passage > .kn-answer + .kn-answer {margin-top:4px}
-.kn-result-event {display:block;margin-block:3px;padding:3px 7px;border-radius:4px;background:#f2e7ce}
-.kn-paper h1,.kn-empty h1 {font-size:clamp(1.4rem,min(3.3vw,5vh),3.25rem);letter-spacing:-.034em;line-height:1.11;margin:0}
-.kn-passage p,.kn-empty p {font-size:clamp(1rem,min(1.55vw,3.2vh),1.4rem);line-height:1.52;margin:.55em 0}
-.kn-passage>.kn-prompt {font-weight:650}
-.kn-options {display:grid;gap:clamp(5px,1vh,12px);margin:.65em 0 0}
-.kn-answer {width:100%;text-align:start;line-height:1.24;background:white;border:1px solid #9aaca4;border-radius:9px;padding:.65em .9em;min-height:42px}
-.kn-answer:not(:disabled):hover {background:#e7f2e9}
-.kn-answer:disabled {opacity:.68;text-decoration:line-through}
-.kn-feedback:not(:empty),.kn-result-answer {color:#215e50;font-weight:650;line-height:1.22}
+.kn-plate small {font-size:.92rem}
+/* The discovery, opened beside a question she is trying again. */
+.kn-found {width:100%;padding:clamp(9px,1.7vw,24px);border-inline-start:6px solid #c28a39;border-radius:14px;background:#fff8e8;color:var(--kn-ink);box-shadow:0 6px 22px #0b201f66}
+.kn-found strong,.kn-evidence strong {display:block;color:#784809;font-size:.95rem;line-height:1.25}
+.kn-found p {margin:.3em 0 0;font-size:clamp(1.02rem,min(1.5vw,2.9vh),1.35rem);line-height:1.48}
+.kn-passage > .kn-found {display:none;box-shadow:none}
+.kn-again {margin-bottom:.5em;color:#24605a;font-size:1rem;font-weight:700}
+
+/* ---- Answers and what she hears back ---- */
+.kn-room .kn-answer {
+  display:flex;align-items:center;gap:.65em;width:100%;min-height:clamp(48px,6.6vh,60px);padding:.5em .95em;
+  border:1px solid #9aaca4;border-radius:14px;background:white;box-shadow:0 2px 0 #233d4118;
+  font-size:clamp(1.02rem,min(1.4vw,2.7vh),1.3rem);font-weight:590;line-height:1.26;text-align:start;
+}
+.kn-answer::before {display:grid;place-items:center;flex:none;width:1.65em;height:1.65em;border-radius:50%;background:#e0f1e8;color:#146052;font-weight:800;line-height:1}
+.kn-answer[data-kn-option]::before {content:attr(data-kn-option)}
+.kn-answer[data-kn-position]::before {content:attr(data-kn-position);background:#2f695b;color:white}
+.kn-answer[data-kn-revisit]::before {content:"×";background:#f3cfae;color:#723607}
+.kn-room .kn-answer:not(:disabled):active {background:#fff0c2}
+.kn-room .kn-answer[data-kn-position]:disabled {color:#215b50;background:#e6f1e6;border-color:#82a795;box-shadow:none}
+.kn-room .kn-answer[data-kn-revisit] {border-color:#bb7844;background:#fff1e1;color:#723607;box-shadow:none}
+@media (hover:hover) {
+  :is(.kn-gate,.kn-room .kn-book):hover {border-color:#447c65}
+  .kn-room .kn-link:hover {background:#d8ebdd}
+  :not([data-resting])>.kn-room .kn-answer:enabled:hover {background:#e7f2e9}
+  :not([data-resting])>.kn-room .kn-answer[data-kn-option]:enabled:hover::before {background:#195e54;color:white}
+}
+.kn-gate:focus-visible {border-color:#447c65}
 .kn-feedback:empty {display:none}
-.kn-result-answer {background:#e7efe3;padding:.55em .75em;border-radius:.5em}
-.kn-chain {display:flex;flex-wrap:wrap;gap:5px}
-.kn-chain span {background:#f2e7ce;border-radius:4px;padding:3px 7px;font-size:.92em}
-.kn-empty {grid-row:1/-1;align-self:center;justify-self:center;background:var(--kn-paper);padding:clamp(18px,4vw,50px);border-radius:15px;border:1px solid #bdb99f}
-.kn-empty button {margin-inline-end:8px}
-@media(max-width:650px) and (min-height:440px){
- .kn-exhibit {grid-template-columns:1fr;grid-template-rows:minmax(60px,.5fr) minmax(0,1.5fr)}
- .kn-room:is([data-stage="quiz"],[data-stage="investigate"],[data-stage="order"],[data-stage="interpret"]) .kn-exhibit {grid-template-rows:38px minmax(0,1fr)}
- .kn-plate {padding:4px 10px}.kn-plate>div {display:flex;align-items:center;gap:.65em}.kn-plate>div span {font-size:.95rem}
- .kn-paper {padding:10px 13px}.kn-bar,.kn-controls,.kn-footer {gap:4px 6px}
- .kn-select {font-size:.84rem;gap:3px}.kn-quiet,.kn-back,.kn-heart,.kn-next,.kn-primary,.kn-select select {min-height:38px;padding:.4em .58em}
- .kn-paper h1 {font-size:1.32rem}.kn-passage p {font-size:.97rem;line-height:1.36}
-}
-@media(max-height:500px) and (min-aspect-ratio:6/5){
- #content.kn-main {padding-block:1px}
- .kn-room {gap:3px}
- .kn-bar,.kn-select,.kn-footer,.kn-controls {gap:4px;font-size:.85rem}
- .kn-primary,.kn-quiet,.kn-back,.kn-heart,.kn-select select,.kn-next {min-height:31px;padding:4px 8px}
- .kn-exhibit {grid-template-columns:minmax(85px,.55fr) minmax(0,1.45fr);border-radius:10px}
- .kn-room:is([data-stage="quiz"],[data-stage="order"],[data-stage="investigate"],[data-stage="interpret"]) .kn-exhibit {grid-template-columns:1fr}
- .kn-room:is([data-stage="quiz"],[data-stage="order"],[data-stage="investigate"],[data-stage="interpret"]) .kn-plate {display:none}
- .kn-plate {padding:6px}.kn-plate>div span {font-size:1rem}
- .kn-paper {padding:6px 12px;gap:3px}.kn-paper h1 {font-size:1.18rem}.kn-passage p {font-size:.9rem;line-height:1.25;margin:.25em 0}
- .kn-options {gap:3px;margin:.3em 0 0}.kn-answer {min-height:29px;padding:4px 8px;font-size:.88rem}
- .kn-feedback,.kn-chain span {font-size:.8rem}
-}
-@media(max-width:650px) and (min-height:440px){
- .kn-bar:has(.kn-select) {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px}
- .kn-bar .kn-select {display:grid;grid-template-columns:auto minmax(0,1fr);min-width:0;gap:2px;font-size:.78rem}
- .kn-bar .kn-select select {width:100%;min-width:0;max-width:none;padding-inline:3px;font-size:.83rem}
- .kn-bar :is(.kn-heart,.kn-back) {font-size:.88rem;padding-inline:6px}
-}
-@media(max-width:650px) and (min-height:440px) and (max-height:610px){
- .kn-room .kn-exhibit {grid-template-rows:48px minmax(0,1fr)}
- .kn-room:is([data-stage="quiz"],[data-stage="investigate"],[data-stage="order"],[data-stage="interpret"]) .kn-exhibit {grid-template-rows:minmax(0,1fr)}
- .kn-room:is([data-stage="quiz"],[data-stage="investigate"],[data-stage="order"],[data-stage="interpret"]) .kn-plate {display:none}
- .kn-room .kn-paper {padding:7px 10px;gap:4px}
- .kn-room .kn-options {gap:4px;margin-block-start:.3em}
- .kn-room .kn-answer {min-height:38px;padding:5px 9px}
-}
-
-@media (max-width:650px) and (min-height:440px) {
-  .kn-hall {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1.08fr) minmax(0,1fr);gap:7px}
-  .kn-cover h2 {font-size:clamp(1.35rem,5.8vw,2.4rem);max-width:22ch}
-  .kn-cover-copy {padding:10px 13px}
-  .kn-bookmark {max-width:calc(100% - 40px);display:block}
-  .kn-cover .kn-host>.pal-chip {width:38px;min-height:38px;padding:2px;gap:0;font-size:0}
-  .kn-cover-actions {gap:6px}
-  .kn-cover-actions button {min-height:36px;padding:.34em .65em}
-  .kn-cover-art {object-position:center 44%}
-  .kn-wings {gap:6px}
-  .kn-gate {grid-template-rows:minmax(0,1fr);grid-template-columns:24% minmax(0,1fr)}
-}
-@media (max-width:650px) and (min-height:440px) and (max-height:610px) {
-  .kn-hall {grid-template-rows:auto minmax(145px,.83fr) minmax(0,1.17fr)}
-  .kn-cover-actions {gap:5px}
-  .kn-cover-actions button {font-size:.92rem;padding-inline:.52em}
-  .kn-cover .kn-cover-other {padding-inline:.2em;border:0;background:transparent;text-decoration:underline;text-underline-offset:.2em}
-  .kn-gate {grid-template-columns:21% minmax(0,1fr)}
-  .kn-gate span {padding:3px 4px;gap:2px}
-}
-@media (max-height:500px) and (min-aspect-ratio:6/5) {
-  .kn-hall {gap:5px 9px;padding:5px 8px;grid-template-columns:minmax(0,.95fr) minmax(0,1.1fr)}
-  .kn-house-head h1 {font-size:1.38rem}
-  .kn-house-head .kn-shelf {min-height:28px;padding:2px 9px;font-size:.85rem}
-  .kn-cover-copy {padding:8px 11px}
-  .kn-cover h2 {font-size:clamp(1.16rem,5.8vh,1.8rem)}
-  .kn-cover-actions {gap:5px}
-  .kn-cover-actions button {min-height:34px;padding:.3em .48em;font-size:.89rem}
-  .kn-cover>.kn-host {top:3px;inset-inline-end:3px}
-  .kn-cover .kn-host>.pal-chip {width:32px;min-height:32px;padding:1px;gap:0;font-size:0}
-  .kn-gate span {padding:3px 5px;gap:2px}
-  .kn-gate small {font-size:.75rem}
-}
-/* Each exhibit uses its own fixed drawing coordinates, at the available size. */
-.kn-first-table {
-  position: relative;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  min-width: 0;
-  min-height: 0;
-  container-type: size;
-  background: radial-gradient(ellipse at 50% 35%, #416466, #17393d);
-  color: #fff9e8;
-}
-.kn-first-table > svg { width:100%; height:100%; display:block; }
-.kn-demo-caption { color:var(--kn-muted); font-weight:650; }
-.kn-replay { margin-inline-end:auto; }
-@media (prefers-reduced-motion:reduce) {
-  .kn-room .kn-replay { display:none; }
-}
-.kn-trail-toggle { display:none; }
-@media (max-width:650px) and (min-height:440px) {
-  .kn-room[data-stage^="first-"] .kn-exhibit { grid-template-rows:clamp(110px, 36%, 275px) minmax(0,1fr); }
-}
-@media (max-width:650px) and (min-height:440px), (max-height:500px) and (min-aspect-ratio:6/5) {
-  .kn-room :is(.kn-trail-toggle) { display:inline-flex; align-items:center; }
-  .kn-room .kn-exhibit:has(> .kn-trail) { grid-template:minmax(0,1fr) / minmax(0,1fr); }
-  .kn-room:not([data-view-trail]) .kn-exhibit > .kn-trail,
-  .kn-room[data-view-trail] .kn-exhibit > .kn-paper { display:none; }
-}
-.kn-answer[data-kn-position]:disabled {
-  color:#215b50; background:#e6f1e6; border-color:#82a795; text-decoration:none; opacity:1;
-}
-.kn-answer[data-kn-position]::before {
-  content:attr(data-kn-position); display:inline-grid; place-items:center; width:1.45em; height:1.45em;
-  margin-inline-end:.45em; border-radius:50%; background:#2f695b; color:white; font-weight:700; line-height:1;
-}
-
-/* The detective reads a field note before being asked to interpret it. */
-.kn-case-step {
-  font-weight:800; color:#215f58; font-size:clamp(.88rem,1.35vw,1.06rem);
-  display:flex;align-items:center;gap:9px;line-height:1.3;
-}
-.kn-case-step::after {content:"";flex:1;height:4px;background:#c2dad3;border-radius:4px}
-.kn-room[data-stage=investigate] .kn-case-step::after {background:linear-gradient(to left,#298279 50%,#d7e3df 50%)}
-.kn-room[data-stage=interpret] .kn-case-step::after {background:#298279}
-.kn-evidence {
-  margin:clamp(10px,1.8vh,23px) 0;border-inline-start:5px solid #c28a39;
-  background:#fff1cf;padding:clamp(10px,1.7vh,18px) clamp(11px,1.4vw,22px);
-  border-radius:12px 4px 4px 12px;
-}
-.kn-evidence strong {display:block;font-size:.92em;line-height:1.25;color:#784809}
-.kn-room .kn-passage .kn-evidence p {margin:.26em 0 0;line-height:1.35}
-.kn-room[data-stage=interpret] .kn-evidence {border-color:#20766e;background:#e1f2ed}
-.kn-room[data-stage=interpret] .kn-evidence strong {color:#175751}
-.kn-room[data-stage=interpret] .kn-evidence p {font-weight:600;font-size:clamp(1.09rem,1.6vw,1.51rem)}
-.kn-test-receipt {color:#205951;font-size:clamp(.98rem,1.35vw,1.16rem);line-height:1.36;margin:.6em 0}
-.kn-test-receipt strong {display:block;margin-bottom:2px}
-.kn-room[data-kn-mode=case]:is([data-stage=interpret],[data-stage=investigate]) h1 {font-size:clamp(1.35rem,min(2.6vw,4.2vh),2.4rem);line-height:1.16}
-.kn-options .kn-answer:not(:disabled):not([data-kn-revisit]) {box-shadow:0 2px 0 #233d4118}
-.kn-room .kn-feedback:not(:empty) {
- display:flex;align-items:center;gap:9px;background:#e3f5e9;color:#174d3c;
- padding:.57em .75em;border-radius:.72em;line-height:1.34;font-weight:600;
-}
+.kn-room .kn-feedback:not(:empty) {display:flex;align-items:center;gap:9px;padding:.57em .75em;border-radius:12px;background:#e3f5e9;color:#174d3c;font-size:clamp(1rem,min(1.3vw,2.5vh),1.18rem);font-weight:600;line-height:1.34}
 .kn-room .kn-feedback[data-tone=retry] {background:#fff0dc;color:#743a11}
-.kn-feedback > span {flex:none;display:grid;place-items:center;min-width:1.5em;min-height:1.5em;border-radius:50%;color:#fff;background:#196958;font-weight:800}
+.kn-room .kn-feedback[data-tone=later] {background:#e9eff0;color:#2e4d56}
+.kn-feedback > p {margin:0}
+.kn-feedback > span {flex:none;display:grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;color:#fff;background:#196958;font-weight:800}
 .kn-feedback[data-tone=retry] > span {background:#91440f}
-.kn-room .kn-answer[data-kn-revisit] {
-  border-color:#bb7844;background:#fff1e1;color:#723607;text-decoration:none;opacity:1;
-}
-.kn-answer[data-kn-revisit]::before {content:"×";font-weight:800;display:inline-block;margin-inline-end:.6em}
-.kn-result-answer,.kn-compared {line-height:1.32;padding:.6em .77em;margin-top:.6em;border-radius:.6em}
+.kn-feedback[data-tone=later] > span {background:#4d6f79}
+.kn-room .kn-paper:has(.kn-feedback:not(:empty)) .kn-passage {padding-bottom:3px}
+.kn-result-answer,.kn-compared {margin-top:.6em;padding:.6em .8em;border-radius:12px;font-size:clamp(1rem,min(1.4vw,2.7vh),1.25rem);line-height:1.32}
+.kn-result-answer {background:#e7efe3;color:#1d5548;font-weight:650}
 .kn-compared {background:#fff0dc;color:#773d10}
 .kn-compared b,.kn-result-answer b {margin-inline-end:.4em}
 .kn-room[data-stage=correct] h1,.kn-room[data-stage=finish] h1 {color:#146052}
 .kn-room[data-stage=learn] h1 {color:#803c17}
 .kn-room .kn-passage .kn-look-again {border-top:1px dashed #bdad8d;padding-top:.54em;color:#3d5057}
-@media (max-width:650px) and (min-height:611px) {
-  .kn-room[data-kn-mode=case] .kn-paper {padding-inline:clamp(13px,4vw,23px)}
-  .kn-room[data-kn-mode=case] .kn-options {gap:10px;margin-top:15px}
-  .kn-room[data-kn-mode=case] .kn-answer {min-height:49px}
+/* The words and the button that follows them stay together in the middle of the sheet. */
+.kn-room[data-kn-mode]:not([data-paged]) .kn-window {flex:0 1 auto}
+/* Keep the head of the gecko in the picture when the frame is low. */
+:is(.kn-room[data-kn-id=nat-gecko-feet] .kn-plate,.kn-cover[data-cover-id=nat-gecko-feet]) img {object-position:50% 22%}
+
+/* ---- The time machine and the detective's table ---- */
+.kn-case-step {font-weight:800;color:#215f58;font-size:clamp(.95rem,1.35vw,1.06rem);display:flex;align-items:center;gap:9px;line-height:1.3;margin-bottom:.7em}
+.kn-case-step::after {content:"";flex:1;height:4px;background:#c2dad3;border-radius:4px}
+.kn-room[data-stage=investigate] .kn-case-step::after {background:linear-gradient(to left,#298279 50%,#d7e3df 50%)}
+.kn-room[data-stage=interpret] .kn-case-step::after {background:#298279}
+.kn-room[data-kn-mode=case]:is([data-stage=interpret],[data-stage=investigate]) .kn-paper h1 {font-size:clamp(1.35rem,min(2.5vw,4.2vh),2.3rem);line-height:1.16}
+.kn-test-receipt {color:#205951;font-size:clamp(1rem,min(1.35vw,2.6vh),1.16rem);line-height:1.36;margin:0 0 .8em}
+.kn-test-receipt strong {display:block;margin-bottom:2px}
+.kn-room .kn-passage > .kn-prompt {font-weight:700}
+/* The note lies on the evidence panel. Where that panel is closed, it moves above the question. */
+.kn-evidence {margin:0;padding:clamp(10px,1.7vh,18px) clamp(11px,1.4vw,22px);border-inline-start:5px solid #c28a39;border-radius:12px;background:#fff1cf}
+.kn-room .kn-evidence p {margin:.26em 0 0;font-size:clamp(1.02rem,min(1.5vw,2.9vh),1.35rem);line-height:1.4}
+:is(.kn-room[data-stage=interpret],.kn-room[data-stage=finish]) .kn-evidence {border-color:#20766e;background:#e1f2ed}
+:is(.kn-room[data-stage=interpret],.kn-room[data-stage=finish]) .kn-evidence strong {color:#175751}
+.kn-room .kn-passage .kn-evidence {display:none;margin:clamp(8px,1.4vh,14px) 0}
+.kn-room .kn-trail-toggle {display:none}
+.kn-specimen:not([hidden]) {flex:none;align-self:center;width:min(100%,340px);margin-bottom:clamp(2px,1vh,10px)}
+.kn-room[data-kn-mode=case] .kn-specimen {overflow:hidden;border:1px solid #d8cba9;border-radius:14px;background:#f5efdf}
+.kn-room[data-kn-mode=case] .kn-specimen[data-plain] {width:min(100%,235px)}
+.kn-room[data-kn-mode=time] .kn-specimen {width:min(100%,430px)}
+
+/* ---- The two rehearsals: a stage on top and the words beneath it ---- */
+.kn-first-table {position:relative;display:grid;place-items:center;overflow:hidden;min-width:0;min-height:0;container-type:size;background:radial-gradient(ellipse at 50% 35%,#416466,#17393d);color:#fff9e8}
+.kn-first-table > svg {display:block;width:100%;height:100%}
+.kn-first-table > .kn-films {width:min(97%,1080px);width:min(97%,1080px,340cqh);height:auto;max-height:97%}
+.kn-room[data-stage^="first-"] .kn-exhibit {grid-template:minmax(0,1.3fr) minmax(0,1fr) / minmax(0,1fr)}
+
+/* ==== Upright tablet: the picture lies above the page ==== */
+@media (min-width:651px) and (max-aspect-ratio:1/1) {
+  .kn-exhibit {grid-template:minmax(0,1fr) minmax(0,1.05fr) / minmax(0,1fr)}
+  .kn-exhibit:has(> [data-trail-mode=case]) {grid-template-rows:auto minmax(0,1fr)}
+  .kn-hall {grid-template:auto minmax(0,1fr) minmax(0,1.1fr) / minmax(0,1fr)}
 }
-@media (max-height:610px), (max-width:340px) {
-  .kn-test-receipt,.kn-room .kn-passage .kn-evidence p {font-size:.94rem;line-height:1.28}
-  .kn-test-receipt {margin:.34em 0}
-  .kn-test-receipt strong {display:inline}
-  .kn-evidence {margin:6px 0;padding:5px 9px}
-  .kn-evidence strong {font-size:.86rem;display:inline;margin-inline-end:.4em}
-  .kn-room .kn-passage .kn-evidence p {display:inline}
-  .kn-room[data-kn-mode=case]:is([data-stage=interpret],[data-stage=investigate]) h1 {font-size:1.13rem}
-  .kn-room .kn-feedback:not(:empty) {font-size:.88rem;line-height:1.23;gap:5px;padding:.36em .54em}
-  .kn-result-answer,.kn-compared {padding:.37em .51em;margin-top:.35em}
-}
-@media (prefers-reduced-motion:no-preference) {
-  .kn-feedback:not(:empty),.kn-test-receipt,.kn-result-answer {animation:kn-arrive .23s ease-out both}
-  @keyframes kn-arrive {from {transform:translateY(3px);opacity:.48}}
+/* ==== Wide window: in a rehearsal the action stands beside the words ==== */
+@media (min-width:900px) and (min-height:501px) and (min-aspect-ratio:1/1) {
+  .kn-room[data-stage^="first-"] .kn-paper {display:grid;grid-template:minmax(0,1fr) auto / minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:0 clamp(24px,4vw,64px);padding-block:clamp(10px,2vh,24px)}
+  .kn-room[data-stage^="first-"] .kn-window {grid-area:1/1}
+  .kn-room[data-stage^="first-"] .kn-page-nav {grid-area:2/1}
+  .kn-room[data-stage^="first-"] .kn-controls {grid-area:1/2;margin:0}
+  .kn-room[data-stage^="first-"] .kn-passage p {font-size:clamp(1.05rem,min(1.45vw,2.8vh),1.35rem);line-height:1.46;margin-bottom:0}
+  .kn-room:is([data-stage=first-try],[data-stage=first-check]) .kn-window {grid-column:1/-1}
+  .kn-room:is([data-stage=first-try],[data-stage=first-check]) .kn-passage {display:grid;grid-template:auto auto / minmax(0,1.35fr) minmax(0,1fr);align-content:center;column-gap:clamp(24px,4vw,64px)}
+  .kn-room:is([data-stage=first-try],[data-stage=first-check]) .kn-options {grid-area:1/2/3/3;align-self:center;margin:0}
 }
 
-.kn-room .kn-specimen:not([hidden]) {
-  flex:none;align-self:center;width:min(100%,318px);overflow:hidden;
-  background:#f5efdf;border:1px solid #d8cba9;border-radius:14px;margin:0;
+/* ==== The evidence panel is closed: a phone in either direction ==== */
+@media (max-width:650px) and (min-height:440px),(max-height:500px) and (max-width:699px) {
+  .kn-room .kn-trail-toggle {display:inline-flex}
+  .kn-room[data-evidence-near]:not([data-view-trail]) .kn-trail-toggle {display:none}
+  .kn-room .kn-exhibit:has(> .kn-trail) {grid-template:minmax(0,1fr) / minmax(0,1fr)}
+  .kn-room:not([data-view-trail]) .kn-exhibit > .kn-trail,.kn-room[data-view-trail] .kn-exhibit > .kn-paper {display:none}
+  .kn-room .kn-passage .kn-evidence {display:block}
 }
-.kn-specimen kn-trail-drawing,.kn-specimen canvas {width:100%;height:auto;display:block}
-.kn-specimen .kn-trail-keys {display:flex;justify-content:space-around;background:#fff5dd;color:#473816;font-weight:650;padding:5px;font-size:.9rem}
-.kn-specimen .kn-trail-keys span {text-align:center;flex:1}
-.kn-room[data-kn-mode]:not([data-stage^="first-"]) .kn-paper:has(> .kn-page-nav[hidden]) > .kn-window {flex:0 1 auto}
-.kn-room .kn-paper:has(.kn-feedback:not(:empty)) .kn-passage {padding-bottom:3px}
-.kn-room .kn-footer .kn-link {
- display:inline-flex;align-items:center;justify-content:center;gap:.38em;background:#eaf2ec;
- padding:.42em .69em;border:1px solid #aebfb2;border-radius:10px;min-height:38px;text-decoration:none;
+
+/* ==== Phone held upright ==== */
+@media (max-width:650px) and (min-height:440px) {
+  .kn-room:not([data-evidence-near]) .kn-bar:has(.kn-trail-toggle) > b {display:none}
+  .kn-bar,.kn-footer,.kn-controls {gap:5px 6px}
+  .kn-room :is(.kn-back,.kn-quiet,.kn-next,.kn-heart,.kn-link) {padding-inline:.68em}
+  .kn-room .kn-footer > :is(a,button) {padding-inline:.6em;font-size:.9rem}
+  .kn-bar:has(.kn-select) {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px}
+  .kn-bar .kn-select {display:grid;min-width:0;font-size:0;gap:0}
+  .kn-room .kn-select select {width:100%;min-width:0;max-width:none;padding-inline:6px;font-size:1rem}
+  .kn-exhibit {grid-template:minmax(60px,1fr) minmax(0,1.2fr) / minmax(0,1fr)}
+  /* The sheet takes the height its words need, and the picture has all the rest. */
+  .kn-room[data-kn-mode=cards] .kn-exhibit {display:flex;flex-direction:column}
+  .kn-room[data-kn-mode=cards] .kn-plate {flex:1000 0 60px}
+  .kn-room[data-kn-mode=cards] .kn-plate[data-open] {flex-basis:auto}
+  .kn-room[data-kn-mode=cards] .kn-paper {flex:1 1 auto}
+  .kn-room[data-kn-mode=cards] .kn-plate:not([data-open]) + .kn-paper {min-height:clamp(200px,34vh,300px)}
+  .kn-room[data-kn-mode=cards][data-paged] .kn-plate {flex-grow:0}
+  .kn-room[data-paged] .kn-plate[data-open] {display:none}
+  .kn-room[data-paged] .kn-passage > .kn-found {display:block}
+  .kn-plate {padding:6px 12px}
+  .kn-plate>div:not(.kn-found) {display:flex;align-items:center;gap:.65em}
+  .kn-plate>div span {font-size:1rem}
+  .kn-paper {padding:14px 15px}
+  .kn-paper h1 {font-size:clamp(1.3rem,6vw,1.7rem)}
+  .kn-passage p,.kn-empty p {font-size:clamp(1rem,4.4vw,1.14rem);line-height:1.42}
+  .kn-room .kn-answer {min-height:clamp(44px,6vh,52px);font-size:clamp(1rem,4.1vw,1.08rem)}
+  .kn-room[data-stage=quiz] .kn-controls {justify-content:end}
+  .kn-plate[data-open] {padding:8px}
+  .kn-found {padding:9px 13px;border-radius:12px}
+  .kn-found p {font-size:clamp(.98rem,4.1vw,1.08rem);line-height:1.38}
+  .kn-room[data-kn-mode=case] .kn-paper h1 {font-size:clamp(1.18rem,5.2vw,1.4rem)}
+  .kn-case-step {margin-bottom:.4em}
+  .kn-room .kn-evidence p {font-size:clamp(.98rem,4.2vw,1.08rem);line-height:1.36}
+  .kn-room[data-stage^="first-"] .kn-exhibit {grid-template-rows:clamp(110px,36%,275px) minmax(0,1fr)}
+
+  .kn-hall {grid-template:auto minmax(0,1fr) auto / minmax(0,1fr);gap:8px}
+  .kn-cover h2 {font-size:clamp(1.35rem,5.8vw,2.4rem);max-width:22ch}
+  .kn-cover-copy {padding:10px 13px}
+  .kn-bookmark {max-width:calc(100% - 48px);display:block}
+  .kn-cover .kn-host>.pal-chip {width:44px;min-height:44px;padding:2px;gap:0;font-size:0}
+  .kn-room .kn-cover-actions button {padding-inline:.85em}
+  /* A door is a full row here, so its picture and both lines stay readable. */
+  .kn-wings {grid-template-rows:auto auto;gap:8px}
+  .kn-doors {grid-template-columns:minmax(0,1fr);grid-auto-rows:clamp(44px,8vh,68px)}
+  .kn-gate {grid-template:minmax(0,1fr) / clamp(64px,22%,96px) minmax(0,1fr)}
+  .kn-gate span {padding:2px 11px;gap:1px}
 }
-.kn-footer .kn-link::before {content:"★";color:#936118}
-.kn-room .kn-footer .kn-link:hover {background:#d8ebdd}
-@media(max-width:440px),(max-height:500px){
- .kn-room .kn-footer .kn-link {font-size:.83rem;min-height:34px;padding:.26em .45em}
- .kn-room .kn-footer {gap:3px}
- .kn-room .kn-footer .kn-next {padding-inline:.42em}
+@media (max-width:650px) and (min-height:620px) {
+  [data-few="2"] .kn-saved .kn-passage {grid-template-columns:minmax(0,1fr)}
+  :is([data-few="2"],[data-few="4"]) .kn-book {--pic:clamp(80px,calc(45vh - 196px),230px);align-items:flex-start;min-height:0;padding:calc(var(--pic) + 6px) 10px 9px}
+  :is([data-few="2"],[data-few="4"]) .kn-book img {inset:0 0 auto;width:100%;height:var(--pic)}
+  [data-few="4"] .kn-saved .kn-passage {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media(max-width:369px) {
- .kn-room .kn-bar:not(:has(.kn-select)) {font-size:.84rem;gap:3px}
- .kn-room .kn-bar:not(:has(.kn-select)) button {font-size:.83rem;padding-inline:5px;min-height:35px}
- .kn-room .kn-bar:has(.kn-trail-toggle) > b {display:none}
- .kn-room .kn-footer .kn-link {max-width:54%;line-height:1.16}
- .kn-room .kn-footer .kn-link:has(+ [data-companion-area]) {max-width:36%}
- .kn-room .kn-footer .kn-link::before {display:none}
- .kn-room .kn-footer .kn-next {font-size:.86rem}
- .kn-room .kn-footer {justify-content:space-between}
+@media (max-width:650px) and (min-height:440px) and (max-height:610px) {
+  .kn-room[data-kn-mode=cards] .kn-plate:not([data-open]) {flex-basis:48px}
+  .kn-room[data-stage=quiz] .kn-plate:not([data-open]),.kn-room:is([data-stage=learn],[data-stage=correct]) .kn-plate {display:none}
+  .kn-paper {padding:7px 11px;gap:5px}
+  .kn-options {gap:5px;margin-top:.4em}
+  .kn-room .kn-answer {min-height:44px;padding-block:4px}
+  /* An answer that is out of play needs no room for a finger. */
+  .kn-room .kn-answer[data-kn-revisit]:disabled {min-height:0;padding-block:2px;font-size:.93rem}
+  .kn-plate .kn-found > * {display:inline}
+  .kn-plate .kn-found {padding-block:6px}
+  .kn-plate .kn-found strong {margin-inline-end:.35em}
+  .kn-room .kn-feedback:not(:empty) {padding:5px 9px;font-size:.95rem;line-height:1.25}
+  .kn-result-answer,.kn-compared {margin-top:.4em;padding:.4em .6em}
+  .kn-evidence {padding:6px 11px}
+  .kn-evidence strong,.kn-room .kn-evidence p,.kn-test-receipt strong {display:inline;margin-inline-end:.35em}
+  .kn-test-receipt {margin-bottom:.4em;font-size:.95rem;line-height:1.3}
+  .kn-cover-copy {padding:7px 11px}
+  .kn-cover h2 {margin-block:.1em .3em}
 }
-/* The next discovery is the reward for a finished riddle. Until then,
-   skipping stays available without competing with the current page. */
-.kn-room[data-kn-mode=cards] .kn-footer .kn-next {background:transparent;color:#3b5859;border-color:#bacbc9}
-.kn-room[data-kn-mode=cards] .kn-controls button {font-weight:720}
-.kn-room[data-kn-mode=cards] .kn-controls .kn-primary {background:#ffda7a;border-color:#cd943e;color:#253738;box-shadow:0 3px 0 #bd813b}
-.kn-room[data-kn-mode=cards] .kn-controls .kn-primary:active {box-shadow:none;transform:translateY(2px)}
-.kn-room[data-kn-mode=cards] .kn-controls .kn-quiet {color:var(--kn-green);border-color:#b7cac1}
-.kn-room[data-kn-mode=cards][data-stage=quiz] .kn-controls {justify-content:end}
-.kn-room [data-kn-option] {display:flex;align-items:center;gap:.65em;border-radius:14px;font-weight:590}
-.kn-room [data-kn-option]::before {content:attr(data-kn-option);display:grid;place-items:center;border-radius:50%;background:#e0f1e8;color:#146052;font-weight:800;flex:none;width:1.65em;height:1.65em}
-.kn-room [data-kn-option]:is(:hover,:focus-visible)::before {background:#195e54;color:white}
-.kn-room [data-kn-option]:active {background:#fff0c2}
-/* Leave the whole reading sheet to the riddle on short phones. Use the
-   space above a shorter introduction for the subject of the discovery. */
-@media(max-width:650px) and (min-height:440px) {
- .kn-room[data-kn-mode=cards][data-stage=intro] .kn-exhibit {grid-template-rows:minmax(50px,1fr) minmax(185px,1fr)}
- .kn-room[data-kn-id=nat-gecko-feet] .kn-plate img {object-position:center 40%}
+@media (max-width:650px) and (min-height:440px) and (max-height:510px) {
+  .kn-room:is([data-stage=read],[data-stage=try]) .kn-plate {display:none}
+  .kn-room[data-stage] .kn-answer[data-kn-revisit]:disabled {display:none}
+  .kn-room[data-stage^="first-"] .kn-exhibit {grid-template-rows:clamp(84px,27%,110px) minmax(0,1fr)}
+  .kn-bookmark,.kn-cover > .kn-host {display:none}
+  .kn-cover h2 {margin-block:0 .22em}
+  .kn-wings,.kn-hall {gap:5px}
+  .kn-house-head h1 {font-size:1.35rem}
 }
-@media(max-width:650px) and (min-height:640px) {
- .kn-room[data-kn-mode=cards]:is([data-stage=read],[data-stage=try]) .kn-exhibit {grid-template-rows:minmax(50px,2fr) minmax(280px,3fr)}
- .kn-room[data-kn-mode=cards][data-stage=quiz] .kn-exhibit {grid-template-rows:minmax(58px,1fr) minmax(358px,2fr)}
- .kn-room[data-kn-mode=cards] .kn-paper h1 {font-size:clamp(1.42rem,6.3vw,1.8rem)}
- .kn-room[data-kn-mode=cards] .kn-passage p {font-size:1.08rem;line-height:1.42}
- .kn-room[data-kn-mode=cards] .kn-paper {padding:14px 17px}
+@media (max-width:369px) {
+  .kn-room .kn-bar :is(button,b) {font-size:.93rem}
+  .kn-room .kn-bar button {padding-inline:.5em}
+  .kn-room .kn-footer > .kn-link {font-size:.87rem}
+  .kn-room .kn-controls > button {padding-inline:.8em}
+  .kn-cover-actions {gap:5px}
+  .kn-room .kn-cover-actions button {padding-inline:.6em;font-size:.95rem;white-space:nowrap}
+  .kn-house-head h1 {font-size:1.35rem}
+  .kn-house-head .kn-shelf {padding-inline:11px}
 }
-@media(min-width:720px) and (min-height:530px) {
- .kn-room[data-kn-mode=cards] .kn-controls {margin-top:clamp(4px,1.4vh,18px);font-size:clamp(1rem,1.45vw,1.25rem)}
- .kn-room [data-kn-option] {font-size:clamp(1.06rem,1.4vw,1.3rem);min-height:52px}
- .kn-room[data-kn-mode=cards][data-stage=quiz] h1 {font-size:clamp(1.45rem,min(2.6vw,4.5vh),2.5rem)}
+
+/* ==== Phone on its side ==== */
+@media (max-height:500px) and (min-aspect-ratio:6/5) {
+  #content.kn-main {padding-block:1px}
+  .kn-room {--kn-touch:clamp(34px,10.2vh,40px);gap:4px}
+  .kn-bar,.kn-footer,.kn-controls {gap:5px}
+  .kn-room :is(.kn-bar,.kn-footer) > *,.kn-room .kn-select select {font-size:.93rem}
+  .kn-exhibit {grid-template-columns:minmax(0,.62fr) minmax(0,1fr);border-radius:12px}
+  .kn-plate {padding:6px 10px}
+  .kn-plate>div span {font-size:1rem}
+  .kn-paper {padding:6px 14px;gap:4px}
+  .kn-room .kn-paper h1 {font-size:clamp(1.12rem,5.4vh,1.35rem);line-height:1.16}
+  .kn-passage p,.kn-empty p {font-size:clamp(.95rem,4.2vh,1.06rem);line-height:1.34;margin:.35em 0}
+  .kn-options {gap:4px;margin:.4em 0 0}
+  .kn-room .kn-answer {min-height:var(--kn-touch);padding:3px 11px;font-size:clamp(.95rem,4.1vh,1.03rem);line-height:1.2}
+  .kn-room .kn-controls {margin-top:2px}
+  .kn-room .kn-controls > button {min-height:var(--kn-touch);font-size:1rem}
+  .kn-room .kn-feedback:not(:empty) {padding:4px 9px;font-size:.95rem;line-height:1.25}
+  .kn-result-answer,.kn-compared {margin-top:.3em;padding:.3em .6em;font-size:.97rem}
+  .kn-again {margin-bottom:.1em;font-size:.95rem}
+  .kn-found {padding:7px 11px;border-radius:10px;border-inline-start-width:4px}
+  .kn-found p {font-size:clamp(.93rem,4vh,1.03rem);line-height:1.32}
+  .kn-found strong,.kn-evidence strong {font-size:.9rem}
+  .kn-evidence {padding:6px 11px}
+  .kn-room .kn-evidence p {font-size:clamp(.93rem,4vh,1.02rem);line-height:1.3}
+  .kn-case-step {margin-bottom:.2em;font-size:.93rem}
+  .kn-test-receipt {margin-bottom:.3em;font-size:.95rem;line-height:1.28}
+  .kn-test-receipt strong {display:inline}
+  /* Three answers need the height, so the way back to the discovery stands beside them. */
+  .kn-room[data-stage=quiz] .kn-paper:has(> .kn-controls) {display:grid;grid-template:minmax(0,1fr) auto / minmax(0,1fr) auto;align-items:center;gap:4px 10px}
+  .kn-room[data-stage=quiz] .kn-paper > .kn-window {grid-area:1/1}
+  .kn-room[data-stage=quiz] .kn-paper > .kn-page-nav {grid-area:2/1/3/3}
+  .kn-room[data-stage=quiz] .kn-paper > .kn-controls {grid-area:1/2;max-width:7.4em;margin:0}
+  .kn-room[data-stage=quiz] .kn-paper > .kn-feedback:empty {display:none}
+  /* The news about her answer and the way onward share one line. */
+  .kn-room:is([data-stage=correct],[data-stage=learn],[data-stage=finish]) .kn-paper {display:grid;grid-template:auto minmax(0,1fr) auto auto / minmax(0,1fr) auto;align-items:center;gap:4px 10px}
+  .kn-room:is([data-stage=correct],[data-stage=learn],[data-stage=finish]) .kn-paper > * {grid-column:1/-1}
+  .kn-room:is([data-stage=correct],[data-stage=learn],[data-stage=finish]) .kn-paper > .kn-window {grid-row:2}
+  .kn-room:is([data-stage=correct],[data-stage=learn],[data-stage=finish]) .kn-paper > .kn-page-nav {grid-row:3}
+  .kn-room:is([data-stage=correct],[data-stage=learn],[data-stage=finish]) .kn-paper > .kn-feedback:not(:empty) {grid-area:4/1}
+  .kn-room:is([data-stage=correct],[data-stage=learn],[data-stage=finish]) .kn-paper > .kn-feedback:not(:empty) + .kn-controls {grid-area:4/2;margin:0}
+  /* The question on one side and its answers on the other, so both stay in view. */
+  .kn-room[data-stage=order]:not([data-paged]) .kn-passage {display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1fr);grid-auto-rows:max-content;gap:0 14px}
+  .kn-room[data-stage=order]:not([data-paged]) .kn-passage > .kn-options {grid-area:1/2/span 3;align-self:center;margin:0}
+  .kn-room[data-stage^="first-"] .kn-exhibit {grid-template:minmax(0,1fr) / minmax(0,1.1fr) minmax(0,1fr)}
+
+  .kn-hall {gap:5px 9px;padding:5px 8px;grid-template-columns:minmax(0,.95fr) minmax(0,1.1fr)}
+  .kn-house-head h1 {font-size:1.38rem}
+  .kn-house-head .kn-shelf {padding:2px 13px;font-size:.93rem}
+  .kn-cover-copy {padding:8px 11px}
+  .kn-cover h2 {font-size:clamp(1.16rem,5.8vh,1.8rem)}
+  .kn-cover-actions {gap:5px}
+  .kn-room .kn-cover-actions button {min-height:var(--kn-touch);padding:.3em .8em;font-size:.95rem}
+  .kn-cover>.kn-host {top:3px;inset-inline-end:3px}
+  .kn-cover .kn-host>.pal-chip {width:36px;min-height:36px;padding:1px;gap:0;font-size:0}
+  .kn-gate span {padding:3px 6px;gap:1px}
+  .kn-gate small {font-size:.8rem}
+  .kn-room .kn-book {--pic:68px;min-height:58px;padding-block:3px}
+  .kn-book strong {font-size:.98rem;line-height:1.17}
+  .kn-book small {margin:0;font-size:.88rem}
 }
-@media(prefers-reduced-motion:no-preference){
- .kn-room[data-kn-mode=cards][data-stage=read] .kn-passage p {animation:kn-arrive .24s ease-out both}
- .kn-room [data-kn-option] {transition:background .15s,border-color .15s}
+@media (max-height:500px) and (max-width:699px) and (min-aspect-ratio:6/5) {
+  .kn-exhibit {grid-template-columns:minmax(0,.5fr) minmax(0,1fr)}
+  .kn-room:is([data-stage=quiz],[data-stage=learn],[data-stage=correct]) .kn-exhibit:not(:has(> [data-open])) {grid-template-columns:minmax(0,1fr)}
+  .kn-room:is([data-stage=quiz],[data-stage=learn],[data-stage=correct]) .kn-plate:not([data-open]) {display:none}
+  .kn-room[data-stage=quiz] .kn-exhibit:has(> [data-open]) {grid-template-columns:minmax(0,.72fr) minmax(0,1fr)}
+  .kn-room[data-stage] .kn-answer[data-kn-revisit]:disabled {display:none}
+  .kn-plate[data-open] {padding:5px}
+  .kn-found {padding:5px 9px}
+  .kn-paper {padding-block:5px}
+  /* With the panel closed, the evidence stands beside the answers too. */
+  .kn-room:is([data-stage=investigate],[data-stage=interpret]):not([data-paged]) .kn-passage {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-rows:max-content;gap:0 14px}
+  .kn-room:is([data-stage=investigate],[data-stage=interpret]):not([data-paged]) .kn-passage > * {grid-column:1/-1}
+  .kn-room:is([data-stage=investigate],[data-stage=interpret]):not([data-paged]) .kn-passage > .kn-evidence {grid-area:3/1}
+  .kn-room:is([data-stage=investigate],[data-stage=interpret]):not([data-paged]) .kn-passage > h1 {grid-area:4/1}
+  .kn-room:is([data-stage=investigate],[data-stage=interpret]):not([data-paged]) .kn-passage > .kn-options {grid-area:3/2/span 2;align-self:center;margin:0}
+  .kn-room[data-stage=investigate] .kn-paper:has(> [data-tone=retry] > p) .kn-case-step,.kn-room[data-stage=interpret] .kn-case-step {display:none}
+  .kn-passage .kn-evidence > * {display:inline}
+  .kn-passage .kn-evidence strong {margin-inline-end:.35em}
 }
+@media (prefers-reduced-motion:reduce) {
+  /* The sheets are measured as they are laid out. The academy shortens every transition to a
+     hundredth of a millisecond, and until the next frame a changed size would still read as the old one. */
+  .kn-room,.kn-room * {transition-property:none}
+  .kn-room .kn-replay {display:none}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .kn-room .kn-answer {transition:background .15s,border-color .15s}
+  .kn-feedback:not(:empty),.kn-test-receipt,.kn-result-answer,.kn-found,.kn-room[data-kn-mode=cards][data-stage=read] .kn-passage p {animation:kn-arrive .23s ease-out both}
+}
+@keyframes kn-arrive {from {transform:translateY(3px);opacity:.48}}

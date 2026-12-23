@@ -69,10 +69,27 @@ test('the map starts a foundation, follows earned chapters, and skips a supersed
   assert.equal(nextFiveTask(fiveSummary({completed:{graph:[0]}})).href,'#five/graph/play/2');
   assert.equal(nextFiveTask(fiveSummary({placement:{balance:2}})).href,'#five/balance/play/3');
   assert.equal(nextFiveTask(fiveSummary({placement:{balance:2},completed:{balance:[2]}})).href,'#five/balance/play/1');
-  const all = Object.fromEntries(fiveGames.map(game => [game.id,[0,1,2]]));
-  assert.equal(nextFiveTask(fiveSummary({completed:all})).href,'#five/linear/play/1');
   const oldPlacement = 'balance/0/placement', free = 'scale/0/free';
   const state = {...fresh, placement:{balance:1}, last:oldPlacement, drafts:{[oldPlacement]:{}, [free]:{}}};
   assert.equal(nextFiveTask(state).href,'#five/scale/free');
   assert.equal(nextFiveTask({...state,last:free}).href,'#five/resume');
+});
+
+test('after the last level the road leads through every open story and then to the workshop', () => {
+  const completed = Object.fromEntries(fiveGames.map(game => [game.id,[0,1,2]]));
+  const every = fiveGames.flatMap(game => [0,1,2].flatMap(level => [0,1].map(index => [game.id,level,index].join('/'))));
+  const after = transfers => nextFiveTask(fiveSummary({completed,transfers}));
+  assert.equal(after([]).href,'#five/linear/transfer/1');
+  assert.equal(after(['linear/0/0']).href,'#five/linear/transfer/1','one of the two stories is still waiting');
+  assert.equal(after(['linear/0/0','linear/0/1']).href,'#five/linear/transfer/2');
+  for (const missing of every) {
+    const [id,level] = missing.split('/');
+    const next = after(every.filter(key => key !== missing));
+    assert.equal(next.href,'#five/'+id+'/transfer/'+(Number(level)+1));
+    assert.equal(fiveRoute(next.href.slice(6).split('/'),fiveSummary({completed})).screen,'transfer');
+  }
+  assert.deepEqual([after(every).mode,after(every).href],['workshop','#five/practice']);
+  // A level that is not finished comes before any story.
+  const unfinished = {...completed, chance:[0,1]};
+  assert.equal(nextFiveTask(fiveSummary({completed:unfinished})).href,'#five/chance/play/3');
 });

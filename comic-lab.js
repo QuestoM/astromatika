@@ -335,7 +335,7 @@ export function mountLab(root, {speaker,page,chapter,frame=0,onTurn,onSolved,onR
   };
   function paint(hint='',turn=0) {
     const view=puzzle.draw();
-    controls=done ? [button('לנסות שוב',null,'↻')] : view.controls;
+    controls=done ? [button('עוד סיבוב',null,'↻')] : view.controls;
     lab.dataset.state=done ? 'won' : hint ? 'retry' : 'active';
     prompt.innerHTML=done ? cheers[speaker] : hint || view.prompt;
     const animate=turn && !reduced.matches && dial.animate;

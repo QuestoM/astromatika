@@ -40,3 +40,31 @@ for(let n=pizzaFirst;n<=pizzaEnd;n++){
     assert.ok(seen.size>=4);
   });
 }
+
+test('pizza help and feedback count slices in correct Hebrew and never print the answer',()=>{
+  for(let n=pizzaFirst;n<=pizzaEnd;n++)for(let seed=0;seed<recipes[n-pizzaFirst][2].length;seed++){
+    const o=pizzaOrder(n,seed);
+    for(const t of o.toppings){
+      const help=pizzaHelp(o,t);
+      assert.doesNotMatch(help,/(^|\D)1 (ועוד|פרוסות)|ועוד 1 /,help);
+      for(let now=0;now<=o.slices;now++){
+        if(now===t.count || (t.special==='rest' && now>t.count))continue;
+        const text=pizzaFeedback(o,{...t,now});
+        assert.doesNotMatch(text,/undefined|NaN|(^|\D)[01] פרוסות|־1 /,text);
+        if(t.special==='rest'){
+          assert.equal(text.startsWith('נשארה פרוסה אחת'),t.count-now===1,text);
+          continue;
+        }
+        if(t.special==='double'){
+          assert.ok(text.includes(now===0?'ועדיין אין':now===1?'ואחת':'ו־'+now),text);
+          continue;
+        }
+        const seen=t.special==='without'?o.slices-now:now;
+        if(seen===0)assert.match(text,/אין עדיין|לא נשארה אף/);
+        else assert.ok(text.includes((seen===1?'פרוסה אחת':seen)+' מתוך '+o.slices),text);
+        const less=t.special==='without'?now>t.count:now<t.count;
+        assert.equal(/חסר עוד|אין עדיין|לא מספיק|לא נשארה/.test(text),less,text);
+      }
+    }
+  }
+});

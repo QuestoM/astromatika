@@ -1,7 +1,7 @@
 // Original bilingual scenes. The spelling used in each English line is the exact
 // headword so independent sentence practice can hide it without changing grammar.
 import { wordScenes } from './vocabulary-scenes.js';
-import { cityPhrases } from './vocabulary-city.js';
+import { cityPhrases } from './vocabulary-phrases.js';
 
 export const examples = Object.fromEntries(`
 hello|At the radio, Pip says hello to his new crew.|ליד מכשיר הקשר פיפ אומר שלום לצוות החדש שלו.

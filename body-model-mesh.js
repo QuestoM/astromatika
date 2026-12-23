@@ -1,8 +1,8 @@
-// Adapted organ and bone meshes from DBCLS BodyParts3D, CC BY 4.0.
-// See BODY_MODEL_SOURCES.md for the exact credit, scale and teaching limits.
-import atlas from './assets/body-model-atlas.js';
+import {simple} from './body-model-simple.js';
 
-// Original clothed exterior and schematic pathways. Y up from the soles, +Z anterior.
+// Original clothed exterior and schematic pathways. The detailed organs and
+// bones arrive from body-atlas.js; until then simple shapes take their places.
+// Y up from the soles, +Z anterior.
 // The shell, opaque clothing and internal systems share one coordinate space.
 // A ring surface is sampled once per layer, never during camera movement.
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -27,43 +27,50 @@ function smooth(points,steps) {
   }
   return samples.concat([points.at(-1)]);
 }
-function sculpt() {
-  const verts=[], indices=[], groups=[];
+function roomFor(list,size) {
+  if(size<=list.length) return list;
+  const larger=new list.constructor(Math.max(size,2*list.length));
+  larger.set(list);
+  return larger;
+}
+function sculpt(atlas) {
+  const groups=[];
+  let verts=new Float32Array(9*4096),indices=new Uint16Array(3*8192),v=0,n=0;
   // Sections share one GPU buffer. Their ranges also drive precise picking
   // and allow one structure to be brought forward while the others fade.
   function mark(id) {
-    if(groups.at(-1)?.id!==id) groups.push({id,start:indices.length});
+    if(groups.at(-1)?.id!==id) groups.push({id,start:n});
   }
   function add(name,mirror=false) {
-    const [count,payload]=atlas[name];
-    const raw=atob(payload), first=verts.length/9;
-    const bytes=new Uint8Array(raw.length);
-    for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
-    const src=new DataView(bytes.buffer);
-    const dir=mirror?-1:1;
-    for(let i=0;i<count*12;i+=12) {
-      const a=dir*src.getInt8(i+6),b=src.getInt8(i+7),c=src.getInt8(i+8);
-      const l=Math.sqrt(a*a+b*b+c*c);
-      verts.push(dir*src.getInt16(i,true)/160,src.getInt16(i+2,true)/160,src.getInt16(i+4,true)/160,
-        a/l,b/l,c/l,bytes[i+9]/255,bytes[i+10]/255,bytes[i+11]/255);
-    }
-    for(let i=count*12;i<bytes.length;i+=2) indices.push(first+src.getUint16(i,true));
+    const part=atlas[name],first=v;
+    if(!part) return simple[name](tools,mirror?1:-1);
+    const {data,index}=part,at=9*v,end=at+data.length;
+    verts=roomFor(verts,end);
+    verts.set(data,at);
+    if(mirror) for(let i=at;i<end;i+=9) {verts[i]*=-1;verts[i+3]*=-1;}
+    v=end/9;
+    indices=roomFor(indices,n+index.length);
+    for(let i=0;i<index.length;i++) indices[n++]=first+index[i];
   }
-  function surface(rings,n,color) {
-    const first=verts.length/9, paint=rgb(color);
+  function surface(rings,size,color) {
+    const first=v,paint=rgb(color);
+    verts=roomFor(verts,9*(v+rings.length*size));
+    indices=roomFor(indices,n+6*(rings.length-1)*size);
     for(let i=0;i<rings.length;i++) {
       const row=rings[i], prev=rings[i-1]||row, next=rings[i+1]||row;
-      for(let j=0;j<n;j++) {
-        const k=(j+1)%n;
-        const p=row[j],q=row[(j+n-1)%n],r=row[k];
+      for(let j=0;j<size;j++) {
+        const k=(j+1)%size;
+        const p=row[j],q=row[(j+size-1)%size],r=row[k];
         const x=next[j][0]-prev[j][0],y=next[j][1]-prev[j][1],z=next[j][2]-prev[j][2];
-        const u=r[0]-q[0],v=r[1]-q[1],w=r[2]-q[2];
-        const a=y*w-z*v,b=z*u-x*w,d=x*v-y*u,l=Math.sqrt(a*a+b*b+d*d)||1;
-        const f=p[3]??1;
-        verts.push(p[0],p[1],p[2],a/l,b/l,d/l,paint[0]*f,paint[1]*f,paint[2]*f);
+        const a=r[0]-q[0],b=r[1]-q[1],c=r[2]-q[2];
+        const nx=y*c-z*b,ny=z*a-x*c,nz=x*b-y*a,l=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
+        const o=9*v++;
+        verts[o]=p[0];verts[o+1]=p[1];verts[o+2]=p[2];
+        verts[o+3]=nx/l;verts[o+4]=ny/l;verts[o+5]=nz/l;
+        verts[o+6]=paint[0];verts[o+7]=paint[1];verts[o+8]=paint[2];
         if(!i) continue;
-        const start=first+(i-1)*n+j,end=start-j+k;
-        indices.push(start,start+n,end,end,start+n,end+n);
+        const start=first+(i-1)*size+j,end=start-j+k;
+        for(const corner of [start,start+size,end,end,start+size,end+size]) indices[n++]=corner;
       }
     }
   }
@@ -95,11 +102,12 @@ function sculpt() {
     });
     surface(rings,n,color);
   }
-  return {loft,oval,tube,mark,add,finish(){
-    if(verts.length/9>65535) throw new RangeError('Split this atlas layer before packing 16-bit indices');
-    if(groups.at(-1)?.start===indices.length) groups.pop();
-    return {data:new Float32Array(verts),index:new Uint16Array(indices),groups};
+  const tools={loft,oval,tube,mark,add,finish(){
+    if(v>65535) throw new RangeError('Split this atlas layer before packing 16-bit indices');
+    if(groups.at(-1)?.start===n) groups.pop();
+    return {data:verts.slice(0,9*v),index:indices.slice(0,n),groups};
   }};
+  return tools;
 }
 const skin=0xfcb07c, peach=0xe17658, hair=0x293051, hairTip=0x42527a, ink=0x15213e;
 const top=0x1eb3ab, trim=0x95fae6, sea=0x1a6688, navy=0x244579, gold=0xffb442;
@@ -352,18 +360,24 @@ function peripheral(m,neural) {
   }
 }
 
-export function makeMeshes() {
+export function makeMeshes(atlas={}) {
   const cache=new Map();
   const parts={
     body:exterior, shell:m=>exterior(m,true), shorts:cover, bones:skeleton, organs,
     nerves:m=>peripheral(m,true), vessels:m=>peripheral(m,false),
   };
-  return name=>{
+  function mesh(name) {
     if(!cache.has(name)) {
-      const m=sculpt();
+      const m=sculpt(atlas);
       parts[name](m);
       cache.set(name,m.finish());
     }
     return cache.get(name);
+  }
+  // Swap simple shapes for the detailed surfaces that have just arrived.
+  mesh.refine=(details,layers)=>{
+    atlas={...atlas,...details};
+    for(const name of layers) cache.delete(name);
   };
+  return mesh;
 }

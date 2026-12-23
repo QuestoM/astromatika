@@ -1,5 +1,5 @@
 import { cp, rm } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 
 // Pages holds the original recordings. The source commit is available even
 // while a new recording is waiting for the Pages deployment to finish.
@@ -11,18 +11,26 @@ export const academyGuide = name => /^(?:body-tour|five-ask|five-step|five-small
 const source = 'https://raw.githubusercontent.com/QuestoM/astromatika/';
 const localGuide = /"src"\s*:\s*"\.\/(assets\/(?:guides\/[a-z0-9-]+\.[a-f0-9]{16}|voices\/[a-zA-Z0-9_.-]+)\.mp3)"/g;
 
+// The games run on the account host, which serves their word recordings itself. The Pages copy
+// is the doorway and the home of the narration. It is close to the size limit of a published
+// site, so the recordings that only a game plays stay out of it. Pictures keep their addresses.
+const gameFolders = ['english', 'dialogue'];
+const playedOnTheAccountHost = (input, source) => source.endsWith('.mp3') &&
+  gameFolders.some(folder => source.startsWith(join(input, folder) + sep));
+
 // Reusing a staging directory must not publish recordings from an old build.
 export async function copyAcademyAssets(input, output, onPages) {
   if (resolve(input) === resolve(output)) throw new Error('Use a separate staging directory.');
   const guides = join(input, 'guides');
   const voices = join(input, 'voices');
-  for (const folder of ['guides', 'voices']) {
+  for (const folder of ['guides', 'voices', ...gameFolders]) {
     await rm(join(output, folder), { recursive: true, force: true });
   }
   await cp(input, output, {
     recursive: true,
     filter: source => (onPages || source !== voices) &&
-      (dirname(source) !== guides || academyGuide(basename(source)) !== onPages),
+      (dirname(source) !== guides || academyGuide(basename(source)) !== onPages) &&
+      !(onPages && playedOnTheAccountHost(input, source)),
   });
 }
 

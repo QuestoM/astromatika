@@ -17,10 +17,12 @@
 .sc-notebook-head .sc-station-head > a {
   background: var(--pale);
   color: var(--dark);
-  border-radius: 9px;
+  border-radius: 11px;
+  min-height: 44px;
   padding: 8px 12px;
   font-weight: 650;
 }
+.sc-notebook-head .sc-index button { min-height: 44px; }
 .sc-notebook-head .sc-index {
   color: var(--dark);
   font-size: clamp(14px, 1.3cqw, 18px);
@@ -68,9 +70,16 @@
 .sc-app .sc-field-preview .sc-link {
   justify-self: start;
   margin: clamp(12px,2.4cqw,32px);
+  min-height: 44px;
   padding: 10px 20px;
   font-size: clamp(15px,1.5cqw,21px);
 }
+.sc-app .sc-field-preview .sc-link:not(.sc-primary) {
+  color: #fff9ed;
+  background: #0e2231cc;
+  border: 1px solid #e9dcb8a8;
+}
+.sc-app .sc-field-preview .sc-link:not(.sc-primary):is(:hover,:focus-visible) { background: #24424fe6; }
 .sc-fieldbook .sc-panel {
   border-radius: 0;
   border: 0;
@@ -106,10 +115,12 @@
   border-radius: 50%;
   margin-inline-end: .4em;
 }
-.sc-app .sc-fieldbook .sc-sheet [data-sc=case-answer]:is(:hover,:focus-visible) {
-  border-color: var(--science);
-  background: var(--pale);
-  filter: none;
+@media (hover: hover) {
+  .sc-app .sc-fieldbook .sc-sheet [data-sc=case-answer]:hover {
+    border-color: var(--science);
+    box-shadow: 0 0 0 1px var(--science);
+    filter: none;
+  }
 }
 .sc-fieldbook .sc-case-answer {
   display: grid;
@@ -121,6 +132,7 @@
 }
 .sc-fieldbook .sc-case-answer small {
   color: var(--science);
+  font-size: .9em;
   font-weight: 700;
 }
 .sc-fieldbook .sc-fact-text {
@@ -175,10 +187,15 @@
   .sc-notebook-head .sc-station-head { flex: 1 0 auto; }
   .sc-notebook-head .sc-index { width: 100%; gap: 5px; }
   .sc-notebook-head .sc-station-head > a, .sc-notebook-head .sc-index button {
-    padding: 5px 8px;
+    padding: 5px 10px;
     font-size: 14px;
-    min-height: 32px;
   }
+}
+/* A tall phone has room for larger answers. */
+@container science (max-width: 595px) and (min-height: 640px) {
+  .sc-fieldbook .sc-panel { padding: 20px 18px; gap: 12px; }
+  .sc-fieldbook .sc-sheet { font-size: 17px; line-height: 1.42; }
+  .sc-app .sc-fieldbook .sc-sheet [data-sc=case-answer] { min-height: 58px; }
 }
 @container science (max-height: 560px) {
   .sc-notebook-head { padding-block: 0 5px; gap: 4px; }
@@ -201,26 +218,38 @@
   .sc-field-preview strong { font-size: 16px; }
   .sc-field-preview small { font-size: 13px; }
   .sc-app .sc-field-preview .sc-link {
-    margin: 4px 7px;
-    padding: 4px 9px;
-    min-height: 30px;
+    margin: 3px 7px;
+    padding: 4px 10px;
+    min-height: 40px;
     font-size: 14px;
   }
   .sc-fieldbook .sc-panel { padding: 7px 10px; gap: 4px; }
   .sc-fieldbook .sc-sheet { font-size: 15px; line-height: 1.35; }
   .sc-app .sc-fieldbook .sc-sheet [data-sc=case-answer] {
     padding: 6px 10px;
-    min-height: 36px;
+    min-height: 44px;
     border-radius: 9px;
   }
+}
+/* A phone on its side keeps the instrument beside the question. */
+@container science (max-height: 560px) and (min-height: 290px) and (min-aspect-ratio: 1.3) {
+  .sc-app .sc-notes.sc-fieldbook {
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .sc-field-preview {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .sc-field-preview canvas { display: block; }
 }
 @container science (max-height: 380px) {
   .sc-notebook-head .sc-index { width: auto; gap: 6px; }
   .sc-notebook-head .sc-station-head { gap: 5px; }
   .sc-notebook-head .sc-station-head > a, .sc-notebook-head .sc-index button {
-    min-height: 28px;
-    padding: 4px 8px;
-    font-size: 13px;
+    min-height: 40px;
+    padding: 4px 10px;
+    font-size: 14px;
   }
   .sc-fieldbook .sc-sheet { font-size: 14px; }
   .sc-app .sc-fieldbook .sc-sheet [data-sc=case-answer] {
@@ -229,7 +258,8 @@
     margin-top: 4px;
     vertical-align: top;
     padding: 4px 8px;
-    min-height: 30px;
+    min-height: 44px;
+    line-height: 1.15;
   }
   .sc-fieldbook .sc-sheet [data-sc=case-answer] + [data-sc=case-answer] {
     margin-inline-start: 8px;
@@ -239,6 +269,28 @@
     gap: .6em;
     padding: 4px 7px;
     align-items: center;
+  }
+}
+/* The shortest window gives its height to the answer, the explanation or the
+   two dials. The station's title and its link return with the next case. */
+@container science (max-height: 290px) {
+  .sc-fieldbook:is([data-view='answer'], [data-view='fact']) .sc-field-preview { display: none; }
+  .sc-app .sc-notes.sc-fieldbook:is([data-view='answer'], [data-view='fact']) { grid-template-rows: minmax(0, 1fr); }
+  .sc-app .sc-notes.sc-fieldbook[data-view='trial'] {
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .sc-fieldbook[data-view='trial'] .sc-field-preview { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .sc-fieldbook[data-view='trial'] .sc-field-preview canvas { display: block; }
+  .sc-fieldbook[data-view='trial'] .sc-field-preview :is(header, a) { display: none; }
+  /* The question, both dials and the reading stay on one page. */
+  .sc-app .sc-fieldbook[data-view='trial'] .sc-field-landmark { display: none; }
+  .sc-app .sc-fieldbook[data-view='trial'] .sc-panel > h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 .sc-fieldbook .sc-field-dials {
@@ -251,7 +303,7 @@
   padding: .5em .7em;
   line-height: 1.2;
   flex: 1;
-  min-height: 42px;
+  min-height: 44px;
 }
 .sc-app .sc-field-dials button[aria-pressed=true] {
   color: #fff;
@@ -264,7 +316,7 @@
   border-radius: 12px;
 }
 @container science (max-height: 560px) {
-  .sc-app .sc-field-dials button { min-height: 32px; padding: 4px; }
+  .sc-app .sc-field-dials button { min-height: 44px; padding: 4px; }
   .sc-fieldbook .sc-field-result { padding: 3px 6px; }
   .sc-app .sc-fieldbook .sc-actions { gap: 4px; }
   .sc-app .sc-fieldbook .sc-actions :is(button,a) { padding-inline: 6px; }
@@ -275,10 +327,4 @@
 }
 .sc-app .sc-fieldbook .sc-sheet :is(.sc-field-result, .sc-case-answer + p) {
   margin-top: .55em;
-}
-@media (any-pointer: coarse) {
-  .sc-fieldbook .sc-sheet .unit-term {
-    min-width: 24px;
-    line-height: 24px;
-  }
 }

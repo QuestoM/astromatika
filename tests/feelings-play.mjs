@@ -1,7 +1,7 @@
 import { newSignedInPage } from './signed-in-fixture.mjs';
 import assert from 'node:assert/strict';
 import { feelingCases } from '../feelings-cases.js';
-import { observations } from '../feelings-narration.js';
+import { feelings, observations } from '../feelings-narration.js';
 import { knowledgeKey, knowledgeSummary } from '../knowledge-progress.js';
 import { PROGRESS_KEYS } from '../progress-merge.js';
 import { academyStars } from '../academy-stars.js';
@@ -36,7 +36,7 @@ async function fits(page, room, size) {
     await document.fonts.ready;
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const bad = [];
-    for (const child of el.querySelectorAll('a,select,button,h1,.fl-copy,.fl-effect')) {
+    for (const child of el.querySelectorAll('a,select,button,h1,.fl-copy,.fl-effect,.fl-tip,.fl-permission,.fl-scene p')) {
       const r = child.getBoundingClientRect();
       if (!r.width || !r.height) continue;
       const at = document.elementFromPoint(r.x + r.width/2, r.y + r.height/2);
@@ -46,6 +46,18 @@ async function fits(page, room, size) {
     return bad;
   });
   assert.deepEqual(problems, [], 'accessible story layout at ' + size.width + '×' + size.height);
+}
+
+// The shelf fills the window it has. Whatever does not fit is one page away.
+async function browseShelf(room, click) {
+  const seen = [], open = room.locator('.fl-story:visible'), turn = way => room.locator('[data-fl=page][data-index="' + way + '"]:enabled:visible');
+  while (await turn(-1).count()) await click('page', -1);
+  for (;;) {
+    seen.push(...await open.locator('> span').allInnerTexts());
+    if (!await turn(1).count()) break;
+    await click('page', 1);
+  }
+  assert.deepEqual(seen, feelingCases.map(c => c.title), 'every story is offered once, in its own order');
 }
 
 export async function checkFeelings(browser, base, device = {}) {
@@ -71,13 +83,32 @@ export async function checkFeelings(browser, base, device = {}) {
     if (device.hasTouch) await door.tap(); else await door.press('Enter');
     await room.locator('[data-fl="start"]').waitFor();
     const original = await raw(), openingStars=await stars();
-    await click('guide'); await click('return');
+    for (const size of sizes) { await fits(page,room,size); await browseShelf(room,click); }
+    await room.locator('.fl-story:visible').last()[device.hasTouch ? 'tap' : 'click']();
+    assert.equal(await room.getAttribute('data-fl-case'), feelingCases.at(-1).id, 'a title opens its own story');
+    await room.locator('[data-fl-group]').selectOption('class');
+    await click('guide');
+    for (const size of sizes) await fits(page,room,size);
+    await click('return');
     await click('start');
     const story = feelingCases[0], obs = observations(story), right = obs.findIndex(o => o.observed);
+    for (const size of sizes) await fits(page,room,size);
     await click('observation', 1 - right);
     await room.locator('[role="status"]').waitFor();
+    const missed = room.locator('[data-fl-missed]');
+    assert.equal(await missed.innerText(), story.assumption, 'the line she picked stays marked');
+    assert.equal(await missed.locator('mark').innerText(), story.tell);
+    assert.ok((await room.locator('.fl-tip').innerText()).includes(story.tell), 'the retry names something she can look for in the story');
+    assert.equal(await room.locator('.fl-answers > button:enabled').count(), 2);
+    for (const size of sizes) await fits(page,room,size);
     await click('observation', right);
+    assert.match(await room.locator('.fl-tip').innerText(), /אפשר היה לראות או לשמוע/, 'a fact is confirmed in words');
+    assert.ok((await room.locator('.fl-tip:visible, .fl-trail:visible').allInnerTexts()).join(' ').includes(story.observation), 'the fact itself stays in view');
+    for (const size of sizes) await fits(page,room,size);
+    assert.equal(await room.locator('[data-fl-lens]').count(), 0, 'nothing is tinted before she looks through a lens');
     await click('lens', 1);
+    assert.equal(await room.locator('.fl-scene').getAttribute('data-fl-lens'), '1');
+    for (const size of sizes) await fits(page,room,size);
     assert.equal(await room.locator('.fl-copy').innerText(), story.lenses[1]);
     const emotions=room.locator('[data-fl=feeling]');
     assert.equal(await emotions.count(),6);
@@ -89,7 +120,16 @@ export async function checkFeelings(browser, base, device = {}) {
       assert.ok(await emotions.last().evaluate(el=>el===document.activeElement),'all named feelings are available by keyboard');
       await page.keyboard.press('Enter');
     }
-    await click('scene'); assert.equal(await room.locator('.fl-copy').innerText(), story.scene); await click('return');
+    await click('scene');
+    assert.equal(await room.locator('h1').innerText(), story.title);
+    assert.equal(await room.locator('.fl-copy').innerText(), story.scene);
+    assert.equal(await room.locator('[data-fl-lens]').count(), 0, 'the moment itself has no interpretation over it');
+    for (const size of sizes) {
+      await fits(page,room,size);
+      const [scene, spread] = await Promise.all(['.fl-scene','.fl-spread'].map(part => room.locator(part).boundingBox()));
+      assert.ok(scene.width * scene.height > spread.width * spread.height * .98, 'its picture takes the whole room');
+    }
+    await click('return');
     for (const size of sizes) await fits(page,room,size);
     assert.deepEqual(await raw(), original, 'no interpretations, emotions or in-progress choices in the account');
     await click('response', 1);
@@ -102,8 +142,15 @@ export async function checkFeelings(browser, base, device = {}) {
     const summary = knowledgeSummary(await raw());
     assert.deepEqual(summary.proofs, {['feel-' + story.id]:['reflection']});
     assert.equal(summary.resume,null);
+    assert.equal(await room.locator('.fl-before').count(),0,'one way through the story has nothing to stand next to');
+    for (const size of sizes) await fits(page,room,size);
     await click('try-lens'); await click('lens',0); await click('feeling',0); await click('response',0);
     await page.locator('[data-fl-stage=reflect]').waitFor();
+    assert.deepEqual(await room.locator('.fl-trail:not(.fl-before) .fl-pick').allTextContents(),
+      [story.observation,story.lenses[0],feelings[0],story.responses[0].line],'the trail holds the way she has just taken');
+    assert.deepEqual(await room.locator('.fl-before .fl-pick').allTextContents(),
+      [story.lenses[1],feelings[5],story.responses[1].line],'the same event can be compared through both lenses');
+    for (const size of sizes) await fits(page,room,size);
     assert.equal(await room.locator('.fl-effect').innerText(),story.responses[0].effect);
     await listenToEnding(page,story,0,device.hasTouch);
     assert.equal(await stars(),openingStars+3,'changing a response or emotion never changes its score');
@@ -122,6 +169,8 @@ export async function checkFeelings(browser, base, device = {}) {
     assert.equal(await stars(),openingStars+3,'leaving before the end never rewards or deducts points');
     await page.reload();
     await page.locator('[data-fl-stage=cover]').waitFor();
+    assert.equal(await room.locator('.fl-story').first().locator('.fl-sr').count(),1,'the shelf shows where she has been');
+    assert.equal(await room.locator('.fl-before,.fl-pick').count(),0,'the ways she tried are gone with the visit');
     assert.notEqual(await room.getAttribute('data-fl-case'),story.id,'next visit offers an unfinished scenario');
     assert.deepEqual(errors,[]);
   } finally {

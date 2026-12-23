@@ -1,16 +1,18 @@
 import {anatomy,bodyModelLines} from './body-model-lines.js';
+import {atlasFor,loadAtlas} from './body-atlas.js';
 import {makeMeshes} from './body-model-mesh.js';
 import {gpu,software} from './body-model-render.js';
 
 // Coordinates on the model, then local camera height, preferred viewing
-// angle, and preferred label side. Positive X is the subject’s left.
+// angle, and preferred label side. Positive X is the subject’s left. Six
+// labels on each side leave room for all the organs at once.
 const landmarks={
   skin:[-31,104,3.7,46,13,-1], brain:[5,169,2,32,-66,1],
   eye:[4.55,161,12.6,33,-8,1], ear:[-13.2,159,2.4,32,55,-1],
   teeth:[-2,154.75,12.4,30,5,-1], nose:[.45,158.6,13.6,30,-26,1],
   lungs:[-11,126,6,52,4,-1], heart:[3,123,9,27,-11,1],
   belly:[5.8,108,8,38,0,1], muscle:[-26,120,5,49,12,-1],
-  knee:[11.7,41,5.3,49,-14,1], hand:[35.8,83,3.4,34,-6,1],
+  knee:[-11.7,41,5.3,49,14,-1], hand:[35.8,83,3.4,34,-6,1],
 };
 const DEG=Math.PI/180;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -36,8 +38,14 @@ function sheet(name) {
   Object.assign(canvas.style,{width:'100%',height:'100%',position:'absolute',inset:'0',display:'block'});
   return canvas;
 }
+// In percent the names keep their place on a figure that is still stretched,
+// between the moment a phone turns and the next drawing.
+function place(button,{width,height},x,y) {
+  button.style.left=100*x/width+'%';
+  button.style.top=100*y/height+'%';
+}
 function drawPins(ctx,keys,view,focus) {
-  const {width:w,height:h,scale,c,project}=view;
+  const {width:w,height:h,floor,scale,c,project}=view;
   const labels=[];
   for(const [id,button] of keys) {
     const location=landmarks[id];
@@ -49,7 +57,7 @@ function drawPins(ctx,keys,view,focus) {
     const side=location[5]*(c<0?-1:1),fw=button.offsetWidth/2,fh=button.offsetHeight/2;
     const reach=clamp(49*scale,48,w*.30);
     const natural=side<0?Math.min(x-fw-27,w/2-reach-fw):Math.max(x+fw+27,w/2+reach+fw);
-    labels.push({id,x,y,side,button,fw,fh,bx:clamp(natural,fw+6,w-fw-6),by:clamp(y,fh+7,h-fh-7)});
+    labels.push({id,x,y,side,button,fw,fh,bx:clamp(natural,fw+6,w-fw-6),by:clamp(y,fh+7,floor-fh-7)});
   }
   // On small screens move callouts apart, leaving their leader endpoints
   // on the original anatomy. Fixed left and right tracks avoid crossing.
@@ -60,15 +68,19 @@ function drawPins(ctx,keys,view,focus) {
       item.by=Math.max(item.by,edge+item.fh);
       edge=item.by+item.fh+5;
     }
-    edge=h-5;
+    edge=floor-5;
     for(const item of group.reverse()) {
       item.by=Math.min(item.by,edge-item.fh);
       edge=item.by-item.fh-5;
     }
+    // In a window too low for all of them they close up evenly instead.
+    if(edge<-4&&group.length>1) {
+      const {fh}=group[0],step=(floor-4-2*fh)/(group.length-1);
+      group.forEach((item,i)=>{item.by=floor-2-fh-i*step;});
+    }
   }
   for(const {id,button,x,y,bx,by,fw,side} of labels) {
-    button.style.left=bx+'px';
-    button.style.top=by+'px';
+    place(button,view,bx,by);
     const active=focus===id;
     const end=bx-side*fw;
     const radius=active?5:clamp(scale*1.25,1.8,4.2);
@@ -173,7 +185,7 @@ const captions={
   },
   bones:{
     teeth:[['incisors',1.3,154.8,11,1],['jaw',3.6,151.5,9,-1]],
-    knee:[['femur',11.4,51,1,1],['tibia',11.9,31,2,1]],
+    knee:[['femur',-11.4,51,1,-1],['tibia',-11.9,31,2,-1]],
   },
   body:{
     ear:[['ear',-13.2,160.4,2.6,1]],
@@ -189,12 +201,10 @@ function makeCaptions(el) {
   card.className='body-caption';
   card.setAttribute('role','group');
   card.hidden=true;
-  card.style.cssText='position:absolute;z-index:3;left:50%;transform:translateX(-50%);width:min(95%,22em);max-height:85%;overflow:auto;background:#fff9eb;color:#143147;border-radius:17px;box-shadow:0 6px 18px #05122266;padding:.65em .9em;font-size:clamp(15px,2.2cqh,20px);line-height:1.38';
   const close=document.createElement('button');
   close.type='button';
   close.textContent='×';
   close.setAttribute('aria-label','סגירת ההסבר');
-  close.style.cssText='float:left;background:#ebdfc3;color:#143147;font-size:20px;width:34px;height:34px;border-radius:50%;margin-right:8px';
   const title=document.createElement('strong'),text=document.createElement('div');
   text.setAttribute('aria-live','polite');
   card.append(close,title,text);
@@ -214,11 +224,11 @@ function makeCaptions(el) {
     if(controls.has(id)) return controls.get(id);
     const btn=document.createElement('button');
     btn.type='button';
+    btn.className='body-note';
     btn.dataset.anatomy=id;
     btn.textContent=anatomy[id][0]+' ＋';
     btn.setAttribute('aria-label','על '+anatomy[id][0]);
     btn.setAttribute('aria-expanded','false');
-    btn.style.cssText='position:absolute;z-index:1;transform:translate(-50%,-50%);min-height:32px;padding:.25em .54em;border-radius:10px;color:#eafff8;border:1px solid #9ad7d9;background:#0f3447;white-space:nowrap;box-shadow:0 3px 12px #06243655';
     btn.onclick=()=>{
       if(opener===btn) {dismiss(true);return;}
       dismiss();
@@ -241,11 +251,11 @@ function makeCaptions(el) {
     return btn;
   }
   function layout(ctx,view,layer,focus,pins) {
-    const {width:w,height:h,project,c,s}=view;
+    const {width:w,height:h,floor,project,c,s}=view;
     const angle=(landmarks[focus]?.[4]||0)*DEG;
     const notes=c*Math.cos(angle)+s*Math.sin(angle)>.99?captions[layer]?.[focus]:null;
-    const visible=new Set(),labels=pins.slice();
-    const em=clamp(Math.floor(Math.min(h*.039,w*.032)),13,18);
+    const visible=new Set(),labels=view.taken?[...pins,view.taken]:pins.slice();
+    const em=clamp(Math.floor(Math.min(h*.039,w*.036)),14,19);
     for(const [id,a,b,d,side] of notes||[]) {
       const [x,y]=project([a,b,d]);
       if(x<0||x>w||y<0||y>h) continue;
@@ -256,11 +266,10 @@ function makeCaptions(el) {
       const bx=side<0?6+fw:w-6-fw;
       const end=bx-side*fw;
       if((end-x)*side<11) continue;
-      const by=[y,y-2*fh-7,y+2*fh+7].map(p=>clamp(p,fh+6,h-fh-6))
+      const by=[y,y-2*fh-7,y+2*fh+7].map(p=>clamp(p,fh+6,floor-fh-6))
         .find(p=>!labels.some(l=>Math.abs(l.by-p)<l.fh+fh+5&&Math.abs(l.bx-bx)<l.fw+fw+6));
       if(by===undefined) continue;
-      btn.style.left=bx+'px';
-      btn.style.top=by+'px';
+      place(btn,view,bx,by);
       ctx.beginPath();
       ctx.moveTo(x,y);
       ctx.lineTo(end,by);
@@ -305,7 +314,7 @@ export function mountModel(el,{select}) {
   const contacts=new Map();
 
   function schedule() {
-    if(!frame&&!disposed) frame=requestAnimationFrame(render);
+    if(!frame&&!disposed&&canvas) frame=requestAnimationFrame(render);
   }
   function surface(forceCPU=false) {
     const previous=canvas;
@@ -327,8 +336,102 @@ export function mountModel(el,{select}) {
     if(previous) previous.replaceWith(canvas);
     else el.prepend(canvas,leads);
   }
-  surface();
+  // Paint the room first. Building the figure takes a slow phone a moment.
+  requestAnimationFrame(()=>setTimeout(()=>{
+    if(disposed) return;
+    surface();
+    // A short turn on arrival shows that this is a figure to look around.
+    if(!focus&&!softwareMode&&!reduced.matches) {
+      pose=overview.slice();
+      pose[4]-=42;
+      move(overview.slice(),1200);
+    } else schedule();
+  }));
+
+  // The simple organs are complete, so nothing waits for the detailed ones.
+  // Say that they are coming only when it takes a while.
+  const files=new Map(),notice=document.createElement('div');
+  notice.className='body-wait';
+  notice.hidden=true;
+  notice.setAttribute('role','status');
+  el.append(notice);
+  el.tabIndex=-1;
+  let patience;
+  function report() {
+    const state=files.get(atlasFor(layer));
+    clearTimeout(patience);
+    if(!state||state==='ready') {
+      notice.hidden=true;
+      return;
+    }
+    const failed=state==='failed';
+    patience=setTimeout(()=>{
+      const line=document.createElement('span');
+      line.textContent=failed?'הפרטים הקטנים לא הגיעו':'עוד רגע יופיעו כל הפרטים';
+      notice.dataset.state=state;
+      notice.replaceChildren(line);
+      if(failed) {
+        const again=document.createElement('button');
+        again.type='button';
+        again.textContent='לנסות שוב';
+        again.onclick=()=>{
+          el.focus({preventScroll:true});
+          detail(true);
+        };
+        notice.append(again);
+      }
+      notice.hidden=false;
+      schedule();
+    },failed||!notice.hidden?0:700);
+  }
+  function detail(again=false) {
+    const file=atlasFor(layer);
+    if(file&&(!files.has(file)||again&&files.get(file)==='failed')) {
+      files.set(file,'loading');
+      loadAtlas(file).then(parts=>{
+        if(disposed) return;
+        const same=layers.filter(name=>atlasFor(name)===file);
+        if(same.includes(layer)) melt();
+        mesh.refine(parts,same);
+        files.set(file,'ready');
+        report();
+        schedule();
+      },()=>{
+        if(disposed) return;
+        files.set(file,'failed');
+        report();
+      });
+    }
+    report();
+  }
+  window.addEventListener('online',()=>detail(true),events);
+  // A message with a button must not cover the names. They move up for it, and
+  // where they cannot, the button alone fits between the two columns.
+  function makeWay(view) {
+    const {width:w,height:h}=view;
+    const need=side=>[...keys].reduce((sum,[id,button])=>sum+(landmarks[id][5]===side?button.offsetHeight+5:0),5);
+    notice.toggleAttribute('data-tight',h<290);
+    if(Math.max(need(-1),need(1))>notice.offsetTop) notice.setAttribute('data-tight','');
+    const {offsetTop:top,offsetWidth:width,offsetHeight:height}=notice;
+    if(!notice.hasAttribute('data-tight')&&width>w*.45) view.floor=top;
+    view.taken={bx:w/2,by:top+height/2,fw:width/2,fh:height/2};
+  }
+  // A picture of the simple organs fades over the detailed ones behind it.
+  function melt() {
+    if(reduced.matches||!painted||transition||contacts.size||painted.system!==mesh(layer)) return;
+    // The pixels of a WebGL canvas can be copied only right after drawing.
+    render(performance.now());
+    const still=sheet('body-melt');
+    still.style.pointerEvents='none';
+    still.width=canvas.width;
+    still.height=canvas.height;
+    still.getContext('2d').drawImage(canvas,0,0);
+    canvas.after(still);
+    still.animate([{opacity:1},{opacity:0}],{duration:500,easing:'ease-out'}).onfinish=()=>still.remove();
+  }
+
   function render(now) {
+    if(frame) cancelAnimationFrame(frame);
     frame=0;
     const w=el.clientWidth,h=el.clientHeight;
     if(!w||!h) return;
@@ -341,6 +444,8 @@ export function mountModel(el,{select}) {
     }
     const moving=contacts.size||transition;
     const view=camera([w,h],pose);
+    view.floor=h;
+    if(!notice.hidden&&notice.dataset.state==='failed') makeWay(view);
     const pixel=Math.min(window.devicePixelRatio||1,2,Math.sqrt(2600000/(w*h)));
     // Keep interaction responsive on devices doing all the lighting in JS.
     // Supersample the final still and keep the label overlay sharp throughout.
@@ -384,9 +489,9 @@ export function mountModel(el,{select}) {
     next[4]+=360*Math.round((pose[4]-next[4])/360);
     move(next,520);
   }
-  function show({layer:next,focus:id=null,pins=[]}) {
+  function show({layer:wanted,focus:id=null,pins=[]}) {
     tips.dismiss();
-    layer=layers.includes(next)?next:'body';
+    layer=layers.includes(wanted)?wanted:'body';
     const landmark=Object.hasOwn(landmarks,id)?id:null;
     if(focus!==landmark) {
       focus=landmark;
@@ -394,28 +499,36 @@ export function mountModel(el,{select}) {
     }
     for(const [id,button] of keys) {
       if(!pins.some(pin=>pin.id===id)) {
+        resizer.unobserve(button);
         button.remove();
         keys.delete(id);
       }
     }
-    for(const {id,name} of pins) {
-      if(!Object.hasOwn(landmarks,id)) continue;
+    // Work backwards so that every new pin lands before the ones that follow
+    // it, and the Tab key visits them in the given order.
+    let next=notice;
+    for(const {id,name,label=name,share=0} of pins.slice().reverse()) {
       let button=keys.get(id);
       if(!button) {
         button=document.createElement('button');
         button.type='button';
         button.className='body-pin';
         button.dataset.pin=id;
-        button.style.position='absolute';
         button.style.visibility='hidden';
         button.append(document.createElement('span'));
         keys.set(id,button);
-        el.append(button);
+        el.insertBefore(button,next);
+        resizer.observe(button);
       }
-      button.setAttribute('aria-label',name);
+      next=button;
+      button.setAttribute('aria-label',label);
       button.setAttribute('aria-pressed',String(id===focus));
+      button.style.setProperty('--share',share);
+      button.toggleAttribute('data-found',share>0);
+      button.toggleAttribute('data-all',share===1);
       button.firstChild.textContent=name;
     }
+    detail();
     schedule();
   }
   function rotate(degrees) {
@@ -537,7 +650,10 @@ export function mountModel(el,{select}) {
     else return;
     e.preventDefault();
   },events);
-  const resizer=new ResizeObserver(schedule);
+  // Redraw within the same frame, so a turned phone never shows a figure that
+  // is stretched to its new shape. The names are watched too: their size
+  // follows the size of this space, in some browsers one frame later.
+  const resizer=new ResizeObserver(()=>{if(canvas) render(performance.now());});
   resizer.observe(el);
   document.fonts?.ready.then(schedule);
   schedule();
@@ -546,13 +662,15 @@ export function mountModel(el,{select}) {
     reset(){frameLandmark(focus)},
     dispose(){
       disposed=true;
+      clearTimeout(patience);
       if(frame) cancelAnimationFrame(frame);
       resizer.disconnect();
       controller.abort();
       tips.dispose();
-      renderer.dispose();
-      canvas.remove();
+      renderer?.dispose();
+      canvas?.remove();
       leads.remove();
+      notice.remove();
       keys.forEach(button=>button.remove());
     },
   };

@@ -1,4 +1,4 @@
-import {tokens} from './dialogue-books.js';
+import {tokens} from './dialogue-stories.js';
 
 // Keep ASR spelling variants narrow. A different word one letter away
 // (left/lift, can/can't) can change what the character is asking for.

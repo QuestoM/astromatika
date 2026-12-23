@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { typingStages, chooseLines, keyPractice } from '../typing.js';
+import { typingStages, chooseLines, keyPractice, readingRows, slipText, typedSince } from '../typing.js';
 import { middotCards, middotInvitations } from '../middot-cards.js';
 import { tracks } from '../catalog.js';
 import { makeStationQueue } from '../morse.js';
@@ -63,6 +63,62 @@ test('each taught key can be repaired alone, in words and in an actual message',
       assert.ok(!lesson.checks.includes(lines[2]));
     }
   }
+});
+
+test('a wrong key is named, and only practice points the way to the right one', () => {
+  const guided = {guided:true};
+  for (const [pressed, expected, options, text] of [
+    ['ג', 'כ', guided, 'הקשת ג. עכשיו כ, מקש אחד ימינה.'],
+    ['ל', 'י', guided, 'הקשת ל. עכשיו י, שני מקשים שמאלה.'],
+    ['כ', 'ר', guided, 'הקשת כ. עכשיו ר, שורה אחת למעלה.'],
+    ['כ', 'ה', guided, 'הקשת כ. עכשיו ה, שורה אחת למטה.'],
+    ['ש', 'ח', guided, 'הקשת ש. עכשיו ח, באצבע מורה ביד ימין.'],
+    ['ג', ' ', guided, 'הקשת ג. עכשיו רווח, באגודל.'],
+    [' ', 'ז', guided, 'הקשת רווח. עכשיו ז, בזרת ביד שמאל.'],
+    ['ץ', '.', guided, 'הקשת ץ. עכשיו נקודה, מקש אחד ימינה.'],
+    ['7', 'כ', guided, 'הקשת על מקש אחר. עכשיו כ, באצבע מורה ביד שמאל.'],
+    ['F', 'כ', {guided:true, shift:true}, 'החזקת גם את Shift. עכשיו כ, באצבע מורה ביד שמאל.'],
+    // An independent flight has no map and no fingers.
+    ['ג', 'כ', {}, 'הקשת ג. עכשיו כ.'],
+    ['ש', 'ח', {}, 'הקשת ש. עכשיו ח.'],
+    // A phone keyboard has the same rows, without a place for ten fingers.
+    ['ג', 'כ', {guided:true, virtual:true}, 'הקשת ג. עכשיו כ, מקש אחד ימינה.'],
+    ['ש', 'ח', {guided:true, virtual:true}, 'הקשת ש. עכשיו ח.'],
+    ['f', 'כ', {guided:true, virtual:true}, 'המקלדת באנגלית. עברי לעברית והקישי כ.'],
+  ]) assert.equal(slipText(pressed, expected, options), text);
+  // Every key can be missed for every other one, and the way back is opposite to the way there.
+  const letters = [...new Set(typingStages.flatMap(s => [...s.letters]))], opposite = {ימינה:'שמאלה', שמאלה:'ימינה', למעלה:'למטה', למטה:'למעלה'};
+  for (const a of letters) for (const b of letters) {
+    if (a === b) continue;
+    const [there, back] = [slipText(a, b, guided), slipText(b, a, guided)].map(text => /(ימינה|שמאלה|למעלה|למטה)\.$/.exec(text)?.[1]);
+    assert.equal(back, opposite[there], a + ' / ' + b);
+  }
+});
+
+test('a phone keyboard that rewrites the open word adds one press at a time', () => {
+  const press = (steps) => {
+    let seen = '';
+    return steps.map(value => { const added = typedSince(seen, value); seen = value; return added.join(''); });
+  };
+  assert.deepEqual(press(['כ', 'כח', 'כחכ', 'כחכ ']), ['כ', 'ח', 'כ', ' ']);
+  // The space that closes a word may come with a letter the keyboard corrected. She pressed only the space.
+  assert.deepEqual(press(['שלןם', 'שלום ']), ['שלןם', ' ']);
+  assert.deepEqual(press(['כח', 'כ', '']), ['כח', '', '']);
+});
+
+test('a passage splits between words into rows that join back into the same passage', () => {
+  const texts = typingStages.flatMap(s => [s.words, ...(s.messages || []), ...s.checks]);
+  for (const text of texts) for (const max of [5, 8, 12, 18, 22, 36, 46]) {
+    const rows = readingRows(text, max);
+    assert.equal(rows.map(([from, end]) => text.slice(from, end)).join(''), text);
+    for (const [i, [from, end]] of rows.entries()) {
+      // A row holds one word too long for it, or whole words and the space after them.
+      const words = text.slice(from, end).trimEnd();
+      assert.ok(words.length <= max, max + ': ' + words);
+      if (i < rows.length - 1 && text.slice(from, end).includes(' ')) assert.equal(text[end - 1], ' ');
+    }
+  }
+  assert.deepEqual(readingRows('כח חכ', 2), [[0, 3], [3, 5]]);
 });
 
 test('Morse missions close with a related call and reply after practicing word gaps', () => {

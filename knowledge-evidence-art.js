@@ -16,7 +16,7 @@ function label(x, y, content, size = 18, color = '#fff2ce', extra = '') {
 }
 
 function surface(scene, step, description, body) {
-  return `<svg class="kn-evidence" data-evidence-step="${step}" data-evidence-scene="${scene}" role="img" aria-label="${description}" viewBox="0 0 540 148" xmlns="http://www.w3.org/2000/svg">
+  return `<svg class="kn-films" data-evidence-step="${step}" data-evidence-scene="${scene}" role="img" aria-label="${description}" viewBox="0 0 540 148" xmlns="http://www.w3.org/2000/svg">
     <rect x="2" y="2" width="536" height="144" rx="14" fill="#193c41" stroke="#78988f" stroke-width="2"/>
     <g aria-hidden="true">${body}</g></svg>`;
 }

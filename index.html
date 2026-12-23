@@ -14,218 +14,42 @@
     <meta name="application-name" content="משחוק" />
     <meta property="og:site_name" content="משחוק" />
     <meta property="og:locale" content="he_IL" />
-    <meta property="og:image" content="https://questom.github.io/astromatika/assets/bridge.webp" />
-    <meta property="og:image:alt" content="גשר הפיקוד של משחוק" />
+    <meta property="og:image" content="https://questom.github.io/astromatika/assets/app/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="צוות משחוק: לירה, ניצה, רוני, קפלר, לומה ופיפ" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="משחוק · משחקי למידה בעברית" />
-    <meta property="og:description" content="משחקות עם אור, תנועה, מילים ומספרים, ומגלות מה משתנה כשמנסות עוד דרך." />
+    <meta property="og:description" content="משחקי חשיבה, מדע, שפה וחיי היום־יום. ממשיכות מאותו מקום בכל מכשיר, ולהורים יש דף שמראה על מה הילדה עובדת עכשיו." />
     <link rel="icon" href="./assets/orbit.svg?v=2" type="image/svg+xml" />
-    <link rel="stylesheet" href="./station.css?v=15" />
-    <link rel="stylesheet" href="./game-map.css?v=2" />
-    <link rel="stylesheet" href="./learning-journal.css?v=2" />
-    <link rel="stylesheet" href="./academy-header.css?v=11" />
-    <link rel="stylesheet" href="./flight-deck.css?v=1" />
-    <link rel="stylesheet" href="./stars-instrument.css?v=1" />
-    <link rel="stylesheet" href="./flight-library.css?v=4" />
-    <link rel="stylesheet" href="./flight-atlas.css?v=1" />
-    <link rel="stylesheet" href="./academy-secrets.css?v=2" />
-    <link rel="stylesheet" href="./secret-placements.css?v=1" />
-    <link rel="stylesheet" href="./crew.css?v=3" />
-    <script src="./crew.js?v=6"></script>
-    <link rel="stylesheet" href="./companion.css?v=3" />
-    <link rel="stylesheet" href="./journey-areas.css?v=4" />
-    <script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><link rel="stylesheet" href="./entry.css?v=2"><script src="./accounts.js?v=24"></script><script defer src="./academy-entry.js?v=1"></script>
-    <script src="./voice-lines.js?v=36"></script><link rel="stylesheet" href="./choice-cursor.css?v=1"><script src="./choice-cursor.js?v=1"></script><script src="./hebrew-speech.js?v=2"></script><script src="./academy-voice.js?v=16"></script><script src="./academy-header.js?v=20"></script>
-    <script type="importmap">
-      {
-        "imports": {
-          "./workshop-progress.js": "./workshop-progress.js?v=2",
-          "./rover-room.js": "./rover-room.js?v=4",
-          "./rover-prompts.js": "./rover-prompts.js?v=3",
-          "./rover-model.js": "./rover-model.js?v=2",
-          "./rover-art.js": "./rover-art.js?v=3",
-          "./market-model.js": "./market-model.js?v=2",
-          "./pizza-room.js": "./pizza-room.js?v=2",
-          "./market-room.js": "./market-room.js?v=3",
-          "./body-model.js": "./body-model.js?v=2",
-          "./body-model-render.js": "./body-model-render.js?v=2",
-          "./body-model-mesh.js": "./body-model-mesh.js?v=2",
-          "./companion-progress.js": "./companion-progress.js?v=2",
-          "./flight-library.js": "./flight-library.js?v=4",
-          "./flight-atlas-scene.js": "./flight-atlas-scene.js?v=2",
-          "./dialogue-studio.js": "./dialogue-studio.js?v=2",
-          "./dialogue-capture.js": "./dialogue-capture.js?v=2",
-          "./dialogue-signal.js": "./dialogue-signal.js?v=2",
-          "./comic-shelf.js": "./comic-shelf.js?v=2",
-          "./comic-titles.js": "./comic-titles.js?v=1",
-          "./comic-pip.js": "./comic-pip.js?v=2",
-          "./comic-kepler.js": "./comic-kepler.js?v=2",
-          "./comic-roni.js": "./comic-roni.js?v=2",
-          "./comic-luma.js": "./comic-luma.js?v=2",
-          "./comic-lyra.js": "./comic-lyra.js?v=2",
-          "./comic-nitza.js": "./comic-nitza.js?v=2",
-          "./arcade-prompts.js": "./arcade-prompts.js?v=2",
-          "./comic-room.js": "./comic-room.js?v=4",
-          "./practice-algebra.js": "./practice-algebra.js?v=1",
-          "./practice-content.js": "./practice-content.js?v=3",
-          "./practice-data.js": "./practice-data.js?v=1",
-          "./practice-memory.js": "./practice-memory.js?v=2",
-          "./practice-numbers.js": "./practice-numbers.js?v=1",
-          "./practice-progress.js": "./practice-progress.js?v=1",
-          "./practice-lab.js": "./practice-lab.js?v=1",
-          "./practice-room.js": "./practice-room.js?v=3",
-          "./practice-space.js": "./practice-space.js?v=1",
-          "./five-balance-orientation.js": "./five-balance-orientation.js?v=1",
-          "./five-orientation-content.js": "./five-orientation-content.js?v=1",
-          "./knowledge-narration.js": "./knowledge-narration.js?v=1",
-          "./math-speech.js": "./math-speech.js?v=3",
-          "./physics-observations.js": "./physics-observations.js?v=1",
-          "./science-everyday.js": "./science-everyday.js?v=1",
-          "./spoken-choices.js": "./spoken-choices.js?v=1",
-          "./vocabulary-city.js": "./vocabulary-city.js?v=2",
-          "./science-trail.js": "./science-trail.js?v=2",
-          "./physics-lever-yard.js": "./physics-lever-yard.js?v=2",
-          "./journey-areas.js": "./journey-areas.js?v=7",
-          "./five-trail.js": "./five-trail.js?v=4",
-          "./vocabulary-narration.js": "./vocabulary-narration.js?v=5",
-          "./vocabulary-examples.js": "./vocabulary-examples.js?v=3",
-          "./vocabulary-engine.js": "./vocabulary-engine.js?v=3",
-          "./times-progress.js": "./times-progress.js?v=2",
-          "./times-engine.js": "./times-engine.js?v=2",
-          "./physics-observations-motion.js": "./physics-observations-motion.js?v=2",
-          "./five-progress.js": "./five-progress.js?v=3",
-          "./secret-instruments.js": "./secret-instruments.js?v=2",
-          "./academy-secrets.js": "./academy-secrets.js?v=2",
-          "./page-fragments.js": "./page-fragments.js?v=2",
-          "./space-art.js": "./space-art.js?v=1",
-          "./science-units.js": "./science-units.js?v=1",
-          "./science-unit-readings.js": "./science-unit-readings.js?v=2",
-          "./physics-thermal-gl.js": "./physics-thermal-gl.js?v=1",
-          "./home-worlds.js": "./home-worlds.js?v=7",
-          "./physics-transfer.js": "./physics-transfer.js?v=1",
-          "./science-mysteries.js": "./science-mysteries.js?v=1",
-          "./physics-thermal.js": "./physics-thermal.js?v=3",
-          "./science-glossary.js": "./science-glossary.js?v=1",
-          "./science-tip-previews.js": "./science-tip-previews.js?v=1",
-          "./science-tip-narration.js": "./science-tip-narration.js?v=1",
-          "./concept-help.js": "./concept-help.js?v=4",
-          "./physics-instrument-tours.js": "./physics-instrument-tours.js?v=1",
-          "./science-tour-physics.js": "./science-tour-physics.js?v=1",
-          "./physics-mechanics.js": "./physics-mechanics.js?v=5",
-          "./physics-progression.js": "./physics-progression.js?v=1",
-          "./body-delivery.js": "./body-delivery.js?v=2",
-          "./body-oxygen.js": "./body-oxygen.js?v=2",
-          "./body-room.js": "./body-room.js?v=5",
-          "./body-prompts.js": "./body-prompts.js?v=3",
-          "./body-tours.js": "./body-tours.js?v=2",
-          "./body-senses.js": "./body-senses.js?v=2",
-          "./body-progress.js": "./body-progress.js?v=3",
-          "./academy-stars.js": "./academy-stars.js?v=8",
-          "./clock-dial.js": "./clock-dial.js?v=2",
-          "./knowledge-games.js": "./knowledge-games.js?v=5",
-          "./knowledge-mail.js": "./knowledge-mail.js?v=1",
-          "./knowledge-evidence-art.js": "./knowledge-evidence-art.js?v=1",
-          "./knowledge-tag-art.js": "./knowledge-tag-art.js?v=1",
-          "./knowledge-trail-art.js": "./knowledge-trail-art.js?v=1",
-          "./knowledge-first.js": "./knowledge-first.js?v=3",
-          "./science-voyage-map.js": "./science-voyage-map.js?v=5",
-          "./science-voyages.js": "./science-voyages.js?v=3",
-          "./science-field-notes.js": "./science-field-notes.js?v=3",
-          "./knowledge-track.js": "./knowledge-track.js?v=2",
-          "./knowledge-layout.js": "./knowledge-layout.js?v=2",
-          "./answer-voices.js": "./answer-voices.js?v=1",
-          "./knowledge-reasons.js": "./knowledge-reasons.js?v=1",
-          "./knowledge-room.js": "./knowledge-room.js?v=12",
-          "./feelings-room.js": "./feelings-room.js?v=5",
-          "./feelings-cases.js": "./feelings-cases.js?v=2",
-          "./feelings-narration.js": "./feelings-narration.js?v=3",
-          "./middot-cards.js": "./middot-cards.js?v=4",
-          "./middot-experience.js": "./middot-experience.js?v=2",
-          "./middot-context.js": "./middot-context.js?v=4",
-          "./middot-duo-content.js": "./middot-duo-content.js?v=3",
-          "./middot-duo.js": "./middot-duo.js?v=3",
-          "./five-question-voices.js": "./five-question-voices.js?v=1",
-          "./science-target-voice.js": "./science-target-voice.js?v=2",
-          "./mind-prompts.js": "./mind-prompts.js?v=1",
-          "./five-first-steps.js": "./five-first-steps.js?v=1",
-          "./five-scale-view.js": "./five-scale-view.js?v=1",
-          "./five-step-guide.js": "./five-step-guide.js?v=1",
-          "./practice-steps.js": "./practice-steps.js?v=1",
-          "./mind-primer.js": "./mind-primer.js?v=1",
-          "./science-target-guide.js": "./science-target-guide.js?v=1",
-          "./five-road.js": "./five-road.js?v=10",
-          "./five-player.js": "./five-player.js?v=9",
-          "./five-model.js": "./five-model.js?v=3",
-          "./five-art.js": "./five-art.js?v=4",
-          "./five-balance.js": "./five-balance.js?v=2",
-          "./five-algebra.js": "./five-algebra.js?v=5",
-          "./five-voices.js": "./five-voices.js?v=2",
-          "./five-transfer.js": "./five-transfer.js?v=6",
-          "./math-transfer-lines.js": "./math-transfer-lines.js?v=3",
-          "./times-room.js": "./times-room.js?v=4",
-          "./vocabulary-game.js": "./vocabulary-game.js?v=8",
-          "./science-discoveries.js": "./science-discoveries.js?v=2",
-          "./science-ideas.js": "./science-ideas.js?v=3",
-          "./science-lessons.js": "./science-lessons.js?v=2",
-          "./science-narration.js": "./science-narration.js?v=7",
-          "./passport.js": "./passport.js?v=7",
-          "./station-voice-lines.js": "./station-voice-lines.js?v=4",
-          "./morse-intro.js": "./morse-intro.js?v=2",
-          "./english-bank.js": "./english-bank.js?v=3",
-          "./class-bank.js": "./class-bank.js?v=3",
-          "./bank-context.js": "./bank-context.js?v=2",
-          "./school-tracks.js": "./school-tracks.js?v=4",
-          "./storage.js": "./storage.js?v=2",
-          "./science-engine.js": "./science-engine.js?v=7",
-          "./science-player.js": "./science-player.js?v=22",
-          "./astronomy-scenes.js": "./astronomy-scenes.js?v=3",
-          "./physics-bench-models.js": "./physics-bench-models.js?v=2",
-          "./physics-bench-drawings.js": "./physics-bench-drawings.js?v=2",
-          "./science-frontiers.js": "./science-frontiers.js?v=3",
-          "./physics-instruments.js": "./physics-instruments.js?v=4",
-          "./physics-instrument-data.js": "./physics-instrument-data.js?v=3",
-          "./physics-phenomena.js": "./physics-phenomena.js?v=5",
-          "./science-target-game.js": "./science-target-game.js?v=4",
-          "./science-targets.js": "./science-targets.js?v=3",
-          "./science-tracks.js": "./science-tracks.js?v=7",
-          "./research-engine.js": "./research-engine.js?v=9",
-          "./mind-room.js": "./mind-room.js?v=5",
-          "./arcade-room.js": "./arcade-room.js?v=3",
-          "./arcade-sky.js": "./arcade-sky.js?v=2",
-          "./arcade-cat.js": "./arcade-cat.js?v=2",
-          "./arcade-reef.js": "./arcade-reef.js?v=3",
-          "./arcade-time.js": "./arcade-time.js?v=1",
-          "./game-map.js": "./game-map.js?v=4",
-          "./game-directory.js": "./game-directory.js?v=4",
-          "./stars-view.js": "./stars-view.js?v=2",
-          "./catalog.js": "./catalog.js?v=18",
-          "./companion-encounters.js": "./companion-encounters.js?v=4",
-          "./companion-stage.js": "./companion-stage.js?v=2",
-          "./five-road-lines.js": "./five-road-lines.js?v=3",
-          "./knowledge-everyday.js": "./knowledge-everyday.js?v=2",
-          "./comic-progress.js": "./comic-progress.js?v=2",
-          "./progress-merge.js": "./progress-merge.js?v=18",
-          "./dialogue-find.js": "./dialogue-find.js?v=2",
-          "./dialogue-props.js": "./dialogue-props.js?v=2",
-          "./dialogue-catalog.js": "./dialogue-catalog.js?v=2",
-          "./dialogue-books.js": "./dialogue-books.js?v=3",
-          "./dialogue-player.js": "./dialogue-player.js?v=4",
-          "./dialogue-progress.js": "./dialogue-progress.js?v=3",
-          "./dialogue-express.js": "./dialogue-express.js?v=4",
-          "./dialogue-room.js": "./dialogue-room.js?v=7",
-          "./dialogue-view.js": "./dialogue-view.js?v=6",
-          "./station-narration.js": "./station-narration.js?v=4",
-          "./views.js": "./views.js?v=26",
-          "./research-tracks.js": "./research-tracks.js?v=8",
-          "./unit-workshop.js": "./unit-workshop.js?v=3",
-          "./research-narration.js": "./research-narration.js?v=8",
-          "./research-inquiry.js": "./research-inquiry.js?v=3",
-          "./research-game.js": "./research-game.js?v=17",
-          "./typing.js": "./typing.js?v=14",
-          "./morse.js": "./morse.js?v=12"
-        }
-      }
+    <link rel="manifest" href="./app.webmanifest" />
+    <link rel="apple-touch-icon" href="./assets/app/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="משחוק" />
+    <link rel="stylesheet" href="./station.css" />
+    <link rel="stylesheet" href="./game-map.css" />
+    <link rel="stylesheet" href="./learning-journal.css" />
+    <link rel="stylesheet" href="./academy-header.css" />
+    <link rel="stylesheet" href="./flight-deck.css" />
+    <link rel="stylesheet" href="./stars-instrument.css" />
+    <link rel="stylesheet" href="./flight-library.css" />
+    <link rel="stylesheet" href="./flight-atlas.css" />
+    <link rel="stylesheet" href="./academy-secrets.css" />
+    <link rel="stylesheet" href="./secret-placements.css" />
+    <link rel="stylesheet" href="./crew.css" />
+    <script>
+      // A page that the browser kept may name files which a later release replaced. Without them the
+      // academy does not start, so she gets a button instead. Once app.js runs it draws over the offer.
+      addEventListener('error', ({ target }) => target.localName === 'script' && addEventListener('DOMContentLoaded', () => {
+        for (const place of document.querySelectorAll('.aa-entry-screen, #content:empty')) place.innerHTML =
+          '<div class="st-loading"><p role="alert">משחוק לא נטען. בדקי את החיבור ונסי שוב.</p><button type="button" data-retry onclick="location.reload()">טעינה מחדש</button></div>';
+      }), true);
     </script>
+    <script src="./crew.js"></script>
+    <link rel="stylesheet" href="./companion.css" />
+    <link rel="stylesheet" href="./journey-areas.css" />
+    <script src="./assets/vendor/fflate/fflate-0.8.2.min.js"></script><link rel="stylesheet" href="./entry.css"><script src="./accounts.js"></script><script defer src="./academy-entry.js"></script>
+    <script src="./voice-lines.js"></script><link rel="stylesheet" href="./choice-cursor.css"><script src="./choice-cursor.js"></script><script src="./hebrew-speech.js"></script><script src="./academy-voice.js"></script><script src="./academy-header.js"></script>
     <title>משחוק · האקדמיה</title>
   </head>
   <body class="academy-shell">
@@ -235,11 +59,11 @@
     <main id="content" class="station-wrap" tabindex="-1"></main>
     <noscript>כדי לשחק יש להפעיל JavaScript בדפדפן.</noscript>
     <footer class="station-wrap station-footer">
-      <a href="./brand.html" class="st-brand-guide">ספר המותג</a
+      <span class="st-footer-links"><a href="#parents">להורים</a><a href="./brand.html" class="st-brand-guide">ספר המותג</a></span
       ><span id="save-note" role="status"></span>
     </footer>
-    <script type="module" src="./secret-entry.js?v=3"></script>
-    <script type="module" src="./companion.js?v=7"></script>
-    <script type="module" src="./app.js?v=48"></script>
+    <script type="module" src="./secret-entry.js"></script>
+    <script type="module" src="./companion.js"></script>
+    <script type="module" src="./app.js"></script>
   </body>
 </html>

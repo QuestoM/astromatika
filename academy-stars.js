@@ -186,8 +186,10 @@ export function academyStars(read) {
     if (!documents.has(name)) documents.set(name, read('astromatika.' + name + '.v1') || {});
     return documents.get(name);
   };
+  // A saved document this version cannot read counts as an empty one, so the other areas keep their stars.
+  const group = (build, saved) => { try { return build(saved); } catch { return build({}); } };
   const areas = Object.entries(groups).map(([id, build]) => {
-    const area = build(get(id === 'feelings' ? 'knowledge' : id));
+    const area = group(build, get(id === 'feelings' ? 'knowledge' : id));
     return { ...area, id, stars: area.rules.reduce((n, r) => n + r.earned * r.points, 0) };
   }).filter(area => area.id !== 'secrets' || area.stars > 0);
   const stars = areas.reduce((n, area) => n + area.stars, 0);

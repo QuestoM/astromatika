@@ -60,6 +60,9 @@ export async function checkUnitReadings(page, base, touch) {
   await page.getByText('הקריאות שבאיור', {exact:true}).last().click();
   await app.getByRole('heading',{name:'הקריאות שבאיור'}).waitFor();
   assert.ok(await app.locator('.sc-visible [data-unit]').count());
+  // It lists the drawing beside it, so nothing there may move the drawing on.
+  assert.ok(await app.locator('.sc-instrument').isVisible());
+  assert.equal(await app.locator('[data-scrub], .sc-tools button').count(), 0);
   await action('close').click();
   await trigger.waitFor();
 

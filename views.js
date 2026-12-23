@@ -46,7 +46,7 @@ function card({ title, cover, focalPoint, description, label, href, track, tint,
   );
 }
 
-function deck(title, cards, filter = '', after = '') {
+export function deck(title, cards, filter = '', after = '') {
   return (
     '<section class="st-map" aria-labelledby="deck-title"><header class="st-heading">' +
     '<h2 id="deck-title">' +
@@ -242,11 +242,13 @@ export function logbook(page, section, item) {
   practiced.sort((a, b) => priority(b) - priority(a));
   const cards = practiced.map(({ id, t, saved, s }) => {
     const area = areas.find(a => a.id === (t.area || (id === 'math' ? 'thinking' : 'skills')));
+    const label = s.done ? s.label : s.resume ? 'להמשיך מהמקום ששמרת' : 'לחזור לפעילות';
     return card({
       title: t.title,
       cover: t.art,
-      description: s.journal || s.detail || (s.resume ? 'המשימה שלך שמורה כאן.' : ''),
-      label: s.done ? s.label : s.resume ? 'להמשיך מהמקום ששמרת' : 'לחזור לפעילות',
+      // The measured result is already on the bar below. Say something else here, or nothing.
+      description: [s.journal, s.detail].find(text => text && text !== label) || (s.resume ? 'המשימה שלך שמורה כאן.' : ''),
+      label,
       href: t.resumeHref?.(saved) || t.href,
       track: id,
       subject: parentOf(id)?.title || area.title,
@@ -321,11 +323,19 @@ export function fitDeck(main, map) {
     if (!width || !height) return;
     const gap = parseFloat(getComputedStyle(grid).gap) || 0;
     const crewCollection = width >= 1040 && grid.querySelector('.st-cast-portrait');
-    const minWidth = crewCollection ? 160 : width < 640 ? 138 : 205;
+    const minWidth = Number(grid.dataset.minWidth) || (crewCollection ? 160 : width < 640 ? 138 : 205);
     const availableCols = Math.max(1, Math.min(crewCollection ? 6 : 4, items.length, Math.floor((width + gap) / (minWidth + gap))));
-    const cols = gallery ? flightColumns(width) : availableCols;
+    let cols = gallery ? flightColumns(width) : availableCols;
     // An illustrated passport card needs room for both its cover and its action.
-    const minHeight = passportCollection ? 255 : width < 640 ? 140 : 165;
+    let minHeight = passportCollection ? 255 : width < 640 ? 140 : 165;
+    if (grid.dataset.minWidth) {
+      // Cards of plain text have no fixed shape: the longest one decides how many rows fit.
+      grid.style.setProperty('--cols', cols);
+      grid.dataset.measuring = '';
+      for (const item of items) item.hidden = false;
+      minHeight = Math.max(...items.map(item => item.offsetHeight));
+      delete grid.dataset.measuring;
+    }
     const rowCount = gallery ? Math.round((height + gap) / ((width / cols) * .57 + (width < 700 ? 46 : 65) + gap)) : Math.floor((height + gap) / (minHeight + gap));
     const rows = Math.max(
       1,
@@ -334,6 +344,8 @@ export function fitDeck(main, map) {
         rowCount,
       ),
     );
+    // When everything fits, share the cards out evenly: 4 and 3, not 6 and a lone one.
+    if (!gallery && rows > 1 && cols * rows >= items.length) cols = Math.ceil(items.length / rows);
     capacity = cols * rows;
     // During Back and rotation, the grid may briefly fit more cards than in its
     // final layout. A derived page boundary must never replace the chosen card.
@@ -376,5 +388,8 @@ export function fitDeck(main, map) {
   const observer = new ResizeObserver(() => update());
   observer.observe(grid);
   update();
+  // Cards of text are measured to decide how many fit. The first measure can meet the
+  // stand-in font, so the pages are counted again once the real letters have arrived.
+  if (grid.dataset.minWidth) document.fonts.ready.then(() => { if (grid.isConnected) update(); });
   return () => { observer.disconnect();preview?.dispose(); };
 }

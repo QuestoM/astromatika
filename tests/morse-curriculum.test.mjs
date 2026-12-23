@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { makeStationQueue, MORSE } from '../morse.js';
+import { firstDifference, makeStationQueue, MORSE } from '../morse.js';
 
 const ending = { ך: 'כ', ם: 'מ', ן: 'נ', ף: 'פ', ץ: 'צ' };
 const lettersOf = (word) => [...word].filter((l) => l !== ' ').map((l) => ending[l] || l);
@@ -87,6 +87,48 @@ test('open alphabet work is preceded by repeated discrimination and production o
       (p) => p.id === 'spacing' && p.patterns.includes('alef') && p.patterns.includes('vav-tav'),
     ),
   );
+});
+
+test('a transmission that missed names the letter and the sign to change', () => {
+  const said = (target, sent) => firstDifference(target, sent)?.text ?? null;
+  for (const [target, sent, text] of [
+    ['א', '.-', null],
+    ['תנו אות', '- -. . / .- . -', null],
+    // One letter alone: which sign, and what it should have been.
+    ['א', '--', 'באות א הסימן הראשון היה ארוך במקום קצר.'],
+    ['א', '..', 'באות א הסימן השני היה קצר במקום ארוך.'],
+    ['ק', '--..', 'באות ק הסימן הרביעי היה קצר במקום ארוך.'],
+    ['ו', '-', 'האות ו יצאה ארוכה במקום קצרה.'],
+    ['ת', '.', 'האות ת יצאה קצרה במקום ארוכה.'],
+    ['א', '.', 'האות א נעצרה באמצע: חסר בה סימן.'],
+    ['א', '.-.', 'אחרי סוף האות א נוסף עוד סימן.'],
+    ['א', '. -', 'באמצע האות א הייתה הפסקה, והיא נשמעה כמו סוף אות.'],
+    // Inside a message the count starts again in every letter, whatever came before it.
+    ['תא', '- --', 'באות א הסימן הראשון היה ארוך במקום קצר.'],
+    ['קול רחוק', '--.- . .-.. / .-. .... . --..', 'באות ק הסימן הרביעי היה קצר במקום ארוך.'],
+    ['תא', '-', 'השידור נעצר אחרי האות ת. יש עוד אותיות במסר.'],
+    ['תא', '- .- .', 'אחרי האות א נוספה עוד אות.'],
+    ['תא', '-.-', 'אחרי האות ת חסרה הפסקה, והיא התחברה לאות הבאה.'],
+    // The right signs can still run together or fall apart in the pauses.
+    ['תנו אות', '- -. . .- . -', 'אחרי האות ו נגמרת מילה. שם צריך הפסקה ארוכה יותר.'],
+    ['תנו אות', '- / -. . / .- . -', 'ההפסקה אחרי האות ת הייתה ארוכה מדי, כמו בסוף מילה.'],
+  ]) assert.equal(said(target, sent), text, target + ' <- ' + sent);
+  // The page marks that same sign in what she sent.
+  assert.deepEqual([firstDifference('תא', '- --')].map(({ letter, at, sign }) => [letter, at, sign]), [['א', 1, 0]]);
+  assert.equal(firstDifference('ק', '--..').sign, 3);
+});
+
+test('every wrong transmission of a letter gets an explanation and a right one gets none', () => {
+  for (const [letter, code] of Object.entries(MORSE)) {
+    assert.equal(firstDifference(letter, code), null, letter);
+    for (const [other, wrong] of Object.entries(MORSE)) {
+      if (other === letter) continue;
+      const found = firstDifference(letter, wrong);
+      assert.ok(found?.text.includes(letter), letter + ' sent as ' + other);
+      // Never call a sign wrong when it was sent as it should be.
+      if (found.sign >= 0 && found.sign < code.length) assert.notEqual(code[found.sign], wrong[found.sign], letter + ' sent as ' + other);
+    }
+  }
 });
 
 test('only a deliberate request reads untimed Morse choices in their displayed order', async () => {

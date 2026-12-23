@@ -44,7 +44,10 @@
     const ticket = epoch;
     timer = setTimeout(() => {
       timer = undefined;
-      if (ticket === epoch && shouldFollow()) play(false, undefined, true);
+      const begin = () => { if (ticket === epoch && shouldFollow()) play(false, undefined, true); };
+      // On a first visit the screen can be ready before the list of recordings.
+      if (window.AstroVoiceReady && !known(current)) window.AstroVoiceReady.then(begin);
+      else begin();
     }, transitionDelay);
   }
   const audio = new Audio();
@@ -53,6 +56,7 @@
   // autoplay restrictions and missing device voices have separate fallbacks.
   const noMP3 = audio.canPlayType?.('audio/mpeg') === '';
   const playbackHelp = 'הדפדפן לא תומך בהקלטות. אפשר לעדכן אותו או לפתוח את משחוק בגרסה עדכנית של Chrome.';
+  const known = context => context.perform || line(context.recordingId) || line(context.id);
   const line = (id) => Object.hasOwn(window.AstroVoiceLines || {}, id) ? window.AstroVoiceLines[id] : null;
   function changed() {
     if (!active) delete document.documentElement.dataset.comicSpeech;
@@ -157,7 +161,8 @@
       if (j%2) {
         turns.push({text:part,index:(j-1)/2});
       } else {
-        const sentences=count ? part.split(/(?<=[?!.])\s+(?=[A-Za-zא-ת])/u) : [part];
+        // iPhones before 16.4 reject a look-behind, so mark each break and split on the mark.
+        const sentences=count ? part.replace(/([?!.])\s+(?=[A-Za-zא-ת])/gu,'$1\0').split('\0') : [part];
         for (const words of sentences) {
           const en=english || (count && /[A-Za-z]/.test(words) && !/[א-ת]/.test(words));
           turns.push({text:words,en});
@@ -441,6 +446,8 @@
       wordContext ||= new Context();
       // iOS needs the resume call in the tap handler, before fetching the word.
       const [module] = await Promise.all([import('./english-pronunciations.js'), wordContext.resume()]);
+      // The sound of a phone can be ready seconds after the tap. A word she has already left is not downloaded.
+      if (epoch !== token || muted) return false;
       const clips = await module.loadEnglishPronunciations();
       if (epoch !== token || muted) return false;
       const clip = clips[module.normalizeEnglishWord(text)];
@@ -454,7 +461,22 @@
   function toggle(control) {
     if (active) return stop();
     if (muted) mute(false);
-    play(false, undefined, false, control);
+    // On the published site the list of recordings follows the first screen. A press that comes
+    // before it waits for the list instead of answering that this screen has no recording.
+    const list = !known(current) && !Object.isFrozen(window.AstroVoiceLines) && window.AstroVoiceList;
+    if (!list) return play(false, undefined, false, control);
+    stop();
+    const token = epoch;
+    notice = 'ההקלטה נטענת…';
+    noticeOwner = control;
+    changed();
+    list().then(here => {
+      if (epoch !== token) return;
+      if (here) return play(false, undefined, false, control);
+      // Without the list, a screen that brought its own words can still offer the device's voice.
+      offerDevice(current.deviceText || current.text, current.id);
+      finish(token, deviceOption ? '' : 'ההקלטה לא נטענה. אפשר לנסות שוב.');
+    });
   }
   function activate(event) {
     if (!waitingForGesture || !event.isTrusted || !shouldFollow() || event.defaultPrevented) return;
@@ -569,9 +591,11 @@
         face.src = './assets/crew-' + current.speaker + '.webp';
       }
       this.play.disabled = !!current.silent;
-      const playLabel = current.silent ? (current.id === 'arcade-live' ? 'ההקראה מושהית בזמן המשחק' : 'ההקראה מושהית בזמן פענוח האות') :
-        active ? 'עצירת ההקראה' : (muted ? 'הפעלת קול והקראה' : 'להאזנה') + ' · ' + crew[current.speaker];
-      this.play.querySelector('.av-label').textContent = active ? 'לעצירה' : waitingForGesture ? 'להשמעה' : 'להאזנה';
+      // The name starts with the word on the button, so it can be asked for by voice.
+      const word = active ? 'לעצירה' : waitingForGesture ? 'להשמעה' : 'להאזנה';
+      const playLabel = word + (current.silent ? ' · ' + (current.id === 'arcade-live' ? 'ההקראה מושהית בזמן המשחק' : 'ההקראה מושהית בזמן פענוח האות') :
+        active ? ' · עצירת ההקראה' : (muted ? ' · הפעלת הקול' : '') + ' · ' + crew[current.speaker]);
+      this.play.querySelector('.av-label').textContent = word;
       this.play.title = playLabel;
       this.play.setAttribute('aria-label', playLabel);
       this.play.setAttribute('aria-pressed', String(active));

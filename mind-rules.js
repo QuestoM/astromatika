@@ -56,6 +56,11 @@ function board(inside,bg=navy) {
     '<g opacity=".42">' + repeat(32,i=>circle(13+(i*213)%474,15+(i*43)%190,1+i%3*.45,ice)) +
     sparkle(30,28,7,ice)+sparkle(51,15,3,ice)+sparkle(478,193,7,ice)+sparkle(463,205,3,ice)+'</g>' + inside);
 }
+// The part of the board that has something on it, as [x, y, width, height].
+const across = (left,right) => {
+  const x = Math.max(1,Math.round(left)), end = Math.min(499,Math.round(right));
+  return [[x,1,end-x,218]];
+};
 function token(x,y,id,r=20) {
   const c = colors[id];
   const art = [
@@ -68,6 +73,7 @@ function token(x,y,id,r=20) {
   ][id];
   return group(x,y,art,r/18,`data-token="${id}"`);
 }
+const plate = [17,2,106,75];
 function numberOption(n) {
   return {
     art:svg(140,80,box(20,9,100,65,18,navy)+box(20,5,100,62,18,'#2e4265',navy,3)+
@@ -157,6 +163,7 @@ function mosaic(level,seed) {
   return {
     ask:secret?'אותו כלל פועל בכל פינה. איזה לוח חסר?':inverse?'רק אור שדלק בלוח אחד נשאר. מה היה בלוח האמצעי?':rule+' מה חסר?',
     art:drawing(false),solutionArt:drawing(true),solutionAlt:describe(true),
+    parts:across(secret?35:20,secret?436:451),frame:[32,-1,76,81],
     options:options.map(option),answer:0,
     hint:secret?'עקבי אחרי פינה אחת. מה קורה לשני אורות דולקים? ומה קורה כשדולק רק אחד?':
       inverse?'התחילי מימין ומשמאל. איפה התוצאה הפוכה מהמצב בלוח הימני?':hint,
@@ -224,6 +231,8 @@ function safe(level,seed) {
       }).join(''));
   }
   const zero = clues.findIndex(c=>!c.score);
+  const wide = Math.min(74,Math.min(76,204/clues.length)+6)*((code.length-1)/2+.4);
+  const pitch = Math.min(135/code.length,54);
   function option(digits) {
     const piece = {
       art:svg(140,80,group(70,40,glyphs(digits,Math.min(135/digits.length,54)))),
@@ -239,6 +248,7 @@ function safe(level,seed) {
   return {
     ask:'המספר מראה כמה סמלים במקום הנכון. איזה קוד מתאים?',
     art:display(false),solutionArt:display(true),solutionAlt:'הקוד מימין לשמאל, '+wordCode(code)+'. ההתאמות מסומנות.',
+    parts:across(1,337+wide+14),strips:true,frame:[70-pitch*(code.length/2-.1)-3,40-.4*pitch-3,pitch*(code.length-.2)+6,.8*pitch+6],
     options:[code,...decoys].map(option),answer:0,
     hint:zero>=0?'בשורה '+(zero+1)+' יש אפס התאמות. פסלי כל קוד שיש בו אפילו סמל אחד באותו מקום.':
       'השווי כל קוד לשורה הראשונה. ספרי רק סמלים זהים באותו מקום. בדקי גם את שאר השורות.',
@@ -346,6 +356,7 @@ function cargo(level,seed) {
     ask:'איזה מספר חסר על המשקל השמאלי?',art:scale(false),solutionArt:scale(true),
     solutionAlt:'על המשקל השמאלי '+wordCode(question)+'. משקל כולל '+total+'.',
     options:[numberOption(total),{...numberOption(trap),retry:trapHint},{...numberOption(other),retry:hint}],
+    parts:across(250-(loads.length-1)/2*spacing-w*.48-12,250+(loads.length-1)/2*spacing+w*.48+12),frame:plate,
     answer:0,hint,why,
     alt:'המשקלים מימין לשמאל. '+loads.map((items,i)=>wordCode(items)+'. '+
       (i<known.length?'משקל '+known[i]:'משקל חסר')).join('. ')
@@ -472,6 +483,7 @@ function orbit(level,seed) {
   return {
     ask,art:stars(false),solutionArt:stars(true),solutionAlt:describe(after)+'. '+(level<=4?'סומן כוכב '+choices[0]:why),
     options:choices.map(option),answer:0,hint,why,
+    parts:across(20,480),frame:level<=4?[32,2,76,76]:plate,
     alt:describe(members)
   };
 }
@@ -616,6 +628,7 @@ function rails(level,seed) {
     ask,art:railArt(plan),solutionArt:railArt(plan,true),
     solutionAlt:'הדרך המסומנת מהשמש לירח עוברת דרך '+best.via.map(i=>names[i]).join(' ואז ')+'. משך הנסיעה '+best.duration+' דקות.',
     options:[best,...decoys].map(option),answer:0,hint,
+    parts:across(1,499),strips:fork,frame:fork?[0,11,140,58]:[40,10,60,60],
     why:'דרך '+best.via.map(i=>names[i]).join(' ואז ')+', '+duration(best)+(level===10&&!best.passes?' חסכנו את ההמתנה.':''),
     alt:'זמני הקטעים בדקות. '+[
       ...first.map((id,i)=>leg(6,id,entry[i])),

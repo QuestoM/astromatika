@@ -12,12 +12,12 @@
 .mk-frame>header{display:flex;align-items:center;gap:clamp(10px,1.6cqw,24px);padding:clamp(7px,1.8cqh,20px) clamp(12px,2cqw,28px);background:linear-gradient(110deg,#124843,#102f32);color:var(--paper)}
 .mk bdi{white-space:nowrap}
 .mk h1{font-size:clamp(21px,min(5.2cqh,3.2cqw),42px);font-weight:830;letter-spacing:-.03em}
-.mk-stars{display:inline-flex;align-items:center;gap:.4em;margin-inline-start:auto;color:#ffe698;font-size:clamp(17px,min(2.3cqw,4cqh),26px);font-weight:750}
-.mk-back{min-height:36px;padding:0 .8em;background:#ffffff12;border:1px solid #ffffff70;border-radius:50px;font-size:clamp(15px,min(2cqw,3.1cqh),21px)}
-.mk-go,.mk-actions button{min-height:clamp(40px,7.5cqh,64px);border-radius:14px;padding:.2em .75em;font-size:clamp(17px,min(2.1cqw,3.6cqh),26px);font-weight:730;line-height:1.1}
-.mk-go{background:linear-gradient(#ffe996,#ffc856);box-shadow:0 4px 0 #b3611f,inset 0 2px #fffbcb;color:#422419}
-.mk-go:disabled{opacity:.65;box-shadow:0 2px 0 #94633d}
-.mk-go:active:enabled{transform:translateY(2px);box-shadow:0 2px 0 #b3611f}
+.mk-stars{white-space:nowrap;display:inline-flex;align-items:center;gap:.4em;margin-inline-start:auto;color:#ffe698;font-size:clamp(17px,min(2.3cqw,4cqh),26px);font-weight:750}
+.mk-back{min-height:44px;min-width:44px;padding:0 .8em;background:#ffffff12;border:1px solid #ffffff70;border-radius:50px;font-size:clamp(15px,min(2cqw,3.1cqh),21px)}
+.mk-go,.mk-actions button{min-height:clamp(44px,7.5cqh,64px);border-radius:11px;padding:.2em .75em;font-size:clamp(17px,min(2.1cqw,3.6cqh),26px);font-weight:730;line-height:1.1}
+.mk-go{background:var(--action,#efbf70);box-shadow:0 3px 0 #b07b35;color:var(--action-ink,#142234)}
+.mk-go:disabled{background:#ebe3cf;color:#5d655c;box-shadow:inset 0 0 0 1px #cbbf9f}
+.mk-go:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #b07b35}
 
 /* The aisles are chapters of one job. All twelve orders stay reachable. */
 .mk-map{display:grid;grid-template-columns:40% minmax(0,1fr)}
@@ -51,6 +51,20 @@
 .mk-actions button:not(.mk-go){font-size:clamp(15px,min(1.75cqw,3.1cqh),22px);background:#fffefa;border:1px solid #8f9b88}
 .mk-note>bdi{display:inline-block;color:#146254;margin-top:.55em;font-size:clamp(20px,min(2.3cqw,3.75cqh),31px);font-weight:740;letter-spacing:.018em}
 .mk-game[data-state=retry] :is(.mk-phase,.mk-note){color:#9c3b20}
+/* The order slip keeps the evidence beside the explanation. */
+.mk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.mk-slip{width:100%;margin-block:auto;border-collapse:separate;border-spacing:0;background:#fffefa;border:1px solid #d9c7a4;border-radius:14px;overflow:hidden;font-size:clamp(16px,min(1.7cqw,2.7cqh),22px);line-height:1.2}
+.mk-slip :is(td,th){padding:clamp(6px,1.35cqh,13px) clamp(8px,1cqw,16px);text-align:start;font-weight:600}
+.mk-slip thead :is(td,th){padding-block:clamp(4px,.9cqh,9px);background:#f5ead1;color:#6b4a24;font-size:max(13px,.82em);font-weight:700}
+.mk-slip tbody tr+tr>*{border-top:1px dashed #dccdaf}
+.mk-slip tbody th{font-weight:550}
+.mk-slip tbody td:last-child{font-weight:750;white-space:nowrap}
+.mk-slip i{display:inline-grid;place-items:center;width:1.45em;height:1.45em;margin-inline-start:.5em;border-radius:50%;font-style:normal;font-size:.82em;font-weight:900;vertical-align:.08em}
+.mk-slip [data-ok=true] td:last-child{color:#1d5f4b}
+.mk-slip [data-ok=true] i{background:#bfe8d6;color:#1d5f4b}
+.mk-slip [data-ok=false]>*{background:#fff0ec}
+.mk-slip [data-ok=false] td:last-child{color:#9c341e}
+.mk-slip [data-ok=false] i{background:#b04b42;color:#fff}
 .mk-game[data-state=win] :is(.mk-phase,.mk-note){color:#146254}
 .mk-game[data-state=win] .mk-phase::before{content:"✓ ";font-weight:900}
 .mk-stall{position:relative;grid-area:stall;display:grid;grid-template-rows:minmax(0,57%) minmax(0,1fr);gap:5%;padding:12cqh 2.6cqw 4cqh;background:linear-gradient(#170d090a,#0c292478 48%,#63391e 70%),url('./assets/market.webp') center / cover;isolation:isolate}
@@ -76,7 +90,7 @@
 @media (hover:hover) {
   .mk-offer:enabled:hover,.mk-step:hover{background:#fffcee;color:#123e3c;transform:translateY(-3px)}
   .mk-items button:enabled:hover{background:#ffffff36}
-  .mk-go:enabled:hover,.mk a.mk-go:hover{background:#ffed99}
+  .mk-go:enabled:hover,.mk a.mk-go:hover{background:#f6cd87}
   .mk-actions button:not(.mk-go):hover{background:#ecf8f1}
 }
 @media(prefers-reduced-motion:no-preference){
@@ -121,7 +135,7 @@
  .mk-game p,.mk-phase{font-size:clamp(16px,4.3cqw,22px);line-height:1.17}
  .mk-note>bdi{font-size:clamp(17px,4.8cqw,25px);margin-top:4px}
  .mk-actions{gap:3cqw}
- .mk-go,.mk-actions button{font-size:clamp(16px,4.5cqw,23px);min-height:clamp(38px,6cqh,56px)}
+ .mk-go,.mk-actions button{font-size:clamp(16px,4.5cqw,23px);min-height:clamp(44px,6cqh,56px)}
  .mk-actions button:not(.mk-go){font-size:clamp(15px,4cqw,21px);padding-inline:1em}
  .mk-stall{padding:5.5cqh 4cqw 2cqh;gap:2.3cqh;grid-template-rows:minmax(0,54%) minmax(0,1fr)}
  .mk-stall::before{height:4cqh}
@@ -129,20 +143,27 @@
  .mk-offers{gap:3.4cqw}
  .mk-items{gap:2.6cqw;padding-block:.8cqh 0}
  .mk-items button{max-height:27cqw}
+ .mk-slip{display:none;font-size:clamp(14px,3.9cqw,20px)}
+ .mk-slip :is(td,th),.mk-slip thead :is(td,th){padding:clamp(3px,.55cqh,7px) 10px}
+ .mk-game[data-state=retry] .mk-slip{display:table}
 }
 @container shop (max-height:510px){
  .mk-frame{border-radius:14px}
  .mk-frame>header{padding:4px 10px;gap:8px;min-height:38px}
  .mk-frame h1{font-size:18px}
  .mk-stars{font-size:15px}
- .mk-back{min-height:30px;padding:0 7px;font-size:14px}
+ .mk-back{position:relative;min-height:34px;padding:0 7px;font-size:14px}
+ .mk-back::after{content:'';position:absolute;inset:-3px -4px -8px}
  .mk-game aside,.mk-order{padding:8px 11px;gap:6px}
  .mk-game aside{padding-bottom:12px}
  .mk-game h2{font-size:clamp(16px,min(2.4cqw,4cqh),20px)}
  .mk-game p,.mk-phase{font-size:clamp(14px,min(2.2cqw,3.5cqh),18px);line-height:1.12}
  .mk-note>bdi{font-size:16px;margin-top:3px;letter-spacing:0}
  .mk-actions{gap:7px}
- .mk-go,.mk-actions button,.mk-welcome .mk-go{min-height:32px;border-radius:9px;padding:.12em .54em;font-size:15px}
+ .mk-slip{font-size:14px;border-radius:9px;margin-block:0}
+ .mk-slip :is(td,th),.mk-slip thead :is(td,th){padding:2px 8px}
+ .mk-slip i{width:1.3em;height:1.3em;font-size:12px}
+ .mk-go,.mk-actions button,.mk-welcome .mk-go{min-height:44px;border-radius:10px;padding:.12em .54em;font-size:16px}
  .mk-actions button:not(.mk-go){font-size:14px;padding-inline:.65em}
  .mk-basket{padding:5px 9px}
  .mk-totals,.mk-items button,.mk-items>span{font-size:15px}
@@ -179,18 +200,20 @@
  .mk-map{grid-template-rows:24% minmax(0,1fr)}
  .mk-sign img{display:none}
  .mk-welcome{align-items:center;background-image:linear-gradient(100deg,#09262844,#092628ec 80%),url('./assets/market.webp');padding-block:6px}
- .mk-sign p{line-height:1.1}
+ .mk-sign p{line-height:1.1;font-size:14px;margin-top:2px}
  .mk-sign b{font-size:16px}
  .mk-ledger{gap:7px;padding:8px 9px 10px}
  .mk-ledger section{grid-template-rows:100%}
  .mk-ledger h2{display:none}
  .mk-step{font-size:14px}
- .mk-stall{padding:4cqh 3.6cqw 2cqh;grid-template-rows:minmax(0,52%) minmax(0,1fr)}
+ .mk-frame>header{padding-block:4px}
+ .mk-stall{padding:4cqh 3.6cqw 2cqh;grid-template-rows:minmax(0,50%) minmax(0,1fr)}
  .mk-stall::before{height:2.4cqh}
  .mk-items button{max-height:23cqw}
  .mk-game aside,.mk-order{gap:4px}
  .mk-game aside{gap:8px}
  .mk-order h2{font-size:17px}
+ .mk-game .mk-slip.mk-slip{display:none}
 }
 @container shop (max-height:460px) and (max-aspect-ratio:6/5){
  .mk-order{padding-block:6px}
@@ -202,7 +225,7 @@
 }
 @container shop (max-height:340px) and (min-aspect-ratio:6/5){
  .mk-frame>header{min-height:32px;padding-block:2px}
- .mk-back{min-height:26px}
+ .mk-back{min-height:28px}
  .mk-game{grid-template-columns:minmax(0,56%) minmax(0,1fr)}
  .mk-game aside,.mk-order{padding:6px 9px;gap:4px}
  .mk-game aside{padding-bottom:10px}
@@ -218,6 +241,7 @@
  .mk-step{padding:1px;gap:3px}
  .mk-welcome{padding-inline:10px}
  .mk-go{padding:3px}
+ .mk-slip{display:none}
 }
 
 /* Two wings share progress and the same counter. Each directory page keeps
@@ -225,7 +249,7 @@
 .mk-stores{grid-column:1/-1;display:flex;justify-content:center;gap:6px;padding:6px;background:#10443f}
 .mk-stores a{min-height:42px;color:white;font-size:clamp(16px,1.8cqw,24px);padding:3px 1.2em;border:1px solid #91b8a4;border-radius:12px;line-height:1.15}
 .mk-stores a[aria-current]{background:#fff5cb;color:#243f35;border-color:transparent}
-.mk-stores small{font-weight:500}
+.mk-stores small{font-size:max(12px,.85em);font-weight:500}
 .mk-map{grid-template-rows:auto minmax(0,1fr)}
 .mk-moon .mk-welcome{background-image:linear-gradient(#30201b00 22%,#240b026b 56%,#220906ed),url('./assets/moon-pizza.webp');background-position:14% 50%}
 .mk-moon .mk-sign img{display:none}
@@ -247,7 +271,11 @@
 @container shop (max-height:460px) and (max-aspect-ratio:6/5){
  .mk-map{grid-template-rows:auto 19% minmax(0,1fr)}
 }
-@container shop (max-width:365px){.mk-stores small{display:none}}
+@container shop (max-width:365px){
+ .mk-stores small{display:none}
+ .mk-frame>header{gap:7px;padding-inline:9px}
+ .mk h1{font-size:18px}
+}
 /* Pizza station. Equivalent amounts stay the same physical size regardless
    of the number of cuts. Controls never cover the food. */
 .pz{display:grid;grid-template-columns:48% 52%;min-height:0;position:relative;
@@ -293,7 +321,7 @@
  .pz-flavours button{font-size:15px}
  .pz-answer{font-size:16px}
  .pz-flavours svg{width:22px;height:22px}
- .pz-act .mk-go{font-size:16px;min-height:35px;padding:3px}
+ .pz-act .mk-go{font-size:16px;min-height:44px;padding:3px}
  .pz{grid-template-columns:53% 47%}
 }
 @container shop (max-aspect-ratio:1/1){
@@ -312,10 +340,10 @@
  .pz-flavours button>span:not(.pz-need),.pz-flavours .pz-count{grid-column:1/-1}
  .pz-flavours button>svg{justify-self:end;width:20px;height:20px}
  .pz-need{justify-content:start;gap:2px;font-size:13px}
- .pz-need small{font-size:12px}
+ .pz-need small,.pz-flavours .pz-count{font-size:12px}
  .pz-flavours:has(button:nth-child(2)) button .pz-need:has(small){grid-column:1/-1;justify-content:center}
- .pz-flavours:has(button:nth-child(2)) button:has(small) svg{display:none}
- .pz-act .mk-go{min-height:30px;font-size:15px}
+ .pz-flavours:has(button:nth-child(2)) button:has(.pz-need small) svg{display:none}
+ .pz-act .mk-go{min-height:44px;font-size:16px}
  .pz-act .pz-lite{flex-basis:32%}
 }
 @container shop (max-height:305px) and (min-aspect-ratio:1/1){

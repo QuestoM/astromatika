@@ -1,4 +1,5 @@
 import { missions, missionAt, execute, directions, commands } from './rover-model.js';
+import { outcome, hint } from './rover-coach.js';
 import { field, drawStep, projection, robot, channels } from './rover-art.js';
 import { roverPrompts } from './rover-prompts.js';
 import { stageState, updateStage, report } from './workshop-progress.js';
@@ -41,56 +42,12 @@ function instruction(b,live) {
   return 'המשולש מראה לאן הרובוט פונה. סובבי אותו במקום והתקדמי עד טבעת הזהב.';
 }
 
-function outcome(b, verdict) {
-  const {result,frames}=verdict;
-  const reason = {
-    blocked:'הצעד המסומן חסום. לאן המשולש פונה לפניו?',
-    short:'הרובוט עצר מחוץ לתחנה. בדקי את הכיוון ואת מספר הצעדים.',
-    missing:'הגעת לתחנה. נשאר גביש כחול בדרך. איך תעברי גם דרכו?',
-    landing:'אין מקום לנחיתה. האם המשבצת השנייה פנויה?',
-    skipped:'קפצת מעל גביש! נסי לעבור במשבצת שלו או לנחות עליה.',
-    ignore:'אין חץ מתחת לרובוט, ולכן הוא לא הסתובב. איפה יש חץ?',
-    stalled:'הגלישה נעצרה מיד. האם הדרך מול המשולש פנויה?',
-  };
-  if (result!=='ok') return reason[result];
-  const tail=frames.at(-1);
-  const jumps=frames.filter(f=>f.cmd==='J').length;
-  const distance=frames.filter(f=>f.cmd==='F' || f.distance).length+2*jumps;
-  const travel=distance===1?'משבצת אחת':distance+' משבצות';
-  if (tail.lap>1) return `${tail.i?'בכל חזרה '+(tail.i+1)+' פקודות':'בכל חזרה פקודה אחת'}, ${tail.lap} חזרות. יחד עברת ${travel} עד התחנה.`;
-  if (frames.some(f=>f.cmd==='G')) return 'הרובוט גלש כל עוד הדרך הייתה פנויה ועבר בסך הכול '+travel+'.';
-  if (frames.some(f=>f.cmd==='S')) return 'הרובוט קרא את החץ רק כשהגיע לפקודת ״כיוון״. המסלול הושלם!';
-  if (jumps) return `כל קפיצה שווה שני צעדים. עברת בסך הכול ${travel}.`;
-  if (b.broken) return 'תיקנת את התוכנית! עכשיו הרובוט עוצר בדיוק בתחנה.';
-  if (b.gems.length) return 'עברת דרך כל הגבישים והבאת את האנרגיה לתחנה!';
-  return b.level===1?'כל צעד קידם את הרובוט במשבצת אחת עד התחנה.':'הפנייה שינתה את הכיוון. הצעדים הובילו את הרובוט לתחנה.';
-}
-
 function reading(frame, board) {
   const prefix=(board.repeat?'חזרה '+frame.lap+' · ':'')+'פקודה '+(frame.i+1)+' · ';
   if(frame.blocked) return prefix+commands[frame.cmd]+' · הדרך חסומה';
   if(frame.cmd==='S') return prefix+(frame.arrow?'יש חץ · פונה '+directions[frame.d]:'אין חץ · בלי שינוי');
   if(frame.cmd==='G') return prefix+'גלישה · '+(frame.distance===1?'צעד אחד':frame.distance+' צעדים');
   return prefix+commands[frame.cmd]+' · פונה '+directions[frame.d];
-}
-
-
-// The first board is guided. On independent boards only a demo or a failed
-// user-authored program reveals guidance; watching the original bug is safe.
-function hint(b,code,times,inspected) {
-  if (code && execute(b,code,times).result==='ok') return ['run','התוכנית מוכנה. לחצי על הפעלה.'];
-  if (b.broken && code===b.broken && !inspected) return ['run','הפעילי ובדקי היכן הרובוט סוטה מהדרך.'];
-  if (!b.code.startsWith(code)) {
-    const extra = [...code].findIndex((_,i)=>code.slice(0,i)+code.slice(i+1)===b.code);
-    const index = extra<0?code.length-1:extra;
-    return ['slot'+index,'לחצי על פקודה '+(index+1)+' כדי למחוק אותה.'];
-  }
-  if (code!==b.code) {
-    const cmd = b.code[code.length];
-    return [cmd,'הוסיפי את הפקודה ״'+commands[cmd]+'״.'];
-  }
-  if (times!==b.times) return ['loop','לחצי על הלולאה עד שיופיע המספר '+b.times+'.'];
-  return ['run','התוכנית מוכנה. לחצי על הפעלה.'];
 }
 
 export function mountRover(panel,api) {
@@ -104,6 +61,16 @@ export function mountRover(panel,api) {
   const level = missions[requested-1] ? requested : progress.last || missions.findIndex((_,i)=>!progress.stars.includes(i+1))+1 || 1;
   let state = byStage ? stageState(api.load(),level) : updateStage(api,level,'enter');
   let board, code, times, timer, animation, verdict, inspected, projected;
+  // Where the next command goes, or null for the end of the program. Removing
+  // commands leaves that many places open, so a repair can happen in the middle
+  // and planning then carries on from the end, where the blue rover stands.
+  let cursor = null, open = 0;
+  // Lit steps belong to the guided first board and to help she asked for.
+  // After her own program misses, the board explains and the repair is hers.
+  let helping = false;
+  // A hint she asked for is always answered. Without the request, a planned
+  // route that runs into something is first shown as it is, with its command.
+  let asked = false;
   // This display preference is local to the tab and never a progress event.
   const previewKey='rover.livePreview';
   let live=true;
@@ -143,6 +110,10 @@ export function mountRover(panel,api) {
     clearTimeout(timer);
     animation = null;
     inspected = false;
+    cursor = null;
+    open = 0;
+    helping = state.assisted;
+    asked = false;
     projected = [];
     board = missionAt(level,state.seed);
     ({code,times}=program(board,state.draft));
@@ -207,9 +178,15 @@ export function mountRover(panel,api) {
       mark=(verdict.result==='skipped'?verdict.frames.find(skipped):last).i;
     }
     const editing = !solved && !showing && !bad;
-    const guide = assisted && editing && !done ? hint(board,code,times,inspected) : null;
+    const guide = assisted && helping && editing && !done ? hint(board,code,times,inspected) : null;
+    if (guide?.[2]!==undefined) {
+      open = guide[2]<code.length ? 1 : 0;
+      cursor = open ? guide[2] : null;
+    }
+    const caret = editing && cursor!==null && code.length<board.limit ? cursor : -1;
     const preview = live && editing && code ? execute(board,code,times).frames : [];
     const end = preview.at(-1);
+    const stuck = !!end?.blocked && guide?.[0]!=='run' && !asked;
     projection(panel,board,preview,edited ? projected : null);
     projected=preview;
     const toggle=$('[data-rv=preview]');
@@ -223,7 +200,8 @@ export function mountRover(panel,api) {
       if (end) estimate.innerHTML='צפי '+counter(end.picked.length,board.gems.length);
     }
     const spoken = $('.rv-spoken');
-    const position = end ? 'בתכנון, שורה '+(end.y+1)+' עמודה '+(end.x+1)+' משמאל. '+reading(end,board) : '';
+    const place = caret<0?'':'הפקודה הבאה תיכנס לפני פקודה '+(caret+1);
+    const position = (place&&place+'. ')+(end ? 'בתכנון, שורה '+(end.y+1)+' עמודה '+(end.x+1)+' משמאל. '+reading(end,board) : '');
     if(spoken.textContent!==position) spoken.textContent=position;
     const phase = done?'תרגול נוסף':assisted?'תרגול':'מסלול לכוכב';
     $('.rv-base').dataset.state = solved?'won':showing?'running':bad?'retry':'edit';
@@ -231,8 +209,9 @@ export function mountRover(panel,api) {
     $('.rv-stars').setAttribute('aria-label',hits+' מתוך שני פתרונות עצמאיים לכוכב');
     $('.rv-strip').innerHTML = Array.from({length:board.limit},(_,i)=>{
       const cmd=source[i];
-      return cmd ? `<button data-rv="slot${i}" data-index="${i}" data-op="${cmd}" aria-label="פקודה ${i+1}, ${commands[cmd]}${showing||solved?'':', לחצי למחיקה'}" ${showing||solved?'disabled':''} class="${mark===i?'rv-error':end?.blocked && end.i===i?'rv-obstacle':''}">${glyph(cmd)}</button>`
-        : `<span aria-hidden="true">${i+1}</span>`;
+      return cmd ? `<button data-rv="slot${i}" data-index="${i}" data-op="${cmd}" aria-label="פקודה ${i+1}, ${commands[cmd]}${showing||solved?'':', לחצי למחיקה'}" ${showing||solved?'disabled':''} class="${mark===i?'rv-error':end?.blocked && end.i===i?'rv-obstacle':''}${caret===i?' rv-caret':''}">${glyph(cmd)}</button>`
+        : i===source.length && caret>=0 ? `<button data-rv="end" aria-label="הוספת הפקודה הבאה בסוף">${i+1}</button>`
+        : `<span aria-hidden="true"${i===source.length && !solved && !showing?' class="rv-next"':''}>${i+1}</span>`;
     }).join('');
     if (board.repeat) {
       const loop = $('[data-rv=loop]');
@@ -263,23 +242,25 @@ export function mountRover(panel,api) {
     } else {
       if (bad) setCopy(phase,verdict.result==='blocked'?'הדרך חסומה':'כמעט שם',outcome(board,verdict));
       else setCopy(phase,board.title,instruction(board,live));
-      if (end?.blocked && guide?.[0]!=='run') {
+      if (stuck) {
         const lap = board.repeat?' בחזרה '+end.lap:'';
         $('.rv-status').textContent='הדרך חסומה בפקודה '+(end.i+1)+lap;
       } else if (guide) $('.rv-status').textContent=guide[1];
+      else if (place) $('.rv-status').textContent=place;
       else if (end) {
         const lap=board.repeat?' · חזרה '+end.lap:'';
         $('.rv-status').textContent='בתכנון'+lap+' · פונה '+directions[end.d];
       }
       action.innerHTML=`<button class="rv-go" data-rv="run" ${!code?'disabled':''}>▶ הפעלה</button>
-        <button data-rv="demo" aria-label="${done?'הדגמה':'הדגמה, מעבירה את המסלול לתרגול בלי כוכב'}">${assisted||done?'הדגמה':'הדגמה לתרגול'}</button>
+        ${assisted && !helping && !done ? '<button data-rv="hint" aria-label="רמז לצעד הבא">רמז</button>'
+          : `<button data-rv="demo" aria-label="${assisted||done?'הדגמה':'הדגמה, מעבירה את המסלול לתרגול בלי כוכב'}">${assisted||done?'הדגמה':'הדגמה לתרגול'}</button>`}
         ${done?advance(false):''}`;
     }
     $('.rv-point')?.classList.remove('rv-point');
-    if (guide && (!end?.blocked || guide[0]==='run')) $('[data-rv="'+guide[0]+'"]')?.classList.add('rv-point');
+    if (guide && !stuck) $('[data-rv="'+guide[0]+'"]')?.classList.add('rv-point');
   }
 
-  function edit(sequence,count,focus) {
+  function edit(sequence,count,focus,at=cursor,places=open) {
     if (sequence.length>board.limit) {
       $('.rv-status').textContent='אין עוד מקום. לחצי על פקודה למחיקה.';
       return;
@@ -289,6 +270,8 @@ export function mountRover(panel,api) {
     if (state.seed!==board.seed || state.solved) {init();return;}
     code=sequence;
     times=count;
+    open=places;
+    cursor=open && at<code.length ? at : null;
     verdict=null;
     drawStep(panel,board,[],-1);
     update(true);
@@ -349,9 +332,13 @@ export function mountRover(panel,api) {
     if (demo || (!original && trace.result!=='ok')) {
       state=updateStage(api,level,demo?'hint':'wrong',state.seed);
       if (state.seed!==board.seed || state.solved) {init();return;}
+      helping=demo;
     }
+    asked=false;
     api.stopNarration();
     verdict=null;
+    cursor=null;
+    open=0;
     animation={demo,trace,index:-1,paused:false};
     drawStep(panel,board,[],-1);
     update();
@@ -459,12 +446,24 @@ export function mountRover(panel,api) {
       update();
       return;
     }
+    const at=cursor ?? code.length;
     if ((action==='run' && code) || action==='demo') run(action==='demo');
-    else if (board.moves.includes(action)) edit(code+action,times,action);
+    else if (action==='hint') {
+      helping=asked=true;
+      verdict=null;
+      drawStep(panel,board,[],-1);
+      update();
+      $('.rv-point')?.focus({preventScroll:true});
+    } else if (action==='end') {
+      cursor=null;
+      open=0;
+      update();
+      $('[data-rv=F]').focus({preventScroll:true});
+    } else if (board.moves.includes(action)) edit(code.slice(0,at)+action+code.slice(at),times,action,at+1,Math.max(0,open-1));
     else if (action==='loop') edit(code,times%3+1,'loop');
     else if (action.startsWith('slot')) {
-      const i=+action.slice(4);
-      edit(code.slice(0,i)+code.slice(i+1),times,action);
+      const i=+action.slice(4), adjacent=cursor!==null && (i===cursor || i===cursor-1);
+      edit(code.slice(0,i)+code.slice(i+1),times,action,i,adjacent?open+1:1);
     }
   }
   panel.addEventListener('click',e=>{
@@ -473,9 +472,9 @@ export function mountRover(panel,api) {
   },{signal});
   window.addEventListener('keydown',e=>{
     if (e.altKey||e.metaKey||e.ctrlKey||e.repeat||document.querySelector('dialog[open]')||
-        !panel.contains(document.activeElement)&&document.activeElement!==document.body) return;
+        !panel.contains(e.target)&&!e.target.contains(panel)) return;
     const action=$('.rv-levels') ? (e.key==='Escape'?'close':'') :
-      ({ArrowLeft:'L',ArrowRight:'R',ArrowUp:'F',j:'J',s:'S',g:'G',Backspace:'slot'+(code.length-1),Escape:'stop'})[e.key];
+      ({ArrowLeft:'L',ArrowRight:'R',ArrowUp:'F',j:'J',s:'S',g:'G',Backspace:'slot'+((cursor??code.length)-1),End:cursor===null?'':'end',Escape:'stop'})[e.key];
     if (!action || op.includes(action)&&!board.moves.includes(action) || action==='slot-1') return;
     e.preventDefault();
     act(action);

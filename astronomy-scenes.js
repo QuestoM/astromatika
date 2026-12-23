@@ -268,7 +268,7 @@ function drawRotation(ctx, p, t) {
   text(ctx, 'מעל הקוטב הצפוני', cx, 44, dim, 22);
   text(ctx, '● תחנת התצפית', cx, 347, warm, 23);
   roundBox(ctx, 422, 64, 340, 260, 22, '#152b43', '#38516a');
-  text(ctx, 'השמים בתחנה', 592, 104, '#fff2de', 25);
+  text(ctx, 'השמים בתחנה', 592, 88, '#fff2de', 25);
   const horizon = 216,
     sx = 592 - 120 * Math.sin(a),
     sy = horizon - (alt >= 0 ? 103 : 54) * Math.sin(radians(alt));
@@ -314,7 +314,7 @@ function drawMoon(ctx, p, t) {
     my = 195,
     mr = 88;
   roundBox(ctx, 430, 49, 331, 294, 22, '#141f33', '#465674');
-  text(ctx, 'דרך הטלסקופ', mx, 88, '#fff3dc', 26);
+  text(ctx, 'דרך הטלסקופ', mx, 77, '#fff3dc', 26);
   disk(ctx, mx, my, mr, '#354059', '#8292ad');
   ctx.save();
   lunarPath(ctx, mx, my, mr, f);
@@ -381,7 +381,8 @@ function drawSeasons(ctx, p, t) {
   ctx.restore();
   line(ctx, x - dx, y - dy, x + dx, y + dy, '#eee6d0', 1.8);
   disk(ctx, x + dx, y + dy, 4, warm);
-  text(ctx, 'צפון', x + dx, y + dy - 13, warm, 16);
+  // Beside the tip, the word stays clear of the Sun when Earth passes in front of it.
+  text(ctx, 'צפון', x + dx - 33, y + dy, warm, 18);
   text(ctx, 'אותו ציר לאורך השנה', cx, 47, dim, 22);
   text(ctx, 'מסלול במבט אלכסוני', cx, 342, dim, 19);
   roundBox(ctx, 418, 44, 340, 307, 20, '#192b41', '#455b72');
@@ -411,7 +412,7 @@ function drawOrbits(ctx, p, t) {
   // Start on opposite sides so the reference orbit and selected planet remain distinguishable at 1 AU.
   orb(ctx, ...position(scale, earth + Math.PI), 7, '#76dce0');
   orb(ctx, ...position(rad, planet), 8, '#caabff');
-  text(ctx, 'שנה אחת בשני מסלולים', cx, 27, dim, 20);
+  text(ctx, 'שנה אחת בשני מסלולים', cx + 8, 27, dim, 20);
   roundBox(ctx, 424, 58, 333, 287, 22, '#18263e', '#455b72');
   text(ctx, 'כמה הקפות הושלמו?', 590, 101, '#fff1da', 25);
   const meter = (yy, n, label, color) => {
@@ -458,8 +459,10 @@ function drawLight(ctx, p, t) {
   if (arrived) {
     for (const r of [20, 26]) disk(ctx, end, y, r, null, '#ffe294a8');
   }
-  text(ctx, 'המקור', x, 123, warm, 19);
-  text(ctx, 'המצפה', end, arrived ? 104 : 137, cyan, 19);
+  // One light-year apart, the two names lean away from each other.
+  const near = p.distance < 2;
+  text(ctx, 'המקור', near ? x - 16 : x, 123, warm, 19);
+  text(ctx, 'המצפה', near ? end + 24 : end, arrived ? 112 : 137, cyan, 19);
   roundBox(ctx, 174, 313, 452, 52, 16, '#1b3147', '#53667a');
   text(
     ctx,
@@ -509,8 +512,8 @@ function drawSpectrum(ctx, p, t) {
   glow.addColorStop(1, color + '00');
   disk(ctx, 154, 186, 130, glow);
   orb(ctx, 154, 186, 65, color);
-  text(ctx, 'צבע משוער לעין', 154, 79, dim, 22);
   text(ctx, k + ' K', 154, 308, '#fff2d8', 28);
+  text(ctx, 'צבע משוער לעין', 154, 342, dim, 20);
   const x0 = 311,
     x1 = 749,
     y0 = 282,

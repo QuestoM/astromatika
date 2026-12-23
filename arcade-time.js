@@ -5,6 +5,13 @@ const bounded = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
 const points = value => bounded(value, 999_999_999) ? value : 0;
 const account = () => globalThis.AstroAccounts?.canPlay() ? AstroAccounts.scope() : null;
 const online = () => globalThis.navigator?.onLine !== false;
+// Safari learned AbortSignal.timeout in version 16.
+function deadline(ms) {
+  if (AbortSignal.timeout) return AbortSignal.timeout(ms);
+  const late = new AbortController();
+  setTimeout(() => late.abort(), ms);
+  return late.signal;
+}
 
 async function request(owner, game, op, args = {}) {
   try {
@@ -14,7 +21,7 @@ async function request(owner, game, op, args = {}) {
       keepalive: op === 'pause',
       headers: { 'Content-Type': 'application/json', 'X-Academy-User': owner },
       body: JSON.stringify({ op, game, ...args }),
-      signal: AbortSignal.timeout(op === 'renew' ? 2800 : 7000),
+      signal: deadline(op === 'renew' ? 2400 : 7000),
     });
     if (!response.ok) return null;
     const data = await response.json();
@@ -131,8 +138,11 @@ export function createClock(game) {
     play.renewing = true;
     const data = await request(owner, game, 'renew', checkpoint(play));
     if (round !== play) return;
-    play.failure = grant(play, data);
     play.renewing = false;
+    // The seconds already granted are hers even when an answer gets lost on
+    // the way. Ask again until they run out. A clear refusal ends the round.
+    if (data) play.failure = grant(play, data);
+    else play.retry = performance.now() + 400;
   }
   function tick(elapsed, score) {
     const play = round;
@@ -145,8 +155,8 @@ export function createClock(game) {
     play.score = Math.max(play.score, points(score));
     best = Math.max(best, play.score);
     if (play.spent >= play.granted) return stop(remaining ? 'offline' : 'limit');
-    if (!play.renewing && play.granted < play.balance && play.granted - play.spent <= 3000)
-      renew(play);
+    if (!play.renewing && play.granted < play.balance && play.granted - play.spent <= 5000 &&
+        performance.now() >= (play.retry || 0)) renew(play);
     return true;
   }
 

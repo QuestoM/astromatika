@@ -56,12 +56,13 @@ import { arcadeVoiceLines } from '../arcade-prompts.js';
 import { directory } from '../game-directory.js';
 import { homeFeatureVoiceLines } from '../home-worlds.js';
 import { bodyLines } from '../body-prompts.js';
-import { cityPhrases } from '../vocabulary-city.js';
+import { cityPhrases } from '../vocabulary-phrases.js';
 import { vocabularyRecordings } from '../vocabulary-narration.js';
 import { stepCues } from '../five-step-guide.js';
 import { firstStepVoices } from '../five-first-steps.js';
 import { fiveQuestionVoiceLines } from '../five-question-voices.js';
 import { targetVoices } from '../science-target-voice.js';
+import { pendingRecordings } from '../scripts/pending-recordings.mjs';
 
 const sandbox = {window:{}};
 runInNewContext(await readFile(new URL('../voice-lines.js', import.meta.url), 'utf8'), sandbox);
@@ -115,6 +116,11 @@ test('every registered recording resolves to a packaged MP3 with the same speake
       assert.match(clip.text,/[A-Za-z]/,id);
       assert.equal(clip.text,cityPhrases[id.slice('city-pip-'.length)]?.line,id);
     } else assert.match(clip.text, /[א-ת]/, id);
+    // A corrected line may wait for its recording, as long as the session list names it.
+    if (!clip.src) {
+      assert.ok(pendingRecordings[id] && !pendingRecordings[id].heard, id + ' has no recording and is not on the list');
+      continue;
+    }
     if (clip.src.startsWith('./assets/guides/')) {
       const name = clip.src.slice('./assets/guides/'.length);
       assert.ok(library.has(name), id);
@@ -137,6 +143,15 @@ test('every registered recording resolves to a packaged MP3 with the same speake
   }
   assert.deepEqual(packaged, referenced, 'Every packaged recording has a player');
   assert.deepEqual(library, guideFiles, 'Every library recording has a player');
+});
+
+test('the list for the next recording session names real lines and what is wrong with their clips', () => {
+  for (const [id, {heard}] of Object.entries(pendingRecordings)) {
+    const clip = lines[id];
+    assert.ok(clip, id);
+    assert.equal(Boolean(heard), Boolean(clip.src), id + ' says what its present clip says');
+    if (heard) assert.ok(!clip.text.includes(heard), id + ' was corrected in the text');
+  }
 });
 
 test('every science tour step is recorded for the right guide', () => {
