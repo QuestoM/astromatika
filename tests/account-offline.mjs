@@ -346,19 +346,49 @@ try {
   await b.evaluate(() => AstroAccounts.sync());
   assert.equal(await b.evaluate(key => AstroAccounts.load(key).sound, key), false);
   assert.deepEqual(await b.evaluate(() => AstroAccounts.load('astromatika.typing.v1').practiced), [1, 2]);
-  // Two signed-in tabs can find the same clue before receiving the other
-  // tab’s storage event. Both additions must survive and a replay earns zero.
+  // Two signed-in tabs can find the same clue at the same moment, before the
+  // browser has handed the stored record from one to the other. One of them
+  // greets it, a replay earns zero, and what both add at once stays.
   const mathTab = await b.context().newPage();
   await mathTab.goto(fixture.base + '/math.html');
   await mathTab.waitForFunction(()=>AstroAccounts.readyToPlay());
   const simultaneous = await Promise.all([remember(b,'shared'), remember(mathTab,'shared')]);
   assert.deepEqual(simultaneous.sort(), [false,true]);
-  await Promise.all([remember(b,'map-clue'), remember(mathTab,'math-clue')]);
-  const expected = ['first-discovery','map-clue','math-clue','math-discovery','offline-discovery','shared'];
-  for (const page of [b,mathTab]) assert.deepEqual(await discoveries(page),expected);
+  assert.deepEqual(await Promise.all([remember(b,'shared'), remember(mathTab,'shared')]), [false,false]);
+  const expected = ['first-discovery','math-discovery','offline-discovery','shared'];
+  for (let round = 0; round < 20; round++) {
+    const pair = ['map-clue-' + round, 'math-clue-' + round];
+    assert.deepEqual(await Promise.all([remember(b,pair[0]), remember(mathTab,pair[1])]), [true,true]);
+    expected.push(...pair);
+  }
+  expected.sort();
+  for (const page of [b,mathTab]) {
+    await page.waitForFunction(ids => ids.every(id => AstroAccounts.load('astromatika.secrets.v1').found.includes(id)), expected);
+    assert.deepEqual(await discoveries(page),expected);
+  }
+  // She asks the account window to attach what this device holds while the
+  // merge rules cannot be loaded. The window says that it still waits here,
+  // and her next request attaches it.
+  await a.evaluate(() => localStorage.setItem('astromatika.secrets.v1', JSON.stringify({found:['first-discovery','found-as-guest']})));
+  await a.evaluate(([n, p]) => AstroAccounts.authenticate('login', n, p, false), credentials);
+  await a.route('**/progress-merge.js*', route => route.abort());
+  await a.reload();
+  await a.waitForFunction(() => AstroAccounts.readyToPlay());
+  await a.evaluate(() => AstroAccounts.open());
+  const panel = a.locator('dialog.aa-dialog[open]');
+  const told = text => panel.locator('.aa-message').filter({ hasText: text }).waitFor();
+  await panel.locator('[data-aa=import]').click();
+  await told('ההתקדמות המקומית עדיין לא צורפה. היא שמורה במכשיר הזה, ואפשר לנסות שוב.');
+  await b.evaluate(() => AstroAccounts.sync());
+  assert.ok(!(await discoveries(b)).includes('found-as-guest'));
+  await a.unroute('**/progress-merge.js*');
+  await panel.locator('[data-aa=import]').click();
+  await told('ההתקדמות המקומית צורפה.');
+  await b.evaluate(() => AstroAccounts.sync());
+  assert.ok((await discoveries(b)).includes('found-as-guest'), 'the second request attached it');
   await b.evaluate((password) => AstroAccounts.leave(password, true), credentials[1]);
   console.log(
-    'PASS: two-device offline merge, independent upload retries, concurrent science tabs, and guest/account discoveries.',
+    'PASS: two-device offline merge, independent upload retries, concurrent science tabs, guest/account discoveries, and an attach request that could not finish.',
   );
 } finally {
   await browser?.close();
