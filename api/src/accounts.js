@@ -129,20 +129,18 @@ async function forget(db,pk,prefix,expired){
     if(old.length)await db.transaction(old.map(row=>['delete',entity(pk,row.rowKey)]),true);
   }catch{}
 }
-const windows={register:3600000,login:900000,delete:900000};
 // Nothing here runs on a schedule, so the first visit in a while clears the counters that
 // have run out and the parents' phone numbers left from the retired callback form.
 const tidy=(db,now)=>Promise.all([
-  ...Object.keys(windows).map(action=>forget(db,'rate.'+action,'',row=>!(row.until>now()))),
+  ...['register','login','delete'].map(action=>forget(db,'rate.'+action,'',row=>!(row.until>now()))),
   forget(db,'support.callbacks','r.',row=>row.createdAt<=now()-days30*1000),
 ]);
-// `limit` requests may come together. After that, places open one at a time: twelve in a quarter of an hour
-// means one every 75 seconds, so nobody waits long once the last wrong password has been typed.
+// Every counter has a number of places that may be taken together. From then on a place opens every `step`
+// milliseconds, so nobody waits long once the last wrong password has been typed.
 // A row holds the moment at which all places will be free again.
-async function take(db,pk,rk,limit,windowMs,now){
-  const step=windowMs/limit;
+async function take(db,pk,rk,places,step,now){
   for(let i=0;i<12;i++){
-    const prev=await db.get(pk,rk),t=now(),from=Math.max(prev?.until||0,t),wait=from+step-t-windowMs;
+    const prev=await db.get(pk,rk),t=now(),from=Math.max(prev?.until||0,t),wait=from+step-t-places*step;
     if(wait>0)fail(429,'rate_limited',undefined,{'Retry-After':String(Math.ceil(wait/1000))});
     const row=entity(pk,rk,{until:from+step});
     try{await db.transaction([prev?['update',row,'Replace',{etag:prev.etag}]:['create',row]]);return from===t;}
@@ -155,7 +153,7 @@ async function take(db,pk,rk,limit,windowMs,now){
 // Counts a request under whatever it is given, and tells whether it is the first one there in a while.
 function counter(db,action,pepper,now){
   if(!pepper)throw Error('missing rate configuration');
-  return (limit,...parts)=>take(db,'rate.'+action,createHmac('sha256',pepper).update(parts.join('\0')).digest('hex'),limit,windows[action],now);
+  return (places,seconds,...parts)=>take(db,'rate.'+action,createHmac('sha256',pepper).update(parts.join('\0')).digest('hex'),places,seconds*1000,now);
 }
 export async function accountGuard(db,pk,uid){
   const a=await db.get(pk,profileKey);
@@ -236,7 +234,7 @@ export async function register(db,req,data,pepper,now,hash){
   if(!validPassword(data.password))fail(400,'invalid_password');
   // Registration tests no password, so the address is its only counter, with room for a school that shares one.
   // Every girl who asks for a taken nickname should hear just that.
-  if(await counter(db,'register',pepper,now)(240,'address',household(clientIp(req))))await tidy(db,now);
+  if(await counter(db,'register',pepper,now)(120,30,'address',household(clientIp(req))))await tidy(db,now);
   const prev=await db.get(name.pk,profileKey);
   if(prev?.state==='deleting')await purge(db,prev.partitionKey,prev.id);
   else if(prev)fail(409,'username_taken');
@@ -262,14 +260,14 @@ export async function login(db,req,data,pepper,now,hash){
   const a=row?.state==='active'?row:null,knows=!!a&&!!mark&&known(mark,a,now());
   // A browser that has opened this account before is counted by itself. What happens in any other browser,
   // also one that shares its address, takes nothing from it.
-  if(knows){if(await count(12,'browser',rk))await tidy(db,now);}
+  if(knows){if(await count(12,75,'browser',rk))await tidy(db,now);}
   else{
     // Many people can share an address. It keeps new browsers apart as well as it can, and it comes
     // first so invalid or novel names cannot create unrestricted name buckets.
     const home=household(clientIp(req));
-    if(await count(240,'address',home))await tidy(db,now);
-    await count(12,'nickname at address',home,u.pk);
-    await count(60,'nickname',u.pk);
+    if(await count(240,10,'address',home))await tidy(db,now);
+    await count(12,75,'nickname at address',home,u.pk);
+    await count(60,75,'nickname',u.pk);
   }
   if(!await matches(p,a,hash,knows))fail(401,'invalid_credentials');
   const s=freshSession(a,now);
@@ -292,7 +290,7 @@ export async function logout(db,auth){
 }
 export async function deleteAccount(db,auth,data,pepper,now,hash){
   // Only a browser that is signed in to this account gets this far, so the account is the only counter.
-  await counter(db,'delete',pepper,now)(12,'account',auth.a.partitionKey);
+  await counter(db,'delete',pepper,now)(12,75,'account',auth.a.partitionKey);
   if(!validPassword(data.password)||!await matches(data.password,auth.a,hash,true))fail(401,'invalid_credentials');
   const {id,partitionKey:pk}=auth.a;
   for(let i=0;i<8;i++){

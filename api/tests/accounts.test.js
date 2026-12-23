@@ -364,7 +364,7 @@ test('only same-origin JSON mutations are accepted and throttling survives concu
   // A whole school can share one address, and several girls may ask for the same nickname at once.
   const taken=await Promise.all(Array.from({length:40},()=>f.call('register','POST',{username:'טייסת אחת',password:'abc123'})));
   assert.deepEqual([...new Set(taken.map(r=>r.status))],[409]);
-  for(let i=41;i<240;i++)assert.equal((await f.call('register','POST',{username:'טייסת אחת',password:'abc123'})).status,409);
+  for(let i=41;i<120;i++)assert.equal((await f.call('register','POST',{username:'טייסת אחת',password:'abc123'})).status,409);
   const limited=await f.call('register','POST',{username:'טייסת אחת',password:'abc123'});assert.equal(limited.status,429);assert.ok(+limited.headers['Retry-After']>0);
   assert.ok(!JSON.stringify([...f.db.rows.values()].filter(r=>r.partitionKey.startsWith('rate.'))).includes('192.0.2.10'));
   f.advance(3600001);assert.equal((await f.call('register','POST',{username:'טייסת אחת',password:'abc123'})).status,409);
@@ -391,16 +391,22 @@ test('a browser that has opened the account opens it again, whatever is typed in
   assert.equal(hash.checks,60,'all new browsers share one count for a nickname');
   // A browser that never opened the account waits for its turn among them, also with the right password. It is told how long.
   const fresh=f.browser('192.0.2.200'),refused=await fresh.call('login','POST',secret);
-  assert.equal(refused.status,429);assert.deepEqual(refused.jsonBody,{error:'rate_limited'});assert.equal(refused.headers['Retry-After'],'15');
+  assert.equal(refused.status,429);assert.deepEqual(refused.jsonBody,{error:'rate_limited'});assert.equal(refused.headers['Retry-After'],'75');
   assert.equal(refused.cookies,undefined);
   // Her own browser has its own count, also when it is carried to another network.
   assert.equal((await home.call('login','POST',{username:'star child',password:'wrong99'},elsewhere(68))).status,401);
   assert.equal((await home.call('login','POST',secret,elsewhere(69))).status,200);
   assert.equal((await home.call('session')).jsonBody.user.name,'Star Child');
-  f.advance(15000);
+  f.advance(75000);
   assert.equal((await fresh.call('login','POST',secret)).status,200);
+  // Over three hours of trying, new browsers share twelve checks in a quarter of an hour, as many as ever.
+  f.advance(75*60000);
+  for(let i=0;i<60;i++)await typed(f,'star child',100+i);
+  hash.checks=0;
+  for(let i=0;i<6*60;i++){f.advance(30000);await typed(f,'star child',200+i);}
+  assert.equal(hash.checks,3*4*12);
   // The same holds when everything arrives together.
-  f.advance(900001);hash.checks=0;
+  f.advance(75*60000);hash.checks=0;
   const together=await Promise.all(Array.from({length:70},(_,i)=>typed(f,'star child',1000+i)));
   assert.ok(hash.checks>0&&hash.checks<=60,String(hash.checks));
   assert.equal(together.filter(r=>r.status===401).length,hash.checks);
@@ -416,10 +422,10 @@ test('a full school address does not hold up a browser that knows the girl, and 
     assert.deepEqual([...new Set(pupils.map(r=>r.status))],[401]);
   }
   const visitor=f.browser(school),refused=await visitor.call('login','POST',secret);
-  assert.equal(refused.status,429);assert.equal(refused.headers['Retry-After'],'4');
+  assert.equal(refused.status,429);assert.equal(refused.headers['Retry-After'],'10');
   assert.equal((await home.call('login','POST',secret)).status,200);
   assert.equal((await f.browser('192.0.2.1').call('login','POST',secret)).status,200);
-  f.advance(3750);
+  f.advance(10000);
   assert.equal((await visitor.call('login','POST',secret)).status,200);
 });
 test('her own browser has twelve tries of its own, and from then on one more every 75 seconds',async()=>{
@@ -730,10 +736,10 @@ test('an IPv6 line counts as one address for its whole /56, while mapped IPv4 vi
   const f=fixture();await f.account('taken name');
   const ask=async address=>(await f.call('register','POST',{username:'taken name',password:'123456'},{headers:{'x-azure-clientip':address}})).status;
   // One home line can move between 256 networks, each with more addresses than anyone could count.
-  for(let i=0;i<240;i++)assert.equal(await ask('2001:db8:0:7'+i.toString(16).padStart(2,'0')+'::'+i.toString(16)),409);
+  for(let i=0;i<120;i++)assert.equal(await ask('2001:db8:0:7'+i.toString(16).padStart(2,'0')+'::'+i.toString(16)),409);
   for(const same of ['2001:0DB8:0000:07FF:1:2:3:4','2001:db8::700:ffff:0:0:9','2001:db8:0:7a5::','2001:db8:0:780:0:0:192.0.2.1','2001:db8::7a0:0:0:192.0.2.1'])assert.equal(await ask(same),429,same);
   for(const other of ['2001:db8:0:800::1','2001:db8:0:6ff::1','2001:db8:1:700::1','2001:db8::192.0.2.1'])assert.equal(await ask(other),409,other);
-  for(let i=0;i<241;i++)assert.equal(await ask('::ffff:192.0.2.'+i),409);
+  for(let i=0;i<121;i++)assert.equal(await ask('::ffff:192.0.2.'+i),409);
 });
 test('girls who sign in together wait for each other, and nobody is turned away',async()=>{
   const f=fixture();
