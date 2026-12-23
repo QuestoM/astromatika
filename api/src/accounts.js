@@ -95,7 +95,10 @@ function freshSession(a,now) {
   const token=Buffer.concat([Buffer.from(a.partitionKey.slice(2),'hex'),randomBytes(32)]).toString('base64url');
   return {token,entry:entity(a.partitionKey,'s.'+digest(token),{owner:a.id,expires:now()+days30*1000})};
 }
-const cookieValues=(req,name)=>(req.headers.get('cookie')||'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(name+'=')).map(s=>s.slice(name.length+1));
+// A browser may send its cookies apart. Should a server on the way join them with a comma, both of hers are still found.
+// Only names that begin with __Host- are read this way, because no other site can set those.
+const cookieValues=(req,name)=>(req.headers.get('cookie')||'').split(';').map(s=>s.trim()).flatMap(s=>s.startsWith('__Host-') ? s.split(/\s*,\s*/) : s)
+  .filter(s=>s.startsWith(name+'=')).map(s=>s.slice(name.length+1));
 function tokenFrom(req){
   const found=cookieValues(req,cookieName);
   if(found.length!==1)return null;
@@ -155,10 +158,11 @@ async function forget(db,pk,prefix,expired){
     if(old.length)await db.transaction(old.map(row=>['delete',entity(pk,row.rowKey)]),true);
   }catch{}
 }
-// Nothing here runs on a schedule, so the first visit in a while clears the counters that
-// have run out and the parents' phone numbers left from the retired callback form.
+// Nothing here runs on a schedule, so the first visit in a while clears old counters and the parents' phone numbers
+// left from the retired callback form. A counter stays for a day after it has run out, so none is cleared while it is in
+// use. Those of the version before have a start instead, and none of them runs for longer than an hour.
 const tidy=(db,now)=>Promise.all([
-  ...['register','login','delete'].map(action=>forget(db,'rate.'+action,'',row=>!(row.until>now()))),
+  ...['register','login','delete'].map(action=>forget(db,'rate.'+action,'',row=>!((row.until||row.start)+day*1000>now()))),
   forget(db,'support.callbacks','r.',row=>row.createdAt<=now()-days30*1000),
 ]);
 // What only helps later has two seconds. After that it goes on by itself, and she gets her answer.
@@ -193,14 +197,19 @@ export async function accountGuard(db,pk,uid){
 export const guardAction=touch;
 
 const known=(row,a,t)=>row.owner===a.id&&row.seen+days400*1000>t;
+// Shows that this browser has opened the account with this password. The cookie is the key, and only its digest is stored,
+// so the table alone gives nobody a quicker way to try passwords. A new password makes the proof void.
+const proof=(value,a,p)=>createHmac('sha256',value).update(a.passwordHash+'\0'+p).digest();
+const proven=(row,value,a,p)=>row.proof?.length===64&&timingSafeEqual(Buffer.from(row.proof,'hex'),proof(value,a,p));
 // Notes that this browser has opened the account and returns the value for its cookie. A browser
 // that already has one keeps it, so two sisters who share a computer are both known there.
-async function remember(db,a,req,now,tries=4){
+// A sign-in hands over the password that was right for `a`. A page load has none and leaves the proof as it is.
+async function remember(db,a,req,now,p){
   const value=deviceFrom(req)||randomBytes(32).toString('base64url'),pk=a.partitionKey,rk=deviceKey(pk,value);
   // This never stands between a child and her account. If the row cannot be stored, she gets in without it,
   // and the write is sent once so that she does not wait while storage is asked again.
   try{
-    for(let i=0;i<tries;i++){
+    for(let i=0;i<(p?4:1);i++){
       const current=await db.get(pk,profileKey);
       if(!current||current.id!==a.id||current.state!=='active')return null;
       const t=now(),others=(await db.list(pk,'d.',Infinity,'',deviceEnd)).filter(row=>deviceRow.test(row.rowKey)&&row.rowKey!==rk);
@@ -210,7 +219,7 @@ async function remember(db,a,req,now,tries=4){
       const gone=others.filter(row=>!kept.includes(row)).slice(0,90);
       // Changing the account row in the same step keeps a deletion from leaving this row behind.
       try{
-        await db.transaction([touch(current),['upsert',entity(pk,rk,{owner:a.id,seen:t}),'Replace'],...gone.map(row=>['delete',entity(pk,row.rowKey)])],true);
+        await db.transaction([touch(current),['upsert',entity(pk,rk,{owner:a.id,seen:t,...p&&{proof:proof(value,a,p).toString('hex')}}),'Merge'],...gone.map(row=>['delete',entity(pk,row.rowKey)])],true);
         return value;
       }catch(e){if(!isRace(e))throw e;}
     }
@@ -227,7 +236,7 @@ async function meet(db,a,req,now){
     const row=value&&await db.get(pk,deviceKey(pk,value));
     if(row&&known(row,a,now())&&row.seen+day*1000>now())return null;
   }catch{return null;}
-  return remember(db,a,req,now,1);
+  return remember(db,a,req,now);
 }
 
 async function purge(db,pk,uid){
@@ -265,7 +274,7 @@ export async function register(db,req,data,pepper,now,hash){
   if(!validPassword(data.password))fail(400,'invalid_password');
   // Registration tests no password, so the address is its only counter, with room for a school that shares one.
   // Every girl who asks for a taken nickname should hear just that.
-  const first=await count(db,'register',pepper,now,[120,30,'address',household(clientIp(req))]),tidying=first&&tidy(db,now);
+  const first=await count(db,'register',pepper,now,[120,120,'address',household(clientIp(req))]),tidying=first&&tidy(db,now);
   const prev=await db.get(name.pk,profileKey);
   if(prev?.state==='deleting')await purge(db,prev.partitionKey,prev.id);
   else if(prev)fail(409,'username_taken');
@@ -279,7 +288,7 @@ export async function register(db,req,data,pepper,now,hash){
     // Finding this brand-new session proves that the first attempt went through.
     if(!await db.get(name.pk,s.entry.rowKey))fail(409,'username_taken');
   }
-  const [device]=await Promise.all([remember(db,a,req,now),tidying].map(soon));
+  const [device]=await Promise.all([remember(db,a,req,now,data.password),tidying].map(soon));
   return {user:user(a),token:s.token,device};
 }
 export async function login(db,req,data,pepper,now,hash){
@@ -295,7 +304,8 @@ export async function login(db,req,data,pepper,now,hash){
   // new browsers apart only as well as it can. When it is full, no nickname gets a counter of its own.
   const counters=knows ? [[12,75,'browser',rk]] : [[240,10,'address',home],[12,75,'nickname at address',home,u.pk],[60,75,'nickname',u.pk]];
   const first=await count(db,'login',pepper,now,...counters),tidying=first&&tidy(db,now);
-  if(!await matches(p,a,hash,knows))fail(401,'invalid_credentials');
+  // Where she has opened the account with this password before, she waits for nobody's turn.
+  if(!(knows&&proven(mark,device,a,p))&&!await matches(p,a,hash,knows))fail(401,'invalid_credentials');
   const s=freshSession(a,now);
   for(let i=0;i<8;i++){
     const current=await accountGuard(db,u.pk,a.id);
@@ -305,7 +315,7 @@ export async function login(db,req,data,pepper,now,hash){
       // As in registration, the session may already be there.
       if(!await db.get(u.pk,s.entry.rowKey))continue;
     }
-    const [remembered]=await Promise.all([remember(db,current,req,now),forget(db,u.pk,'s.',row=>row.expires<=now()),tidying].map(soon));
+    const [remembered]=await Promise.all([remember(db,a,req,now,p),forget(db,u.pk,'s.',row=>row.expires<=now()),tidying].map(soon));
     return {user:user(current),token:s.token,device:remembered};
   }
   fail(503,'busy',undefined,{'Retry-After':'2'});

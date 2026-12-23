@@ -12,6 +12,8 @@ const error=n=>Object.assign(new Error('table error'),{statusCode:n});
 const sessionName='__Host-astro_session',deviceName='__Host-academy-device';
 const deviceKey=(name,value)=>'d.'+createHash('sha256').update(username(name).pk+'\0'+value).digest('hex').toUpperCase();
 const isDevice=row=>/^d\.[0-9A-F]{64}$/.test(row.rowKey);
+// As in a browser that was signed in before the device cookies existed: a page load made it known, and no password was typed since.
+const forgetProofs=f=>{for(const row of f.db.rows.values())if(isDevice(row))delete row.proof;};
 // A sign-in that made the browser known sets the session cookie, the device cookie, and the session cookie once more.
 const signedInAndKnown=[sessionName,deviceName,sessionName];
 // Stands in for the slow password hash where a test only counts, and tells how many passwords were checked.
@@ -365,7 +367,9 @@ test('only same-origin JSON mutations are accepted and throttling survives concu
   const taken=await Promise.all(Array.from({length:40},()=>f.call('register','POST',{username:'טייסת אחת',password:'abc123'})));
   assert.deepEqual([...new Set(taken.map(r=>r.status))],[409]);
   for(let i=41;i<120;i++)assert.equal((await f.call('register','POST',{username:'טייסת אחת',password:'abc123'})).status,409);
-  const limited=await f.call('register','POST',{username:'טייסת אחת',password:'abc123'});assert.equal(limited.status,429);assert.ok(+limited.headers['Retry-After']>0);
+  const again=()=>f.call('register','POST',{username:'טייסת אחת',password:'abc123'}),limited=await again();assert.equal(limited.status,429);assert.equal(limited.headers['Retry-After'],'120');
+  f.advance(119000);assert.equal((await again()).headers['Retry-After'],'1');
+  f.advance(1000);assert.equal((await again()).status,409);assert.equal((await again()).status,429);
   assert.ok(!JSON.stringify([...f.db.rows.values()].filter(r=>r.partitionKey.startsWith('rate.'))).includes('192.0.2.10'));
   f.advance(3600001);assert.equal((await f.call('register','POST',{username:'טייסת אחת',password:'abc123'})).status,409);
   assert.equal((await f.call('progress','GET',undefined,{session:a,headers:{'x-academy-versions':'[]'}})).status,400);
@@ -520,10 +524,11 @@ test('a browser that opens an account gets a device cookie for 400 days, and onl
   const device=first.cookies[1];
   assert.deepEqual({...device,value:''},{name:deviceName,value:'',path:'/',httpOnly:true,secure:true,sameSite:'Lax',maxAge:34560000});
   assert.match(device.value,/^[A-Za-z0-9_-]{43}$/);assert.equal(Buffer.from(device.value,'base64url').length,32);
+  const proofs=f.partition('big sister').filter(isDevice).map(row=>row.proof);assert.match(proofs[0],/^[0-9a-f]{64}$/);
   assert.deepEqual(f.partition('big sister').filter(isDevice).map(({etag,...row})=>row),
-    [{partitionKey:username('big sister').pk,rowKey:deviceKey('big sister',device.value),owner:first.jsonBody.user.id,seen:f.now()}]);
+    [{partitionKey:username('big sister').pk,rowKey:deviceKey('big sister',device.value),owner:first.jsonBody.user.id,seen:f.now(),proof:proofs[0]}]);
   const stored=JSON.stringify([...f.db.rows.values()]);
-  assert.ok(!stored.includes(device.value)&&!stored.includes(first.cookies[0].value));
+  assert.ok(!stored.includes(device.value)&&!stored.includes(first.cookies[0].value)&&!stored.includes('abc123'));
   // Signing out ends the session. The browser keeps its device cookie and stays known.
   const out=await computer.call('logout','POST',{});
   assert.deepEqual(out.cookies.map(c=>[c.name,c.value,c.maxAge]),[[sessionName,'',0]]);
@@ -546,8 +551,44 @@ test('a browser that opens an account gets a device cookie for 400 days, and onl
     const res=await f.call('login','POST',{username:'big sister',password:'abc123'},{headers:{cookie:deviceName+'='+broken}});
     assert.equal(res.status,200,broken);assert.notEqual(res.cookies[1].value,device.value);assert.match(res.cookies[1].value,/^[A-Za-z0-9_-]{43}$/);
   }
+  // Five browsers and two sisters use one password, and no two rows show it.
+  const all=[...f.db.rows.values()].filter(isDevice).map(row=>row.proof);assert.equal(all.length,6);assert.equal(new Set(all).size,6);
   // A failed sign-in sets nothing.
   assert.equal((await f.call('login','POST',{username:'big sister',password:'wrong99'},{headers:{cookie:deviceName+'='+device.value}})).cookies,undefined);
+});
+test('in a browser that has opened the account with this password, the password needs no slow check',async()=>{
+  const hash=quickHash();let during;
+  const f=fixture(new MemoryTable(),{derive:async(...args)=>{const made=await hash.derive(...args);during?.();return made;}}),home=f.browser('198.51.100.7'),tablet=f.browser('198.51.100.8');
+  const open=async(browser,password)=>{hash.checks=0;const {status}=await browser.call('login','POST',{username:'quick child',password});return [status,hash.checks];};
+  await home.call('register','POST',{username:'quick child',password:'abc123'});await home.call('logout','POST',{});
+  assert.deepEqual(await open(home,'abc123'),[200,0]);
+  // Any other password goes the usual way, and so does every browser that has not opened the account yet.
+  assert.deepEqual(await open(home,'abc124'),[401,1]);
+  assert.deepEqual(await open(tablet,'abc123'),[200,1]);assert.deepEqual(await open(tablet,'abc123'),[200,0]);
+  // Page loads on the following days leave it as it is.
+  for(let i=0;i<3;i++){f.advance(86400000);assert.equal((await home.call('session')).status,200);}
+  assert.equal(f.partition('quick child').find(row=>row.rowKey===deviceKey('quick child',home.jar.get(deviceName))).seen,f.now());
+  assert.deepEqual(await open(home,'abc123'),[200,0]);
+  // What is stored for one browser is worth nothing in another.
+  const [mine,theirs]=[home,tablet].map(browser=>f.partition('quick child').find(row=>row.rowKey===deviceKey('quick child',browser.jar.get(deviceName))));
+  assert.notEqual(mine.proof,theirs.proof);theirs.proof=mine.proof;assert.deepEqual(await open(tablet,'abc123'),[200,1]);
+  // A new password ends it for the old one, also when it is stored while the old one is being checked.
+  const change=password=>{const account=f.partition('quick child').find(row=>row.rowKey==='account');
+    Object.assign(account,{salt:createHash('md5').update(password).digest('hex'),etag:'new '+password});account.passwordHash=createHash('sha512').update(account.salt+'\0'+password).digest('hex');};
+  change('second1');
+  assert.deepEqual(await open(home,'abc123'),[401,1]);assert.deepEqual(await open(home,'second1'),[200,1]);assert.deepEqual(await open(home,'second1'),[200,0]);
+  during=()=>{during=undefined;change('third11');};
+  assert.deepEqual(await open(tablet,'second1'),[200,1]);
+  assert.deepEqual(await open(tablet,'second1'),[401,1]);assert.deepEqual(await open(tablet,'third11'),[200,1]);
+});
+test('two cookies that were joined with a comma on the way are both read',async()=>{
+  const f=fixture(new MemoryTable(),{derive:quickHash().derive}),home=f.browser();await home.call('register','POST',{username:'Comma Child',password:'abc123'});
+  const [session,device]=[sessionName,deviceName].map(name=>name+'='+home.jar.get(name)),ask=cookie=>f.call('session','GET',undefined,{headers:{cookie}});
+  for(const cookie of [session+'; '+device,session+', '+device,device+','+session,'theme=dark; '+device+' , '+session]){
+    const res=await ask(cookie);assert.equal(res.jsonBody.user?.name,'Comma Child',cookie);assert.equal(res.cookies,undefined,'this browser is known: '+cookie);
+  }
+  // Another site could set a cookie with a name of its own. Nothing in its value counts as one of these two.
+  assert.deepEqual((await ask('theme=dark, '+session)).jsonBody,{user:null});
 });
 test('the check at page load gives a signed-in browser its device cookie once',async()=>{
   const f=fixture(new MemoryTable(),{derive:quickHash().derive}),a=await f.account('Earlier Session');
@@ -603,7 +644,7 @@ test('a browser in use stays known, however many others the account is opened in
 });
 // Runs on the in-memory table here and on the storage emulator in CI.
 async function manyBrowsers(db,name){
-  const f=fixture(db,{derive:quickHash().derive}),pk=username(name).pk,secret={username:name,password:'abc123'};
+  const hash=quickHash(),f=fixture(db,{derive:hash.derive}),pk=username(name).pk,secret={username:name,password:'abc123'};
   const browsers=Array.from({length:32},(_,i)=>f.browser('198.51.100.'+(i+1)));
   const known=async()=>(await db.list(pk,'d.',Infinity,'','d.G')).map(row=>row.rowKey).sort();
   const keys=list=>list.map(b=>deviceKey(name,b.jar.get(deviceName))).sort();
@@ -621,6 +662,9 @@ async function manyBrowsers(db,name){
   for(let i=0;i<61;i++)await typed(f,name,i);
   assert.equal((await browsers[2].call('login','POST',secret)).status,429);
   assert.equal((await browsers[3].call('login','POST',secret)).status,200);
+  // A page load on the next day notes the visit and nothing else, so her password still needs no slow check.
+  f.advance(86400000);assert.equal((await browsers[0].call('session')).jsonBody.user.name,name);hash.checks=0;
+  assert.equal((await browsers[0].call('login','POST',secret)).status,200);assert.equal(hash.checks,0);
   // The saved document was neither read as a device nor harmed.
   assert.deepEqual((await browsers[0].call('progress')).jsonBody.records.typing,{rev:1,value:{level:2}});
   assert.equal((await browsers[0].call('account','DELETE',{password:'abc123'})).status,200);
@@ -866,9 +910,25 @@ test('whoever has waited too long hears it at once and uses up nobody\'s turn',a
   assert.deepEqual(four.sort(),['again 4','again 5','visitor 0','visitor 1']);
   for(const answer of late.slice(0,4))assert.equal((await answer()).status,401);
 });
+test('in her own browser the right password opens the account at once, however many others wait',async t=>{
+  const checks=heldChecks(t),f=fixture(new MemoryTable(),{derive:checks.derive}),line=lineUp(f),school='198.51.100.7',secret={username:'her account',password:'her account'};
+  const home=f.browser(school);await home.call('register','POST',secret);await home.call('logout','POST',{});
+  // Somebody at her own address has accounts as well. Wrong passwords fill both lines, and no check comes to an end.
+  const members=[];for(let i=0;i<104;i++){const own=f.browser(school);assert.equal((await own.call('register','POST',{username:'member '+i,password:'abc123'})).status,201);members.push(own);}
+  checks.hold();
+  for(let i=0;i<104;i++)await line(members[i],'member '+i);
+  for(let i=0;i<100;i++)await line(f.browser(school),'visitor '+i);
+  assert.equal((await home.call('login','POST',secret)).status,200);
+  assert.equal((await home.call('session')).jsonBody.user.name,'her account');
+  assert.equal(checks.begun.length,4);
+  // A new browser takes its turn like all the others there, and a wrong password does so in hers.
+  assert.equal((await (await line(f.browser(school),'her account'))()).status,503);
+  assert.equal((await home.call('login','POST',{...secret,password:'wrong99'})).status,503);
+});
 test('browsers that know the account wait in a line of their own, and the two lines take turns',async t=>{
   const checks=heldChecks(t),f=fixture(new MemoryTable(),{derive:checks.derive}),line=lineUp(f);
   const home=f.browser('198.51.100.7');await home.call('register','POST',{username:'her account',password:'her account'});await home.call('logout','POST',{});
+  forgetProofs(f);
   // A hundred visitors from a hundred addresses fill the line of the new browsers, so nobody there gives up a place.
   checks.hold();
   const visitors=[];for(let i=0;i<104;i++)visitors.push(await line(f.browser('203.0.113.'+i),'visitor '+i));
@@ -881,7 +941,7 @@ test('browsers that know the account wait in a line of their own, and the two li
   // The other way round: a hundred known browsers at one address, and a girl who opens her account in a new one.
   const crowd=[];
   for(let i=0;i<104;i++){const own=f.browser('203.0.113.9');assert.equal((await own.call('register','POST',{username:'member '+i,password:'member '+i})).status,201);crowd.push(own);}
-  checks.hold();
+  forgetProofs(f);checks.hold();
   const members=[];for(let i=0;i<104;i++)members.push(await line(crowd[i],'member '+i));
   assert.equal((await (await line(crowd[0],'member 0'))()).status,503);
   const school=await line(f.browser('198.51.100.9'),'her account');
@@ -985,7 +1045,12 @@ test('ended sessions, old counters and expired callback numbers are cleared when
   assert.deepEqual([...new Set(rows().filter(r=>r.partitionKey.startsWith('rate.')).map(r=>r.partitionKey))],['rate.login']);
   assert.equal(rows().filter(r=>r.partitionKey==='rate.login').length,3);
   assert.deepEqual(rows().filter(r=>r.partitionKey==='support.callbacks').map(r=>r.rowKey),['r.20260101.'+'b'.repeat(32)]);
-  f.advance(day);f.db.list=async()=>{throw error(500);};
+  // A counter stays for a day after it has run out. One of the version before notes when it started.
+  await f.db.transaction([['create',{partitionKey:'rate.login',rowKey:'earlier version',start:f.now(),count:12}]]);
+  const from=async i=>{assert.equal((await f.call('login','POST',{username:'long timer',password:'abc123'},{headers:elsewhere(i)})).status,200);return rows().filter(r=>r.partitionKey==='rate.login');};
+  f.advance(23*3600000);assert.equal((await from(1)).length,6);
+  f.advance(2*3600000);const left=await from(2);assert.equal(left.length,5);assert.ok(left.every(r=>r.until>f.now()-3*3600000));
+  f.advance(3*day);f.db.list=async()=>{throw error(500);};
   assert.equal((await f.call('login','POST',{username:'long timer',password:'abc123'})).status,200,'clean-up never blocks a sign-in');
 });
 test('password-confirmed deletion is resumable, invalidates all sessions, and a reused name is an empty new account',async()=>{
