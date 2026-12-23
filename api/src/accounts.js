@@ -10,9 +10,9 @@ const cookieName='__Host-astro_session',deviceName='__Host-academy-device';
 const digest=v=>createHash('sha256').update(v).digest('hex');
 const fakeSalt=randomBytes(16).toString('hex');
 const fakeHash=Buffer.alloc(64);
-let activeHashes=0;
-// The passwords that wait for a turn, by address: one line for browsers that know the account and one for all others.
-const waiting={known:new Map(),others:new Map()},lines=[waiting.known,waiting.others];
+let activeHashes=0,turns=0;
+// The passwords that wait for a turn: one line for browsers that know the account and one for all others.
+const waiting={known:new Set(),others:new Set()};
 const profileKey='account';
 const generationKey=id=>'generation.'+id;
 // The digest covers the account as well, so the rows of two sisters who share a computer cannot be matched to each other.
@@ -36,41 +36,50 @@ function validPassword(p) {
   return typeof p==='string'&&[...p].length>=6&&[...p].length<=128;
 }
 const slowHash=(p,salt)=>scryptHash(p,Buffer.from(salt,'hex'),64,{N:65536,r:8,p:2,maxmem:96*1024*1024});
+// How many places each address has in a line.
+const places=line=>{
+  const count=new Map();
+  for(const {home} of line)count.set(home,(count.get(home)||0)+1);
+  return count;
+};
 // Classes sign in within the same minute, so the fifth girl waits her turn. A line has a hundred places. When all are
 // taken, the address with the most of them gives one up to a visitor from elsewhere. Tells whether the turn came.
-const turn=(line,home)=>new Promise(called=>{
-  const mine=line.get(home)||[],all=[...line.values()];
-  if(all.flat().length>=100){
-    const longest=all.reduce((a,b)=>b.length>a.length?b:a);
-    if(longest.length<=mine.length+1)return called(false);
-    longest.pop()(false);
+const turn=(line,home,arrived)=>new Promise(called=>{
+  if(line.size>=100){
+    const count=places(line),[most,taken]=[...count].reduce((a,b)=>b[1]>a[1]?b:a);
+    if(taken<=(count.get(home)||0)+1)return called(false);
+    const last=[...line].findLast(one=>one.home===most);
+    line.delete(last);last.called(false);
   }
-  line.set(home,mine);mine.push(called);
+  line.add({home,arrived,called});
 });
-// The two lines take turns, and in each of them the turn goes round by address. Whoever sends many requests
-// waits behind themself, and nobody else does.
-function nextTurn(){
-  lines.reverse();
-  for(const line of lines)for(const [home,mine] of line){
-    line.delete(home);
-    const called=mine.shift();
-    if(mine.length)line.set(home,mine);
-    return called;
+// The two lines take turns. In each of them one turn goes to whoever has waited longest and the next one to the address
+// with the fewest places. So a crowd at one address does not keep others waiting, and a class that shares an address
+// is not kept waiting by a few visitors from many.
+function nextTurn(t){
+  const lines=[waiting.known,waiting.others];
+  if(turns++%2)lines.reverse();
+  for(const line of lines){
+    // Her browser waits 18 seconds for an answer, and on a slow processor a line can outlast that. An account
+    // created after it gave up would meet her next attempt as a nickname that is already taken. So whoever has
+    // waited too long hears it now, and uses up nobody's turn.
+    for(const one of line)if(t-one.arrived>9000){line.delete(one);one.called(false);}
+    if(!line.size)continue;
+    const count=places(line),[oldest]=line;
+    const next=turns%4<2?oldest:[...line].reduce((a,b)=>count.get(b.home)<count.get(a.home)?b:a);
+    line.delete(next);
+    return next.called;
   }
 }
 // The password hashing of one request, created when the request arrives. Tests pass their own `derive` to imitate a slow processor.
 export function hasher(req,now,derive=slowHash) {
-  const arrived=now(),home=household(clientIp(req)),busy=()=>fail(503,'busy',undefined,{'Retry-After':'2'});
+  const arrived=now(),home=household(clientIp(req));
   return async(p,salt,knows=false)=>{
     if(activeHashes<4)activeHashes++;
-    else if(!await turn(knows?waiting.known:waiting.others,home))busy();
-    try{
-      // Her browser waits 18 seconds for an answer, and on a slow processor a line can outlast that. An account
-      // created after it gave up would meet her next attempt as a nickname that is already taken.
-      if(now()-arrived>9000)busy();
-      return await derive(p,salt);
-    }finally{
-      const next=nextTurn();
+    else if(!await turn(knows?waiting.known:waiting.others,home,arrived))fail(503,'busy',undefined,{'Retry-After':'2'});
+    try{return await derive(p,salt);}
+    finally{
+      const next=nextTurn(now());
       if(next)next(true);else activeHashes--;
     }
   };
@@ -152,25 +161,29 @@ const tidy=(db,now)=>Promise.all([
   ...['register','login','delete'].map(action=>forget(db,'rate.'+action,'',row=>!(row.until>now()))),
   forget(db,'support.callbacks','r.',row=>row.createdAt<=now()-days30*1000),
 ]);
-// Every counter has a number of places that may be taken together. From then on a place opens every `step`
-// milliseconds, so nobody waits long once the last wrong password has been typed.
-// A row holds the moment at which all places will be free again.
-async function take(db,pk,rk,places,step,now){
-  for(let i=0;i<12;i++){
-    const prev=await db.get(pk,rk),t=now(),from=Math.max(prev?.until||0,t),wait=from+step-t-places*step;
+// What only helps later has two seconds. After that it goes on by itself, and she gets her answer.
+function soon(work){
+  let timer;
+  return Promise.race([work,new Promise(done=>{timer=setTimeout(done,2000);})]).finally(()=>clearTimeout(timer));
+}
+// Counts a request under everything it is given, and tells whether it is the first one there in a while.
+// Every counter has a number of places that may be taken together. From then on a place opens every so many seconds,
+// so nobody waits long once the last wrong password has been typed. A row holds the moment at which all places will
+// be free again. The counters of one request are taken in one step, and when one of them is full, none is.
+async function count(db,action,pepper,now,...counters){
+  if(!pepper)throw Error('missing rate configuration');
+  const pk='rate.'+action,all=counters.map(([places,seconds,...parts])=>({places,step:seconds*1000,rk:createHmac('sha256',pepper).update(parts.join('\0')).digest('hex')}));
+  for(let i=0;i<20;i++){
+    const rows=await Promise.all(all.map(({rk})=>db.get(pk,rk))),t=now();
+    const until=all.map(({step},k)=>Math.max(rows[k]?.until||0,t)+step),wait=Math.max(...all.map(({places,step},k)=>until[k]-t-places*step));
     if(wait>0)fail(429,'rate_limited',undefined,{'Retry-After':String(Math.ceil(wait/1000))});
-    const row=entity(pk,rk,{until:from+step});
-    try{await db.transaction([prev?['update',row,'Replace',{etag:prev.etag}]:['create',row]]);return from===t;}
+    const taken=all.map(({rk},k)=>rows[k] ? ['update',entity(pk,rk,{until:until[k]}),'Replace',{etag:rows[k].etag}] : ['create',entity(pk,rk,{until:until[k]})]);
+    try{await db.transaction(taken);return !(rows[0]?.until>t);}
     catch(e){if(!isRace(e))throw e;}
-    // A class behind one school address shares this row. Stepping aside for a moment lets everyone be counted.
+    // A class behind one school address shares a row. Stepping aside for a moment lets everyone be counted.
     await new Promise(done=>setTimeout(done,Math.random()*40*(i+1)));
   }
   fail(503,'busy',undefined,{'Retry-After':'2'});
-}
-// Counts a request under whatever it is given, and tells whether it is the first one there in a while.
-function counter(db,action,pepper,now){
-  if(!pepper)throw Error('missing rate configuration');
-  return (places,seconds,...parts)=>take(db,'rate.'+action,createHmac('sha256',pepper).update(parts.join('\0')).digest('hex'),places,seconds*1000,now);
 }
 export async function accountGuard(db,pk,uid){
   const a=await db.get(pk,profileKey);
@@ -207,7 +220,8 @@ async function remember(db,a,req,now,tries=4){
 // The check a page makes when it loads keeps a browser known for as long as it is used. It notes a visit once a day,
 // and gives a cookie to a browser that was signed in before these cookies existed. Several tabs that load together
 // each ask, so this is tried once: the first is stored and the next page load serves the rest.
-export async function introduce(db,a,req,now){
+export const introduce=(db,a,req,now)=>soon(meet(db,a,req,now));
+async function meet(db,a,req,now){
   const value=deviceFrom(req),pk=a.partitionKey;
   try{
     const row=value&&await db.get(pk,deviceKey(pk,value));
@@ -251,7 +265,7 @@ export async function register(db,req,data,pepper,now,hash){
   if(!validPassword(data.password))fail(400,'invalid_password');
   // Registration tests no password, so the address is its only counter, with room for a school that shares one.
   // Every girl who asks for a taken nickname should hear just that.
-  if(await counter(db,'register',pepper,now)(120,30,'address',household(clientIp(req))))await tidy(db,now);
+  const first=await count(db,'register',pepper,now,[120,30,'address',household(clientIp(req))]),tidying=first&&tidy(db,now);
   const prev=await db.get(name.pk,profileKey);
   if(prev?.state==='deleting')await purge(db,prev.partitionKey,prev.id);
   else if(prev)fail(409,'username_taken');
@@ -265,27 +279,22 @@ export async function register(db,req,data,pepper,now,hash){
     // Finding this brand-new session proves that the first attempt went through.
     if(!await db.get(name.pk,s.entry.rowKey))fail(409,'username_taken');
   }
-  return {user:user(a),token:s.token,device:await remember(db,a,req,now)};
+  const [device]=await Promise.all([remember(db,a,req,now),tidying].map(soon));
+  return {user:user(a),token:s.token,device};
 }
 export async function login(db,req,data,pepper,now,hash){
   const u=username(data.username),p=data.password;
   if(!u||!validPassword(p))fail(401,'invalid_credentials');
-  const count=counter(db,'login',pepper,now),device=deviceFrom(req),rk=device&&deviceKey(u.pk,device);
+  const device=deviceFrom(req),rk=device&&deviceKey(u.pk,device),home=household(clientIp(req));
   // Both rows are asked for whether or not they exist, so an unknown nickname costs the same work as a wrong password.
   // A device row that cannot be read leaves the browser unknown, which is how every browser was treated before.
   const [row,mark]=await Promise.all([db.get(u.pk,profileKey),rk ? db.get(u.pk,rk).catch(()=>null) : null]);
   const a=row?.state==='active'?row:null,knows=!!a&&!!mark&&known(mark,a,now());
   // A browser that has opened this account before is counted by itself. What happens in any other browser,
-  // also one that shares its address, takes nothing from it.
-  if(knows){if(await count(12,75,'browser',rk))await tidy(db,now);}
-  else{
-    // Many people can share an address. It keeps new browsers apart as well as it can, and it comes
-    // first so invalid or novel names cannot create unrestricted name buckets.
-    const home=household(clientIp(req));
-    if(await count(240,10,'address',home))await tidy(db,now);
-    await count(12,75,'nickname at address',home,u.pk);
-    await count(60,75,'nickname',u.pk);
-  }
+  // also one that shares its address, takes nothing from it. Many people can share an address, so it keeps
+  // new browsers apart only as well as it can. When it is full, no nickname gets a counter of its own.
+  const counters=knows ? [[12,75,'browser',rk]] : [[240,10,'address',home],[12,75,'nickname at address',home,u.pk],[60,75,'nickname',u.pk]];
+  const first=await count(db,'login',pepper,now,...counters),tidying=first&&tidy(db,now);
   if(!await matches(p,a,hash,knows))fail(401,'invalid_credentials');
   const s=freshSession(a,now);
   for(let i=0;i<8;i++){
@@ -296,7 +305,7 @@ export async function login(db,req,data,pepper,now,hash){
       // As in registration, the session may already be there.
       if(!await db.get(u.pk,s.entry.rowKey))continue;
     }
-    const [remembered]=await Promise.all([remember(db,current,req,now),forget(db,u.pk,'s.',row=>row.expires<=now())]);
+    const [remembered]=await Promise.all([remember(db,current,req,now),forget(db,u.pk,'s.',row=>row.expires<=now()),tidying].map(soon));
     return {user:user(current),token:s.token,device:remembered};
   }
   fail(503,'busy',undefined,{'Retry-After':'2'});
@@ -307,7 +316,7 @@ export async function logout(db,auth){
 }
 export async function deleteAccount(db,auth,data,pepper,now,hash){
   // Only a browser that is signed in to this account gets this far, so the account is the only counter.
-  await counter(db,'delete',pepper,now)(12,75,'account',auth.a.partitionKey);
+  await count(db,'delete',pepper,now,[12,75,'account',auth.a.partitionKey]);
   if(!validPassword(data.password)||!await matches(data.password,auth.a,hash,true))fail(401,'invalid_credentials');
   const {id,partitionKey:pk}=auth.a;
   for(let i=0;i<8;i++){

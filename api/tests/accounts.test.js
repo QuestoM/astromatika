@@ -428,6 +428,19 @@ test('a full school address does not hold up a browser that knows the girl, and 
   f.advance(10000);
   assert.equal((await visitor.call('login','POST',secret)).status,200);
 });
+test('a try that is refused takes no place from anybody',async()=>{
+  const f=fixture(new MemoryTable(),{derive:quickHash().derive}),school='198.51.100.7',at=address=>({'x-azure-clientip':address});
+  for(const name of ['star child','class mate'])await f.browser('192.0.2.1').call('register','POST',{username:name,password:'abc123'});
+  // One visitor to the school goes on and on with one nickname.
+  const answers=[];
+  for(let i=0;i<400;i++)answers.push((await f.call('login','POST',{username:'star child',password:'wrong '+i},{headers:at(school)})).status);
+  assert.deepEqual(answers,[...Array(12).fill(401),...Array(388).fill(429)]);
+  // Elsewhere there are still places for that nickname, and at the school there are places for everybody else.
+  assert.equal((await f.call('login','POST',{username:'star child',password:'abc123'},{headers:at('203.0.113.1')})).status,200);
+  for(let i=0;i<227;i++)assert.equal((await f.call('login','POST',{username:'visitor '+i,password:'wrong99'},{headers:at(school)})).status,401);
+  assert.equal((await f.call('login','POST',{username:'class mate',password:'abc123'},{headers:at(school)})).status,200);
+  assert.equal((await f.call('login','POST',{username:'class mate',password:'abc123'},{headers:at(school)})).status,429);
+});
 test('her own browser has twelve tries of its own, and from then on one more every 75 seconds',async()=>{
   const hash=quickHash(),f=fixture(new MemoryTable(),{derive:hash.derive}),home=f.browser('198.51.100.7'),secret={username:'own tries',password:'abc123'};
   assert.equal((await home.call('register','POST',secret)).status,201);
@@ -679,6 +692,34 @@ test('a device row that cannot be stored or read never keeps a child out',async(
   const fourth=await home.call('login','POST',{username:'stormy day',password:'abc123'});
   assert.equal(fourth.status,200);assert.deepEqual(fourth.cookies.map(c=>c.name),signedInAndKnown);
 });
+test('what only helps later keeps nobody waiting for more than two seconds',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=fixture(new MemoryTable(),{derive:quickHash().derive}),home=f.browser(),secret={username:'Patient Girl',password:'abc123'};
+  // From here on storage never answers when it is asked for a list, which only the device rows and the tidying need.
+  const {list}=MemoryTable.prototype,never=()=>{stuck++;return new Promise(()=>{});};
+  let stuck=0;f.db.list=never;
+  const answered=async(ask,lists)=>{
+    let res;stuck=0;ask.then(r=>{res=r;});
+    await until(()=>stuck===lists);t.mock.timers.tick(1999);for(let i=0;i<9;i++)await new Promise(next=>setImmediate(next));
+    assert.equal(res,undefined);t.mock.timers.tick(1);await until(()=>res);return res;
+  };
+  // Four lists for the tidying, one for the device rows and, at a sign-in, one for the sessions that have ended.
+  const made=await answered(home.call('register','POST',secret),5);
+  assert.equal(made.status,201);assert.deepEqual(made.cookies.map(c=>c.name),[sessionName]);
+  const check=await answered(home.call('session'),1);
+  assert.equal(check.jsonBody.user.name,'Patient Girl');assert.equal(check.cookies,undefined);
+  const back=await answered(home.call('login','POST',secret),6);
+  assert.equal(back.status,200);assert.deepEqual(back.cookies.map(c=>c.name),[sessionName]);
+  // When only the tidying hangs, the browser still becomes known.
+  f.advance(3600001);f.db.list=(...range)=>range[1]==='d.' ? list.apply(f.db,range) : never();
+  const known=await answered(home.call('login','POST',secret),5);
+  assert.equal(known.status,200);assert.deepEqual(known.cookies.map(c=>c.name),signedInAndKnown);
+  // A wrong password is answered without any wait.
+  f.advance(3600001);stuck=0;
+  assert.equal((await home.call('login','POST',{...secret,password:'wrong99'})).status,401);assert.equal(stuck,4);
+  delete f.db.list;
+  assert.equal((await home.call('progress')).status,200);
+});
 test('writes that no child should wait for are sent to storage once',async()=>{
   // The real table keeps a second client for them, one that does not repeat a refused write.
   const sent=[],client=name=>({submitTransaction:async()=>{sent.push(name);}});
@@ -741,6 +782,18 @@ test('an IPv6 line counts as one address for its whole /56, while mapped IPv4 vi
   for(const other of ['2001:db8:0:800::1','2001:db8:0:6ff::1','2001:db8:1:700::1','2001:db8::192.0.2.1'])assert.equal(await ask(other),409,other);
   for(let i=0;i<121;i++)assert.equal(await ask('::ffff:192.0.2.'+i),409);
 });
+test('a request steps aside for others at a shared counter, and is counted in the end',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=fixture(new MemoryTable(),{derive:quickHash().derive}),{transaction}=MemoryTable.prototype;await f.account('last in line');
+  // A hundred girls behind one address write to the same row. Here somebody else is quicker `times` times in a row.
+  const after=async times=>{
+    let res,lost=0;f.db.transaction=async function(actions){if(actions[0][1].partitionKey==='rate.login'&&lost<times){lost++;throw error(412);}return transaction.call(this,actions);};
+    f.browser().call('login','POST',{username:'last in line',password:'abc123'}).then(r=>{res=r;});
+    await until(()=>{t.mock.timers.tick(100);return res;});return res;
+  };
+  assert.equal((await after(19)).status,200);
+  const busy=await after(20);assert.equal(busy.status,503);assert.deepEqual(busy.jsonBody,{error:'busy'});assert.ok(+busy.headers['Retry-After']>0);
+});
 test('girls who sign in together wait for each other, and nobody is turned away',async()=>{
   const f=fixture();
   const all=await Promise.all(Array.from({length:30},(_,i)=>f.call('login','POST',{username:'girl '+i,password:'123456'},{headers:{'x-azure-clientip':'198.51.100.'+i}})));
@@ -763,13 +816,13 @@ function lineUp(f){
   let counted=0;const {transaction}=MemoryTable.prototype;
   f.db.transaction=async function(actions,once){const done=await transaction.call(this,actions,once);if(actions[0]?.[1].partitionKey==='rate.login')counted++;return done;};
   return async(browser,name)=>{
-    const from=counted,places=browser.jar.has(deviceName)?1:3;let answer;
+    const from=counted;let answer;
     browser.call('login','POST',{username:name,password:name}).then(res=>{answer=res;});
-    await until(()=>counted===from+places);for(let i=0;i<5;i++)await new Promise(next=>setImmediate(next));
+    await until(()=>counted>from);for(let i=0;i<5;i++)await new Promise(next=>setImmediate(next));
     return async()=>{await until(()=>answer);return answer;};
   };
 }
-test('turns go round by address, so whoever sends many passwords waits behind themself',async t=>{
+test('a crowd at one address keeps nobody waiting elsewhere',async t=>{
   const checks=heldChecks(t),f=fixture(new MemoryTable(),{derive:checks.derive}),line=lineUp(f),crowd='203.0.113.9';
   for(const name of ['her account','his account'])await f.browser().call('register','POST',{username:name,password:name});
   checks.hold();
@@ -781,11 +834,37 @@ test('turns go round by address, so whoever sends many passwords waits behind th
   // Two visitors from elsewhere find a place all the same, which the last ones of the crowd give up.
   const hers=await line(f.browser('198.51.100.7'),'her account'),his=await line(f.browser('198.51.100.8'),'his account');
   for(const last of [103,102])assert.equal((await sent[last]()).status,503);
-  const turns=[];for(let i=0;i<5;i++)turns.push(await checks.next());
-  assert.deepEqual(turns,['visitor 4','her account','his account','visitor 5','visitor 6']);
+  const four=[];for(let i=0;i<4;i++)four.push(await checks.next());
+  assert.deepEqual(four.sort(),['her account','his account','visitor 4','visitor 5']);
   checks.letGo();
   assert.equal((await hers()).status,200);assert.equal((await his()).status,200);
   for(const answer of sent.slice(0,102))assert.equal((await answer()).status,401);
+});
+test('a class that shares an address is not kept waiting by a few visitors from many',async t=>{
+  const checks=heldChecks(t),f=fixture(new MemoryTable(),{derive:checks.derive}),line=lineUp(f),school='198.51.100.7';
+  const visit=(i,round)=>line(f.browser('203.0.113.'+i),'visitor '+i+' '+round);
+  checks.hold();
+  // Ten visitors send a new password whenever the last one was checked. A class of twenty signs in after them.
+  for(let i=0;i<4;i++)await line(f.browser(school),'early '+i);
+  for(let i=0;i<10;i++)await visit(i,0);
+  for(let i=0;i<20;i++)await line(f.browser(school),'pupil '+i);
+  let pupils=0;
+  for(let i=1;i<=52;i++){const name=await checks.next();if(name.startsWith('pupil'))pupils++;else await visit(name.split(' ')[1],i);}
+  // The ten were there first, and from then on every second turn is one of the class.
+  assert.equal(pupils,20);
+});
+test('whoever has waited too long hears it at once and uses up nobody\'s turn',async t=>{
+  const checks=heldChecks(t),f=fixture(new MemoryTable(),{derive:checks.derive}),line=lineUp(f),school='198.51.100.7';
+  checks.hold();
+  const late=[];for(let i=0;i<14;i++)late.push(await line(f.browser(school),'pupil '+i));
+  f.advance(9001);
+  for(let i=4;i<14;i++)await line(f.browser(school),'again '+i);
+  for(let i=0;i<5;i++)await line(f.browser('203.0.113.'+i),'visitor '+i);
+  const four=[await checks.next()];
+  for(const answer of late.slice(4))assert.equal((await answer()).status,503);
+  for(let i=0;i<3;i++)four.push(await checks.next());
+  assert.deepEqual(four.sort(),['again 4','again 5','visitor 0','visitor 1']);
+  for(const answer of late.slice(0,4))assert.equal((await answer()).status,401);
 });
 test('browsers that know the account wait in a line of their own, and the two lines take turns',async t=>{
   const checks=heldChecks(t),f=fixture(new MemoryTable(),{derive:checks.derive}),line=lineUp(f);
@@ -814,16 +893,17 @@ test('browsers that know the account wait in a line of their own, and the two li
 });
 test('four passwords are checked at a time, and everybody gets an answer',async()=>{
   for(let seed=1;seed<=40;seed++){
-    let state=seed*48271,running=0,most=0,open=0;const held=[],answers=[];
+    let state=seed*48271,running=0,most=0,open=0,time=0;const held=[],answers=[];
     const random=()=>(state=state*48271%2147483647)/2147483647,later=()=>new Promise(next=>setImmediate(next));
     // Some checks fail, as they would if the machine ran out of memory. Their place must be free again as well.
     const derive=password=>new Promise((done,failed)=>{most=Math.max(most,++running);held.push(()=>{running--;random()<.15?failed(Error('no memory')):done(password);});});
     const end=()=>{if(held.length)held.splice(Math.floor(random()*held.length),1)[0]();};
     for(let i=0;i<150;i++){
       const visitor={headers:new Headers({'x-azure-clientip':'198.51.100.'+Math.floor(random()*random()*30)})};open++;
-      answers.push(hasher(visitor,()=>0,derive)('password '+i,'00',random()<.4).then(()=>'checked',e=>e.code||e.message).finally(()=>open--));
+      answers.push(hasher(visitor,()=>time,derive)('password '+i,'00',random()<.4).then(()=>'checked',e=>e.code||e.message).finally(()=>open--));
       if(random()<.3)await later();
       if(random()<.5)end();
+      if(random()<.05)time+=5000;
     }
     while(open){await later();end();}
     assert.equal(most,4);
@@ -873,6 +953,9 @@ test('on a slow processor a password that waited more than nine seconds for its 
   assert.equal(started,4);
   assert.equal((await f.call('session','GET',undefined,{session:leaving})).jsonBody.user.name,'slow leaver');
   assert.equal((await f.call('account','DELETE',{password:'abc123'},{session:leaving})).status,200);
+  // Where nobody has to wait for a turn, slow storage alone is no reason to turn her away.
+  f.db.get=async function(pk,rk){if(rk==='account')f.advance(9001);return MemoryTable.prototype.get.call(this,pk,rk);};
+  assert.equal((await ask('register',20)).status,201);assert.equal((await ask('login',20)).status,200);
 });
 test('a write that was stored but never acknowledged still opens the account and the session',async()=>{
   const f=fixture(),store=f.db.transaction.bind(f.db);let unanswered=1;
