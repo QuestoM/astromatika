@@ -73,7 +73,9 @@ export async function checkWordsArrival(browser, base, device = {}) {
     let release;
     const held = new Promise(resolve => { release = resolve; });
     await page.route(library, async route => { await held; await route.continue().catch(() => {}); });
-    await page.goto(base + '#english-vocabulary');
+    // The map can open while the page itself is still loading. WebKit's load event then waits for the
+    // dictionary that is held here, so the visit goes on to the map without waiting for that event.
+    await page.goto(base + '#english-vocabulary', { waitUntil: 'commit' });
     await view('home');
     assert.equal(await page.locator('.vw-app [data-stop]').count(), 4);
     await act('travel');
