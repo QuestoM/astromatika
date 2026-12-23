@@ -74,7 +74,7 @@ function trailStage(topic,game) {
       stop.done||stop.gained?'':'<button type="button" class="gm-base" data-trail-swap="'+stop.id+'">משהו אחר</button>'};
 }
 const levelButton=level=>`<button type="button" class="gm-level" data-trail-level aria-haspopup="dialog">
-  ${level?'הרמה שלי · <bdi dir="ltr">'+trailLevels.find(item=>item.id===level).sample+'</bdi>':'איזו רמה מתאימה לך?'}</button>`;
+  <span>${level?'הרמה שלי · <bdi dir="ltr">'+trailLevels.find(item=>item.id===level).sample+'</bdi>':'איזו רמה מתאימה לך?'}</span><span class="gm-level-short">הרמה שלי</span></button>`;
 
 function stage(topic,game) {
   const daily=topic.rest && (game.stop || game===topic.rest) ? trailStage(topic,game) : null;

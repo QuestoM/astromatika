@@ -94,11 +94,12 @@
   border-radius:30px;border:1px solid #cfe2dd8c;background:#0d2a37d9;color:#fff6db;font-size:clamp(14px,1.75cqw,17px);font-weight:620
 }
 .gm-level bdi {font-weight:760;color:#ffe49a}
+.gm-level-short {display:none}
 .gm-level:hover {background:#2f626f}
 .home-stage button:focus-visible,.gm-dialog button:focus-visible {outline:3px solid #9bf8ee;outline-offset:2px}
 .st-home-view .gm-levels {max-width:min(94vw,560px)}
 .gm-levels>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-.gm-levels [data-level] {min-height:clamp(58px,15dvh,96px);border-radius:14px;border:1px solid #9fb7b4;background:#1d4a58;color:#fff6db;font-size:clamp(14px,4.1vw,25px);font-weight:740;padding:4px 2px;white-space:nowrap}
+.gm-levels [data-level] {min-height:clamp(45px,15dvh,96px);border-radius:14px;border:1px solid #9fb7b4;background:#1d4a58;color:#fff6db;font-size:clamp(14px,4.1vw,25px);font-weight:740;padding:4px 2px;white-space:nowrap}
 .gm-levels [data-level]:hover {background:#2f626f}
 .gm-levels [data-level][aria-pressed=true] {background:#ffdf88;color:#15323d;border-color:#ffeab6}
 .gm-levels p {margin:11px 3px;line-height:1.45;font-size:15px;color:#dcebe7}
@@ -201,11 +202,32 @@
 /* A saved game has an extra line and two actions. Leave enough space for
    both above the game picker, even on a short phone in landscape. */
 @container game-stage (max-width:430px) and (max-height:340px) and (aspect-ratio > 6/5) {
-  .gm-copy:has(.gm-progress) {width:79%;padding:4px 9px 9px}
-  .gm-copy:has(.gm-progress) h1 {margin-top:0}
-  .gm-picture:has(+ .gm-copy .gm-progress)::after {background:linear-gradient(90deg,transparent,#092434da 32%,#092434f5 95%)}
-  .gm-picture:has(+ .gm-copy .gm-progress) .gm-character {z-index:0;width:36%;left:-6%}
+  .gm-copy:has(.gm-progress),.gm-level+.gm-copy {width:79%;padding:4px 9px 9px}
+  .gm-copy:has(.gm-progress) h1,.gm-level+.gm-copy h1 {margin-top:0}
+  .gm-picture:has(~ .gm-copy .gm-progress,~ .gm-level)::after {background:linear-gradient(90deg,transparent,#092434da 32%,#092434f5 95%)}
+  .gm-picture:has(~ .gm-copy .gm-progress,~ .gm-level) .gm-character {z-index:0;width:36%;left:-6%}
 }
 @container game-stage (max-width:430px) {
-  .gm-actions:has(.gm-base) a {padding-inline:7px;white-space:nowrap}
+  .gm-actions:has(.gm-base) a {padding-inline:7px;white-space:nowrap;flex-shrink:0}
+}
+/* The level button keeps the top of a low stage. The text moves down to the edge and leaves it free. */
+@container game-stage (max-width:430px) and (max-height:340px) and (aspect-ratio > 6/5) {
+  .gm-level {top:6px;min-height:36px}
+  .gm-level+.gm-copy {align-self:flex-end}
+}
+/* A small phone on its side, with the bars of the browser, leaves the stage a few short lines. The name of
+   the game, the goal and whole buttons come first. The description stays for a screen reader. */
+@container game-stage (max-height:170px) {
+  .gm-copy {align-self:flex-end;padding-block:3px 8px}
+  .gm-copy h1 {margin-top:0}
+  .gm-label,.gm-character {display:none}
+  .gm-copy p {position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;margin:0}
+  .gm-progress {margin-top:3px}
+  .gm-actions {margin-top:7px}
+  .gm-level {inset:4px auto auto 6px;min-height:32px;padding:2px 11px;font-size:14px}
+  .gm-level span:first-child {display:none}
+  .gm-level .gm-level-short {display:inline}
+}
+@container game-content (max-height:170px) {
+  .gm-games:not([hidden]) button b {top:50%;translate:0 -50%;min-width:22px;height:22px;font-size:13px}
 }

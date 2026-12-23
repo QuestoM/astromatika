@@ -75,6 +75,26 @@ export async function checkDailyTrail(browser, base, options = {viewport:{width:
     }).map(node => node.className || node.localName);
     return {scroll:document.scrollingElement.scrollHeight - innerHeight, outside};
   }), {scroll:0, outside:[]}, what);
+  // A small phone on its side, with the bars of the browser, and a page enlarged three times.
+  const lowWindows = async what => {
+    const usual = page.viewportSize();
+    for (const [width, height] of [[427,240],[568,232],[480,320],[320,420]]) {
+      const size = what + ' at ' + width + 'x' + height;
+      await page.setViewportSize({width, height});
+      await page.waitForFunction(([w, h]) => innerWidth === w && document.querySelector('.academy-shell').clientHeight === h, [width, height]);
+      await fits(size);
+      assert.deepEqual(await page.evaluate(() => {
+        const level = document.querySelector('.gm-level').getBoundingClientRect(), row = [...document.querySelectorAll('.gm-actions :is(a,button)')];
+        const covered = [...document.querySelectorAll('.gm-copy :is(h1,p,.gm-label,.gm-progress)'), ...row].filter(node => {
+          const words = document.createRange();
+          words.selectNodeContents(node);
+          return [...words.getClientRects()].some(box => box.width && box.left < level.right - 1 && box.right > level.left + 1 && box.top < level.bottom - 1 && box.bottom > level.top + 1);
+        });
+        return [...covered, ...row.filter(node => node.scrollWidth > node.clientWidth + 1)].map(node => node.textContent.trim());
+      }), [], size + ': words that the level button covers or a button cuts');
+    }
+    await page.setViewportSize(usual);
+  };
   try {
     await page.goto(base + '#home');
     await page.locator('.st-home-view[data-feature=today]').waitFor();
@@ -83,6 +103,7 @@ export async function checkDailyTrail(browser, base, options = {viewport:{width:
     assert.equal(await hero.locator('.st-jump').count(), 1);
     assert.match(await hero.locator('.gm-progress').innerText(), /עוד לא ניסית · שתי חידות/);
     await fits('first visit');
+    await lowWindows('first visit');
 
     await press(hero.locator('[data-trail-swap]'));
     await page.waitForFunction(old => document.querySelector('#gm-hero [data-trail-swap]')?.dataset.trailSwap !== old, first[0]);
@@ -96,8 +117,13 @@ export async function checkDailyTrail(browser, base, options = {viewport:{width:
     assert.deepEqual(await ids(), swapped, 'the choice survives a reload');
 
     await press(hero.locator('[data-trail-level]'));
-    const levels = page.locator('dialog.gm-levels[open]');
-    assert.ok(await levels.evaluate(node => { const box = node.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight && node.scrollHeight <= node.clientHeight + 1; }));
+    const levels = page.locator('dialog.gm-levels[open]'), usual = page.viewportSize();
+    for (const size of [{width:427, height:240}, {width:568, height:232}, usual]) {
+      await page.setViewportSize(size);
+      await page.waitForFunction(({width}) => innerWidth === width, size);
+      assert.deepEqual(await levels.evaluate(node => { const box = node.getBoundingClientRect(); return {inside:box.top >= 0 && box.bottom <= innerHeight, hidden:Math.max(0, node.scrollHeight - node.clientHeight - 1)}; }),
+        {inside:true, hidden:0}, 'the levels at ' + size.width + 'x' + size.height);
+    }
     await press(levels.locator('[data-level="3"]'));
     await page.waitForFunction(() => document.querySelector('#gm-hero [data-trail-level]')?.innerText.includes('3x + 2 = 14'));
     assert.equal((await station()).level, 3);
@@ -139,6 +165,7 @@ export async function checkDailyTrail(browser, base, options = {viewport:{width:
     assert.equal(await hero.locator('.st-jump').getAttribute('href'), '#games');
     assert.equal((await hero.innerText()).match(/ברצף|נקודות|פרס/), null, 'a calm ending without a streak or a prize');
     await fits('finished trail');
+    await lowWindows('finished trail');
 
     // The tab was left open overnight. Coming back to it brings the new day. The map asks the
     // account first, and saves the new trail once the account has answered.
