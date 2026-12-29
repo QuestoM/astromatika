@@ -4,7 +4,7 @@ import {skills,spokenMath} from '../practice-content.js';
 import {smallExample} from '../practice-steps.js';
 
 test('every workshop puzzle has a visual worked example with a different result',()=>{
-  assert.equal(skills.length,36);
+  assert.equal(skills.length,72);
   for(const s of skills){
     const a=smallExample(s.id);
     const b=smallExample(s.id,a.answer);

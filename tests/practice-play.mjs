@@ -104,8 +104,9 @@ export async function checkPracticeRoom(browser, base, device = {}, landscape) {
     const before = await saved();
     await tap('.pr-entry');
     await at('.pr-hub').waitFor();
-    assert.equal(await at('.pr-tracks button').count(), 4);
-    for (const tab of [1,2,3,0]) {
+    assert.equal(await at('.pr-tracks button').count(), 8);
+    const numbersTab=tracks.findIndex(t=>t.skills[0].id==='n-part');
+    for (const tab of [...tracks.keys()].filter(i=>i!==numbersTab).concat(numbersTab)) {
       await tap('[data-tab="' + tab + '"]');
       assert.equal(await at('[data-tab][aria-pressed=true]').getAttribute('data-tab'), String(tab));
       assert.equal(await at('[data-pin]').count(), 9);
@@ -113,7 +114,7 @@ export async function checkPracticeRoom(browser, base, device = {}, landscape) {
     }
     for (const pin of [8,0]) {
       await tap('[data-pin="' + pin + '"]');
-      assert.equal(await at('.pr-pitch h2').innerText(), tracks[0].skills[pin].title);
+      assert.equal(await at('.pr-pitch h2').innerText(), tracks[numbersTab].skills[pin].title);
     }
     await act('levels');
     await at('.pr-end').waitFor();

@@ -362,3 +362,29 @@
   .pr-scene-copy p{font-size:15px}
   .pr-controls .pr-link{min-height:34px;font-size:14px}
 }
+
+/* Keep all subjects a single tap away. The short side must leave room for
+   three rows of map buttons even with an unfinished session to resume. */
+@container practice (min-width:610px) {
+  .pr-tracks{grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(4px,.8cqw,12px)}
+  .pr-tracks button[aria-pressed]{padding:.45em .1em;font-size:clamp(13px,1.85cqw,21px);justify-content:center;gap:.33em;white-space:nowrap}
+}
+@container practice (min-width:610px) and (max-width:1060px) {
+  .pr-tracks small{display:none}
+}
+@container practice (min-width:1061px) {
+  .pr-tracks small{font-size:.7em}
+}
+@container practice (max-width:609px) {
+  .pr-tracks{gap:4px}
+  .pr-tracks button[aria-pressed]{padding:.2em .04em;font-size:clamp(13px,4cqw,16px);white-space:nowrap}
+}
+@container practice (max-height:475px) and (max-width:609px){
+  .pr-tracks button[aria-pressed]{min-height:29px;font-size:13px}
+  .pr-hub{gap:4px}
+}
+@container land (max-height:138px){
+  .pr-land button{min-height:26px;--dim:clamp(23px,20cqh,28px)}
+  .pr-land button b{border-width:1px}
+  .pr-land button[aria-pressed=true] b{outline-offset:1px}
+}

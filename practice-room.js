@@ -1,4 +1,5 @@
 import { smallExample } from './practice-steps.js';
+import { lookFor } from './practice-look.js';
 import { practiceLab } from './practice-lab.js';
 import { signed } from './five-frame.js';
 import { tracks, skills, ids, byId, instructions, spokenMath } from './practice-content.js';
@@ -109,7 +110,7 @@ export function mountPractice(root,api) {
       <nav aria-label="מסלולי אימון" class="pr-tracks">${topics}</nav>
       <div class="pr-body">${mapArt(track,pin,stats)}
       <div class="pr-story">
-        <div class="pr-pitch"><small>${track.full} · ${pin+1} מתוך 9</small>
+        <div class="pr-pitch"><small>${track.full} · ${pin+1} מתוך ${track.skills.length}</small>
           <h2>${skill.title}</h2>${image}<p>${escape(skill.intro)}</p>
           <div class="pr-status"><span class="pr-pips" aria-hidden="true">${[1,2,3].map(n=>`<i data-on="${n<=state.level}"></i>`).join('')}</span>${caption}</div></div>
         <div class="pr-launch">
@@ -132,7 +133,7 @@ export function mountPractice(root,api) {
         : '<div class="pr-method">'+action('again','עוד סיבוב ←','pr-primary')+action('next','לסיכום','pr-link')+'</div>';
       panel=solution(q,res,demo,!!practiceLab(item,q),earned)+proceed;
     }
-    else if (demo) panel=`<div class="pr-demo">${image}<p>דמייני איך היית מתחילה. נפתח את הציור ונראה דרך לפתרון.</p></div>`+action('solve','איך פותרים?','pr-primary');
+    else if (demo) panel=`<div class="pr-demo">${image}<p>${escape(lookFor[item.skill])}</p></div>`+action('solve','איך פותרים?','pr-primary');
     else panel=keypad(q.unit);
     return `<section class="pr-task" data-solved="${!!res}" data-mode="${item.mode}">
       <header class="pr-bar">${action('map','→ למפה')}<h1 tabindex="-1">${skill.title}</h1>${progress(draft)}</header>
@@ -249,7 +250,7 @@ export function mountPractice(root,api) {
     }
     if (detail==='lab') return say('lab-'+draft.items[draft.index].skill);
     if (detail && detail!=='example') return say(detail);
-    if (!playing) return say(intro?'map':tracks[tab].skills[pin].id);
+    if (!playing) return say(intro&&!byId[api.path[1]]?'map':tracks[tab].skills[pin].id);
     const item=draft.items[draft.index];
     if (!item) return say('summary');
     const r=draft.results[draft.index];

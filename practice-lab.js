@@ -1,4 +1,8 @@
 import { rectangleDimensions } from './practice-space.js';
+import { netLab } from './practice-build.js';
+import { foundationLab } from './practice-foundations.js';
+import { everydayLab } from './practice-everyday.js';
+import { advancedLab } from './practice-advanced.js';
 
 const honey='#ffd176',mint='#78ecd0',pale='#e8edff',ice='#a6baff',dark='#112740';
 const line=(x1,y1,x2,y2,color=pale,w=1)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${w}"/>`;
@@ -10,6 +14,10 @@ const badge=(x,y,v,color)=>rect(x-18,y-13,36,24,color,6)+text(x,y+4,v,dark,15);
 // Reuse the exact numbers just solved. The optional model has no scoring,
 // saved answers or ability to reveal a later question in the session.
 export function practiceLab({skill,context,variant},q) {
+  const item={skill,context,variant};
+  const extra=foundationLab(item,q)||everydayLab(item,q)||advancedLab(item,q);
+  if(extra) return extra;
+  if(skill==='s-net'||skill==='s-cube') return netLab(q.lab);
   if (skill==='a-meet') {
     const {lead,slow,fast}=q.lab;
     const max=q.answer+2;

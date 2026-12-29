@@ -65,7 +65,12 @@ function plan(ids,focus,skills,priority) {
       Number(last(a).outcome === 'win') - Number(last(b).outcome === 'win') ||
       last(a).next - last(b).next || last(a).at - last(b).at);
     const count = id => known.filter(other => other[0] === id[0]).length;
-    const fresh = ids.filter(id => !last(id)).sort((a,b) => count(a) - count(b))[0];
+    // Stay with the first arithmetic trail until she has tried it or
+    // deliberately chosen another topic. The maps themselves remain open.
+    const end=ids.indexOf('n-leftover');
+    const basics = ids[0]==='n-fill' && end>=0 ? ids.slice(0,end+1) : [];
+    const early = known.every(id=>basics.includes(id)) && basics.find(id=>!last(id));
+    const fresh = early || ids.filter(id => !last(id)).sort((a,b) => count(a) - count(b))[0];
     for (const id of due) {
       if (id !== priority) add(id);
       if (cards.length >= 4) break;
