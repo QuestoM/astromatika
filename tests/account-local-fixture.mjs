@@ -27,10 +27,11 @@ class InMemoryTable {
   async get(pk, rk) {
     return structuredClone(this.rows.get(pk + '|' + rk) || null);
   }
-  async list(pk, prefix = '', limit = Infinity, after = '') {
+  // Storage compares row keys character by character, capitals before small letters.
+  async list(pk, prefix = '', limit = Infinity, after = '', before = '') {
     return [...this.rows.values()]
-      .filter((row) => row.partitionKey === pk && row.rowKey.startsWith(prefix) && row.rowKey > after)
-      .sort((a,b) => a.rowKey.localeCompare(b.rowKey))
+      .filter((row) => row.partitionKey === pk && row.rowKey.startsWith(prefix) && row.rowKey > after && (!before || row.rowKey < before))
+      .sort((a,b) => a.rowKey < b.rowKey ? -1 : 1)
       .slice(0, limit)
       .map((row) => structuredClone(row));
   }
