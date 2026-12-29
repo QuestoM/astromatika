@@ -240,6 +240,10 @@
   .pr-keys [data-key="."]{grid-column:4;grid-row:1}
   .pr-keys [data-key="−"]{grid-column:4;grid-row:2}
   .pr-land button {--dim:clamp(31px,17cqh,38px)}
+}
+/* Keep the saved run first. Place both alternatives side by side so
+   the explanation can wrap without pushing a control below the map. */
+@container practice (max-height:360px) or ((min-width:751px) and (min-height:516px)) {
   .pr-hub:has(.pr-launch .pr-link) .pr-story .pr-launch {display:grid;grid-template-columns:1fr 1fr}
   .pr-story .pr-launch .pr-link {grid-column:auto}
   .pr-hub:has(.pr-launch .pr-link) .pr-launch .pr-primary {grid-column:1/-1}
@@ -382,6 +386,10 @@
 @container practice (max-height:475px) and (max-width:609px){
   .pr-tracks button[aria-pressed]{min-height:29px;font-size:13px}
   .pr-hub{gap:4px}
+}
+@container practice (min-width:425px) and (max-width:609px) and (max-height:360px) {
+  .pr-tracks{grid-template-columns:repeat(8,minmax(max-content,1fr));gap:3px}
+  .pr-tracks button[aria-pressed]{padding-inline:2px;min-height:34px}
 }
 @container land (max-height:138px){
   .pr-land button{min-height:26px;--dim:clamp(23px,20cqh,28px)}

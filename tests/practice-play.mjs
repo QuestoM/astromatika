@@ -55,6 +55,15 @@ export async function checkPracticeRoom(browser, base, device = {}, landscape) {
     await page.reload();
     await at('[data-pr=resume]').waitFor();
     await fits(page, 'resume from map');
+    // A saved run adds a third action. Check a long introduction with all
+    // three controls before resuming a different, already answered problem.
+    const previous = page.viewportSize();
+    await rotate({width:568,height:320});
+    await tap('[data-tab="0"]');
+    await tap('[data-pin="5"]');
+    assert.equal(await at('.pr-pitch h2').innerText(), byId['n-groups'].title);
+    await fits(page, 'long introduction with a saved run');
+    await rotate(previous);
     await act('resume');
   }
   // A compact view may put the diagram and the input or solution on separate pages.
