@@ -68,7 +68,7 @@ function checkpoint(run) {
 }
 
 export function mergePractice(...docs) {
-  const keys = [...new Set(docs.flatMap(d => Object.keys(d?.skills || {})).filter(validSkill))].sort().slice(0,36);
+  const keys = [...new Set(docs.flatMap(d => Object.keys(d?.skills || {})).filter(validSkill))].sort().slice(0,72);
   const skills = Object.fromEntries(keys.map(key => [key,mergeSkill(docs.map(d => d?.skills?.[key]))]));
   // Choose an intact snapshot. Progress outranks a later clock, a revealed hint
   // outranks an unanswered copy, and a closed run cannot reappear on refresh.

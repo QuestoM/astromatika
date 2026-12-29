@@ -168,9 +168,21 @@ test('a miss gets fresh support, a successful hint gets a solo turn and never ea
   assert.deepEqual(await next(completed),check,'a stale summary cannot close a newer run');
 });
 
+test('new learners can build number sense before the mixed set introduces another subject',async t=>{
+  device(t);
+  for(const id of ['n-fill','n-place','n-compare','n-bridge','n-back']){
+    const run=await startPractice(workshop);
+    assert.equal(run.items.find(item=>item.mode==='demo')?.skill,id);
+    if(id!=='n-fill')assert.ok(run.items.some(item=>item.skill!==id));
+    await finish(run);
+  }
+  const chosen=await startPractice(workshop,'s-net');
+  assert.equal(chosen.items[0].skill,'s-net');
+});
+
 test('each skill introduces the basic operation, varied practice and only then transfer',async t => {
   const d = device(t);
-  assert.equal(workshop.length,36);
+  assert.equal(workshop.length,72);
   for (const skill of workshop) {
     d.write({});
     for (let pass=0; pass<3; pass++) {
@@ -269,9 +281,13 @@ test('the account API rejects text, unknown fields, bad numbers and excess histo
   assert.deepEqual(importGuestProgress({[fiveKey]:extra},{})[fiveKey],good);
   const skill = {seen:Object.fromEntries(Array.from({length:72},(_,i)=>[i,Date.now()+i])),
     wins:Array.from({length:71},(_,i)=>i+1),days:Array.from({length:366},(_,i)=>19000+i),last:good.practice.skills[first].last};
-  const full = {practice:{run:null,skills:Object.fromEntries(Array.from({length:36},(_,i)=>['n-skill-'+i,skill]))}};
+  const full = {practice:{run:null,skills:Object.fromEntries(Array.from({length:workshop.length},(_,i)=>[workshop[i],skill]))}};
   validateDoc('five',full);
-  assert.ok(Buffer.byteLength(JSON.stringify(full.practice)) < 160*1024);
+  const half=ids=>({practice:{run:null,skills:Object.fromEntries(ids.map(id=>[id,skill]))}});
+  const merged=mergeFive(half(workshop.slice(0,36)),half(workshop.slice(36)));
+  assert.deepEqual(Object.keys(merged.practice.skills).sort(),[...workshop].sort());
+  assert.throws(()=>validateDoc('five',half([...workshop,'n-extra'])));
+  assert.ok(Buffer.byteLength(JSON.stringify(full.practice)) < 320*1024);
   assert.deepEqual(await decodeDoc(await encodeDoc(full,'five'),'five'),full);
 });
 

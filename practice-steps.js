@@ -1,4 +1,9 @@
-// Separate manipulatives for the 36 workshop skills. Nothing here receives
+import { foundationDemos } from './practice-foundations.js';
+import { everydayDemos } from './practice-everyday.js';
+import { advancedDemos } from './practice-advanced.js';
+import { buildDemos } from './practice-build.js';
+
+// Separate manipulatives for the workshop skills. Nothing here receives
 // a learner's input or the operands of the question being practised.
 const blue='#80cfff', mint='#71ead1', gold='#ffd480', pink='#fa9dae', pale='#ebf4ff', dim='#425a78', ink='#102440';
 const repeat=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join('');
@@ -30,6 +35,7 @@ const step=(body,art,equation,action)=>({body,art,equation,action});
 const example=(answer,...steps)=>({answer,steps});
 
 const demos = {
+  ...foundationDemos,...everydayDemos,...advancedDemos,...buildDemos,
   'n-part': n=>example(n,
     step(`יש ${2*n} חרוזים. חצי מהם שייך לנועה. כמה תקבל?`,row(2*n),`1/2 × ${2*n} = ?`,'נחלק לשתיים'),
     step('המספר למטה בשבר נקרא מכנה. כאן הוא אומר לחלק לשתי קבוצות שוות.',bags(2,n,()=>blue),`${2*n} ÷ 2 = ?`,'נבחר קבוצה אחת'),

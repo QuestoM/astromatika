@@ -55,6 +55,15 @@ export async function checkPracticeRoom(browser, base, device = {}, landscape) {
     await page.reload();
     await at('[data-pr=resume]').waitFor();
     await fits(page, 'resume from map');
+    // A saved run adds a third action. Check a long introduction with all
+    // three controls before resuming a different, already answered problem.
+    const previous = page.viewportSize();
+    await rotate({width:568,height:320});
+    await tap('[data-tab="0"]');
+    await tap('[data-pin="5"]');
+    assert.equal(await at('.pr-pitch h2').innerText(), byId['n-groups'].title);
+    await fits(page, 'long introduction with a saved run');
+    await rotate(previous);
     await act('resume');
   }
   // A compact view may put the diagram and the input or solution on separate pages.
@@ -104,8 +113,9 @@ export async function checkPracticeRoom(browser, base, device = {}, landscape) {
     const before = await saved();
     await tap('.pr-entry');
     await at('.pr-hub').waitFor();
-    assert.equal(await at('.pr-tracks button').count(), 4);
-    for (const tab of [1,2,3,0]) {
+    assert.equal(await at('.pr-tracks button').count(), 8);
+    const numbersTab=tracks.findIndex(t=>t.skills[0].id==='n-part');
+    for (const tab of [...tracks.keys()].filter(i=>i!==numbersTab).concat(numbersTab)) {
       await tap('[data-tab="' + tab + '"]');
       assert.equal(await at('[data-tab][aria-pressed=true]').getAttribute('data-tab'), String(tab));
       assert.equal(await at('[data-pin]').count(), 9);
@@ -113,7 +123,7 @@ export async function checkPracticeRoom(browser, base, device = {}, landscape) {
     }
     for (const pin of [8,0]) {
       await tap('[data-pin="' + pin + '"]');
-      assert.equal(await at('.pr-pitch h2').innerText(), tracks[0].skills[pin].title);
+      assert.equal(await at('.pr-pitch h2').innerText(), tracks[numbersTab].skills[pin].title);
     }
     await act('levels');
     await at('.pr-end').waitFor();

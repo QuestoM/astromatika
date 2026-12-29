@@ -9,8 +9,6 @@ import { recordingPlan } from './voice-profiles.mjs';
 export const pendingRecordings = {
   // The end of the daily trail. Without a clip the map stays quiet there.
   'trail-rest': {},
-  // The rectangle lab also works in metres.
-  'practice-even-s-rectangle-m': {},
   // A lantern parade used a girl's name with a masculine verb. The name changed, so these five have no clip.
   'research-logic-order-1-5-mjjrke': {},
   'research-logic-order-2-5-bx4itg': {},

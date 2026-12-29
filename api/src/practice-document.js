@@ -35,6 +35,6 @@ function checkpoint(run) {
 }
 
 export function validPracticeDocument(d) {
-  return fields(d,['skills','run']) && object(d.skills) && Object.keys(d.skills).length <= 36 &&
+  return fields(d,['skills','run']) && object(d.skills) && Object.keys(d.skills).length <= 72 &&
     Object.entries(d.skills).every(([id,r]) => skill(id) && evidence(r)) && (d.run === null || checkpoint(d.run));
 }

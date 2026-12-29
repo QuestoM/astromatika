@@ -46,6 +46,9 @@ test('the optional workshop models use the solved data and always have a reachab
       assert.ok(answers.length>0 && answers.length<=2,q.question);
       if(item.skill==='s-rectangle'){
         assert.deepEqual(answers,areas.flatMap((a,i)=>a===Math.max(...areas)?[i+1]:[]));
+      } else if(['s-net','s-cube'].includes(item.skill)){
+        assert.deepEqual(answers,[90]);
+        assert.ok(lab.at(90).equation.endsWith('= '+q.answer));
       } else if(item.skill==='n-part') {
         assert.deepEqual(answers,[q.lab.a]);
         assert.equal(lab.max,q.lab.b);
@@ -61,7 +64,7 @@ test('the optional workshop models use the solved data and always have a reachab
   }
   assert.equal(questions.size,skills.length*72);
   assert.equal(drawings,questions.size*3);
-  for(const key of ['n-part','s-rectangle','a-meet','d-mean']) assert.equal(models.get(key),72);
+  for(const key of ['n-part','s-rectangle','a-meet','d-mean','n-fill','a-collect','d-elapsed','s-cube','s-net']) assert.equal(models.get(key),72);
 });
 
 test('a Hebrew caption with a number or a question mark is drawn from right to left in every topic',()=>{
